@@ -14,6 +14,7 @@ from app.models import Base
 from app.workflows import models as workflow_models  # noqa: F401 - register migration metadata
 from app.gateway import models as gateway_models  # noqa: F401
 from app.agent import models as agent_models  # noqa: F401
+from app.agent.tools import models as agent_tool_models  # noqa: F401
 from app.sandbox import models as sandbox_models  # noqa: F401
 
 config = context.config

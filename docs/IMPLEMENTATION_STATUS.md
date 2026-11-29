@@ -80,7 +80,18 @@ fit their budgets. Summaries must retain source IDs and required constraints; ra
 steps remain stored. Prompt-cache hints are optional and conservatively priced.
 The full WP4 gate and its exact counts are recorded in `VALIDATION.md`. Actual
 summary quality, provider caching and PostgreSQL execution remain owner gates.
-See `AGENT_CONTEXT.md`. WP5–WP7 are not yet implemented in this commit.
+See `AGENT_CONTEXT.md`.
+
+WP5 supplies a validated registry with 16 built-in tools, operator-controlled owner
+grants, explicit run allowlists, policy-bound approvals, metadata-only audits,
+timeouts, input/result schemas and durable memory-write receipts. The console
+supports selecting permitted tools and explicit execution/network preapproval.
+Local project/evidence/memory reads, existing deterministic computations, bounded
+fixed-provider paper discovery, content fetch and the six sandbox tools share
+this boundary. The full gate is recorded in `VALIDATION.md`. Optional MCP transport,
+generic web search/fetch and metered semantic agent retrieval are deferred as
+described in `AGENT_TOOLS.md`; no remote-tool compatibility is claimed.
+WP6–WP7 are not yet implemented in this commit.
 
 ### Broader platform work
 

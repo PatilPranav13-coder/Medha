@@ -24,6 +24,8 @@ from app.workflows.router import catalog_router, router as runs_router
 from app.studio.router import router as studio_router
 from app.gateway.profiles import profile_view, profiles_for
 from app.agent.router import router as agent_router
+from app.agent.tools.router import router as agent_tools_router
+from app.agent.tools import models as agent_tool_models  # noqa: F401
 from app.sandbox import models as sandbox_models  # noqa: F401 - metadata only, no execution in the API
 
 
@@ -58,6 +60,7 @@ app.include_router(catalog_router)
 app.include_router(runs_router)
 app.include_router(studio_router)
 app.include_router(agent_router)
+app.include_router(agent_tools_router)
 
 _rate_windows: dict[str, deque[float]] = {}
 _rate_lock = Lock()

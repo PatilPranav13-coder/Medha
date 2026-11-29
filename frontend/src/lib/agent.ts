@@ -1,5 +1,6 @@
 import { api, apiBase, ApiError } from "./api";
 import { createAgentEventParser, type AcceptanceCriterion, type AgentEvent } from "./agent-events";
+import { parseToolCatalog, type ToolPermissions } from "./agent-tools";
 
 export type AgentState = "queued" | "running" | "waiting_approval" | "paused" | "succeeded" | "failed" | "cancelled" | "budget_exhausted";
 export type AgentStep = {
@@ -17,6 +18,7 @@ export type AgentRun = {
   partial_report: string; final_report: null | { text: string; verification: { status: string; checks: unknown[]; limitations: string[] } };
   pending_approval: null | { kind: "plan" | "tool"; approval_hash: string; action: Record<string, unknown> };
   usage: { tokens: number; cost_usd: string | number };
+  permissions?: ToolPermissions & { tainted: boolean };
   created_at: string; updated_at: string; steps?: AgentStep[];
 };
 
@@ -24,6 +26,7 @@ export const isTerminalRun = (state: AgentState) => ["succeeded", "failed", "can
 export const isIdleRun = (state: AgentState) => isTerminalRun(state) || state === "paused" || state === "waiting_approval";
 export const runUrl = (id: string) => `/api/agent/runs/${encodeURIComponent(id)}`;
 export const getAgentRun = (id: string, signal?: AbortSignal) => api<AgentRun>(runUrl(id), { signal });
+export const getAgentTools = async (signal?: AbortSignal) => parseToolCatalog(await api<unknown>("/api/agent/tools", { signal }));
 
 export async function readAgentEvents(
   id: string,

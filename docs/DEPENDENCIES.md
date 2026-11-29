@@ -46,6 +46,11 @@ and retrieval. No tokenizer package or external vector service is installed.
 Optional provider prompt-cache hints use plain HTTP fields and conservative
 accounting, with their official contract references in `PROVIDER_CONTRACTS.md`.
 
+WP5 uses the existing pinned `jsonschema` validator and `httpx` for fixed scholarly
+provider requests. No new package is introduced. MCP remains a documented adapter
+seam, with no installed SDK or live transport. Tool JSON Schemas cannot resolve
+remote references.
+
 ## Agent sandbox runtime
 
 No Python or Node package dependency is added. Candidate images retain the existing

@@ -14,6 +14,7 @@ from app.agent.context_manager import prepare_context, record_evidence_ids, run_
 from app.agent.context_store import preview_content
 from app.agent.queue import Claim, LostLease, claim_next, fenced_run, heartbeat
 from app.agent.runtime import ToolError
+from app.agent.tools.policy import action_binding, approval_binding, approval_required
 from app.agent.schemas import Criterion
 from app.agent.service import (canonical, clean, content_hash, emit, preview, public_data,
                                run_view, unverified_report)
@@ -54,9 +55,12 @@ class AgentWorker:
         self.session_factory = session_factory
         self.gateway_factory = gateway_factory
         if tools is None:
-            from app.sandbox.runtime import SandboxRuntime
-            from app.agent.context_tools import ContextRuntime
-            tools = ContextRuntime(session_factory, SandboxRuntime(session_factory))
+            from app.agent.tools.builtins import make_builtin_registry
+            from app.agent.tools.registry import RegistryRuntime
+            from app.sandbox.client import SandboxClient
+            client = SandboxClient(session_factory)
+            tools = RegistryRuntime(make_builtin_registry(session_factory, sandbox_client=client),
+                                    session_factory, cancel_callback=client.cancel)
         self.tools = tools
         self.poll_seconds = max(0.02, min(poll_seconds, 1))
         self.lease_seconds = lease_seconds
@@ -340,11 +344,15 @@ class AgentWorker:
         action = None
         result = None
         try:
-            action = self.tools.prepare(run, call)
+            action = self.tools.prepare(self._load(claim), call)
             if action.name not in run.flags.get("tool_allowlist", []):
                 raise ToolError("permission_denied")
         except ToolError as exc:
             result = {"error": {"code": exc.code}}
+            with self.session_factory() as db:
+                current = fenced_run(db, claim)
+                self.tools.audit(db, current, step_id, call.get("name", ""), call.get("arguments"), exc.code)
+                db.commit()
         if action and result is None:
             with self.session_factory() as db:
                 current = fenced_run(db, claim)
@@ -359,17 +367,13 @@ class AgentWorker:
                     emit(db, current, "error", {"code": "uncertain_tool_outcome", "step_id": step_id})
                     db.commit()
                     return False
-                binding_action = {"name": action.name, "arguments": action.arguments,
-                                  "risk": action.risk, "idempotent": action.idempotent}
-                binding = {"run_id": current.id, "step_id": step_id, "kind": "tool", "action": binding_action,
-                           "tainted": bool(current.flags.get("tainted")),
-                           "criteria_hash": content_hash(current.acceptance_criteria)}
+                binding_action = action_binding(action)
+                binding = approval_binding(current, action, step_id)
                 digest = content_hash(binding)
-                high_risk = action.risk in {"write", "execute", "network"}
-                needs_approval = (action.requires_approval or high_risk and current.flags.get("tainted")
-                    or action.risk in {"execute", "network"} and action.name not in current.flags.get("preapproved_tools", []))
+                needs_approval = approval_required(current, action)
                 if needs_approval and checkpoint.get("approved_action_hash") != digest:
                     self._approval(db, current, "tool", binding_action, step_id)
+                    self.tools.audit(db, current, step_id, action.name, action.arguments, "approval_required")
                     db.commit()
                     return False
                 counts = dict(checkpoint.get("tool_counts", {}))
@@ -380,8 +384,12 @@ class AgentWorker:
                         return False
                     counts[action.name] = counts.get(action.name, 0) + 1
                 checkpoint["tool_counts"] = counts
-                step.data = {"execution_started": True, "action": binding_action}
+                # Idempotent handlers may have committed a namespaced receipt
+                # before a crash. Preserve it until the step completes.
+                step.data = {**step.data, "execution_started": True, "action": binding_action}
                 current.checkpoint = checkpoint
+                self.tools.audit(db, current, step_id, action.name, action.arguments, "authorized",
+                                 approved_by=current.user_id if checkpoint.get("approved_action_hash") == digest else None)
                 emit(db, current, "tool_call", {"step_id": step_id, **binding_action})
                 db.commit()
             try:
@@ -403,6 +411,8 @@ class AgentWorker:
         with self.session_factory() as db:
             current = fenced_run(db, claim)
             result = clean(db, result)
+            self.tools.audit(db, current, step_id, call.get("name", ""), call.get("arguments"),
+                             "error" if isinstance(result, dict) and result.get("error") else "completed")
             checkpoint = dict(current.checkpoint)
             record_evidence_ids(checkpoint, result)
             clipped = preview_content(db, current.user_id, current.id, canonical(result), max_chars=4000)

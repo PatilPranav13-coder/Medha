@@ -1,4 +1,4 @@
-"""A narrow seam for the WP5 validated registry; no implicit host execution."""
+"""Tool runtime contract; production uses the validated registry."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -18,6 +18,7 @@ class PreparedAction:
     risk: str = "read"
     idempotent: bool = True
     requires_approval: bool = False
+    policy_hash: str | None = None
 
 
 class ToolRuntime:
@@ -29,6 +30,11 @@ class ToolRuntime:
 
     async def execute(self, run, action: PreparedAction, action_id: str) -> dict:
         raise ToolError("unknown_tool")
+
+    def audit(self, db, run, action_id: str, name: str, arguments,
+              outcome: str, approved_by: str | None = None) -> None:
+        """Append metadata in the caller's transaction; injected test seams may omit it."""
+        return None
 
     async def cancel(self, run_id: str) -> None:
         return None

@@ -167,6 +167,9 @@ def run_view(db: Session, run: AgentRun, include_steps: bool = True) -> dict:
               "acceptance_criteria", "bounds", "partial_report", "final_report", "pending_approval",
               "error_code", "created_at", "updated_at", "completed_at")}
     result["usage"] = usage
+    result["permissions"] = {"tool_allowlist": run.flags.get("tool_allowlist", []),
+                             "preapproved_tools": run.flags.get("preapproved_tools", []),
+                             "tainted": bool(run.flags.get("tainted"))}
     result["steps"] = []
     if include_steps:
         for step in db.scalars(select(AgentStep).where(AgentStep.run_id == run.id).order_by(AgentStep.sequence)):

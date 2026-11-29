@@ -31,6 +31,19 @@
 .disclosure li { margin: 10px 0; }
 .disclosure small { display: block; color: var(--accent); margin-top: 4px; font-size: .71rem; }
 .limits { margin-top: 18px; }
+.toolGroup { min-width: 0; margin: 18px 0 0; padding: 13px; border: 1px solid var(--border-strong); border-radius: 8px; }
+.toolGroup legend { color: var(--text); padding: 0 5px; font-weight: 550; font-size: .76rem; }
+.toolGroup > .hint { margin: 0 0 12px; }
+.toolRow + .toolRow { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
+.shell .toolChoice { display: flex; gap: 10px; align-items: start; margin: 5px 0 10px; line-height: 1.55; color: var(--text); }
+.toolChoice > span { min-width: 0; overflow-wrap: anywhere; }
+.toolChoice small { display: block; text-transform: none; font-size: .68rem; color: var(--text-soft); margin-top: 3px; }
+.toolRow > .hint { margin: 0 0 3px 27px; font-size: .7rem; overflow-wrap: anywhere; }
+.toolRow[data-unavailable=true] .toolChoice { color: var(--text-soft); }
+.permissionList { margin: 18px 0; font-size: .76rem; }
+.permissionList dt { color: var(--text); margin: 16px 0 8px; font-weight: 550; }
+.permissionList dd { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; color: var(--text-soft); }
+.permissionList code { font-size: .69rem; border: 1px solid var(--border-strong); border-radius: 5px; padding: 4px 7px; overflow-wrap: anywhere; max-width: 100%; }
 .codeInput, .code, .output { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .76rem !important; }
 .code, .output { border: 1px solid var(--border-strong); border-radius: 7px; background: var(--input); padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 380px; line-height: 1.65; }
 .history { margin-top: 28px; }

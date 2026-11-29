@@ -63,6 +63,11 @@ def record_evidence_ids(checkpoint: dict, value) -> None:
 async def _notes(worker, run) -> str:
     if not settings.sandbox_enabled or "workspace_read" not in run.flags.get("tool_allowlist", []):
         return ""
+    if not any(item.get("function", {}).get("name") == "workspace_read"
+               for item in worker.tools.definitions(run)):
+        # The registry applies owner grants as well as the run allowlist. An
+        # automatic context read must not bypass a revoked workspace permission.
+        return ""
     # This is a read of an explicitly allowed run-private file, never a host read.
     # The action ID is stable if assembly is retried before the next model step.
     from app.sandbox.client import SandboxClient

@@ -187,7 +187,12 @@ def test_notes_are_read_through_the_run_private_queue_and_remain_untrusted(datab
     monkeypatch.setattr(context_manager, "settings", replace(context_manager.settings, sandbox_enabled=True))
     run_id = new_context_run(database, tool_allowlist=["workspace_read"])
     gateway = ScriptedGateway([plan_events()])
-    agent = worker(database, gateway, RecordingTools())
+    class NotesTools(RecordingTools):
+        def definitions(self, run):
+            return [{"type": "function", "function": {"name": "workspace_read", "description": "Fixture notes read.",
+                "parameters": {"type": "object", "properties": {"path": {"type": "string"}},
+                               "required": ["path"], "additionalProperties": False}}}]
+    agent = worker(database, gateway, NotesTools())
     assert asyncio.run(agent.process_one())
     assert calls[0][0:2] == ("owner-one", run_id)
     assert calls[0][2] and calls[0][4:] == ("workspace_read", {"path": "NOTES.md"})

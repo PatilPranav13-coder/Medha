@@ -1,5 +1,28 @@
 # Unified workspace validation
 
+## Agent harness WP5 gate
+
+Canonical pytest **830 passed / 8 Docker skips**; retained backend unittest
+**75 passed / 8 Docker skips**; native **30**, websearch **18**, safety **5**,
+redteam **7**, capability **18 passed / 6 Docker skips**. Total Python executions:
+**983 passed / 22 skipped / 0 failed**, with **14 distinct unrun Docker cases**.
+Frontend **34 passed**, ESLint and production build passed (9 generated pages).
+The exact CI Python correctness lint, staged credential scan and diff checks
+passed. `npm ci` remains the successful pre-flight install; no dependency changed.
+
+163 new WP5 tests cover registry/policy (108), built-ins (43), tool catalog API
+(8) and actual worker integration (4). They exercise all 16 combinations of risk,
+taint and preapproval; owner policy replacement/revocation; stale/exact approvals;
+schema/ref rejection; bounded transports; memory receipt recovery and quota races;
+result validation, audit rollback, and notes-read permission enforcement.
+Migration 0012 passes SQLite round trips and PostgreSQL SQL compilation.
+
+The capability command was also attempted without the documented local Docker
+skip flag and failed on the unavailable Docker cases; that is not an isolation
+pass. The complete supported local gate above uses `MEDHA_SKIP_DOCKER_TESTS=1`.
+Real Docker, live PostgreSQL/provider calls and real-model capability remain
+**PENDING OWNER RUN**. Optional MCP and generic web transport are not enabled.
+
 ## Agent harness WP4 gate
 
 Canonical pytest **667 passed / 8 Docker skips**; retained backend unittest
