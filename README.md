@@ -1,276 +1,372 @@
 # Medha AI
 
-**An independent AI research and intelligence platform — built to help people discover, understand, and advance knowledge.**
+**An AI research and engineering laboratory for discovering, designing, testing, and building what comes next.**
 
-Medha's long-term ambition is to become a capable, reliable AI platform for scientific research, education, programming, and engineering. It is being developed with a research-first strategy, a commitment to developing its own language models from the ground up, and an architecture designed for a global user base.
+Medha is an ambitious, research-first AI project. Its goal is to become a powerful working environment for scientists, researchers, engineers, and builders — not simply another chatbot that answers questions.
 
-> **Vision:** Build an AI system that does more than generate answers: it helps researchers investigate questions, examine evidence, work with technical information, run validated tools, and turn ideas into reproducible outcomes.
+Medha should help a researcher move from an initial idea to a defensible result. It should be able to investigate scientific literature, formulate hypotheses, plan experiments, run computational studies, analyse results, design complex systems, write the software and engineering tools needed to realise an idea, and document the complete process.
+
+> **Vision:** Build the AI research partner that scientists and engineers want beside them — a system that can reason across disciplines, use professional tools, create and test designs, learn from evidence, and help turn ambitious ideas into working results.
 
 ---
 
-## Project status
+## The ambition
 
-Medha is an active development project. The repository contains experimental model-training work and application prototypes. Some planned capabilities described below are goals, not completed product features.
+Imagine asking Medha to investigate a new battery material, compare competing turbine designs, develop a jet-engine concept, explore a semiconductor architecture, or build a complete research application.
 
-The current application foundation is being consolidated. Model research and product development are treated as related but separate workstreams so that experiments do not destabilise the research platform.
+Medha should not stop at giving a textual explanation. Its long-term goal is to help carry out the work:
 
-## Mission and goals
+1. Understand the objective, constraints, and success criteria.
+2. Review prior research, standards, and existing designs.
+3. Identify unknowns, assumptions, and promising approaches.
+4. Form hypotheses and propose a reproducible research or design plan.
+5. Create the required models, code, calculations, and simulations.
+6. Run permitted computational experiments and analyse the results.
+7. Compare alternatives, quantify uncertainty, and identify failures.
+8. Improve the design or experiment iteratively.
+9. Produce reviewable artifacts, technical reports, test results, and provenance.
 
-### 1. Build a research-first AI platform
+The system must show its work. Important conclusions should be traceable to sources, equations, input data, simulation settings, code versions, and measured results.
 
-Medha's first product priority is to support researchers, universities, postgraduate students, and R&D teams.
+## What Medha is being built to do
 
-Goals:
+### 1. Scientific research and discovery
 
-- Discover and organise relevant scholarly literature.
-- Help users read, understand, and compare research papers.
-- Extract claims, methods, measurements, and limitations from documents.
-- Generate literature reviews and technical reports grounded in traceable sources.
-- Identify disagreements, unanswered questions, and potential research gaps.
-- Preserve research projects, notes, references, and user-controlled context.
-- Make it easy to verify where each important statement came from.
-
-### 2. Develop Medha's own language models
-
-Medha aims to develop proprietary model weights, training data pipelines, evaluation methods, and inference capabilities rather than depending permanently on third-party AI APIs.
-
-The model programme will progress through measurable research stages:
-
-1. Improve the existing from-scratch Transformer experiment.
-2. Develop a subword tokenizer and reproducible data pipeline.
-3. Establish a decoder-only Transformer baseline and reliable pretraining workflow.
-4. Build validation, benchmark, checkpoint, and experiment-tracking systems.
-5. Explore instruction tuning and research-domain adaptation.
-6. Investigate long-context learning, inference efficiency, and multimodal capabilities.
-7. Scale model training as data quality, research results, compute, and resources justify it.
-
-Training a competitive foundation model is a long-term R&D objective. Early Medha models are experiments and should not be represented as equivalent to established commercial models.
-
-### 3. Build trustworthy research intelligence
-
-Medha should distinguish evidence from interpretation and uncertainty.
-
-Goals:
-
-- Retrieve information from scholarly and other reputable sources.
-- Preserve bibliographic metadata and source provenance.
-- Provide citations that resolve to real documents or records.
-- Link claims to relevant passages, pages, tables, or figures when available.
-- Identify unsupported statements and conflicting evidence.
-- Clearly communicate missing information and limitations.
-- Avoid fabricated papers, authors, identifiers, quotations, and results.
-
-### 4. Create an engineering intelligence platform
-
-The broader vision includes specialist tools for technical and scientific work.
-
-Planned areas include:
-
-- Materials intelligence: compare materials by composition, mechanical, thermal, electrical, and chemical properties.
-- Engineering calculations: perform deterministic calculations with explicit units, assumptions, and validation.
-- Simulation support: prepare models, parameters, boundary conditions, and simulation workflows.
-- Optimisation: evaluate alternatives against measurable constraints.
-- Aerospace and space research: support orbital mechanics, satellite conjunction analysis, trajectory studies, and mission engineering.
-- Software engineering: understand codebases, generate code, debug, test, and document projects.
-
-AI-generated engineering advice must be distinguished from validated numerical computation or independently verified simulation results.
-
-### 5. Build useful AI agents and tools
-
-Medha should eventually be able to carry out controlled, multi-step workflows instead of only describing them.
+Medha should support the scientific process from question to evidence.
 
 Planned capabilities:
 
-- Research planning and subtask generation.
-- Academic search and document retrieval.
-- Structured data extraction and analysis.
-- Code generation and controlled test execution.
-- Report and bibliography generation.
-- User-approved tool execution with clear permissions and audit trails.
+- Search and organise academic literature, patents, technical standards, and datasets.
+- Read and compare research papers, including methods, assumptions, results, and limitations.
+- Identify research gaps, competing explanations, and unanswered questions.
+- Generate testable hypotheses and propose experiments that could distinguish between them.
+- Design experimental protocols, control groups, variables, measurements, and analysis plans.
+- Analyse datasets, perform statistical tests, create visualisations, and quantify uncertainty.
+- Maintain a reproducible research notebook with references, code, data lineage, and experiment history.
+- Draft literature reviews, research proposals, lab reports, and technical publications for human review.
 
-Agents must operate with least-privilege access, explicit execution boundaries, and user approval for consequential actions.
+**The objective:** Medha should help researchers think more clearly, investigate faster, and produce stronger, reproducible research — not fabricate discoveries or replace scientific judgement.
 
-### 6. Serve users globally
+### 2. Experiment design and execution
 
-Medha is intended for a global research community.
+Medha should eventually become an experiment-design and experiment-analysis environment.
 
-Infrastructure goals:
+A researcher should be able to describe a question and receive a structured experimental plan containing:
 
-- Global web access and reliable availability.
-- A modular deployment that can expand to additional regions.
-- Region-aware storage and data handling where customer requirements demand it.
-- Secure authentication and workspace-level access controls.
-- Encrypted storage, backups, monitoring, and incident-response processes.
-- Efficient model serving and background document processing.
+- Research question and hypothesis.
+- Independent, dependent, and controlled variables.
+- Required materials, instruments, and datasets.
+- Experimental procedure and control conditions.
+- Sample-size rationale and measurement plan.
+- Safety considerations and approval requirements.
+- Analysis code, statistical methods, and expected result formats.
+- Reproducibility checklist and experiment log.
 
-Global access does not mean that every customer's private data should be replicated globally. Data location and residency should be explicit and configurable.
+The first practical focus should be **computational experiments**: simulations, numerical models, parameter sweeps, optimisation, and analysis of supplied datasets.
+
+Physical laboratory execution is a later capability. It would require compatible instruments or robotics, validated device drivers, calibration, laboratory access, institutional approvals, and human supervision. Medha must never claim that a physical experiment was performed when it only generated a plan or simulation.
+
+### 3. Engineering design and development
+
+Medha should grow into a cross-disciplinary engineering design environment. It should help users move from requirements and first-principles calculations to models, candidate designs, simulations, and engineering documentation.
+
+#### Aerospace, aircraft, and propulsion
+
+Long-term areas of work:
+
+- Aircraft mission requirements, configuration studies, and preliminary sizing.
+- Aerodynamics, wing and airframe design, stability, and control analysis.
+- Structural loads, materials selection, fatigue, and weight optimisation.
+- Jet-engine cycle analysis and thermodynamic performance modelling.
+- Compressor, combustor, turbine, nozzle, cooling, and propulsion-system studies.
+- CFD and finite-element simulation workflows.
+- Performance trade-offs, design optimisation, and engineering reports.
+
+Medha should be able to create and revise candidate designs, prepare simulation inputs, interpret validated solver results, and explain trade-offs. It must not represent an unverified conceptual design as flight-ready or safe to manufacture.
+
+#### Semiconductors and chip engineering
+
+Long-term areas of work:
+
+- Semiconductor device and material research.
+- Transistor and memory-cell concept exploration.
+- Digital architecture and processor design.
+- RTL generation, testbench creation, and functional verification.
+- Logic synthesis and physical-design workflow assistance.
+- Power, performance, and area (PPA) analysis.
+- Thermal, interconnect, reliability, and manufacturing-constraint studies.
+- Design-space exploration and documentation.
+
+Medha should eventually connect research reasoning with established electronic-design-automation (EDA) tools. Generated RTL, layouts, and device concepts must pass independent verification and technology-specific design-rule checks before being treated as valid engineering outputs.
+
+#### Other engineering disciplines
+
+The architecture should support future specialist work in:
+
+- Robotics, control systems, and autonomous systems.
+- Materials science, metallurgy, and advanced manufacturing.
+- Energy systems, batteries, power electronics, and renewables.
+- Mechanical, civil, electrical, and chemical engineering.
+- Space systems, orbital mechanics, satellites, and mission design.
+- Quantum technologies and other emerging fields.
+
+These are long-term research domains, not a claim that Medha already has validated expertise in every discipline.
+
+### 4. Build complete software and applications from scratch
+
+Medha should also become a software creation system. A user should be able to describe an application or technical tool in natural language and work with Medha to build it from an empty project to a tested, deployable product.
+
+Planned workflow:
+
+1. Clarify the users, requirements, features, and constraints.
+2. Propose architecture, data models, APIs, and user flows.
+3. Create the project structure and complete source files.
+4. Build frontend, backend, database, and integrations.
+5. Install dependencies in a controlled environment.
+6. Run tests, inspect errors, debug, and revise the implementation.
+7. Provide a live preview and explain how the application works.
+8. Prepare deployment configuration, documentation, and release checks.
+
+Planned capabilities include:
+
+- Full-stack web applications and APIs.
+- Data science and research software.
+- Scientific calculators, dashboards, and simulation frontends.
+- Developer tools, automation, and internal laboratory applications.
+- Mobile and desktop application foundations as the platform matures.
+- Codebase understanding, refactoring, debugging, test generation, and documentation.
+
+Code execution must take place in isolated, resource-limited sandboxes — never directly inside the main application server. Users must be able to inspect and approve consequential actions, dependencies, and deployment steps.
+
+### 5. A reasoning and tool-using research agent
+
+Medha should coordinate multi-step work rather than rely on one model response.
+
+The future agent system should be able to:
+
+- Turn broad goals into a transparent plan and manageable tasks.
+- Select suitable models, data sources, and specialist tools.
+- Write and run code in controlled environments.
+- Call numerical solvers, simulators, databases, and design tools through validated interfaces.
+- Inspect outputs, detect errors, and retry with reasoned changes.
+- Keep a project memory of decisions, sources, experiments, and results.
+- Ask the user for approval when actions are costly, risky, irreversible, or outside granted permissions.
+
+Each workflow should have visible steps, logs, tool outputs, and a clear distinction between proposed, simulated, tested, and physically verified results.
+
+### 6. Develop Medha's own AI models
+
+Medha's model strategy is to develop its own language models and model capabilities from the ground up, reducing long-term dependence on external AI providers.
+
+The model research programme should progress through evidence-based stages:
+
+1. Improve the existing from-scratch Transformer experiment.
+2. Build a subword tokenizer and reproducible data pipeline.
+3. Establish reliable decoder-only Transformer pretraining.
+4. Introduce dataset quality controls, provenance, deduplication, and licensing records.
+5. Build held-out evaluations, checkpoints, experiment tracking, and model cards.
+6. Explore instruction tuning, tool use, long-context reasoning, and research-domain capabilities.
+7. Investigate multimodal models for text, code, diagrams, images, tables, and scientific data.
+8. Scale compute and model size only when measured progress justifies the expense.
+
+A small prototype is a starting point for research, not a competitive foundation model. Medha-trained models should become primary only when they meet task-specific quality, reliability, and safety thresholds. During development, model adapters may be used for controlled comparisons or temporary baselines without changing the long-term objective of building Medha's own models.
 
 ---
+
+## The Medha research loop
+
+This is the central product concept.
+
+```text
+IDEA / RESEARCH QUESTION
+          |
+          v
+Understand objectives and constraints
+          |
+          v
+Literature, data and prior-art discovery
+          |
+          v
+Hypotheses and candidate approaches
+          |
+          v
+Experiment or engineering plan
+          |
+          v
+Models, code, calculations and designs
+          |
+          v
+Simulation / computational experiment
+          |
+          v
+Results, verification and uncertainty analysis
+          |
+          v
+Compare, learn and improve
+          |
+          v
+Reproducible report and reviewable artifacts
+          |
+          +----------> Iterate
+```
+
+Medha should preserve the full chain: the original question, assumptions, source material, design versions, code commits, input data, environment, simulation settings, outputs, analysis, and human approvals.
 
 ## Product pillars
 
 | Pillar | Purpose |
 |---|---|
-| **Medha Research** | Scholarly discovery, paper analysis, literature reviews, evidence extraction, and research reports. |
-| **Medha Model Lab** | Tokenizers, model architecture, pretraining, fine-tuning research, evaluation, and inference optimisation. |
-| **Medha Engineering** | Materials intelligence, calculations, simulation workflows, optimisation, and specialist technical tools. |
+| **Medha Research** | Scientific discovery, literature analysis, hypotheses, experiment planning, data analysis, and research reports. |
+| **Medha Engineering** | Aircraft, propulsion, semiconductors, materials, robotics, energy, and other engineering design workflows. |
+| **Medha Studio** | Build complete applications, research tools, simulations, and software projects from scratch. |
+| **Medha Model Lab** | Train, evaluate, and improve Medha's own models, tokenizers, and inference systems. |
 
-These pillars should share common foundations such as identity, projects, document processing, retrieval, model access, and evaluation.
-
-## Planned research workflows
-
-The first flagship workflow is:
-
-**Research question → paper discovery → evidence extraction → comparison → synthesis → cited report**
-
-A researcher should be able to:
-
-1. Describe a research question.
-2. Break it into searchable subtopics.
-3. Discover and organise relevant papers.
-4. Upload or retrieve accessible full-text documents.
-5. Extract methods, data, results, and limitations.
-6. Compare findings across sources.
-7. Review contradictions and research gaps.
-8. Generate a report with traceable references.
-9. Save the work in a persistent research project.
-
-Other planned workflows include single-paper analysis, paper comparison, evidence tables, technical data extraction, research-note management, and research project memory.
+All pillars should share common foundations: projects, files, structured knowledge, retrieval, tool execution, model access, experiment tracking, and verification.
 
 ## Technical direction
 
-The intended architecture is a modular application that can scale without creating unnecessary operational complexity during early development.
+The initial system should be a modular platform that a solo developer can build and maintain. It should not begin as a large collection of microservices. Separate services can be introduced when scaling, security, or compute requirements genuinely demand them.
 
 | Layer | Intended direction |
 |---|---|
-| Frontend | Next.js, React, TypeScript |
-| Backend API | Python and FastAPI |
+| User interface | Next.js, React, TypeScript |
+| Application API | Python and FastAPI |
 | Primary database | PostgreSQL |
-| Retrieval | PostgreSQL full-text search and pgvector |
+| Knowledge retrieval | PostgreSQL full-text search and pgvector; add reranking when justified |
 | File storage | Private S3-compatible object storage |
-| Background work | Redis-backed queue and workers |
+| Background execution | Redis-backed queue and dedicated workers |
 | Model research | PyTorch |
-| Model serving | Dedicated inference service; evaluate vLLM as models mature |
-| Deployment | Docker-based deployment, then orchestration when justified |
-| Quality | Automated tests, model evaluations, observability, and security checks |
+| Model gateway | Versioned adapters for Medha models and controlled baseline models |
+| Compute sandbox | Isolated, resource-limited execution workers |
+| Scientific tools | Validated integrations with numerical, statistical, CAD, CAE, CFD, and EDA tools |
+| Deployment | Docker-based deployment, then orchestration as required |
+| Quality | Automated tests, domain benchmarks, provenance, observability, and security reviews |
 
-The application should remain model-agnostic. A model gateway will allow Medha to use different models for different tasks during development and eventually prioritise Medha-trained models as they demonstrate sufficient quality.
+The model gateway, tool registry, and workflow engine should be independent of any single model provider. The platform should be capable of using a specialised model or deterministic tool for a task when that is more reliable than a general-purpose language model.
+
+## Trust, verification, and safety
+
+A research and engineering system must earn trust through evidence and validation.
+
+- **Evidence traceability:** Important claims should link to sources, data, or calculations.
+- **Reproducibility:** Preserve code versions, model versions, datasets, configuration, and experiment settings.
+- **Independent validation:** Use tests, reference calculations, established solvers, and domain-specific checks.
+- **Uncertainty:** State assumptions, confidence limits, missing inputs, and unresolved questions.
+- **Human review:** Require qualified human approval for consequential scientific, physical, industrial, and safety-critical decisions.
+- **No false completion claims:** Clearly label a proposal, generated design, simulation, bench test, and physical experiment as different evidence levels.
+- **Sandboxing:** Run generated code and external tools with limited permissions, compute, network, and filesystem access.
+- **Data protection:** Keep private research and customer uploads isolated; do not use customer content for model training by default.
+- **Responsible datasets:** Respect copyright, licences, research ethics, privacy, and data-use restrictions.
+
+Medha is intended to support researchers and engineers, not to certify aircraft, engines, chips, medical systems, industrial equipment, or other safety-critical products.
 
 ## Roadmap
 
-The roadmap is directional. Work should advance when the previous stage meets its acceptance criteria, not simply because a milestone has been listed.
+This roadmap is directional. Each phase should have working demonstrations, tests, and acceptance criteria before the project expands further.
 
 ### Phase 0 — Consolidate the foundation
 
 - Consolidate the active application implementation.
-- Keep the research application separate from experimental model-training code.
-- Establish repeatable local setup and environment configuration.
-- Run backend tests, frontend lint/build, and real inference smoke tests.
-- Establish continuous integration and clear contribution guidelines.
+- Separate product code from experimental model-training code.
+- Establish local setup, configuration, and continuous integration.
+- Verify backend tests, frontend build, database migrations, and real inference.
+- Establish project, file, conversation, and user-permission foundations.
 
-### Phase 1 — Research infrastructure
+### Phase 1 — Build a serious research workspace
 
-- Add academic-source connector interfaces.
-- Integrate scholarly discovery sources such as OpenAlex, Semantic Scholar, and Crossref.
-- Normalise paper metadata and deduplicate records.
-- Add research collections, saved searches, and bibliography export.
-- Preserve provider identifiers, source URLs, and retrieval timestamps.
+- Add scholarly-source connectors and reliable metadata normalisation.
+- Support research collections, saved searches, and paper comparison.
+- Ingest user documents with page and section references.
+- Build hybrid retrieval and evidence-linked answers.
+- Add source verification and research project memory.
 
-### Phase 2 — Document intelligence
+### Phase 2 — Research planning and data analysis
 
-- Add private object storage.
-- Build background document ingestion and indexing.
-- Preserve page, section, table, and figure references where possible.
-- Implement hybrid keyword and vector retrieval.
-- Add evidence-linked answers and citation validation.
+- Build hypothesis and experiment-plan generation.
+- Add structured experiment notebooks and reproducibility records.
+- Support CSV and scientific dataset analysis with Python in a sandbox.
+- Generate statistical analyses, plots, and technical reports.
+- Establish a human-reviewed benchmark for research quality.
 
-### Phase 3 — Medha Research
+### Phase 3 — Medha Studio: build software from scratch
 
-- Build research planning and paper discovery workflows.
-- Implement paper reading and comparison.
-- Extract experimental methods, metrics, and findings.
-- Generate literature reviews and cited technical reports.
-- Create a human-reviewed research evaluation benchmark.
+- Turn natural-language requirements into project plans.
+- Generate complete multi-file application codebases.
+- Add isolated build, test, debug, and preview workflows.
+- Add project versioning, file editing, and deployment preparation.
+- Verify generated applications with automated tests and security checks.
 
-### Phase 4 — Medha Model Lab
+### Phase 4 — Computational experiments and simulation
 
-- Improve the from-scratch Transformer experiment.
-- Train a tokenizer on appropriately licensed data.
-- Build dataset provenance, filtering, deduplication, and documentation.
-- Implement reproducible pretraining and checkpoint recovery.
-- Add held-out evaluation, instruction tuning experiments, and model cards.
-- Measure quality, throughput, memory, and training cost.
+- Build a tool registry and workflow engine.
+- Add validated numerical computation and parameter sweeps.
+- Integrate selected open and commercial scientific solvers where licensing permits.
+- Track simulation inputs, versions, logs, and outputs.
+- Add optimisation, sensitivity analysis, and uncertainty workflows.
 
-### Phase 5 — Engineering intelligence and agents
+### Phase 5 — Engineering design studios
 
-- Build materials and technical knowledge modules.
-- Integrate verified calculation tools.
-- Develop controlled simulation and optimisation workflows.
-- Add user-approved agent execution.
-- Add code execution only in isolated, resource-limited sandboxes.
+Start with focused, testable engineering modules rather than attempting every discipline at once.
 
-### Phase 6 — Global production readiness
+- Materials and mechanical-property intelligence.
+- Aircraft conceptual design and performance estimation.
+- Thermodynamic cycle and propulsion-system modelling.
+- Semiconductor architecture and RTL design assistance.
+- CAD/CAE/CFD/EDA integration and design verification.
+- Domain-specific benchmarks and qualified human review.
 
-- Harden authentication, sessions, permissions, and rate limits.
-- Add distributed monitoring, backups, secret rotation, and incident response.
-- Design regional deployment and data-residency controls.
-- Conduct security, privacy, and reliability reviews.
-- Pilot with researchers and R&D users before broader release.
+### Phase 6 — Medha Model Lab
 
-## Research data, licensing, and privacy principles
+- Build a licensed and documented training-data pipeline.
+- Improve the tokenizer and from-scratch Transformer implementation.
+- Establish reproducible pretraining, evaluation, and checkpoint recovery.
+- Explore instruction tuning, tool use, and longer context.
+- Compare Medha models against relevant baselines and publish model cards.
+- Scale training and inference only when resources and measured capability support it.
 
-Medha should be developed with respect for research integrity, intellectual property, and user confidentiality.
+### Phase 7 — Connected laboratories and global deployment
 
-- Use training data only when its licence and permissions allow the intended use.
-- Track source, licence, provenance, collection date, and processing history for datasets.
-- Do not assume that scholarly metadata rights imply permission to train on full-text papers.
-- Treat customer uploads, unpublished manuscripts, and private research data as private workspace content.
-- Exclude customer content from model training by default.
-- Require a separate, informed opt-in before any customer data is considered for model improvement.
-- Support deletion and retention controls appropriate to the service.
-- Treat retrieved web content and uploaded documents as untrusted input.
-- Never execute uploaded files or model-generated code in the application process.
-
-## Quality and evaluation principles
-
-Medha's progress should be measured, not described only through feature lists.
-
-Important evaluation areas:
-
-- Research retrieval recall and precision.
-- Citation correctness and claim-to-source support.
-- Faithfulness to supplied evidence.
-- Accuracy of extracted tables and experimental data.
-- Mathematical and engineering calculation verification.
-- Coding correctness and test pass rates.
-- Long-context retrieval and memory quality.
-- Latency, throughput, reliability, and infrastructure cost.
-- Privacy isolation and security testing.
-
-A new model or feature should not become the default merely because it is newer. It should demonstrate measurable improvement on relevant evaluations without unacceptable regressions.
-
-## Development principles
-
-1. **Evidence over confidence:** Communicate what is known, uncertain, or unsupported.
-2. **Reproducibility:** Record datasets, configurations, experiments, and evaluation results.
-3. **Modularity:** Keep model research, application services, and specialist tools logically separated.
-4. **Security by design:** Protect user data and constrain tool permissions.
-5. **Incremental execution:** Build a working product before expanding into every long-term capability.
-6. **Open to research:** Evaluate new architectures and techniques using transparent benchmarks.
-7. **User control:** Give users control over their documents, memory, and research workspaces.
-
-## Current limitations
-
-This repository is under active development. The roadmap above describes intended goals, not a claim that every capability is already implemented.
-
-Before relying on Medha for consequential research or engineering decisions, users must independently verify its outputs, calculations, source material, and assumptions.
-
-## Contributing and development
-
-The project is being developed incrementally. Contributions should include a clear problem statement, reproducible steps, tests where practical, and notes about data licensing or security implications when relevant.
-
-See the repository's development documentation and environment example for setup details as those files are consolidated.
+- Explore instrument and laboratory automation through validated connectors.
+- Require physical safety interlocks, calibration, permissions, and human supervision.
+- Harden identity, access control, rate limits, backups, monitoring, and incident response.
+- Add regional infrastructure and configurable data-residency controls.
+- Pilot with research groups, engineering teams, and R&D institutions.
 
 ---
 
-**Medha AI — Research deeply. Think rigorously. Build responsibly.**
+## How progress should be measured
+
+Medha should be judged on the quality of work it helps users complete — not only on how fluent its responses sound.
+
+| Area | Example measurements |
+|---|---|
+| Research | Retrieval recall, source relevance, citation correctness, evidence coverage |
+| Scientific reasoning | Hypothesis quality, reproducibility, statistical correctness, uncertainty calibration |
+| Experiment workflows | Protocol completeness, traceability, repeatability, analysis accuracy |
+| Engineering | Constraint satisfaction, solver agreement, design-rule checks, independent review outcomes |
+| Software creation | Build success, test pass rate, defect rate, security checks, deployability |
+| Models | Held-out loss, task performance, tool-use success, latency, memory, cost |
+| Platform | Reliability, privacy isolation, access-control correctness, recovery time |
+
+Targets should be set after establishing baselines for each domain. A model or workflow should not be promoted simply because it is newer; it must demonstrate measurable improvement without unacceptable regressions.
+
+## Development principles
+
+1. **Research before rhetoric:** Make claims only when the evidence supports them.
+2. **Build, test, improve:** Go beyond generating plans; create working artifacts and evaluate them.
+3. **First principles and tools:** Combine reasoning with equations, code, data, simulation, and specialist software.
+4. **Reproducibility by default:** Make it possible to inspect and repeat important work.
+5. **Modular development:** Keep research, engineering, software creation, and model training independently testable.
+6. **Safety and human responsibility:** Never confuse AI output with professional certification or physical validation.
+7. **Long-term independence:** Develop Medha's own models and infrastructure through measurable milestones.
+8. **Global research community:** Design for researchers across countries, disciplines, and institutions.
+
+## Current project status
+
+Medha is under active development. The repository contains application prototypes and early from-scratch model experiments. Most capabilities in this README — including full experiment execution, aircraft and jet-engine design workflows, semiconductor design, advanced simulation integrations, and autonomous software creation — are long-term goals, not completed features.
+
+The immediate engineering priority is to establish a dependable research and software foundation, then expand through narrow workflows that can be demonstrated and independently evaluated.
+
+---
+
+**Medha AI — Discover. Hypothesise. Design. Experiment. Build.**
