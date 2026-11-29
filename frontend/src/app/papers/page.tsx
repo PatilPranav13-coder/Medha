@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { api, apiBase, ApiError, Project } from "@/lib/api";
 import styles from "./papers.module.css";
+import { ResearchTools } from "./research-tools";
 
 type Provider = "crossref" | "openalex" | "semantic_scholar";
 type Paper = {
@@ -236,7 +237,8 @@ export default function PaperFinder() {
           <PaperDetails paper={paper} />
           <button type="button" disabled={mutation || collectionLoading} onClick={() => remove(id)}>Remove</button>
         </article>)}
-        {projectId && <EvidenceSearch key={projectId} projectId={projectId} />}
+        {projectId && <EvidenceSearch key={`evidence-${projectId}`} projectId={projectId} />}
+        {projectId && <ResearchTools key={`tools-${projectId}`} projectId={projectId} activeSearch={result ? submitted : ""} onLoadSearch={setQuery} />}
       </section>
     </div>}
   </main>;

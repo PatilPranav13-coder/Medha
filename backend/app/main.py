@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api import auth, conversations, memories, papers, projects
+from app.api import auth, conversations, memories, papers, projects, research
 from app.api.dependencies import get_current_user
 from app.core.config import settings
 from app.db import get_db, init_db
@@ -42,6 +42,7 @@ app.include_router(conversations.router)
 app.include_router(projects.router)
 app.include_router(memories.router)
 app.include_router(papers.router)
+app.include_router(research.router)
 
 _rate_windows: dict[str, deque[float]] = {}
 _rate_lock = Lock()

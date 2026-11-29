@@ -48,3 +48,22 @@ initial product in one region and gate public deployment separately.
 
 The integration also upgrades Next.js to 16.4.6, past the fixes in the upstream
 [16.4.5 security release](https://github.com/vercel/next.js/releases/tag/v16.4.5).
+
+## Phase 1 follow-up: saved searches and evidence comparison
+
+A project can save an explicitly submitted scholarly search. A saved search only
+loads its text back into the form; it does not automatically contact outside
+providers. Within the same project, compare two to five uploaded files by
+shared terms. Each file has its own result, including an explicit no-match
+state, rather than an AI-generated consensus. Private citation links reopen the
+exact stored passage with its source filename and PDF page number when known.
+A text export preserves the selected query, method, excerpts, and citation URLs.
+Those URLs require access to the original Medha project; there is no public
+sharing permission or standalone original-PDF copy in the export.
+
+Lexical matching accepts Unicode terms with combining marks, verified with
+Marathi text. This is distinct from PDF extraction: some PDFs lose glyphs
+during extraction and scans still need OCR. Comparison is not yet semantic
+retrieval, live paper fetching, automated scientific synthesis, or verification
+that a claim is true. Secure original-file storage with page links, stronger
+retrieval, and human-reviewed synthesis remain separate work.

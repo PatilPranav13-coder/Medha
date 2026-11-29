@@ -32,3 +32,8 @@
 @media (max-width: 760px) { .columns { grid-template-columns: minmax(0, 1fr); } }
 .evidence { margin-top: 28px; padding-top: 18px; border-top: 1px solid #334258; }
 .evidence label { margin-top: 12px; }
+.savedQuery { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 7px; }
+.savedQuery button:first-child { white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.documentList { display: block; border: 1px solid #46556b; border-radius: 8px; margin: 12px 0; padding: 8px; }
+.documentList label { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.documentList input[type=checkbox] { width: auto; flex-shrink: 0; }

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter
 
 from sqlalchemy import select
@@ -32,7 +33,26 @@ def split_into_chunks(text: str, size: int = 1200, overlap: int = 160) -> list[s
 
 
 def _terms(value: str) -> Counter[str]:
-    return Counter(re.findall(r"[a-zA-Z0-9_+#.-]{2,}", value.casefold()))
+    # Unicode-aware lexical matching: Indic vowel signs belong to their word.
+    # Keep internal code/science punctuation but strip sentence delimiters.
+    words = Counter()
+    token: list[str] = []
+
+    def finish() -> None:
+        word = "".join(token).strip("_.-")
+        if len(word) >= 2:
+            words[word] += 1
+        token.clear()
+
+    for character in unicodedata.normalize("NFKC", value).casefold():
+        if unicodedata.category(character)[0] in "LN" or character in "_+#.-":
+            token.append(character)
+        elif unicodedata.category(character)[0] == "M" and token:
+            token.append(character)
+        else:
+            finish()
+    finish()
+    return words
 
 
 def _lexical_score(query: Counter[str], content: str) -> float:
@@ -118,7 +138,17 @@ def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: 
 _EVIDENCE_STOP = frozenset("the for and was were from this that with what when where which does how can did".split())
 
 
-def find_evidence(db: Session, user_id: str, project_id: str, query: str, limit: int = 6) -> list[dict]:
+def evidence_payload(item: DocumentChunk) -> dict:
+    return {
+        "document_id": item.document_id, "filename": item.document.filename,
+        "page": item.page_number, "chunk": item.chunk_index + 1, "passage": item.content,
+    }
+
+
+def find_evidence(
+    db: Session, user_id: str, project_id: str, query: str, limit: int = 6,
+    *, document_id: str | None = None,
+) -> list[dict]:
     """Return only matching stored excerpts; do not generate answers or call a provider."""
     terms = _terms(query)
     for stop in _EVIDENCE_STOP:
@@ -132,13 +162,13 @@ def find_evidence(db: Session, user_id: str, project_id: str, query: str, limit:
         .order_by(DocumentChunk.document_id, DocumentChunk.chunk_index)
         .limit(5001)
     )
+    if document_id is not None:
+        statement = statement.where(DocumentChunk.document_id == document_id)
     chunks = list(db.scalars(statement))
     if len(chunks) > 5000:
         raise ValueError("The project exceeds the current evidence search limit.")
     ranked = [(_lexical_score(terms, item.content), item) for item in chunks]
     ranked.sort(key=lambda row: row[0], reverse=True)
     return [
-        {"document_id": item.document_id, "filename": item.document.filename,
-         "page": item.page_number, "chunk": item.chunk_index + 1, "passage": item.content}
-        for score, item in ranked[:limit] if score > 0
+        evidence_payload(item) for score, item in ranked[:limit] if score > 0
     ]
