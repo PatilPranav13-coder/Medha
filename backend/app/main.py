@@ -23,6 +23,7 @@ from app.services.ai import model_catalog
 from app.workflows.router import catalog_router, router as runs_router
 from app.studio.router import router as studio_router
 from app.gateway.profiles import profile_view, profiles_for
+from app.agent.router import router as agent_router
 
 
 @asynccontextmanager
@@ -55,6 +56,7 @@ app.include_router(platform.router)
 app.include_router(catalog_router)
 app.include_router(runs_router)
 app.include_router(studio_router)
+app.include_router(agent_router)
 
 _rate_windows: dict[str, deque[float]] = {}
 _rate_lock = Lock()

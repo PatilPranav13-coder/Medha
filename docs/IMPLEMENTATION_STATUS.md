@@ -55,7 +55,13 @@ frontend tests passing and six explicit Docker skips. Provider contracts were
 checked against official documentation; no live provider or real-model quality
 evaluation was performed. PostgreSQL execution remains a separate CI/owner gate.
 See `MODEL_GATEWAY.md`, `PROVIDER_CONTRACTS.md` and `AGENT_ARCHITECTURE.md`.
-WP2–WP7 are not yet implemented in this commit.
+WP2 adds durable agent runs/steps/events, database claims and fencing, a separate
+worker, exact plan/tool approvals, pause/cancel/recovery, recorded-output replay,
+authenticated rate-limited SSE and a run console. 95 agent tests and 20 new frontend
+tests cover the stated boundary. The full WP2 gate is 505 Python plus 24 frontend
+tests passing, with six Docker skips. Completion remains explicitly unverified
+until WP6 supplies applicable passing records. No execution tool is enabled by the
+WP2 default runtime. WP3–WP7 are not yet implemented in this commit.
 
 ### Broader platform work
 

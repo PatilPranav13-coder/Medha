@@ -1,5 +1,19 @@
 # Unified workspace validation
 
+## Agent harness WP2 gate
+
+Canonical pytest **352 passed** (95 agent tests: API 41, schema 6, queue 17,
+worker 31). Other suites: backend **75**, native **30**, websearch **18**, safety
+**5**, redteam **7**, capability **18 passed / 6 Docker skips**. Total Python:
+**505 passed / 6 skipped / 0 failed**. Frontend **24 passed**, ESLint and production
+build passed, including `/agent`. Python correctness lint and tracked credential
+scan passed. Crash tests include stable action identity, interrupted non-idempotent
+effects and atomic terminal finalization; controls interrupt blocked model/tool
+awaitables. Real sandbox termination is the next work package's gate.
+
+Browser interaction, a live provider, actual PostgreSQL and Docker execution were
+not run locally. No existing native model/training boundary changed.
+
 ## Agent harness WP1 gate
 
 Fresh pre-flight on main and the final WP1 run used the existing pinned

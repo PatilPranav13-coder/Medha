@@ -74,6 +74,7 @@ export interface ModelCatalog {
   provider: string;
   configured: boolean;
   models: { id: string; name: string }[];
+  gateway?: { enabled: boolean; frontier_enabled: boolean; profiles: { id: string; model: string; tier: string }[] };
   native?: { status: string; configured: boolean; checkpoint_present: boolean; runtime_available: boolean; capability_evaluated: boolean; notice: string; checkpoint_sha256?: string; parameters?: number; context_tokens?: number; device?: string };
 }
 
