@@ -370,3 +370,16 @@ The immediate engineering priority is to establish a dependable research and sof
 ---
 
 **Medha AI — Discover. Hypothesise. Design. Experiment. Build.**
+
+
+## Deep-tech training corpus
+
+Medha maintains a rights-aware textbook acquisition kit for scientific and engineering learning material. It is intended for textbooks and teaching resources — not an indiscriminate dump of general web articles.
+
+- [Deep-tech book corpus acquisition kit](datasets/deeptech_books_v0_1/README.md)
+- [Curated title catalogue](datasets/deeptech_books_v0_1/catalog.csv)
+- [Licence and provenance policy](datasets/deeptech_books_v0_1/LICENSE_POLICY.md)
+- [Bounded downloader and ZIP builder](datasets/deeptech_books_v0_1/download_books.py)
+- [Dots training instructions](datasets/deeptech_books_v0_1/DOTS_TRAINING_INSTRUCTIONS.md)
+
+The initial catalogue is a starter, not a 100,000-book corpus. Book files are fetched in controlled batches after source and licence checks. Large binary archives belong in dataset storage rather than normal Git history. Non-commercial, no-derivatives, unclear and unreviewed rights are excluded from the default training set.
