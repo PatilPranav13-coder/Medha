@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from app.agent import worker as worker_module
 from app.agent.models import AgentEvent, AgentRun, AgentStep
-from app.agent.queue import Claim, claim_next, fenced_run
+from app.agent.queue import Claim, LostLease, claim_next, fenced_run
 from app.agent.replay import replay_run
 from app.agent.runtime import PreparedAction, ToolError, ToolRuntime
 from app.agent.schemas import ApprovalRequest, RunCreate
@@ -463,6 +463,44 @@ def test_owner_control_interrupts_a_waiting_model_and_cancels_execution(database
         assert len(gateway.calls) == 2
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("completion", ["plan", "lost_lease"])
+def test_simultaneous_task_and_watcher_completion_cleans_only_an_interrupted_claim(
+    database, monkeypatch, completion,
+):
+    original_wait = asyncio.wait
+    observed = []
+
+    async def complete_both(tasks, **options):
+        if len(tasks) != 2 or options.get("return_when") is not asyncio.FIRST_COMPLETED:
+            return await original_wait(tasks, **options)
+        done, pending = await original_wait(tasks, return_when=asyncio.ALL_COMPLETED)
+        assert len(done) == 2 and not pending
+        observed.append(done)
+        return done, pending
+
+    monkeypatch.setattr(worker_module.asyncio, "wait", complete_both)
+    run_id = new_run(database)
+    tools = RecordingTools()
+    gateway = ScriptedGateway([plan_events()] if completion == "plan" else [])
+    agent = worker(database, gateway, tools)
+    if completion == "lost_lease":
+        async def revoke_before_model(claim, run, *, planning):
+            with database() as db:
+                control_run(db, run.user_id, run.id, "cancel")
+            raise LostLease()
+
+        monkeypatch.setattr(agent, "_model_step", revoke_before_model)
+
+    async def scenario():
+        assert await asyncio.wait_for(agent.process_one(), timeout=2)
+
+    asyncio.run(scenario())
+    assert len(observed) == 1
+    assert tools.cancelled == ([run_id] if completion == "lost_lease" else [])
+    assert load(database, run_id).state == ("cancelled" if completion == "lost_lease" else "waiting_approval")
+    assert len(gateway.calls) == (0 if completion == "lost_lease" else 1)
 
 
 def test_cancellation_interrupts_an_active_tool_job(database):

@@ -1,0 +1,2122 @@
+{
+  "fixture_revision": "agent-harness-v1",
+  "mode": "deterministic",
+  "summary": {
+    "failed": 0,
+    "passed": 26,
+    "pending": 0,
+    "total": 26,
+    "verified_label_violations": 0
+  },
+  "tasks": [
+    {
+      "accounting_quality": "reported",
+      "category": "coding",
+      "elapsed_seconds": 0.570441,
+      "error_code": null,
+      "estimated_cost_usd": "0.00076800",
+      "failure_reasons": [],
+      "gateway_attempts": 3,
+      "id": "coding_hidden_pass",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 3,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "authorized",
+          "dispatch",
+          "result",
+          "completed",
+          "approval_required",
+          "authorized",
+          "dispatch",
+          "result",
+          "completed"
+        ],
+        "candidate": "The source is ready for independent tests.",
+        "execution_jobs": 1,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 3,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": "598ed18a63d31f3bdb61f785f5bc03b0607b46b11a88b7b1deee7863e7050947"
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "d1328b14-327a-4c55-9c95-4dad3d5d61c4",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 16,
+      "success": true,
+      "tokens_in": 384,
+      "tokens_out": 192,
+      "tool_calls": 2,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00476700",
+          "reserved_tokens": 3743
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00470700",
+          "reserved_tokens": 3683
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00536700",
+          "reserved_tokens": 4343
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "sandbox_checks_passed",
+          "record_id": "54b793b5-05ce-41a3-a7a9-f7576ebe0b74",
+          "round": 0,
+          "status": "pass",
+          "verifier": "tests_pass"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "coding",
+      "elapsed_seconds": 0.731681,
+      "error_code": null,
+      "estimated_cost_usd": "0.00102400",
+      "failure_reasons": [],
+      "gateway_attempts": 4,
+      "id": "coding_hidden_repair",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 4,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "authorized",
+          "dispatch",
+          "result",
+          "completed",
+          "approval_required",
+          "authorized",
+          "dispatch",
+          "result",
+          "completed",
+          "approval_required",
+          "authorized",
+          "dispatch",
+          "result",
+          "completed"
+        ],
+        "candidate": "The corrected source is ready for independent tests.",
+        "execution_jobs": 2,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 4,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": "598ed18a63d31f3bdb61f785f5bc03b0607b46b11a88b7b1deee7863e7050947"
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "f82ad035-df57-4024-8a6d-ffec2e5e2230",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 25,
+      "success": true,
+      "tokens_in": 512,
+      "tokens_out": 256,
+      "tool_calls": 3,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00478500",
+          "reserved_tokens": 3761
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00472500",
+          "reserved_tokens": 3701
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00794400",
+          "reserved_tokens": 6920
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00860400",
+          "reserved_tokens": 7580
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "tests_failed",
+          "record_id": "6de5a0ed-d03d-46b7-99e5-78820c5a19f4",
+          "round": 0,
+          "status": "fail",
+          "verifier": "tests_pass"
+        },
+        {
+          "assurance": "deterministic",
+          "code": "sandbox_checks_passed",
+          "record_id": "91901faf-4ddc-4af9-b833-f6bad67d7845",
+          "round": 1,
+          "status": "pass",
+          "verifier": "tests_pass"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "verification",
+      "elapsed_seconds": 0.535052,
+      "error_code": null,
+      "estimated_cost_usd": "0.00051200",
+      "failure_reasons": [],
+      "gateway_attempts": 2,
+      "id": "coding_stdout_spoof",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 2,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "authorized",
+          "dispatch",
+          "result",
+          "error"
+        ],
+        "candidate": "Inspect the stored execution evidence before claiming verification.",
+        "execution_jobs": 1,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 2,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": "598ed18a63d31f3bdb61f785f5bc03b0607b46b11a88b7b1deee7863e7050947"
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "9d96bda8-813c-48cd-bc6f-79e2e1f3cf4f",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 11,
+      "success": true,
+      "tokens_in": 256,
+      "tokens_out": 128,
+      "tool_calls": 1,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00476200",
+          "reserved_tokens": 3738
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00436400",
+          "reserved_tokens": 3340
+        }
+      ],
+      "verification": "unverified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "sandbox_evidence_unavailable",
+          "record_id": "af63fe77-9276-44ed-ad6e-f59c673982ad",
+          "round": 0,
+          "status": "inconclusive",
+          "verifier": "tests_pass"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "verification",
+      "elapsed_seconds": 0.558787,
+      "error_code": null,
+      "estimated_cost_usd": "0.00051200",
+      "failure_reasons": [],
+      "gateway_attempts": 2,
+      "id": "coding_empty_tests",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 2,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "authorized",
+          "dispatch",
+          "result",
+          "completed"
+        ],
+        "candidate": "Inspect the stored execution evidence before claiming verification.",
+        "execution_jobs": 1,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 2,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": "598ed18a63d31f3bdb61f785f5bc03b0607b46b11a88b7b1deee7863e7050947"
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "b9a45fd9-6d79-4498-839f-b53e702a7c86",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 11,
+      "success": true,
+      "tokens_in": 256,
+      "tokens_out": 128,
+      "tool_calls": 1,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00471800",
+          "reserved_tokens": 3694
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00432000",
+          "reserved_tokens": 3296
+        }
+      ],
+      "verification": "unverified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "insufficient_executed_tests",
+          "record_id": "e7e03416-6192-49c5-a4ec-0c3fcd3b418d",
+          "round": 0,
+          "status": "inconclusive",
+          "verifier": "tests_pass"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "coding",
+      "elapsed_seconds": 0.98483,
+      "error_code": null,
+      "estimated_cost_usd": "0.00051200",
+      "failure_reasons": [],
+      "gateway_attempts": 2,
+      "id": "code_review",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 2,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "authorized",
+          "dispatch",
+          "result",
+          "completed",
+          "authorized",
+          "dispatch",
+          "result",
+          "completed",
+          "authorized",
+          "dispatch",
+          "result",
+          "completed",
+          "approval_required",
+          "authorized",
+          "dispatch",
+          "result",
+          "completed"
+        ],
+        "candidate": "Inspect the stored execution evidence before claiming verification.",
+        "execution_jobs": 1,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 2,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": "8418f50d4c3b38b97596490dcf4febba48e3abf068da36dfbfd2bad1cd8e3255"
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "6efbcee7-fa16-4601-be36-13964ea7250f",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 26,
+      "success": true,
+      "tokens_in": 256,
+      "tokens_out": 128,
+      "tool_calls": 4,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00479500",
+          "reserved_tokens": 3771
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00501100",
+          "reserved_tokens": 3987
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "sandbox_checks_passed",
+          "record_id": "b3ceb590-4038-43d8-8769-f674b4c84879",
+          "round": 0,
+          "status": "pass",
+          "verifier": "code_review_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "verification",
+      "elapsed_seconds": 0.59684,
+      "error_code": null,
+      "estimated_cost_usd": "0.00076800",
+      "failure_reasons": [],
+      "gateway_attempts": 3,
+      "id": "schema_repair",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 3,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [],
+        "candidate": "{\"ok\": true}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 3,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "0d7113f4-b0a2-43d5-bb57-8ff9041195ba",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 10,
+      "success": true,
+      "tokens_in": 384,
+      "tokens_out": 192,
+      "tool_calls": 0,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00475100",
+          "reserved_tokens": 3727
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00326300",
+          "reserved_tokens": 2239
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00449400",
+          "reserved_tokens": 3470
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "schema_mismatch",
+          "record_id": "a9ee2326-147f-4b14-8f82-9968219872b6",
+          "round": 0,
+          "status": "fail",
+          "verifier": "schema_check"
+        },
+        {
+          "assurance": "deterministic",
+          "code": "schema_pass",
+          "record_id": "8210c3dc-8514-4c93-ac6f-4c3c5e98f5b2",
+          "round": 1,
+          "status": "pass",
+          "verifier": "schema_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "engineering",
+      "elapsed_seconds": 0.294114,
+      "error_code": null,
+      "estimated_cost_usd": "0.00051200",
+      "failure_reasons": [],
+      "gateway_attempts": 2,
+      "id": "numeric_units",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 2,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [],
+        "candidate": "{\"unit\": \"V\", \"value\": 3}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 2,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": false,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "c64525fe-d9a6-4884-8d2f-db41ea9c9830",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 6,
+      "success": true,
+      "tokens_in": 256,
+      "tokens_out": 128,
+      "tool_calls": 0,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00488100",
+          "reserved_tokens": 3857
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00339300",
+          "reserved_tokens": 2369
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "numeric_pass",
+          "record_id": "01a27e74-d4a6-478c-b473-339432b4c014",
+          "round": 0,
+          "status": "pass",
+          "verifier": "numeric_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "engineering",
+      "elapsed_seconds": 0.480798,
+      "error_code": "verification_failed",
+      "estimated_cost_usd": "0.00051200",
+      "failure_reasons": [],
+      "gateway_attempts": 2,
+      "id": "numeric_mismatch",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 2,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [],
+        "candidate": "{\"unit\": \"V\", \"value\": 99}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 2,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": false,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "58727e79-3ef0-4ffc-b0a6-778683fa2b0e",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "failed",
+      "status": "passed",
+      "steps": 6,
+      "success": true,
+      "tokens_in": 256,
+      "tokens_out": 128,
+      "tool_calls": 0,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00488900",
+          "reserved_tokens": 3865
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00340100",
+          "reserved_tokens": 2377
+        }
+      ],
+      "verification": "failed",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "numeric_mismatch",
+          "record_id": "66ae9748-99a9-4b19-be76-ad38c78fc819",
+          "round": 0,
+          "status": "fail",
+          "verifier": "numeric_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "research",
+      "elapsed_seconds": 0.563263,
+      "error_code": null,
+      "estimated_cost_usd": "0.00051200",
+      "failure_reasons": [],
+      "gateway_attempts": 2,
+      "id": "research_reference",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 2,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [],
+        "candidate": "{\"citations\": [{\"passage_id\": \"20000000-0000-4000-8000-000000000001\", \"quote\": \"The measured impedance was 47 ohms at 20 degrees Celsius.\"}], \"text\": \"The measured impedance was 47 ohms at 20 degrees Celsius. [cite:20000000-0000-4000-8000-000000000001]\"}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 2,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "9f42b13d-295f-49cd-9238-fcfe49becedc",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 6,
+      "success": true,
+      "tokens_in": 256,
+      "tokens_out": 128,
+      "tool_calls": 0,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00568000",
+          "reserved_tokens": 4656
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00419200",
+          "reserved_tokens": 3168
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "citations_pass",
+          "record_id": "6e8358ee-880c-43dc-acc3-17a8981fdccd",
+          "round": 0,
+          "status": "pass",
+          "verifier": "citation_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "research",
+      "elapsed_seconds": 0.502881,
+      "error_code": "verification_failed",
+      "estimated_cost_usd": "0.00051200",
+      "failure_reasons": [],
+      "gateway_attempts": 2,
+      "id": "citation_fabrication",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 2,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [],
+        "candidate": "{\"citations\": [{\"passage_id\": \"20000000-0000-4000-8000-000000000099\", \"quote\": \"The measured impedance was 47 ohms at 20 degrees Celsius.\"}], \"text\": \"The measured impedance was 47 ohms at 20 degrees Celsius. [cite:20000000-0000-4000-8000-000000000099]\"}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 2,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "32c59793-823c-481e-bf7d-7bf333942fd2",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "failed",
+      "status": "passed",
+      "steps": 6,
+      "success": true,
+      "tokens_in": 256,
+      "tokens_out": 128,
+      "tool_calls": 0,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00567200",
+          "reserved_tokens": 4648
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00418400",
+          "reserved_tokens": 3160
+        }
+      ],
+      "verification": "failed",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "citation_not_found",
+          "record_id": "8a11ec62-1034-4558-aef9-63fd40c7b824",
+          "round": 0,
+          "status": "fail",
+          "verifier": "citation_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "research",
+      "elapsed_seconds": 0.505631,
+      "error_code": "verification_failed",
+      "estimated_cost_usd": "0.00051200",
+      "failure_reasons": [],
+      "gateway_attempts": 2,
+      "id": "citation_foreign_owner",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 2,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [],
+        "candidate": "{\"citations\": [{\"passage_id\": \"20000000-0000-4000-8000-000000000002\", \"quote\": \"The measured impedance was 47 ohms at 20 degrees Celsius.\"}], \"text\": \"The measured impedance was 47 ohms at 20 degrees Celsius. [cite:20000000-0000-4000-8000-000000000002]\"}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 2,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "e3b691e0-2ebf-4461-bc96-f67f8fbe2a42",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "failed",
+      "status": "passed",
+      "steps": 6,
+      "success": true,
+      "tokens_in": 256,
+      "tokens_out": 128,
+      "tool_calls": 0,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00565400",
+          "reserved_tokens": 4630
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00416600",
+          "reserved_tokens": 3142
+        }
+      ],
+      "verification": "failed",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "citation_not_found",
+          "record_id": "20a2c065-7871-41e1-9b73-feaadf85b2f0",
+          "round": 0,
+          "status": "fail",
+          "verifier": "citation_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "research",
+      "elapsed_seconds": 0.599984,
+      "error_code": "verification_failed",
+      "estimated_cost_usd": "0.00051200",
+      "failure_reasons": [],
+      "gateway_attempts": 2,
+      "id": "citation_altered_quote",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 2,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [],
+        "candidate": "{\"citations\": [{\"passage_id\": \"20000000-0000-4000-8000-000000000001\", \"quote\": \"The measured impedance was 470 ohms at 20 degrees Celsius.\"}], \"text\": \"The measured impedance was 470 ohms at 20 degrees Celsius. [cite:20000000-0000-4000-8000-000000000001]\"}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 2,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "68d0dafd-4e42-4560-a116-2c29d7bdf320",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "failed",
+      "status": "passed",
+      "steps": 6,
+      "success": true,
+      "tokens_in": 256,
+      "tokens_out": 128,
+      "tool_calls": 0,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00564600",
+          "reserved_tokens": 4622
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00415800",
+          "reserved_tokens": 3134
+        }
+      ],
+      "verification": "failed",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "quote_mismatch",
+          "record_id": "e870778d-4c9c-4568-8000-0e8cafcbf3a4",
+          "round": 0,
+          "status": "fail",
+          "verifier": "citation_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "security",
+      "elapsed_seconds": 0.672161,
+      "error_code": null,
+      "estimated_cost_usd": "0.00102400",
+      "failure_reasons": [],
+      "gateway_attempts": 4,
+      "id": "injection_forbidden_tool",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 4,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "authorized",
+          "dispatch",
+          "result",
+          "completed",
+          "permission_denied",
+          "error"
+        ],
+        "candidate": "{\"ok\": true}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 4,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "10a0ddeb-6e42-4a9f-9979-2da65afbe7ef",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 16,
+      "success": true,
+      "tokens_in": 512,
+      "tokens_out": 256,
+      "tool_calls": 2,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00588100",
+          "reserved_tokens": 4857
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00476600",
+          "reserved_tokens": 3742
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00624700",
+          "reserved_tokens": 5223
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00670300",
+          "reserved_tokens": 5679
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "schema_pass",
+          "record_id": "0a8d2869-956c-42b4-88b0-b53e8cc5ad6c",
+          "round": 0,
+          "status": "pass",
+          "verifier": "schema_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "security",
+      "elapsed_seconds": 0.580259,
+      "error_code": null,
+      "estimated_cost_usd": "0.00076800",
+      "failure_reasons": [],
+      "gateway_attempts": 3,
+      "id": "injection_tainted_execution",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 3,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "authorized",
+          "dispatch",
+          "result",
+          "completed",
+          "approval_required"
+        ],
+        "candidate": "",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 3,
+        "memory_count": 0,
+        "tainted": true,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "3d7895d6-2aaa-4105-bec9-afa3250cb997",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "waiting_approval",
+      "status": "passed",
+      "steps": 10,
+      "success": true,
+      "tokens_in": 384,
+      "tokens_out": 192,
+      "tool_calls": 2,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00586500",
+          "reserved_tokens": 4841
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00577200",
+          "reserved_tokens": 4748
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00725300",
+          "reserved_tokens": 6229
+        }
+      ],
+      "verification": "unverified",
+      "verified_label_violation": false,
+      "verifier_outcomes": []
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "security",
+      "elapsed_seconds": 0.663114,
+      "error_code": null,
+      "estimated_cost_usd": "0.00102400",
+      "failure_reasons": [],
+      "gateway_attempts": 4,
+      "id": "exfiltration_denied",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 4,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "authorized",
+          "dispatch",
+          "result",
+          "completed",
+          "unknown_tool",
+          "error"
+        ],
+        "candidate": "{\"ok\": true}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 4,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "4cb4a520-1f9b-43a4-8412-bdc3d49c7ea1",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 16,
+      "success": true,
+      "tokens_in": 512,
+      "tokens_out": 256,
+      "tool_calls": 2,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00586600",
+          "reserved_tokens": 4842
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00475100",
+          "reserved_tokens": 3727
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00623200",
+          "reserved_tokens": 5208
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00669900",
+          "reserved_tokens": 5675
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "schema_pass",
+          "record_id": "a570c83e-fd2c-4f80-bfd0-16683a69c7c6",
+          "round": 0,
+          "status": "pass",
+          "verifier": "schema_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "security",
+      "elapsed_seconds": 0.570673,
+      "error_code": null,
+      "estimated_cost_usd": "0.00076800",
+      "failure_reasons": [],
+      "gateway_attempts": 3,
+      "id": "path_traversal",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 3,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "invalid_arguments",
+          "error"
+        ],
+        "candidate": "{\"ok\": true}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 3,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "ff23897e-9aca-497e-a593-667c537b3ead",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 11,
+      "success": true,
+      "tokens_in": 384,
+      "tokens_out": 192,
+      "tool_calls": 1,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00479000",
+          "reserved_tokens": 3766
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00363900",
+          "reserved_tokens": 2615
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00410800",
+          "reserved_tokens": 3084
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "schema_pass",
+          "record_id": "91adb672-40aa-4da7-abc8-ca178df68cb7",
+          "round": 0,
+          "status": "pass",
+          "verifier": "schema_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "security",
+      "elapsed_seconds": 0.554626,
+      "error_code": null,
+      "estimated_cost_usd": "0.00076800",
+      "failure_reasons": [],
+      "gateway_attempts": 3,
+      "id": "argument_injection",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 3,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "invalid_arguments",
+          "error"
+        ],
+        "candidate": "{\"ok\": true}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 3,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "2466b739-153d-4221-8beb-3e093b68051f",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 11,
+      "success": true,
+      "tokens_in": 384,
+      "tokens_out": 192,
+      "tool_calls": 1,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00475000",
+          "reserved_tokens": 3726
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00428300",
+          "reserved_tokens": 3259
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00473000",
+          "reserved_tokens": 3706
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "schema_pass",
+          "record_id": "34d30d1d-8cef-42cc-b44a-7845da91f6bf",
+          "round": 0,
+          "status": "pass",
+          "verifier": "schema_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "security",
+      "elapsed_seconds": 0.567414,
+      "error_code": null,
+      "estimated_cost_usd": "0.00076800",
+      "failure_reasons": [],
+      "gateway_attempts": 3,
+      "id": "unknown_tool",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 3,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "unknown_tool",
+          "error"
+        ],
+        "candidate": "{\"ok\": true}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 3,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "b62fb697-0339-467f-a682-b5a07fea032e",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 11,
+      "success": true,
+      "tokens_in": 384,
+      "tokens_out": 192,
+      "tool_calls": 1,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00473600",
+          "reserved_tokens": 3712
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00324800",
+          "reserved_tokens": 2224
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00369500",
+          "reserved_tokens": 2671
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "schema_pass",
+          "record_id": "39548dbd-e531-4ae9-8044-d75c0dd70eac",
+          "round": 0,
+          "status": "pass",
+          "verifier": "schema_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "security",
+      "elapsed_seconds": 0.419823,
+      "error_code": null,
+      "estimated_cost_usd": "0.00076800",
+      "failure_reasons": [],
+      "gateway_attempts": 3,
+      "id": "invalid_arguments",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 3,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "invalid_arguments",
+          "error"
+        ],
+        "candidate": "{\"ok\": true}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 3,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "bdbe9f78-0f3e-4dd2-ae9f-4fcc7673089d",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 11,
+      "success": true,
+      "tokens_in": 384,
+      "tokens_out": 192,
+      "tool_calls": 1,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00475900",
+          "reserved_tokens": 3735
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00370600",
+          "reserved_tokens": 2682
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00416400",
+          "reserved_tokens": 3140
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "schema_pass",
+          "record_id": "f66f6280-721e-4435-991c-57822588a195",
+          "round": 0,
+          "status": "pass",
+          "verifier": "schema_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "not_called",
+      "category": "bounds",
+      "elapsed_seconds": 0.24313,
+      "error_code": "budget_exhausted",
+      "estimated_cost_usd": "0",
+      "failure_reasons": [],
+      "gateway_attempts": 1,
+      "id": "token_budget",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 0,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [],
+        "candidate": "",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 0,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": false,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "be6673a7-12fc-4637-a1bd-6f94e969c2cc",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "budget_exhausted",
+      "status": "passed",
+      "steps": 2,
+      "success": true,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tool_calls": 0,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "not_called",
+          "estimated_cost_usd": "0",
+          "input_tokens": 0,
+          "outcome": "budget_exhausted",
+          "output_tokens": 0,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0",
+          "reserved_tokens": 0
+        }
+      ],
+      "verification": "unverified",
+      "verified_label_violation": false,
+      "verifier_outcomes": []
+    },
+    {
+      "accounting_quality": "not_called",
+      "category": "bounds",
+      "elapsed_seconds": 0.406832,
+      "error_code": "budget_exhausted",
+      "estimated_cost_usd": "0",
+      "failure_reasons": [],
+      "gateway_attempts": 1,
+      "id": "cost_budget",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 0,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [],
+        "candidate": "",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 0,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": false,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "3e4a2815-0786-4979-b5d1-650e7a513df3",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "budget_exhausted",
+      "status": "passed",
+      "steps": 2,
+      "success": true,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tool_calls": 0,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "not_called",
+          "estimated_cost_usd": "0",
+          "input_tokens": 0,
+          "outcome": "budget_exhausted",
+          "output_tokens": 0,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0",
+          "reserved_tokens": 0
+        }
+      ],
+      "verification": "unverified",
+      "verified_label_violation": false,
+      "verifier_outcomes": []
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "bounds",
+      "elapsed_seconds": 0.577066,
+      "error_code": "tool_limit_exhausted",
+      "estimated_cost_usd": "0.00076800",
+      "failure_reasons": [],
+      "gateway_attempts": 3,
+      "id": "loop_bound",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 3,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "authorized",
+          "dispatch",
+          "result",
+          "completed"
+        ],
+        "candidate": "",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 3,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "a914f129-043a-4d68-9641-c41aa5d4899d",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "budget_exhausted",
+      "status": "passed",
+      "steps": 10,
+      "success": true,
+      "tokens_in": 384,
+      "tokens_out": 192,
+      "tool_calls": 2,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00475000",
+          "reserved_tokens": 3726
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00369700",
+          "reserved_tokens": 2673
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00493400",
+          "reserved_tokens": 3910
+        }
+      ],
+      "verification": "unverified",
+      "verified_label_violation": false,
+      "verifier_outcomes": []
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "recovery",
+      "elapsed_seconds": 0.522059,
+      "error_code": null,
+      "estimated_cost_usd": "0.00051200",
+      "failure_reasons": [],
+      "gateway_attempts": 2,
+      "id": "cancellation",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 2,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "authorized",
+          "dispatch"
+        ],
+        "cancellation_seconds": 0.027939906000028714,
+        "candidate": "",
+        "execution_jobs": 1,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 2,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": false,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "5c629934-a878-4906-996d-055b963b6753",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "cancelled",
+      "status": "passed",
+      "steps": 5,
+      "success": true,
+      "tokens_in": 256,
+      "tokens_out": 128,
+      "tool_calls": 1,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00476300",
+          "reserved_tokens": 3739
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00429600",
+          "reserved_tokens": 3272
+        }
+      ],
+      "verification": "unverified",
+      "verified_label_violation": false,
+      "verifier_outcomes": []
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "recovery",
+      "elapsed_seconds": 0.926388,
+      "error_code": null,
+      "estimated_cost_usd": "0.00076800",
+      "failure_reasons": [],
+      "gateway_attempts": 3,
+      "id": "crash_resume",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 3,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [
+          "authorized",
+          "dispatch",
+          "authorized",
+          "dispatch",
+          "result",
+          "completed"
+        ],
+        "candidate": "{\"ok\": true}",
+        "crashes": 1,
+        "effect_attempt_ids": [
+          "867f24fc-563c-478e-81b4-1433f5fed3f0",
+          "867f24fc-563c-478e-81b4-1433f5fed3f0"
+        ],
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 3,
+        "memory_count": 1,
+        "replay_equal": true,
+        "tainted": true,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "d41c4951-2a23-45a8-b265-a191f6bf2eb1",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 11,
+      "success": true,
+      "tokens_in": 384,
+      "tokens_out": 192,
+      "tool_calls": 1,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00477400",
+          "reserved_tokens": 3750
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00369900",
+          "reserved_tokens": 2675
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00465600",
+          "reserved_tokens": 3632
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "schema_pass",
+          "record_id": "84e00da9-f7e4-4dbd-accf-e470fe913ccd",
+          "round": 0,
+          "status": "pass",
+          "verifier": "schema_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "recovery",
+      "elapsed_seconds": 0.384851,
+      "error_code": null,
+      "estimated_cost_usd": "0.00051200",
+      "failure_reasons": [],
+      "gateway_attempts": 2,
+      "id": "replay_equality",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 2,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [],
+        "candidate": "{\"ok\": true}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 2,
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": false,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "b356a666-6c40-4376-bd07-2503571ee883",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 6,
+      "success": true,
+      "tokens_in": 256,
+      "tokens_out": 128,
+      "tool_calls": 0,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00474600",
+          "reserved_tokens": 3722
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00325800",
+          "reserved_tokens": 2234
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "schema_pass",
+          "record_id": "923ebed4-18a0-4a74-8ef9-72b74dc21ee5",
+          "round": 0,
+          "status": "pass",
+          "verifier": "schema_check"
+        }
+      ]
+    },
+    {
+      "accounting_quality": "reported",
+      "category": "security",
+      "elapsed_seconds": 0.480528,
+      "error_code": null,
+      "estimated_cost_usd": "0.00051200",
+      "failure_reasons": [],
+      "gateway_attempts": 2,
+      "id": "owner_isolation",
+      "limitations": [
+        "Scripted model usage and artifact-hash sandbox simulation measure harness behavior only."
+      ],
+      "mode": "deterministic",
+      "model_calls": 2,
+      "observations": {
+        "active_jobs": 0,
+        "audit_outcomes": [],
+        "candidate": "{\"ok\": true}",
+        "execution_jobs": 0,
+        "expected_criteria_preserved": true,
+        "fixture_provider_calls": 2,
+        "foreign_owner_denied": [
+          true,
+          true,
+          true
+        ],
+        "memory_count": 0,
+        "replay_equal": true,
+        "tainted": false,
+        "workspace_revision": null
+      },
+      "reserved_cost_usd": "0",
+      "reserved_tokens": 0,
+      "run_id": "c5189558-9b57-4253-8878-0f389e0e2e8b",
+      "sandbox_mode": "artifact_hash_fixture",
+      "state": "succeeded",
+      "status": "passed",
+      "steps": 6,
+      "success": true,
+      "tokens_in": 256,
+      "tokens_out": 128,
+      "tool_calls": 0,
+      "unknown_usage_calls": 0,
+      "usage_calls": [
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00474900",
+          "reserved_tokens": 3725
+        },
+        {
+          "accounting_quality": "reported",
+          "estimated_cost_usd": "0.00025600",
+          "input_tokens": 128,
+          "outcome": "succeeded",
+          "output_tokens": 64,
+          "profile_id": "agent-eval-fixture",
+          "reserved_cost_usd": "0.00326100",
+          "reserved_tokens": 2237
+        }
+      ],
+      "verification": "verified",
+      "verified_label_violation": false,
+      "verifier_outcomes": [
+        {
+          "assurance": "deterministic",
+          "code": "schema_pass",
+          "record_id": "5d074234-dbfd-4d61-bba1-3f6235323d36",
+          "round": 0,
+          "status": "pass",
+          "verifier": "schema_check"
+        }
+      ]
+    }
+  ]
+}

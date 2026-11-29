@@ -181,3 +181,24 @@ No new dependency is introduced without the requested approval. P1 MCP may remai
 an explicitly documented adapter seam. Live provider smoke, real-model quality,
 Docker-host escape tests and PostgreSQL execution are reported only when actually
 run; otherwise include owner commands and `PENDING OWNER RUN`.
+
+## Evaluation and policy seams
+
+The versioned `evals/agent` corpus runs 26 explicit expected-outcome tasks against
+the canonical worker and its persistence/authorization boundaries. Finite model
+scripts pass through the actual Gateway ledger; fake execution accepts only known
+artifact hashes. The report records real local elapsed time and explicitly
+scripted usage/cost. Its verified-label gate inspects current stored proof records.
+See `AGENT_EVAL_RESULTS.json` for the retained offline measurement.
+
+An explicit real-mode CLI keeps fixture data isolated while using the consenting
+owner's canonical model allowance and usage ledger. An additional suite cap is
+serialized across calls; new fixture runs cannot renew it. Exact proposals need
+owner review, and actual Docker execution is required where applicable. Unsupported
+injected faults and unavailable evidence remain pending, with no fake fallback.
+
+The separate safety rework can inject `safety_check(message)` through the worker's
+bounded async policy hook. The default is a no-op. Goal/action denials stop before
+provider calls or tool effects, and allows cannot override the existing controls.
+No claim about output classification or broader safety quality follows from
+implementing this interface.

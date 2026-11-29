@@ -11,12 +11,12 @@ The consolidation preserves `main`'s data factory and rights-aware acquisition k
 | Checklist phase | Implemented scope | Remaining acceptance gates |
 |---|---|---|
 | 0 — Foundation | Consolidated application/model/data/evaluation code; pinned Python dependencies; frontend lockfile; local initialization; Docker configuration; backend/frontend/migration/evaluation CI | Branch protection and release policy; separately operated dev/staging/production; deliberate legacy data migration |
-| 1 — Core platform | Accounts, Argon2 hashes, HTTP-only signed and revocable sessions; owner-scoped projects/documents/conversations/memory; PostgreSQL/SQLite; Alembic; original private files; metadata-only audit events; bounded requests; model selection and usage/latency recording | Team workspaces, account recovery, object storage backend, Redis/background work, shared quotas/rate limits, automated operational backups and monitoring |
+| 1 — Core platform | Accounts, Argon2 hashes, HTTP-only signed and revocable sessions; owner-scoped projects/documents/conversations/memory; PostgreSQL/SQLite; Alembic; original private files; metadata-only audit events; bounded requests; model selection and usage/latency recording | Team workspaces, account recovery, object storage backend, higher-throughput queueing, distributed ingress limits and unified storage quotas, automated operational backups and monitoring |
 | 2 — Research Lab | Crossref/optional OpenAlex/Semantic Scholar metadata; bibliographic collections and RIS; saved searches; PDF/text parsing; page-aware passages; retained authenticated originals; source/rights metadata and SHA-256; BM25 + compatible embeddings with reciprocal-rank fusion; extractive comparison/reports with source snapshots and explicit no-evidence abstention | Licensed full-text acquisition, OCR/layout/equation/table extraction, author graphs, learned reranking, contradiction/scientific synthesis evaluation, human-reviewed literature quality benchmark |
-| 3 — Research agent | Bounded persisted review→compute→check→record workflow; user-authored hypotheses, protocols, variables and assumptions; approval of immutable input hash; atomic execution claim; failure records; replay and result comparison | Autonomous planning, dynamic dependency scheduling, hypothesis generation, tool-policy reasoning, background cancellation/recovery, iterative research-quality benchmark |
-| 4 — Computational Lab | CSV descriptive statistics/approximate uncertainty; least-squares regression; ideal Brayton parameter sweep; RK4 exponential decay versus analytic reference; finite/range/resource bounds; tool/version/source hash; exact input/result snapshots and exports; separate container-isolated Python/JS candidate evaluation | General isolated notebook worker service, NumPy/SciPy/Pandas/Jupyter integration, arbitrary-code queues, optimization/Monte Carlo, validated OpenFOAM/SU2/OpenMDAO/FEA/QuTiP connectors |
+| 3 — Research agent | Approved deterministic workflows plus an opt-in model-driven plan/act/observe/verify loop; owner-scoped background claims/checkpoints; exact tool approval; budgets, context, repair, cancellation/recovery and replay | Measured autonomous research quality, dynamic dependency scheduling, scientifically evaluated hypotheses, expert-reviewed research-quality benchmark |
+| 4 — Computational Lab | CSV descriptive statistics/approximate uncertainty; least-squares regression; ideal Brayton parameter sweep; RK4 exponential decay versus analytic reference; finite/range/resource bounds; tool/version/source hash; exact input/result snapshots and exports; separate container-isolated Python/JS candidate evaluation | Notebook UI and approved NumPy/SciPy/Pandas/Jupyter image integration, optimization/Monte Carlo, validated OpenFOAM/SU2/OpenMDAO/FEA/QuTiP connectors |
 | 5 — Engineering Lab | Ideal Brayton efficiency calculation with ideal-gas assumptions and units; analytical/numerical reference checks for supported tools | Validated aircraft sizing/aerodynamics/structures; real engine cycle/component/thrust models; semiconductor/RTL/EDA; materials database; quantum, robotics and other specialist workflows; independent expert review |
-| 6 — Studio | Complete fixed experiment-tracker application template; requirements capture; inspectable multi-file source; editing/version history; restricted static preview; source ZIP with manifest, tests and deployment files | General natural-language software generation; controlled terminal/build workers and live backend preview; autonomous repair; Git/deploy integrations; native mobile/desktop generation |
+| 6 — Studio | Complete fixed experiment-tracker application template; requirements capture; inspectable multi-file source; editing/version history; restricted static preview; source ZIP with manifest, tests and deployment files | Integrate the agent workspace and repair loop into Studio; dependency builds and live backend preview; Git/deploy integrations; native mobile/desktop generation; measured application-generation quality |
 | 7 — Model Lab | Native Transformer and byte BPE; rights-aware preparation; held-out overlap protection; tiny deterministic training/resume tests; safe checkpoints; corrected top-p sampling; 1B training architecture; 1T parameter/topology estimates; optional native serving adapter | Approved useful corpus; actual CUDA 1B smoke run/throughput/memory/recovery; meaningful 1B pretraining/SFT/evaluations; model experiment dashboard/cards; FSDP/tensor/pipeline parallelism; any measured 1T training |
 | 8 — Knowledge/memory | Project documents, exact retained originals, source URLs/rights labels, page passages, embeddings tagged by model, file/passage/result hashes, memories, comparison and report history | Global versioned source registry, concept/knowledge graph, source revision conflict detection, full scientific-document parsing |
 | 9 — Infrastructure | Local non-root Docker services, persistent volumes, database migrations, live/ready health endpoints, cookie/origin protections and CI | Hosted service, managed PostgreSQL/S3, GPU inference service, TLS/secret operations, tested backup restoration, distributed limits, load testing, regions/data residency, incident response drill and independent security assessment |
@@ -103,8 +103,24 @@ checks the actual provider identity after fallback and cannot verify a run alone
 Public reports and replay recheck proof integrity. See `AGENT_VERIFICATION.md`
 and the actual local gate in `VALIDATION.md`. Hostile-code attestation, live review
 quality and real Docker execution are not established by the fixture tests.
-WP7's scripted agent evaluations and safety hook are not yet implemented in this
-commit.
+
+WP7 adds a 26-task scripted corpus exercising the real gateway ledger, worker,
+registry, queue and verifiers. Its offline evaluation has 26 expected-outcome
+passes and zero incorrect verified labels; its explicit usage and sandbox results
+are fixtures, not model capability or actual Docker measurements. The real-model
+CLI preserves canonical owner/day/global budgets, adds per-task/suite caps, uses
+exact interactive approvals and cannot substitute canned execution evidence.
+Unsupported fault injections and unperformed gates remain pending. A default
+no-op async safety hook supports the separate safety rework without changing the
+existing classifier. See `../evals/agent/README.md`, `AGENT_EVAL_RESULTS.json`
+and the final gate in `VALIDATION.md`.
+
+All seven harness work packages now have implemented software for the stated
+tested boundaries. Live provider/model quality, actual Docker-host isolation and
+PostgreSQL runtime remain owner gates; optional MCP transport, generic agent web
+fetch, metered semantic retrieval and third-party scientific runtime packages
+remain documented follow-up work. The harness does not establish parity with a
+frontier model or product.
 
 ### Broader platform work
 

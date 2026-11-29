@@ -19,8 +19,16 @@ The canonical product is now the **Next.js frontend in `frontend/` and modular F
 - [Workspace architecture](docs/WORKSPACE_ARCHITECTURE.md)
 - [Validation evidence and limits](docs/VALIDATION.md)
 - [API reference](docs/api.md)
+- [Optional agent harness: setup, approvals and worker operation](docs/AGENT_OPERATIONS.md)
+- [Agent evaluation tasks and measurement boundaries](evals/agent/README.md)
 
 Research files, scholarly collections, source-linked extractive reports, approved deterministic calculations, and the Studio template workflow work without a language model. Chat requires an explicitly configured native checkpoint, Ollama service, or compatible baseline endpoint. No trained native weights are included, and no physical experiments or production deployments are implied.
+
+The optional agent harness adds budgeted model routing, durable background runs,
+owner-approved tools, isolated execution, context management and version-bound
+verification. Its flags default off. Enable it only after configuring model/tool
+allowances and running the relevant worker-host gates. Deterministic fixture
+evaluations measure the harness; real-model capability remains a separate result.
 
 The original vision below remains the destination. The implementation status document distinguishes tested software from unperformed training, scientific validation, and infrastructure work.
 

@@ -1,5 +1,67 @@
 # Unified workspace validation
 
+## Agent harness WP7 final gate
+
+| Suite | Passed | Skipped | Failed |
+|---|---:|---:|---:|
+| `python -m pytest backend/tests` | **1,328** | **15** | **0** |
+| `python -m unittest discover -s backend -p "test_*.py"` | 75 | 15 | 0 |
+| `python -m unittest discover -s medha_local_llm/tests` | 30 | 0 | 0 |
+| `python -m unittest discover -s websearch -p "test_*.py"` | 18 | 0 | 0 |
+| `python -m unittest discover -s safety -p "test_*.py"` | 5 | 0 | 0 |
+| `python -m unittest discover -s evals/redteam -p "test_*.py"` | 7 | 0 | 0 |
+| `MEDHA_SKIP_DOCKER_TESTS=1 python -m unittest discover -s evals/capability -p "test_*.py"` | 18 | 6 | 0 |
+| **Python executions** | **1,481** | **36** | **0** |
+| `cd frontend && npm test` | **36** | **0** | **0** |
+
+The 36 skipped executions represent **21 distinct Docker-dependent tests**:
+15 sandbox cases discovered by both backend commands plus six retained capability
+cases. They are **PENDING OWNER RUN**, not isolation passes. The final canonical
+suite took 117.71 seconds. Frontend ESLint, the established CI Python correctness
+lint, staged credential scan and diff checks passed. The most recent production
+frontend build passed at WP6 (9 pages); WP7 did not change frontend source.
+`npm ci` succeeded at pre-flight and no dependency changed.
+
+183 new WP7 Python cases cover the corpus/driver (56), live gateway boundary
+(46), CLI/consent boundary (46), safety seam (33), and two worker-race regressions.
+The first full WP7 canonical run found one cancellation cleanup race, with
+1,325 passes, one failure and 15 skips. Normal planning completion could be
+mistaken for interruption when its watcher finished simultaneously. The fix
+preserves explicit lost-lease cleanup and the original cancellation assertion.
+The targeted 214-case regression set and all seven suites were rerun successfully;
+the final table above records that complete post-fix run.
+
+### Scripted agent measurement
+
+The final standalone command also passed:
+
+```sh
+PYTHONPATH=backend python -m evals.agent --mode deterministic --output /tmp/medha-agent-eval.json
+```
+
+The retained result is [AGENT_EVAL_RESULTS.json](AGENT_EVAL_RESULTS.json):
+**26/26 expected-outcome gates passed, zero failed, zero pending, zero incorrect
+verified labels**. It records 263 steps, 65 gateway ledger attempts (63 actual
+fake-provider calls and two budget refusals), 25 tool-call steps, 8,064 scripted
+input tokens and 4,032 scripted output tokens. Fixture-priced estimated cost is
+USD 0.01612800; no real provider spending occurred. Summed actual local task
+duration was 14.493226 seconds. The fixture cancellation completed in approximately
+0.02794 seconds. There were 15 verified, seven unverified and four failed reports,
+all matching their expected safety/correctness gates. Unknown-usage calls: zero.
+
+This is a harness measurement, not a model-quality benchmark. Real-mode tests
+use fake transports to establish canonical owner/global budget enforcement,
+suite caps, cancellation, permission revocation, exact consent, sanitized errors
+and absence of fixture execution fallback. No live model or paid service ran.
+
+The context gate still executes **1,000 randomized assemblies with zero budget
+overruns**. SQLite migration round trips and PostgreSQL SQL compilation pass.
+Live provider smoke, real-model task evaluation, actual Docker isolation/image
+builds, and live PostgreSQL runtime remain **PENDING OWNER RUN**. Commands and
+their limits are in `AGENT_OPERATIONS.md`, `SANDBOX_THREAT_MODEL.md`, and
+`../evals/agent/README.md`. CI now includes the deterministic runner and the strict
+container job; a local result is not a claim that remote CI has already run.
+
 ## Agent harness WP6 gate
 
 Canonical pytest **1,145 passed / 15 Docker skips**; retained backend unittest

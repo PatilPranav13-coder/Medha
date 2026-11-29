@@ -3,21 +3,21 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 from contextlib import aclosing, suppress
 from datetime import timezone
 from decimal import Decimal
-import json
 
-from app.agent.models import AgentRun, AgentStep
 from app.agent.context import ContextBudgetError
 from app.agent.context_manager import prepare_context, record_evidence_ids, run_compaction
 from app.agent.context_store import preview_content
+from app.agent.models import AgentRun, AgentStep
 from app.agent.queue import Claim, LostLease, claim_next, fenced_run, heartbeat
 from app.agent.runtime import ToolError
-from app.agent.tools.policy import action_binding, approval_binding, approval_required
+from app.agent.safety import DEFAULT_SAFETY_TIMEOUT_SECONDS, SafetyCheckError, SafetyHook, evaluate_safety
 from app.agent.schemas import Criterion
-from app.agent.service import (canonical, clean, content_hash, emit, preview, public_data,
-                               run_view, stopped_report)
+from app.agent.service import canonical, clean, content_hash, emit, preview, public_data, run_view, stopped_report
+from app.agent.tools.policy import action_binding, approval_binding, approval_required
 from app.core.config import settings
 from app.db import SessionLocal
 from app.gateway.service import Gateway
@@ -65,7 +65,9 @@ def elapsed(run: AgentRun) -> float:
 
 class AgentWorker:
     def __init__(self, session_factory=SessionLocal, gateway_factory=Gateway, tools=None,
-                 poll_seconds: float = 0.1, lease_seconds: float = 30, verification_runner=None):
+                 poll_seconds: float = 0.1, lease_seconds: float = 30, verification_runner=None,
+                 safety_hook: SafetyHook | None = None,
+                 safety_timeout_seconds: float = DEFAULT_SAFETY_TIMEOUT_SECONDS):
         self.session_factory = session_factory
         self.gateway_factory = gateway_factory
         if tools is None:
@@ -77,6 +79,8 @@ class AgentWorker:
                                     session_factory, cancel_callback=client.cancel)
         self.tools = tools
         self.verification_runner = verification_runner
+        self.safety_hook = safety_hook
+        self.safety_timeout_seconds = safety_timeout_seconds
         self.poll_seconds = max(0.02, min(poll_seconds, 1))
         self.lease_seconds = lease_seconds
 
@@ -98,7 +102,13 @@ class AgentWorker:
         watcher = asyncio.create_task(self._watch(claim))
         try:
             done, _ = await asyncio.wait({task, watcher}, return_when=asyncio.FIRST_COMPLETED)
-            if watcher in done:
+            if task in done:
+                # A normal completion can revoke its own running state before
+                # the watcher wakes. Do not mistake that race for cancellation.
+                # A real lost lease still needs cleanup for this exact claim.
+                if await task is True:
+                    await self.tools.cancel_claim(claim.run_id, claim.token)
+            else:
                 # Cancellation propagates into the provider iterator or queued sandbox
                 # waiter. No fresh step starts once the claim has been invalidated.
                 task.cancel()
@@ -106,8 +116,6 @@ class AgentWorker:
                     await task
                 await self.tools.cancel_claim(claim.run_id, claim.token)
                 await watcher
-            else:
-                await task
         finally:
             watcher.cancel()
             with suppress(asyncio.CancelledError):
@@ -134,8 +142,9 @@ class AgentWorker:
             if not heartbeat(self.session_factory, claim, self.lease_seconds):
                 return
 
-    async def run_claim(self, claim: Claim) -> None:
+    async def run_claim(self, claim: Claim) -> bool | None:
         try:
+            goal_checked = False
             while True:
                 run = self._load(claim)
                 if elapsed(run) >= run.bounds["max_seconds"]:
@@ -145,6 +154,10 @@ class AgentWorker:
                 if not run.checkpoint.get("active_step_id") and run.next_sequence >= run.bounds["max_steps"]:
                     self._finish(claim, "budget_exhausted", "step_limit_exhausted")
                     return
+                if not goal_checked:
+                    await evaluate_safety(run.goal, self.safety_hook, timeout_seconds=self.safety_timeout_seconds)
+                    goal_checked = True
+                    continue  # Recheck the live claim and budgets after awaiting policy.
                 if phase in {"plan", "act"}:
                     if not await self._model_step(claim, run, planning=phase == "plan"):
                         return
@@ -161,7 +174,10 @@ class AgentWorker:
                     self._finish(claim, "failed", "invalid_checkpoint")
                     return
         except LostLease:
-            return
+            return True
+        except SafetyCheckError as issue:
+            with suppress(LostLease):
+                self._finish(claim, "failed", issue.code)
         except ContextBudgetError:
             with suppress(LostLease):
                 self._finish(claim, "budget_exhausted", "context_budget_exhausted")
@@ -232,15 +248,17 @@ class AgentWorker:
 
     async def _model_step(self, claim, run, planning: bool) -> bool:
         definitions = [] if planning else self.tools.definitions(run)
-        assembled = await prepare_context(self, claim, run, system=SYSTEM + ("\n" + PLAN_INSTRUCTION if planning else ""),
-                                         tools=definitions, planning=planning)
+        assembled = await prepare_context(self, claim, run,
+            system=SYSTEM + ("\n" + PLAN_INSTRUCTION if planning else ""), tools=definitions, planning=planning)
         if assembled is None:
             return True  # A separate, recorded compaction step now owns the phase.
         run = self._load(claim)
         messages = assembled.messages
-        request = GatewayRequest(messages=messages, tools=definitions, max_output_tokens=run.bounds["max_output_tokens"],
+        request = GatewayRequest(messages=messages, tools=definitions,
+                                 max_output_tokens=run.bounds["max_output_tokens"],
                                  cache_prefix=settings.agent_prompt_cache_hints)
-        step_id, _ = self._begin(claim, "plan" if planning else "model_call", {"messages": messages, "tools": definitions})
+        step_id, _ = self._begin(claim, "plan" if planning else "model_call",
+                                {"messages": messages, "tools": definitions})
         result = {"text": "", "tool_calls": [], "usage": [], "provider_state": None, "stop_reason": None}
         buffered = ""
 
@@ -300,7 +318,8 @@ class AgentWorker:
                                "budget_exhausted" if code == "budget_exhausted" else "model_error")
                 db.commit()
                 return False
-            if result["stop_reason"] not in {"stop", "end_turn", "completed", "stop_sequence", "tool_calls", "tool_use"}:
+            if result["stop_reason"] not in {
+                    "stop", "end_turn", "completed", "stop_sequence", "tool_calls", "tool_use"}:
                 self._complete(db, current, step_id, result, checkpoint)
                 self._finalize(db, current, "failed", "incomplete_model_output")
                 db.commit()
@@ -330,7 +349,8 @@ class AgentWorker:
             calls = result["tool_calls"]
             if calls:
                 assistant["tool_calls"] = [{"id": call["id"], "type": "function", "function": {
-                    "name": call["name"], "arguments": canonical(call["arguments"]) if isinstance(call["arguments"], dict)
+                    "name": call["name"], "arguments": canonical(call["arguments"])
+                    if isinstance(call["arguments"], dict)
                     else call["arguments"]}} for call in calls]
             checkpoint["messages"] = [*checkpoint.get("messages", []), assistant]
             checkpoint["phase"] = "tools" if calls else "verify"
@@ -375,6 +395,11 @@ class AgentWorker:
                 self.tools.audit(db, current, step_id, call.get("name", ""), call.get("arguments"), exc.code)
                 db.commit()
         if action and result is None:
+            # An allowed policy decision cannot bypass the controls below. A
+            # denial occurs before execution_started, including non-idempotent
+            # actions, so it cannot create an uncertain side-effect receipt.
+            await evaluate_safety(canonical({"kind": "tool_action", **action_binding(action)}),
+                                  self.safety_hook, timeout_seconds=self.safety_timeout_seconds)
             with self.session_factory() as db:
                 current = fenced_run(db, claim)
                 checkpoint = dict(current.checkpoint)
@@ -410,7 +435,7 @@ class AgentWorker:
                 step.data = {**step.data, "execution_started": True, "action": binding_action}
                 current.checkpoint = checkpoint
                 self.tools.audit(db, current, step_id, action.name, action.arguments, "authorized",
-                                 approved_by=current.user_id if checkpoint.get("approved_action_hash") == digest else None)
+                    approved_by=current.user_id if checkpoint.get("approved_action_hash") == digest else None)
                 emit(db, current, "tool_call", {"step_id": step_id, **binding_action})
                 db.commit()
             try:
