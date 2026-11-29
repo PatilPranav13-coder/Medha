@@ -84,8 +84,10 @@ python -m unittest discover -s safety -p 'test_*.py'
 python -m unittest discover -s evals/redteam -p 'test_*.py'
 python -m unittest discover -s evals/capability -p 'test_*.py'
 cd frontend
+npm test
 npm run lint
 npm run build
+npm audit --omit=dev --audit-level=low
 ```
 
 Model tests require PyTorch. Candidate-code evaluation requires Docker with the pinned Python and Node images already present. Runtime execution fails closed if Docker or an image is missing; there is no unsafe host fallback. `MEDHA_SKIP_DOCKER_TESTS=1` explicitly skips container integration tests only on machines without Docker. CI does not set that flag and must pass the actual container tests.

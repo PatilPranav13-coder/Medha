@@ -13,14 +13,16 @@ Validation recorded on 29 November 2026. Scope is the consolidated source tree, 
 | Safety policy tests | 5 passed |
 | Red-team harness tests | 7 passed |
 | Capability/evaluation tests | 18 passed; 6 container-dependent tests explicitly skipped |
+| Math renderer compatibility and inherited-trust regressions | 4 passed |
 | Python correctness lint (Ruff E4/E7/E9/F) | Passed |
 | Frontend ESLint and production build | Passed; all six application pages generated |
 | Python dependency advisory audit | No known vulnerabilities reported by pip-audit for pinned requirements |
+| Production npm dependency advisory audit | No known vulnerabilities reported after the KaTeX update |
 | Tracked credential-pattern scan | Passed |
 | Running API + production Next HTTP integration | 12/12 checks passed |
 | Data factory CLI startup | Passed |
 
-Total: **242 passing tests and 6 explicit local skips**, across separate suites. The canonical suite also executes the reviewed Studio template's three application tests; user-edited code is never executed by the authoring API. Python 3.12, Node 24.22.3 and CPU PyTorch 2.15.0 were used locally.
+Total: **246 passing tests and 6 explicit local skips**, across separate suites. The canonical suite also executes the reviewed Studio template's three application tests; user-edited code is never executed by the authoring API. Python 3.12, Node 24.22.3 and CPU PyTorch 2.15.0 were used locally.
 
 The native training/resume demonstration uses a **39,520-parameter** model and tiny fixtures. Uninterrupted training and checkpoint-resumed training produce identical weights. This verifies mechanics only; it is not a meaningful 1B training run or capability evaluation.
 

@@ -16,7 +16,7 @@ Existing `requirements.txt` entries predate this launch work and are not newly i
 
 ## Unified workspace dependency decision
 
-The owner requested consolidation of the existing repository and attached checklist. This integrates the dependencies already used by `medha-2.0`, rather than introducing a second new stack. All direct backend and test dependencies are now pinned to the versions used for validation in `backend/requirements.txt` and `backend/requirements-dev.txt`. The frontend keeps its existing npm lockfile.
+The owner requested consolidation of the existing repository and attached checklist. This integrates the dependencies already used by `medha-2.0`, rather than introducing a second new stack. All direct backend and test dependencies are now pinned to the versions used for validation in `backend/requirements.txt` and `backend/requirements-dev.txt`. The frontend uses its committed npm lockfile.
 
 | Package family | Existing purpose | Constraint |
 |---|---|---|
@@ -28,3 +28,7 @@ The owner requested consolidation of the existing repository and attached checkl
 | PyTorch | Existing native model research and optional serving | CPU CI uses 2.15.0; meaningful CUDA/1B training is a separate measured gate. |
 
 The canonical API and frontend containers use the inherited pinned Python 3.11.18 and Node 24.22.3 image tags; optional Ollama uses the inherited 0.40.18 tag. No new paid service or scientific-solver dependency is introduced.
+
+## Math renderer security update
+
+The existing KaTeX dependency is pinned to **0.18.2**, including the copies used by `rehype-katex` and `micromark-extension-math` through an npm override. This is the first patched release for [GHSA-238p-pmpm-9mq7](https://github.com/KaTeX/KaTeX/security/advisories/GHSA-238p-pmpm-9mq7), where previously polluted prototype properties could enable trusted rendering. No new library is introduced. Node's built-in test runner checks ordinary inline/block rendering and that each consumer rejects inherited permission to load an external image. The override crosses the plugins' declared pre-1.0 range, so retain those compatibility tests when updating it. CI also audits production npm dependencies.
