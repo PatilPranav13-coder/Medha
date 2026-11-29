@@ -30,6 +30,9 @@ class Settings:
     embedding_model: str = os.getenv("MEDHA_EMBEDDING_MODEL", "").strip()
     embedding_dimension: int = int(os.getenv("MEDHA_EMBEDDING_DIMENSION", "768"))
     max_upload_bytes: int = int(os.getenv("MEDHA_MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
+    openalex_enabled: bool = os.getenv("MEDHA_OPENALEX_ENABLED", "false").lower() == "true"
+    openalex_api_key: str = os.getenv("MEDHA_OPENALEX_API_KEY", "")
+    semantic_scholar_api_key: str = os.getenv("MEDHA_SEMANTIC_SCHOLAR_API_KEY", "")
     cookie_secure: bool = os.getenv("MEDHA_COOKIE_SECURE", "false").lower() == "true"
 
     @property

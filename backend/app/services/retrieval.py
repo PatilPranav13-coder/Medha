@@ -43,18 +43,24 @@ def _lexical_score(query: Counter[str], content: str) -> float:
     return sum(min(query[word], words[word]) for word in common) / max(1, sum(query.values()))
 
 
-async def index_document(db: Session, document: Document) -> int:
-    pieces = split_into_chunks(document.extracted_text)
+async def index_document(db: Session, document: Document, pages: list[str] | None = None) -> int:
+    if pages is None:
+        indexed = [(None, piece) for piece in split_into_chunks(document.extracted_text)]
+    else:
+        # Never cross a PDF page boundary; blank pages still count toward numbering.
+        indexed = [(page, chunk) for page, text in enumerate(pages, 1) for chunk in split_into_chunks(text)]
+    pieces = [piece for _, piece in indexed]
     # Bound embedding work for very large code dumps; lexical retrieval still covers every stored chunk.
     vectors = await embed_texts(pieces[:200]) if pieces else []
     chunks = []
-    for index, piece in enumerate(pieces):
+    for index, (page_number, piece) in enumerate(indexed):
         vector = vectors[index] if index < len(vectors) else None
         chunks.append(DocumentChunk(
             document_id=document.id,
             user_id=document.user_id,
             project_id=document.project_id,
             chunk_index=index,
+            page_number=page_number,
             content=piece,
             embedding=vector,
         ))
@@ -94,7 +100,7 @@ async def retrieve_context(db: Session, user_id: str, project_id: str | None, qu
         chunks.sort(key=lambda item: _lexical_score(query_terms, item.content), reverse=True)
 
     return [
-        {"title": item.document.filename, "url": f"document://{item.document_id}#chunk-{item.chunk_index + 1}", "snippet": item.content}
+        {"title": item.document.filename + (f" · page {item.page_number}" if item.page_number else ""), "url": f"document://{item.document_id}#chunk-{item.chunk_index + 1}", "snippet": item.content}
         for item in chunks[:limit]
     ]
 
@@ -107,3 +113,32 @@ def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: 
     query_terms = _terms(query)
     memories.sort(key=lambda item: _lexical_score(query_terms, f"{item.label} {item.content}"), reverse=True)
     return memories[:limit]
+
+
+_EVIDENCE_STOP = frozenset("the for and was were from this that with what when where which does how can did".split())
+
+
+def find_evidence(db: Session, user_id: str, project_id: str, query: str, limit: int = 6) -> list[dict]:
+    """Return only matching stored excerpts; do not generate answers or call a provider."""
+    terms = _terms(query)
+    for stop in _EVIDENCE_STOP:
+        terms.pop(stop, None)
+    if not terms:
+        return []
+    statement = (
+        select(DocumentChunk)
+        .where(DocumentChunk.user_id == user_id, DocumentChunk.project_id == project_id)
+        .options(selectinload(DocumentChunk.document))
+        .order_by(DocumentChunk.document_id, DocumentChunk.chunk_index)
+        .limit(5001)
+    )
+    chunks = list(db.scalars(statement))
+    if len(chunks) > 5000:
+        raise ValueError("The project exceeds the current evidence search limit.")
+    ranked = [(_lexical_score(terms, item.content), item) for item in chunks]
+    ranked.sort(key=lambda row: row[0], reverse=True)
+    return [
+        {"document_id": item.document_id, "filename": item.document.filename,
+         "page": item.page_number, "chunk": item.chunk_index + 1, "passage": item.content}
+        for score, item in ranked[:limit] if score > 0
+    ]

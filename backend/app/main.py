@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api import auth, conversations, memories, projects
+from app.api import auth, conversations, memories, papers, projects
 from app.api.dependencies import get_current_user
 from app.core.config import settings
 from app.db import get_db, init_db
@@ -41,6 +41,7 @@ app.include_router(auth.router)
 app.include_router(conversations.router)
 app.include_router(projects.router)
 app.include_router(memories.router)
+app.include_router(papers.router)
 
 _rate_windows: dict[str, deque[float]] = {}
 _rate_lock = Lock()
@@ -53,11 +54,17 @@ async def request_guards(request: Request, call_next):
         return JSONResponse(status_code=403, content={"detail": "Request origin is not allowed."})
 
     path = request.url.path
-    if request.method == "POST" and (path in {"/api/auth/login", "/api/auth/register"} or ("/messages" in path and path.startswith("/api/conversations/"))):
+    scope = (
+        "auth" if path in {"/api/auth/login", "/api/auth/register"}
+        else "papers" if path == "/api/papers/search"
+        else "chat" if "/messages" in path and path.startswith("/api/conversations/")
+        else None
+    )
+    if request.method == "POST" and scope:
         client_ip = request.client.host if request.client else "unknown"
-        bucket = f"{client_ip}:{'auth' if path.startswith('/api/auth/') else 'chat'}"
+        bucket = f"{client_ip}:{scope}"
         now = time.monotonic()
-        limit = 10 if bucket.endswith(":auth") else 30
+        limit = 30 if scope == "chat" else 10
         with _rate_lock:
             timestamps = _rate_windows.setdefault(bucket, deque())
             while timestamps and now - timestamps[0] >= 60:

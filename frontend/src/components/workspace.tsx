@@ -32,6 +32,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import React, { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
@@ -285,7 +286,7 @@ export function Workspace() {
   const regenerate = async (message: Message) => {
     if (!activeConversationId || isStreaming) return;
     setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content: "", sources: [] } : item));
-    await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/regenerate`, {}, activeConversationId, message.id);
+    await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/regenerate`, { web_search: webSearch }, activeConversationId, message.id);
   };
 
   const resendEdited = async (message: Message, content: string) => {
@@ -453,6 +454,7 @@ export function Workspace() {
             return <button key={item.id} className={`mode-nav-item ${mode === item.id ? "active" : ""}`} onClick={() => setMode(item.id)}><Icon size={16} /><span>{item.name}</span>{mode === item.id && <span className="nav-current" />}</button>;
           })}
         </nav>
+        <Link href="/papers" className="mode-nav-item"><BookOpenText size={16} /><span>Paper Finder</span></Link>
         <div className="sidebar-section-head projects-head"><span>PROJECTS</span><button onClick={() => setProjectDialog(true)} aria-label="Create project"><Plus size={15} /></button></div>
         <div className="project-list">
           <button className={`project-row ${activeProjectId === null ? "selected" : ""}`} onClick={() => { setActiveProjectId(null); setDocuments([]); }}><FolderKanban size={15} /><span>All conversations</span></button>

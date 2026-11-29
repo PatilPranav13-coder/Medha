@@ -19,8 +19,6 @@ services:
     restart: unless-stopped
     volumes:
       - medha_models:/root/.ollama
-    ports:
-      - "11434:11434"
 
   backend:
     build:
@@ -36,7 +34,7 @@ services:
       ollama:
         condition: service_started
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3)"]
       interval: 10s
@@ -54,7 +52,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
 
 volumes:
   medha_db:

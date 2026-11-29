@@ -81,7 +81,12 @@ def test_edit_and_regenerate_message(client: TestClient, monkeypatch: pytest.Mon
     async def fake_stream(messages: list[dict[str, str]], _model: str, on_usage=None) -> AsyncIterator[str]:
         yield "Regenerated: " + messages[-1]["content"]
 
+    async def no_public_lookup(_query):
+        pytest.fail("Regenerating without explicit opt-in must not send the prompt to a provider.")
+
     monkeypatch.setattr(conversations, "stream_chat", fake_stream)
+    monkeypatch.setattr(conversations, "search_public_docs", no_public_lookup)
+    monkeypatch.setattr(conversations, "search_academic", no_public_lookup)
     client.post("/api/auth/register", json={"email": "edit@example.com", "password": "edit-test-password"})
     conversation = client.post("/api/conversations", json={"title": "Test"}).json()
     client.post(f"/api/conversations/{conversation['id']}/messages", json={"content": "old question", "web_search": False})

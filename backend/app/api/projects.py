@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+from io import BytesIO
 from pathlib import PurePosixPath
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from pydantic import BaseModel, StringConstraints
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -10,10 +14,39 @@ from app.api.dependencies import get_current_user
 from app.db import get_db
 from app.models import Document, Project, User
 from app.schemas import DocumentView, ProjectCreate, ProjectUpdate, ProjectView
-from app.services.retrieval import index_document
+from app.services.retrieval import find_evidence, index_document
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 ALLOWED_EXTENSIONS = {".pdf", ".txt", ".md", ".py", ".js", ".ts", ".tsx", ".jsx", ".html", ".css", ".json", ".csv"}
+
+
+class EvidenceRequest(BaseModel):
+    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=300)]
+
+
+class EvidencePassage(BaseModel):
+    document_id: str
+    filename: str
+    page: int | None
+    chunk: int
+    passage: str
+
+
+def _extract_pdf(content: bytes) -> list[str]:
+    from pypdf import PdfReader
+
+    pdf = PdfReader(BytesIO(content))
+    if len(pdf.pages) > 150:
+        raise HTTPException(413, "The current PDF limit is 150 pages.")
+    pages = []
+    total = 0
+    for page in pdf.pages:
+        text = page.extract_text() or ""
+        total += len(text)
+        if total > 1_000_000:
+            raise HTTPException(413, "The extracted text exceeds the current PDF limit.")
+        pages.append(text)
+    return pages
 
 
 def get_owned_project(db: Session, project_id: str, user_id: str) -> Project:
@@ -83,14 +116,15 @@ async def upload_document(
     if len(content) > settings.max_upload_bytes:
         limit_mb = max(1, settings.max_upload_bytes // (1024 * 1024))
         raise HTTPException(status_code=413, detail=f"Files are limited to {limit_mb} MB.")
+    pages = None
     try:
         if extension == ".pdf":
-            from io import BytesIO
-            from pypdf import PdfReader
-
-            text = "\n\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(content)).pages)
+            pages = await run_in_threadpool(_extract_pdf, content)
+            text = "\n\n".join(pages)
         else:
             text = content.decode("utf-8-sig")
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=422, detail="Medha could not read this file as UTF-8 text or PDF.") from exc
     text = text.strip()
@@ -98,9 +132,8 @@ async def upload_document(
         raise HTTPException(status_code=422, detail="No readable text was found in this file.")
     document = Document(user_id=user.id, project_id=project.id, filename=filename[:255], extension=extension, size_bytes=len(content), extracted_text=text)
     db.add(document)
-    db.commit()
-    db.refresh(document)
-    chunk_count = await index_document(db, document)
+    db.flush()
+    chunk_count = await index_document(db, document, pages)
     return DocumentView(id=document.id, filename=document.filename, extension=document.extension, size_bytes=document.size_bytes, created_at=document.created_at, chunk_count=chunk_count)
 
 
@@ -112,3 +145,15 @@ def delete_document(project_id: str, document_id: str, db: Session = Depends(get
         raise HTTPException(status_code=404, detail="File not found.")
     db.delete(document)
     db.commit()
+
+
+@router.post("/{project_id}/evidence", response_model=list[EvidencePassage])
+def project_evidence(
+    project_id: str, body: EvidenceRequest,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> list[dict]:
+    get_owned_project(db, project_id, user.id)
+    try:
+        return find_evidence(db, user.id, project_id, body.query)
+    except ValueError as exc:
+        raise HTTPException(413, str(exc)) from exc

@@ -98,10 +98,16 @@ Key environment variables are documented in `.env.example`: database URL, auth s
 - This is a functional first release, not a hosted multi-tenant service: add managed secret rotation, distributed rate limiting, backups, observability, and production deployment hardening before exposing it publicly.
 - Files are stored as extracted text in PostgreSQL rather than object storage; large knowledge bases need object storage and background indexing jobs.
 - Embeddings are generated during upload when a compatible embedding endpoint is configured. If unavailable, retrieval falls back to lexical ranking.
-- Research results come from Crossref metadata; Medha does not fetch paywalled papers or claim to verify paper contents.
+- Chat research results come from Crossref metadata; Paper Finder can also search OpenAlex and Semantic Scholar; Medha does not fetch paywalled papers or claim to verify paper contents.
 - Engineering calculations are model-assisted explanations; there is no unrestricted Python execution or simulation runner.
 - No mobile/desktop native clients, organization roles, password reset/email verification, or code execution sandbox are included. The responsive web workspace works in mobile browsers; future native targets can share backend APIs.
 - Generated code and diagrams live in chat messages for now; there is no editable project file editor, terminal, test runner, Git integration, or saved artifact browser yet.
 - A deployment pipeline, external e2e browser suite, and production monitoring remain follow-up work.
 
 Recommended next milestones: production auth/rate limiting, background document indexing and object storage, retrieval evaluations, browser e2e coverage, sandboxed user-approved code execution, and native clients if desired.
+
+### Medha 2.0 integration
+
+[Integration notes](docs/MEDHA_2_0_INTEGRATION.md) cover the Paper Finder launch
+slice, per-project collections, RIS export, provider configuration, and the
+separate from-scratch Model Lab.

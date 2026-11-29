@@ -320,7 +320,8 @@ async def resend_edited_message(
 
 
 @router.post("/{conversation_id}/messages/{message_id}/regenerate")
-async def regenerate_response(conversation_id: str, message_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> StreamingResponse:
+async def regenerate_response(conversation_id: str, message_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user),
+                              body: ResendOptions | None = None) -> StreamingResponse:
     conversation = _owned_conversation(db, conversation_id, user.id)
     assistant = db.scalar(select(Message).where(Message.id == message_id, Message.conversation_id == conversation_id, Message.role == "assistant"))
     if not assistant:
@@ -337,4 +338,8 @@ async def regenerate_response(conversation_id: str, message_id: str, db: Session
     user_message_id = previous_user.id
     db.delete(assistant)
     db.commit()
-    return await _start_turn(conversation, user, prompt, conversation.mode, selected_model, True, history, db, user_message_id=user_message_id)
+    return await _start_turn(
+        conversation, user, prompt, conversation.mode, selected_model,
+        body.web_search if body and "web_search" in body.model_fields_set else False,
+        history, db, user_message_id=user_message_id,
+    )
