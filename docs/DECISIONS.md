@@ -50,3 +50,40 @@ Only a direct “remember that …” request or the memory manager creates a lo
 - Expose a versioned, fixed Studio template rather than claim that a deterministic scaffold can implement arbitrary requests. No user-edited source is executed in the main application.
 - Model inference records exact native checkpoint identity from the generation result. A loaded checkpoint is not promoted to scientifically evaluated status.
 - Do not automatically convert the incompatible old launch database. Require a separate backup/export/import process if real deployment data needs migration.
+
+## Agent harness implementation
+
+- Follow the requested database-backed queue rather than the README's aspirational Redis direction. The existing computational executor is synchronous and supplies approval/CAS patterns, not a queue to reuse.
+- Keep the old model catalogue and native verification contracts. Add opt-in gateway metadata without changing existing chat behavior while the agent feature is off.
+- Treat task completion and verification as distinct states of evidence. Passing checks bind to exact artifact/criteria hashes and establish only their documented boundary.
+- Do not promise exactly-once external effects from a completion row: use idempotency and reconciliation, and stop uncertain non-idempotent retries for review.
+- Preserve conservative usage reservations when a provider's final usage is unavailable. This may overestimate costs but cannot silently grant a free retry.
+- Preserve root websearch protections and document its separate DNS validation/connection resolution race. Do not expose arbitrary agent URL fetching until that boundary has a verified solution.
+- Develop the native models, browser/computer use, richer file formats and domain solver integrations separately; the current work packages establish the harness they can later use.
+- Commit a terminal report and its last completed step in the same transaction; a recovered worker must not reinterpret a completed verification as an invalid phase.
+- Pause uncertain non-idempotent effects on ordinary execution exceptions as well as process crashes. Response loss is not proof that an external effect did not occur.
+- Replay uses a pure reducer over recorded model/tool outputs and verifies their hashes. It does not issue fresh effects or convert historical evidence into new verification.
+- Use a capped tmpfs plus fixed bounded file-transfer helpers instead of mounting a host workspace into candidate containers. A post-execution host-directory quota alone cannot bound live disk consumption.
+- Publish immutable workspace snapshots through a fenced database pointer. This keeps crash recovery from exposing half of a multi-file result; collect superseded snapshots under the run lock.
+- Give each sandbox attempt a distinct container identity and a PID1 lifetime fuse. Stale cancellation must not kill a replacement attempt, and a crashed worker must not leave an indefinite sleeping container.
+- Treat owner-authored project instructions as task settings; document passages, memories, workspace notes and model summaries remain untrusted data. Automatic context retrieval uses local BM25; semantic retrieval requires explicit opt-in.
+- Reserve the conservative UTF-8 estimate even when a supplied tokenizer returns a smaller number. Preserve complete tool-call/reply groups and opaque provider continuations; never clip function arguments to fit a prompt.
+- Store preview sources by sanitized content hash within the owner/run, with explicit object/count/total quotas. On quota exhaustion, preserve partial work and stop rather than silently discard audit history.
+- Record cheap-tier compaction as a normal budgeted model step. Reject summaries that lose source IDs or required constraints; retain the raw transcript and treat accepted summaries as untrusted state. Keep JSON checkpoint copies detached until mutations are complete so intermediate database autoflush cannot lose a phase transition.
+- Prompt-cache hints are opt-in and provider-specific. Anthropic five-minute caching reserves the worst-case 1.25x input write price and assumes no discount; live cache effectiveness remains unmeasured.
+- Tool grants are operator-controlled per owner and intersect the run's explicit selections. Absent owner policy grants only the eight fixed local read/computation tools; an explicit empty policy revokes them. No HTTP self-grant endpoint is added.
+- Bind exact approvals to tool schemas/version/security metadata and the effective owner/run policy. Recheck the current lease, active step and grants before dispatch; a changed policy cannot inherit an old approval.
+- Preserve handler receipts in started steps during recovery. Memory creation and its receipt commit together, so a response-loss retry does not duplicate a note or recreate one deleted by its owner.
+- Keep optional generic web search/fetch unavailable while the root websearch DNS-validation/connection race remains. Fixed scholarly metadata providers use the existing normalization with bounded transports and network approval.
+- Defer the P1 MCP transport behind the reviewed ToolSpec adapter seam. The current official protocol was read; no untested remote client, ambient credential forwarding or stdio process launch is exposed.
+- Bind verifier records to the exact approved criteria, candidate, workspace, proof step and repair round. Revalidate those records for public verified reports and replay; a stored display label cannot replace intact evidence.
+- Aggregate a current failed check as failed even when another required check is stale or missing. Only a complete current passing set can be verified, and a model-review-only set remains unverified.
+- Run executable verification through the ordinary tool registry and sandbox queue, including exact approvals after taint. Use fixed image helpers and worker-bound structured measurements; candidate-printed success text is never a test count. A test that changes its subject fails.
+- Scan the complete bounded workspace inventory for code review, including files omitted from the proposed paths. Preserve the existing approved Ruff dependency and correctness rules; Node syntax checking alone cannot satisfy full lint.
+- Check the actual successful provider/model identity after fallback before accepting an independent review. If the full candidate and evidence cannot fit, return inconclusive instead of reviewing an omitted candidate. Model review is advisory evidence, not proof.
+- Recompute supported numeric references independently with explicit units and bounded tolerances. Citation checks establish owned source identity and verbatim spans; they do not establish scientific support for every surrounding claim.
+- Evaluate the harness through the actual gateway, worker, registry, queue and verifiers with finite provider scripts and exact artifact-hash sandbox fixtures. Fake success is a tested infrastructure boundary, never a model-quality or container-isolation score.
+- Keep real evaluation data in isolated fixture databases while routing live inference through the canonical consenting owner's gateway and ledger. Add serialized suite caps without creating fresh daily allowances, and preserve unknown/reserved usage in the report.
+- Require exact reviewed plan/action approval in the real evaluation driver. Fixed hidden tests are kept out of model context, but their presence inside a container is not a claim of protection against hostile runtime tampering. Unsupported fault injections remain pending.
+- Provide a bounded no-op safety-hook interface for goals and validated actions. Policy denial occurs before effects; exceptions and late/invalid decisions fail closed. This does not replace the existing classifier or add a streaming-output safety claim.
+- Distinguish ordinary worker completion from actual claim interruption when the task and watcher finish together. A normal plan completion must not request cancellation; a lost lease still cleans up its exact claim. Keep deterministic regressions for both outcomes rather than weakening the cancellation assertion.

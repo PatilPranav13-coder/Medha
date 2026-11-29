@@ -1,0 +1,1 @@
+{"id":"message-fixture","type":"message","role":"assistant","content":[{"type":"text","text":"Checking the reference."},{"type":"tool_use","id":"call-example","name":"evidence_search","input":{"query":"heat capacity"}}],"stop_reason":"tool_use","usage":{"input_tokens":35,"cache_creation_input_tokens":2,"cache_read_input_tokens":3,"output_tokens":12}}
