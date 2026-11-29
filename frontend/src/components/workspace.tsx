@@ -27,12 +27,12 @@ import {
   Search,
   Send,
   Settings2,
-  Sparkles,
   Sun,
   Trash2,
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { MedhaLogo } from "@/components/medha-logo";
 import React, { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
@@ -99,6 +99,11 @@ export function Workspace() {
   const [prompt, setPrompt] = useState("");
   const [webSearch, setWebSearch] = useState(true);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [streamMessageId, setStreamMessageId] = useState<string | null>(null);
+  const [isPreparing, setIsPreparing] = useState(false);
+  const preparing = useRef(false);
+  const busy = isStreaming || isPreparing;
+  const navigationEpoch = useRef(0);
   const [streamError, setStreamError] = useState("");
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [searchText, setSearchText] = useState("");
@@ -184,6 +189,9 @@ export function Workspace() {
   }, [activeProjectId]);
 
   const openConversation = async (conversation: Conversation) => {
+    if (streamAbort.current || preparing.current) return;
+    const epoch = ++navigationEpoch.current;
+    setMessages([]);
     setActiveConversationId(conversation.id);
     setActiveProjectId(conversation.project_id);
     setDocuments([]);
@@ -193,15 +201,19 @@ export function Workspace() {
     setStreamError("");
     setIsLoadingMessages(true);
     try {
-      setMessages(await api<Message[]>(`/api/conversations/${conversation.id}/messages`));
+      const loaded = await api<Message[]>(`/api/conversations/${conversation.id}/messages`);
+      if (epoch === navigationEpoch.current) setMessages(loaded);
     } catch (error) {
-      setStreamError(error instanceof Error ? error.message : "Could not load this conversation.");
+      if (epoch === navigationEpoch.current) setStreamError(error instanceof Error ? error.message : "Could not load this conversation.");
     } finally {
-      setIsLoadingMessages(false);
+      if (epoch === navigationEpoch.current) setIsLoadingMessages(false);
     }
   };
 
   const startNewChat = () => {
+    if (streamAbort.current || preparing.current) return;
+    navigationEpoch.current++;
+    setIsLoadingMessages(false);
     setActiveConversationId(null);
     setMessages([]);
     setMode("code");
@@ -220,32 +232,38 @@ export function Workspace() {
     const controller = new AbortController();
     streamAbort.current = controller;
     setIsStreaming(true);
+    setStreamMessageId(temporaryId);
     setStreamError("");
     try {
       await streamPost(path, body, {
         onDelta: (delta) => setMessages((current) => current.map((message) => message.id === temporaryId ? { ...message, content: message.content + delta } : message)),
         onDone: (event) => {
+          setStreamMessageId(null);
           const sources = Array.isArray(event.sources) ? event.sources as Source[] : [];
           setMessages((current) => current.map((message) => message.id === temporaryId ? { ...message, sources, model_name: String(event.model || modelName) } : message));
         },
         onError: (message) => {
+          setStreamMessageId(null);
           setStreamError(message);
           setMessages((current) => current.map((item) => item.id === temporaryId ? { ...item, content: item.content || `Medha could not finish: ${message}` } : item));
         },
       }, controller.signal);
-      const savedMessages = await api<Message[]>(`/api/conversations/${conversationId}/messages`);
-      setMessages(savedMessages);
       const savedConversations = await api<Conversation[]>("/api/conversations");
       setConversations(savedConversations);
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") {
-        setStreamError("Generation stopped.");
+      if (controller.signal.aborted) {
+        setStreamError("Generation stopped. Only saved messages are retained.");
       } else {
         const message = error instanceof Error ? error.message : "The model request failed.";
         setStreamError(message);
         setMessages((current) => current.map((item) => item.id === temporaryId ? { ...item, content: item.content || `Medha is not ready: ${message}` } : item));
       }
     } finally {
+      setStreamMessageId(null);
+      try {
+        const saved = await api<Message[]>(`/api/conversations/${conversationId}/messages`);
+        setMessages(saved);
+      } catch { /* Keep the visible transcript if reconnection fails. */ }
       streamAbort.current = null;
       setIsStreaming(false);
       inputRef.current?.focus();
@@ -255,7 +273,9 @@ export function Workspace() {
   const sendMessage = async (event?: FormEvent) => {
     event?.preventDefault();
     const content = prompt.trim();
-    if (!content || isStreaming) return;
+    if (!content || streamAbort.current || preparing.current || isLoadingMessages) return;
+    preparing.current = true;
+    setIsPreparing(true);
     setPrompt("");
     setStreamError("");
     let conversationId = activeConversationId;
@@ -281,17 +301,22 @@ export function Workspace() {
       const message = error instanceof Error ? error.message : "Could not create the conversation.";
       setStreamError(message);
       setPrompt(content);
+    } finally {
+      preparing.current = false;
+      setIsPreparing(false);
     }
   };
 
   const regenerate = async (message: Message) => {
-    if (!activeConversationId || isStreaming) return;
+    if (!activeConversationId || streamAbort.current || preparing.current || isLoadingMessages) return;
     setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content: "", sources: [] } : item));
     await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/regenerate`, { web_search: webSearch }, activeConversationId, message.id);
   };
 
   const resendEdited = async (message: Message, content: string) => {
-    if (!activeConversationId || isStreaming) return;
+    if (!activeConversationId || streamAbort.current || preparing.current || isLoadingMessages) return;
+    preparing.current = true;
+    setIsPreparing(true);
     try {
       await api<Message>(`/api/conversations/${activeConversationId}/messages/${message.id}`, { method: "PATCH", body: JSON.stringify({ content }) });
       setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content } : item));
@@ -300,6 +325,9 @@ export function Workspace() {
       await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/resend`, { web_search: webSearch, model_name: modelName || null, mode, build_target: buildTarget }, activeConversationId, assistantId);
     } catch (error) {
       setStreamError(error instanceof Error ? error.message : "Could not resend the edited message.");
+    } finally {
+      preparing.current = false;
+      setIsPreparing(false);
     }
   };
 
@@ -385,6 +413,13 @@ export function Workspace() {
   };
 
   const logout = async () => {
+    if (streamAbort.current || preparing.current) return;
+    navigationEpoch.current++;
+    setIsLoadingMessages(false);
+    setActiveConversationId(null);
+    setActiveProjectId(null);
+    setDocuments([]);
+    setMemories([]);
     await api("/api/auth/logout", { method: "POST" }).catch(() => undefined);
     setUser(null);
     setConversations([]);
@@ -411,13 +446,13 @@ export function Workspace() {
     }
   };
 
-  if (checkingSession) return <div className="boot-screen"><span className="brand-mark">M</span><LoaderCircle className="spin" size={18} /></div>;
+  if (checkingSession) return <div className="boot-screen"><MedhaLogo className="brand-mark" /><LoaderCircle className="spin" size={18} /></div>;
 
   if (!user) {
     return (
       <main className="auth-screen">
         <section className="auth-card">
-          <div className="auth-brand"><span className="brand-mark">M</span><span>medha<span className="brand-period">.</span></span></div>
+          <div className="auth-brand"><MedhaLogo className="brand-mark" /><span>medha<span className="brand-period">.</span></span></div>
           <div className="auth-kicker"><Activity size={14} /> TECHNICAL INTELLIGENCE WORKSPACE</div>
           <h1>{authMode === "register" ? "Create your workspace" : "Welcome back"}</h1>
           <p className="auth-copy">Think through code, research and systems in one focused place.</p>
@@ -443,10 +478,10 @@ export function Workspace() {
       {mobileSidebarOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileSidebarOpen(false)} />}
       <aside className="sidebar">
         <div className="sidebar-head">
-          <button className="wordmark" onClick={startNewChat} aria-label="Medha home"><span className="brand-mark">M</span><span>medha<span className="brand-period">.</span></span><span className="version-tag">LAB</span></button>
+          <button className="wordmark" disabled={busy} onClick={startNewChat} aria-label="Medha home"><MedhaLogo className="brand-mark" /><span>medha<span className="brand-period">.</span></span><span className="version-tag">LAB</span></button>
           <button className="icon-button sidebar-close" onClick={() => setMobileSidebarOpen(false)} aria-label="Close sidebar"><X size={17} /></button>
         </div>
-        <button className="new-chat-button" onClick={startNewChat}><Plus size={16} /><span>New conversation</span><kbd>⌘ K</kbd></button>
+        <button className="new-chat-button" disabled={busy} onClick={startNewChat}><Plus size={16} /><span>New conversation</span><kbd>⌘ K</kbd></button>
         <label className="sidebar-search"><Search size={15} /><input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search conversations" aria-label="Search conversations" /><kbd>/</kbd></label>
         <div className="sidebar-section-head"><span>MODES</span></div>
         <nav className="mode-nav" aria-label="Technical modes">
@@ -461,22 +496,22 @@ export function Workspace() {
         <Link href="/models" className="mode-nav-item"><Activity size={16} /><span>Model Lab & activity</span></Link>
         <div className="sidebar-section-head projects-head"><span>PROJECTS</span><button onClick={() => setProjectDialog(true)} aria-label="Create project"><Plus size={15} /></button></div>
         <div className="project-list">
-          <button className={`project-row ${activeProjectId === null ? "selected" : ""}`} onClick={() => { setActiveProjectId(null); setDocuments([]); }}><FolderKanban size={15} /><span>All conversations</span></button>
-          {projects.map((project) => <button key={project.id} className={`project-row ${activeProjectId === project.id ? "selected" : ""}`} onClick={() => { setActiveProjectId(project.id); setDocuments([]); setActiveConversationId(null); setMessages([]); }}><span className="project-dot" /> <span>{project.name}</span><span className="project-count">{conversations.filter((item) => item.project_id === project.id).length}</span></button>)}
+          <button className={`project-row ${activeProjectId === null ? "selected" : ""}`} disabled={busy} onClick={() => { startNewChat(); setActiveProjectId(null); setDocuments([]); }}><FolderKanban size={15} /><span>All conversations</span></button>
+          {projects.map((project) => <button key={project.id} className={`project-row ${activeProjectId === project.id ? "selected" : ""}`} disabled={busy} onClick={() => { startNewChat(); setActiveProjectId(project.id); setDocuments([]); }}><span className="project-dot" /> <span>{project.name}</span><span className="project-count">{conversations.filter((item) => item.project_id === project.id).length}</span></button>)}
           {!projects.length && <p className="sidebar-empty">Create a project to keep files and conversations together.</p>}
         </div>
         <div className="sidebar-section-head recent-head"><span>RECENT</span><button aria-label="Refresh conversations" onClick={() => refreshWorkspace()}><MoreHorizontal size={16} /></button></div>
         <div className="conversation-list">
           {visibleConversations.map((conversation) => <div className={`conversation-row ${activeConversationId === conversation.id ? "selected" : ""}`} key={conversation.id}>
-            <button onClick={() => void openConversation(conversation)}><MessageSquareText size={14} /><span>{conversation.title}</span></button>
-            <button className="row-delete" aria-label={`Delete ${conversation.title}`} onClick={() => void deleteConversation(conversation)}><Trash2 size={13} /></button>
+            <button disabled={busy} onClick={() => void openConversation(conversation)}><MessageSquareText size={14} /><span>{conversation.title}</span></button>
+            <button className="row-delete" aria-label={`Delete ${conversation.title}`} disabled={busy} onClick={() => void deleteConversation(conversation)}><Trash2 size={13} /></button>
           </div>)}
           {!visibleConversations.length && <p className="sidebar-empty">{searchText ? "No conversations match your search." : "Your recent work will appear here."}</p>}
         </div>
         {sidebarError && <p className="sidebar-error" role="status">{sidebarError}</p>}
         <div className="sidebar-footer">
           <button className="profile-row" onClick={() => setAuthNotice("Your account is stored in this Medha deployment.")}><span className="profile-avatar">{user.email.slice(0, 1).toUpperCase()}</span><span className="profile-details"><strong>{user.email.split("@")[0]}</strong><small>{user.email}</small></span><ChevronDown size={14} /></button>
-          <div className="footer-tools"><button className="icon-button" title="Settings" onClick={() => setAuthNotice(`AI provider: ${catalog.provider || "not configured"}. Set provider details in the server environment.`)}><Settings2 size={16} /></button><button className="icon-button" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button><button className="icon-button" title="Sign out" onClick={() => void logout()}><LogOut size={16} /></button></div>
+          <div className="footer-tools"><button className="icon-button" title="Settings" onClick={() => setAuthNotice(`AI provider: ${catalog.provider || "not configured"}. Set provider details in the server environment.`)}><Settings2 size={16} /></button><button className="icon-button" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button><button className="icon-button" title="Sign out" disabled={busy} onClick={() => void logout()}><LogOut size={16} /></button></div>
         </div>
       </aside>
 
@@ -490,7 +525,7 @@ export function Workspace() {
           <div className="chat-inner">
             {!activeConversationId && messages.length === 0 && (
               <div className="welcome-panel">
-                <div className="welcome-orbit"><div className="welcome-core"><Sparkles size={22} /></div><span className="orbit orbit-one" /><span className="orbit orbit-two" /><span className="orbit orbit-three" /></div>
+                <div className="welcome-orbit"><div className="welcome-core"><MedhaLogo /></div><span className="orbit orbit-one" /><span className="orbit orbit-two" /><span className="orbit orbit-three" /></div>
                 <p className="eyebrow">A CLEARER WAY THROUGH COMPLEX WORK</p>
                 <h1>What are you<br /><span>working through?</span></h1>
                 <p className="welcome-copy">Move from the first question to a working technical solution, with your projects and research in context.</p>
@@ -502,7 +537,7 @@ export function Workspace() {
             )}
             {isLoadingMessages && <div className="loading-thread"><LoaderCircle className="spin" size={18} /> Loading conversation…</div>}
             <div className="message-stack">
-              {messages.map((message) => <MessageRow key={message.id} message={message} streaming={isStreaming && message.id.startsWith("stream-")} disabled={isStreaming} onRegenerate={() => void regenerate(message)} onResend={(content) => void resendEdited(message, content)} />)}
+              {messages.map((message) => <MessageRow key={message.id} message={message} streaming={isStreaming && message.id === streamMessageId} disabled={busy || isLoadingMessages} onRegenerate={() => void regenerate(message)} onResend={(content) => void resendEdited(message, content)} />)}
             </div>
             {streamError && <div className="stream-status" role="status"><span />{streamError}</div>}
             {authNotice && <div className="notice-banner"><span>{authNotice}</span><button onClick={() => setAuthNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
@@ -532,7 +567,7 @@ export function Workspace() {
                   {catalog.models.map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}
                 </select>
               </div>
-              {isStreaming ? <button className="send-button stop-button" type="button" onClick={() => streamAbort.current?.abort()} aria-label="Stop generation"><X size={17} /></button> : <button className="send-button" type="submit" disabled={!prompt.trim()} aria-label="Send message"><ArrowUp size={18} /></button>}
+              {isStreaming ? <button className="send-button stop-button" type="button" onClick={() => streamAbort.current?.abort()} aria-label="Stop generation"><X size={17} /></button> : <button className="send-button" type="submit" disabled={!prompt.trim() || busy || isLoadingMessages} aria-label="Send message"><ArrowUp size={18} /></button>}
             </div>
           </form>
           <div className="composer-footnote">Medha can be wrong. Check generated code, citations and calculations before relying on them.{webSearch && <span> · Public search receives your question.</span>}</div>
@@ -591,7 +626,7 @@ function MessageRow({
 
   return (
     <article className={`message-row ${isUser ? "from-user" : "from-assistant"}`}>
-      <div className={`message-avatar ${isUser ? "user-avatar" : "assistant-avatar"}`}>{isUser ? "P" : <Sparkles size={15} />}</div>
+      <div className={`message-avatar ${isUser ? "user-avatar" : "assistant-avatar"}`}>{isUser ? "P" : <MedhaLogo generating={streaming} />}</div>
       <div className="message-main">
         <div className="message-meta"><strong>{isUser ? "You" : "Medha"}</strong>{!isUser && message.model_name && <span>{message.model_name}</span>}<time>{formatDate(message.created_at)}</time>{streaming && <span className="live-label"><span />GENERATING</span>}</div>
         {editing ? <form className="edit-message-form" onSubmit={(event) => { event.preventDefault(); onResend(draft); setEditing(false); }}><textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={Math.min(10, Math.max(3, draft.split("\n").length))} /><div><button type="button" className="secondary-button" onClick={() => { setEditing(false); setDraft(message.content); }}>Cancel</button><button className="primary-button" disabled={!draft.trim()}><Send size={13} />Save & resend</button></div></form> : <div className={`message-content ${isUser ? "user-content" : "assistant-content"}`}>

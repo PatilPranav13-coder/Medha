@@ -128,15 +128,17 @@ export async function streamPost(
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let terminal = false;
   const consume = (frame: string) => {
     const line = frame.split(/\r?\n/).find((item) => item.startsWith("data:"));
-    if (!line) return;
+    if (!line || terminal) return;
     try {
       const event = JSON.parse(line.slice(5).trim()) as Record<string, unknown>;
       if (typeof event.delta === "string") handlers.onDelta(event.delta);
-      if (event.done) handlers.onDone(event);
-      if (typeof event.error === "string") handlers.onError(event.error);
+      if (typeof event.error === "string") { terminal = true; handlers.onError(event.error); }
+      else if (event.done === true) { terminal = true; handlers.onDone(event); }
     } catch {
+      terminal = true;
       handlers.onError("Medha received an invalid stream event.");
     }
   };
@@ -149,6 +151,7 @@ export async function streamPost(
     if (done) break;
   }
   if (buffer.trim()) consume(buffer);
+  if (!terminal) throw new Error("The response stream was interrupted before completion. Reopen the conversation to check saved messages.");
 }
 
 export const apiBase = API_BASE;
