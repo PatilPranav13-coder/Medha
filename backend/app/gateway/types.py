@@ -22,6 +22,7 @@ class GatewayRequest:
     messages: list[dict]
     tools: list[dict] = field(default_factory=list)
     max_output_tokens: int = 1024
+    cache_prefix: bool = False
 
 
 @dataclass(frozen=True, slots=True)

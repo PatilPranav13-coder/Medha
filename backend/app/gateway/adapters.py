@@ -513,6 +513,8 @@ class _Anthropic:
 
 
 def _request(profile: ProviderProfile, request: GatewayRequest) -> tuple[str, dict]:
+    if type(request.cache_prefix) is not bool:
+        raise ProviderError("invalid_gateway_request")
     if type(request.max_output_tokens) is not int or not 1 <= request.max_output_tokens <= profile.max_output_tokens:
         raise ProviderError("invalid_gateway_request")
     if not isinstance(request.messages, list) or not request.messages or not isinstance(request.tools, list):
@@ -633,6 +635,8 @@ def _request(profile: ProviderProfile, request: GatewayRequest) -> tuple[str, di
         if not conversation:
             raise ProviderError("invalid_gateway_request")
         body.update(messages=conversation, max_tokens=request.max_output_tokens)
+        if request.cache_prefix:
+            body["cache_control"] = {"type": "ephemeral", "ttl": "5m"}
         if system:
             body["system"] = "\n\n".join(system)
         if tools:

@@ -9,6 +9,9 @@ from decimal import Decimal
 import json
 
 from app.agent.models import AgentRun, AgentStep
+from app.agent.context import ContextBudgetError
+from app.agent.context_manager import prepare_context, record_evidence_ids, run_compaction
+from app.agent.context_store import preview_content
 from app.agent.queue import Claim, LostLease, claim_next, fenced_run, heartbeat
 from app.agent.runtime import ToolError
 from app.agent.schemas import Criterion
@@ -52,7 +55,8 @@ class AgentWorker:
         self.gateway_factory = gateway_factory
         if tools is None:
             from app.sandbox.runtime import SandboxRuntime
-            tools = SandboxRuntime(session_factory)
+            from app.agent.context_tools import ContextRuntime
+            tools = ContextRuntime(session_factory, SandboxRuntime(session_factory))
         self.tools = tools
         self.poll_seconds = max(0.02, min(poll_seconds, 1))
         self.lease_seconds = lease_seconds
@@ -131,11 +135,21 @@ class AgentWorker:
                 elif phase == "verify":
                     await self._verification_step(claim, run)
                     return
+                elif phase == "compact":
+                    if not await run_compaction(self, claim, run):
+                        return
                 else:
                     self._finish(claim, "failed", "invalid_checkpoint")
                     return
         except LostLease:
             return
+        except ContextBudgetError:
+            with suppress(LostLease):
+                self._finish(claim, "budget_exhausted", "context_budget_exhausted")
+        except ValueError as issue:
+            code = "context_storage_exhausted" if str(issue) in {"content_quota_exhausted", "content_too_large"} else "worker_error"
+            with suppress(LostLease):
+                self._finish(claim, "budget_exhausted" if code == "context_storage_exhausted" else "failed", code)
         except Exception:
             # Never persist arbitrary exception strings: providers/tools may include secrets.
             with suppress(LostLease):
@@ -197,9 +211,15 @@ class AgentWorker:
             "goal": run.goal, "acceptance_criteria": run.acceptance_criteria})}, *run.checkpoint.get("messages", [])]
 
     async def _model_step(self, claim, run, planning: bool) -> bool:
-        messages = self._messages(run, planning)
         definitions = [] if planning else self.tools.definitions(run)
-        request = GatewayRequest(messages=messages, tools=definitions, max_output_tokens=run.bounds["max_output_tokens"])
+        assembled = await prepare_context(self, claim, run, system=SYSTEM + ("\n" + PLAN_INSTRUCTION if planning else ""),
+                                         tools=definitions, planning=planning)
+        if assembled is None:
+            return True  # A separate, recorded compaction step now owns the phase.
+        run = self._load(claim)
+        messages = assembled.messages
+        request = GatewayRequest(messages=messages, tools=definitions, max_output_tokens=run.bounds["max_output_tokens"],
+                                 cache_prefix=settings.agent_prompt_cache_hints)
         step_id, _ = self._begin(claim, "plan" if planning else "model_call", {"messages": messages, "tools": definitions})
         result = {"text": "", "tool_calls": [], "usage": [], "provider_state": None, "stop_reason": None}
         buffered = ""
@@ -384,18 +404,26 @@ class AgentWorker:
             current = fenced_run(db, claim)
             result = clean(db, result)
             checkpoint = dict(current.checkpoint)
+            record_evidence_ids(checkpoint, result)
+            clipped = preview_content(db, current.user_id, current.id, canonical(result), max_chars=4000)
+            context_result = ({"text": clipped["text"], "content_hash": clipped["sha256"],
+                               "truncated": True, "total_characters": clipped["total_characters"]}
+                              if clipped["truncated"] else result)
+            step_output = {"result": result, "context_result": context_result}
+            if len(canonical(step_output).encode()) > 200_000:
+                step_output = {"result_reference": clipped["sha256"], "context_result": context_result}
             checkpoint.pop("approved_action_hash", None)
             remaining = list(checkpoint["pending_calls"])[1:]
             checkpoint["pending_calls"] = remaining
             checkpoint["phase"] = "tools" if remaining else "act"
             checkpoint["messages"] = [*checkpoint.get("messages", []), {"role": "tool",
-                "tool_call_id": call["id"], "content": untrusted_result(call["name"], result)}]
+                "tool_call_id": call["id"], "content": untrusted_result(call["name"], context_result)}]
             current.flags = {**current.flags, "tainted": True}
-            self._complete(db, current, step_id, {"result": result}, checkpoint)
+            self._complete(db, current, step_id, step_output, checkpoint)
             if current.next_sequence < current.bounds["max_steps"]:
                 db.add(AgentStep(run_id=current.id, sequence=current.next_sequence, type="observation",
-                    status="completed", input_hash=content_hash(result), output_hash=content_hash(result),
-                    output_preview=preview(result), data=result, completed_at=utc_now()))
+                    status="completed", input_hash=content_hash(result), output_hash=content_hash(context_result),
+                    output_preview=preview(context_result), data=context_result, completed_at=utc_now()))
                 current.next_sequence += 1
             db.commit()
         return True

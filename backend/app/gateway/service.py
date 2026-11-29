@@ -108,9 +108,10 @@ class Gateway:
             cleaned = redact_data(json.loads(json.dumps(request.messages, ensure_ascii=False, allow_nan=False)), credential_envs)
             tools = redact_data(json.loads(json.dumps(request.tools, ensure_ascii=False, allow_nan=False)), credential_envs)
             if (not isinstance(cleaned, list) or not cleaned or len(cleaned) > 512
-                    or type(request.max_output_tokens) is not int or request.max_output_tokens < 1):
+                    or type(request.max_output_tokens) is not int or request.max_output_tokens < 1
+                    or type(request.cache_prefix) is not bool):
                 raise ValueError
-            safe_request = GatewayRequest(cleaned, tools, request.max_output_tokens)
+            safe_request = GatewayRequest(cleaned, tools, request.max_output_tokens, request.cache_prefix)
             input_tokens = estimate_input_tokens(safe_request)
             if input_tokens > 2_000_000:
                 raise ValueError
@@ -145,10 +146,15 @@ class Gateway:
                 continue
             if attempted:
                 await self.sleep(min(0.25 * (2 ** (attempted - 1)), 2.0))
+            # Explicit five-minute Anthropic cache writes can cost 1.25x base input.
+            # Reserve/settle every input token at that worst-case rate; never count
+            # an assumed cache hit as spare budget. Other adapters omit this hint.
+            input_price = Decimal(profile.input_price_per_million) * (
+                Decimal("1.25") if safe_request.cache_prefix and profile.provider == "anthropic_messages" else Decimal(1))
             try:
                 entry = reserve_call(self.db, user_id=user_id, run_id=run_id, profile_id=profile.id,
                     task_type=task_type, input_tokens=input_tokens, max_output_tokens=safe_request.max_output_tokens,
-                    input_price=Decimal(profile.input_price_per_million),
+                    input_price=input_price,
                     output_price=Decimal(profile.output_price_per_million),
                     run_token_limit=run_token_limit, run_cost_limit=Decimal(run_cost_limit),
                     user_day_tokens=allowance.daily_tokens, user_day_cost=allowance.daily_cost_usd,
@@ -210,7 +216,7 @@ class Gateway:
                 settled = settle_call(self.db, entry.id, input_tokens=observed_usage.get("input_tokens"),
                     output_tokens=observed_usage.get("output_tokens"),
                     latency_ms=max(0, int((self.clock() - started) * 1000)), outcome=outcome,
-                    input_price=Decimal(profile.input_price_per_million),
+                    input_price=input_price,
                     output_price=Decimal(profile.output_price_per_million))
             yield GatewayEvent("usage", {"input_tokens": settled.input_tokens,
                 "output_tokens": settled.output_tokens, "estimated_cost_usd": str(settled.estimated_cost_usd),

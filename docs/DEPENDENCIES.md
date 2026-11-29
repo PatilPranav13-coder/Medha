@@ -41,6 +41,11 @@ tokenizer dependency is added. Provider transport tests use `httpx.MockTransport
 live smoke checks are explicit owner operations. Token accounting falls back to a
 documented conservative UTF-8 estimate when a tokenizer is not supplied.
 
+WP4 reuses these dependencies for bounded context, owner-scoped content storage
+and retrieval. No tokenizer package or external vector service is installed.
+Optional provider prompt-cache hints use plain HTTP fields and conservative
+accounting, with their official contract references in `PROVIDER_CONTRACTS.md`.
+
 ## Agent sandbox runtime
 
 No Python or Node package dependency is added. Candidate images retain the existing

@@ -128,6 +128,11 @@ class SandboxWorker:
                     "sha256": hashlib.sha256(content.encode()).hexdigest()} for path, content in sorted(files.items())]}
             elif row.operation == "workspace_read":
                 path = safe_relative_path(spec["path"])
+                if path == "NOTES.md" and path not in files:
+                    # The per-run scratchpad is initialized empty on first access.
+                    # This never overwrites owner/agent-authored notes.
+                    files = {**files, "NOTES.md": ""}
+                    next_files = files
                 if path not in files:
                     raise ValueError("workspace_not_found")
                 content = files[path]

@@ -715,7 +715,12 @@ def test_another_owners_run_cannot_read_the_first_owners_workspace(database, tmp
                          "workspace_read", {"path": "NOTES.md"}).id
     assert asyncio.run(worker.process_one())
     row = load_job(database, job_id)
-    assert row.state == "failed"
-    assert row.result == {"error": {"code": "sandbox_failed"}}
+    assert row.state == "succeeded"
+    assert row.result["content"] == ""
+    with database() as db:
+        second_workspace = db.get(SandboxWorkspace, second_id)
+        assert second_workspace.user_id == "owner-two"
+        assert second_workspace.revision == row.result["workspace_revision"]
+        assert worker.store.snapshot("owner-two", second_id, second_workspace.revision) == {"NOTES.md": ""}
     assert current_snapshot(database, worker, owner_one.run_id)[1] == {"NOTES.md": "Pinned fixture notes."}
     assert worker.store.directory("owner-one", owner_one.run_id) != worker.store.directory("owner-two", second_id)

@@ -7,7 +7,9 @@ import json
 from sqlalchemy import select
 
 from app.agent.models import AgentStep
-from app.agent.service import canonical, content_hash, owned_run, public_data
+from app.agent.context import validate_compaction
+from app.agent.context_store import get_content
+from app.agent.service import canonical, clean, content_hash, owned_run, public_data
 from app.core.config import settings
 from app.db import SessionLocal
 
@@ -27,6 +29,14 @@ def replay_run(db, user_id: str, run_id: str) -> dict:
                       "output_hash": step.output_hash, "output": public_data(step.data)})
         if step.status != "completed":
             continue
+        if step.type == "model_call" and step.data.get("purpose") == "compaction":
+            state = step.data.get("compaction")
+            if state:
+                if pending or state["history_hash"] != content_hash(messages):
+                    raise ValueError("replay_integrity_error")
+                validate_compaction(state["summary"], goal=run.goal, evidence_ids=state["evidence_ids"])
+                messages = state["recent_messages"]
+            continue
         if step.type == "model_call" and not step.data.get("error"):
             if pending:
                 raise ValueError("replay_integrity_error")
@@ -41,16 +51,26 @@ def replay_run(db, user_id: str, run_id: str) -> dict:
                 message["provider_state"] = output["provider_state"]
             messages.append(message)
         elif step.type == "tool_call":
-            if not pending or "result" not in step.data:
+            if not pending or not ({"result", "result_reference"} & step.data.keys()):
                 raise ValueError("replay_integrity_error")
+            if "result_reference" in step.data:
+                # Check the referenced full transcript too, without running a tool.
+                offset, fragments = 0, []
+                while True:
+                    part = get_content(db, user_id, run_id, step.data["result_reference"], offset)
+                    fragments.append(part["text"])
+                    offset = part["next_offset"]
+                    if not part["truncated"]:
+                        break
+                json.loads("".join(fragments))
             call = pending.pop(0)
             messages.append({"role": "tool", "tool_call_id": call["id"],
-                             "content": untrusted_result(call["name"], step.data["result"])})
+                             "content": untrusted_result(call["name"], step.data.get("context_result", step.data.get("result")))})
     if run.state == "succeeded" and messages != run.checkpoint.get("messages", []):
         raise ValueError("replay_integrity_error")
-    return {"run_id": run.id, "state": run.state, "trace": trace, "report": run.final_report,
+    return clean(db, {"run_id": run.id, "state": run.state, "trace": trace, "report": run.final_report,
             "messages": public_data(messages), "transcript_hash": content_hash(messages),
-            "replay": True, "notice": "Recorded observations only; no tools, models or new verification executed."}
+            "replay": True, "notice": "Recorded observations only; no tools, models or new verification executed."})
 
 
 def main() -> None:

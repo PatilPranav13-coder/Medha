@@ -61,9 +61,15 @@ provider-hosted execution/search tools, vendor-managed agents, Azure-specific
 authentication, Anthropic extended-thinking replay and server-side fallback
 accounting are not implemented here. Anthropic keys must be scoped to their
 workspace; organization-wide keys needing an additional workspace selector are
-outside the current profile schema. No explicit prompt-cache request is made.
-Provider-specific cache pricing and reasoning charges must be reflected in the
-operator's conservative profile price allowance; reported cost is an estimate.
+outside the current profile schema. The optional, default-off
+`MEDHA_AGENT_PROMPT_CACHE_HINTS` setting sends Anthropic's documented top-level
+`cache_control={"type":"ephemeral","ttl":"5m"}` field. The gateway reserves and
+accounts at 1.25 times the configured input price for those requests, conservatively
+treating all input as cache writes and assuming no read discount. No cache field
+is sent to the other adapters. Stable prefix ordering is maintained by the context
+assembler. Live cache behavior is unverified. Other provider-specific reasoning
+charges must be reflected in the operator's conservative profile price allowance;
+reported cost is an estimate.
 
 ## Official references
 
@@ -78,6 +84,8 @@ operator's conservative profile price allowance; reported cost is an estimate.
 - [Claude authentication](https://platform.claude.com/docs/en/api/overview)
 - [Claude API versions](https://platform.claude.com/docs/en/api/versioning)
 - [Claude tool definitions](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools)
+- [Claude prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
+- [Claude cache pricing](https://platform.claude.com/docs/en/about-claude/pricing)
 
 ## Owner gate
 

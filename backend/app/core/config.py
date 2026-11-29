@@ -50,6 +50,7 @@ class Settings:
     sandbox_enabled: bool = os.getenv("MEDHA_SANDBOX_ENABLED", "false").lower() == "true"
     sandbox_storage_dir: str = os.getenv("MEDHA_SANDBOX_STORAGE_DIR", "./data/agent-workspaces")
     sandbox_docker_host: str = os.getenv("MEDHA_SANDBOX_DOCKER_HOST", "unix:///var/run/docker.sock")
+    agent_prompt_cache_hints: bool = os.getenv("MEDHA_AGENT_PROMPT_CACHE_HINTS", "false").lower() == "true"
 
     @property
     def configured_models(self) -> tuple[str, ...]:

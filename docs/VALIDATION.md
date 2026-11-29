@@ -1,5 +1,26 @@
 # Unified workspace validation
 
+## Agent harness WP4 gate
+
+Canonical pytest **667 passed / 8 Docker skips**; retained backend unittest
+**75 passed / 8 Docker skips**; native **30**, websearch **18**, safety **5**,
+redteam **7**, capability **18 passed / 6 Docker skips**. Total Python executions:
+**820 passed / 22 skipped / 0 failed**, representing **14 distinct unrun Docker
+cases**. Frontend **24 passed**, ESLint passed. The exact established CI Python
+correctness lint, staged credential scan and diff whitespace checks passed.
+
+162 new WP4 tests cover assembly (62), content storage (55), retrieval (26),
+worker integration (10), and cache-hint/accounting contracts (9). The assembly
+gate executes **1,000 seeded randomized successful cases with zero budget
+overruns**. Integration includes compaction/replay, invalid summary retention,
+budget exhaustion with partial work, retrieval taint and large-output fetching.
+The existing workspace ownership test now checks empty per-owner NOTES.md
+initialization rather than an absent scratchpad.
+
+All four SQLite migration tests passed. PostgreSQL upgrade/downgrade SQL for
+0010↔0011 compiled, but live PostgreSQL remains **PENDING OWNER RUN**. No live
+model summary, cache hit, provider bill or Docker execution was measured.
+
 ## Agent harness WP3 gate
 
 Canonical pytest **505 passed / 8 Docker skips**; retained backend unittest

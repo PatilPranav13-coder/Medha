@@ -71,7 +71,16 @@ requires those tests to execute. The web and agent services receive no Docker
 socket. The runtime supports UTF-8 text artifacts and standard libraries; binary
 artifacts and third-party scientific packages remain future integrations. The
 complete WP3 gate is 658 Python plus 24 frontend passes, with 22 skipped executions
-covering 14 distinct Docker cases. WP4–WP7 are not yet implemented in this commit.
+covering 14 distinct Docker cases.
+
+WP4 adds conservative context assembly, atomic protocol groups, escaped untrusted
+content, sticky taint, owner-scoped content hashes and retrieval, a queued NOTES.md
+scratchpad, and recorded cheap-tier compaction. Its 1,000 randomized assemblies
+fit their budgets. Summaries must retain source IDs and required constraints; raw
+steps remain stored. Prompt-cache hints are optional and conservatively priced.
+The full WP4 gate and its exact counts are recorded in `VALIDATION.md`. Actual
+summary quality, provider caching and PostgreSQL execution remain owner gates.
+See `AGENT_CONTEXT.md`. WP5–WP7 are not yet implemented in this commit.
 
 ### Broader platform work
 
