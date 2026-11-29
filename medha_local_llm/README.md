@@ -35,3 +35,10 @@ The [Medha 1B research runbook](../docs/MEDHA_1B_RESEARCH.md) prepares approved
 starter-pack records, builds a native tokenizer, and trains the existing
 architecture from random initialization with resumable checkpoints. It is
 separate from the toy chat trainer above and does not supply trained weights.
+
+## Native one-trillion-parameter design
+
+The separate [Medha 1T design](../docs/MEDHA_1T_RESEARCH.md) verifies about one
+trillion unique dense parameters without allocating weights and estimates a
+sharded state floor. No 1T checkpoint or distributed training runtime is
+included.
