@@ -32,3 +32,6 @@ class ToolRuntime:
 
     async def cancel(self, run_id: str) -> None:
         return None
+
+    async def cancel_claim(self, run_id: str, claim_token: str) -> None:
+        await self.cancel(run_id)

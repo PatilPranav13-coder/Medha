@@ -61,7 +61,17 @@ authenticated rate-limited SSE and a run console. 95 agent tests and 20 new fron
 tests cover the stated boundary. The full WP2 gate is 505 Python plus 24 frontend
 tests passing, with six Docker skips. Completion remains explicitly unverified
 until WP6 supplies applicable passing records. No execution tool is enabled by the
-WP2 default runtime. WP3–WP7 are not yet implemented in this commit.
+WP2 default runtime.
+
+WP3 adds the separate sandbox queue/worker, six workspace/execution tools,
+immutable workspace publication, fixed Python/Node image builds and a Docker-only
+runner. 153 new offline sandbox tests pass. Eight real-container gates are present
+but **PENDING OWNER RUN** because Docker is absent here; CI builds the images and
+requires those tests to execute. The web and agent services receive no Docker
+socket. The runtime supports UTF-8 text artifacts and standard libraries; binary
+artifacts and third-party scientific packages remain future integrations. The
+complete WP3 gate is 658 Python plus 24 frontend passes, with 22 skipped executions
+covering 14 distinct Docker cases. WP4–WP7 are not yet implemented in this commit.
 
 ### Broader platform work
 

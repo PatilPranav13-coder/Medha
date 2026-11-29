@@ -10,7 +10,7 @@ import json
 
 from app.agent.models import AgentRun, AgentStep
 from app.agent.queue import Claim, LostLease, claim_next, fenced_run, heartbeat
-from app.agent.runtime import ToolError, ToolRuntime
+from app.agent.runtime import ToolError
 from app.agent.schemas import Criterion
 from app.agent.service import (canonical, clean, content_hash, emit, preview, public_data,
                                run_view, unverified_report)
@@ -50,7 +50,10 @@ class AgentWorker:
                  poll_seconds: float = 0.1, lease_seconds: float = 30):
         self.session_factory = session_factory
         self.gateway_factory = gateway_factory
-        self.tools = tools or ToolRuntime()
+        if tools is None:
+            from app.sandbox.runtime import SandboxRuntime
+            tools = SandboxRuntime(session_factory)
+        self.tools = tools
         self.poll_seconds = max(0.02, min(poll_seconds, 1))
         self.lease_seconds = lease_seconds
 
@@ -78,7 +81,7 @@ class AgentWorker:
                 task.cancel()
                 with suppress(asyncio.CancelledError, LostLease):
                     await task
-                await self.tools.cancel(claim.run_id)
+                await self.tools.cancel_claim(claim.run_id, claim.token)
                 await watcher
             else:
                 await task

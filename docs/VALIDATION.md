@@ -1,5 +1,22 @@
 # Unified workspace validation
 
+## Agent harness WP3 gate
+
+Canonical pytest **505 passed / 8 Docker skips**; retained backend unittest
+**75 passed / 8 Docker skips**; native **30**, websearch **18**, safety **5**,
+redteam **7**, capability **18 passed / 6 Docker skips**. Total Python executions:
+**658 passed / 22 skipped / 0 failed**. The eight new Docker cases are discovered
+twice, so these represent **14 distinct skipped Docker tests**, not 22 different
+isolation checks. Frontend **24 passed**, ESLint passed. Python correctness lint,
+Node helper syntax, diff whitespace and tracked credential scan passed.
+
+153 new offline sandbox checks pass, including queue/owner/recovery cases,
+filesystem and command boundaries, output/resource controls and deployment
+separation. Real-container gates are **PENDING OWNER RUN**; their strict CI mode
+fails if Docker/images are unavailable. The expected-negative strict-mode
+collection check exited 2 locally, confirming it does not silently green skipped
+isolation tests. Image builds and Compose execution were not run locally.
+
 ## Agent harness WP2 gate
 
 Canonical pytest **352 passed** (95 agent tests: API 41, schema 6, queue 17,

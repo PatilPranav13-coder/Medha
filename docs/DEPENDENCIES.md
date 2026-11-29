@@ -40,3 +40,25 @@ WP1 uses existing `httpx==0.29.0`, `sqlalchemy==2.1.9`, `alembic==1.20.1`,
 tokenizer dependency is added. Provider transport tests use `httpx.MockTransport`;
 live smoke checks are explicit owner operations. Token accounting falls back to a
 documented conservative UTF-8 estimate when a tokenizer is not supplied.
+
+## Agent sandbox runtime
+
+No Python or Node package dependency is added. Candidate images retain the existing
+version pins `python:3.11.18-slim-bookworm` and `node:24.22.3-bookworm-slim`. The local
+built image names are `medha-sandbox-python:3.11.18-v1` and
+`medha-sandbox-node:24.22.3-v1`. Approved computational packages in this first image
+are Python's standard-library `math`, `statistics`, `decimal`, `fractions`, `csv`
+and `unittest`; Node uses its built-in APIs and test runner. NumPy/SciPy/Pandas and
+specialist solvers are not silently added. Their future addition needs the owner's
+dependency approval and a rebuilt reviewed image. Runtime installers are removed.
+
+The repository already requires Docker for isolated candidate evaluation. The
+new separate sandbox-worker image pins that existing runtime's CLI to
+`docker:29.10.1-cli`, a tag checked against the
+[official image catalogue](https://hub.docker.com/_/docker) and
+[Docker 29 release notes](https://docs.docker.com/engine/release-notes/29/)
+on 29 November 2026. The API image does not contain that client or receive its
+socket. Tags are version-pinned but remain registry-mutable; production operators
+should resolve and review digests before building. No image pull or package
+installation happens during a job. Builds and actual Docker gates remain separate
+CI/owner operations when Docker is absent locally.

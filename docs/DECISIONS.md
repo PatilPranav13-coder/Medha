@@ -63,3 +63,6 @@ Only a direct “remember that …” request or the memory manager creates a lo
 - Commit a terminal report and its last completed step in the same transaction; a recovered worker must not reinterpret a completed verification as an invalid phase.
 - Pause uncertain non-idempotent effects on ordinary execution exceptions as well as process crashes. Response loss is not proof that an external effect did not occur.
 - Replay uses a pure reducer over recorded model/tool outputs and verifies their hashes. It does not issue fresh effects or convert historical evidence into new verification.
+- Use a capped tmpfs plus fixed bounded file-transfer helpers instead of mounting a host workspace into candidate containers. A post-execution host-directory quota alone cannot bound live disk consumption.
+- Publish immutable workspace snapshots through a fenced database pointer. This keeps crash recovery from exposing half of a multi-file result; collect superseded snapshots under the run lock.
+- Give each sandbox attempt a distinct container identity and a PID1 lifetime fuse. Stale cancellation must not kill a replacement attempt, and a crashed worker must not leave an indefinite sleeping container.

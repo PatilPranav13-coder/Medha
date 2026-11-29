@@ -24,6 +24,7 @@ from app.workflows.router import catalog_router, router as runs_router
 from app.studio.router import router as studio_router
 from app.gateway.profiles import profile_view, profiles_for
 from app.agent.router import router as agent_router
+from app.sandbox import models as sandbox_models  # noqa: F401 - metadata only, no execution in the API
 
 
 @asynccontextmanager

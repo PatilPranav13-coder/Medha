@@ -40,8 +40,8 @@ exactly-once guarantee across an arbitrary external service.
 
 Every final report has a verification summary. During WP2, verifiers are an explicit
 integration seam and reports remain unverified. Model prose cannot set the report's
-verification badge. The default tool runtime has no execution capability until the
-validated registry and separate sandbox service are installed.
+verification badge. Execution tools require the separately enabled sandbox worker;
+the general tool registry is added in WP5.
 
 ## Events and replay
 
@@ -60,7 +60,54 @@ outputs with a pure reducer. It makes no provider call, performs no effect, and
 does not establish fresh verification. Private provider continuation state stays
 inside the worker records and is excluded from API views, events and replay output.
 
-## Unrun operational gates
+## Separate execution worker
+
+Build the reviewed Python and Node images on the Docker-capable worker host using
+the commands in `SANDBOX_THREAT_MODEL.md`. Set `MEDHA_SANDBOX_ENABLED=true` only after
+its container gates pass. Start the queue consumer separately:
+
+```sh
+PYTHONPATH=backend python -m app.sandbox.worker
+```
+
+For the provided local Compose topology, set the host socket's actual group ID in
+`MEDHA_DOCKER_GID`, then use `docker compose --profile agent up --build`. The optional
+`agent-worker` uses the ordinary application image and has no Docker socket. Only
+`sandbox-worker` receives the Docker client/socket and private workspace volume.
+It receives database configuration, not the web environment file with provider keys
+and session secrets. A dedicated host is the recommended production boundary; see
+the threat model before deploying untrusted multi-tenant work.
+
+The worker accepts six tools: `run_python`, `run_node`, `run_tests`,
+`workspace_read`, `workspace_write`, `workspace_list`. Tools must be explicitly
+allowed for the run. Execution needs exact approval unless preapproved; taint
+always requires approval for high-risk tools. Python supports scripts and unittest
+discovery; Node supports scripts and its built-in test runner. Arbitrary shells,
+installer commands, runtime pulls, custom mounts and candidate environment
+variables are not exposed.
+
+Each private workspace is an immutable snapshot in a per-run directory. A fenced
+database revision pointer publishes the entire snapshot together with its job
+result. A crash before that commit leaves an unreferenced staging snapshot, not a
+partially updated workspace. Superseded snapshots are collected under the run lock
+after publication. The logical workspace quota is 8 MiB/128 text files/1 MiB per
+file; atomic staging temporarily needs space for two snapshots. A crash can leave
+an extra staged snapshot until that workspace is recovered. Monitor host capacity
+and retained run quotas as part of operations.
+
+Candidate containers receive copies in a size-capped tmpfs, never host mounts.
+Returned paths, content and quotas are revalidated, and output is truncated at the
+worker boundary as well as the runner boundary. File reads take character offsets
+and a maximum 16,384-character slice. Full file content remains in the private
+workspace. Binary artifacts and third-party scientific libraries are not part of
+this first runtime image.
+
+Cancellation identifies the submitting agent claim and exact container attempt.
+Expired sandbox jobs remove the old attempt before retrying; a delayed old worker
+cannot cancel a replacement container. Removal failure stops execution and records
+`sandbox_cleanup_failed`; operators must reconcile uncertain orphan containers.
+
+## Pending owner gates
 
 - Actual PostgreSQL claims and migration execution: run the repository's PostgreSQL
   CI job against a disposable database, then exercise concurrent workers.

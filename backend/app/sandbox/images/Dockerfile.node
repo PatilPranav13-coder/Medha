@@ -1,0 +1,13 @@
+FROM node:24.22.3-bookworm-slim
+
+# Only the Node runtime and built-in modules are available in execution jobs.
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+    /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn* \
+    && mkdir -p /workspace /opt/medha \
+    && chmod 0700 /workspace && chown 65534:65534 /workspace
+COPY --chown=0:0 --chmod=0444 backend/app/sandbox/images/transfer.cjs /opt/medha/transfer.cjs
+ENV UV_THREADPOOL_SIZE=1 TMPDIR=/workspace NODE_ENV=test
+USER 65534:65534
+WORKDIR /workspace
+ENTRYPOINT ["/usr/local/bin/node", "--jitless", "--v8-pool-size=1", "/opt/medha/transfer.cjs"]
+CMD ["idle"]

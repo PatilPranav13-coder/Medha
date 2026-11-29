@@ -47,6 +47,9 @@ class Settings:
     agent_daily_cost_usd: str = os.getenv("MEDHA_AGENT_DAILY_COST_USD", "0")
     agent_global_daily_tokens: int = int(os.getenv("MEDHA_AGENT_GLOBAL_DAILY_TOKENS", "0"))
     agent_global_daily_cost_usd: str = os.getenv("MEDHA_AGENT_GLOBAL_DAILY_COST_USD", "0")
+    sandbox_enabled: bool = os.getenv("MEDHA_SANDBOX_ENABLED", "false").lower() == "true"
+    sandbox_storage_dir: str = os.getenv("MEDHA_SANDBOX_STORAGE_DIR", "./data/agent-workspaces")
+    sandbox_docker_host: str = os.getenv("MEDHA_SANDBOX_DOCKER_HOST", "unix:///var/run/docker.sock")
 
     @property
     def configured_models(self) -> tuple[str, ...]:
