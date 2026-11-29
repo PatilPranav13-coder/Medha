@@ -31,7 +31,7 @@ SANDBOX_TOOLS = {
         _schema({"files": FILES, "command": COMMAND, "limits": {"type": "object"}}, ["command"])),
     "run_tests": ("Run unittest or Node's built-in test runner in the isolated workspace.", "execute",
         _schema({"language": {"enum": ["python", "node"]}, "files": FILES,
-                 "command": COMMAND, "limits": {"type": "object"}}, ["language", "command"])),
+                 "command": COMMAND, "limits": {"type": "object"}, "review": {"type": "boolean"}}, ["language", "command"])),
 }
 
 
@@ -43,8 +43,13 @@ def sandbox_spec(name: str, arguments: dict) -> tuple[str, dict]:
     if name == "run_tests" and (language == "python" and command[:3] != ["python", "-m", "unittest"]
                                 or language == "node" and command[:2] != ["node", "--test"]):
         raise ValueError("invalid_test_command")
-    return "execute", {"language": language, "command": command, "files": arguments.get("files", {}),
-                       "limits": arguments.get("limits", {})}
+    spec = {"language": language, "command": command, "files": arguments.get("files", {}),
+            "limits": arguments.get("limits", {})}
+    if name == "run_tests":
+        if type(arguments.get("review", False)) is not bool:
+            raise ValueError("invalid_check_mode")
+        spec["check_mode"] = "review" if arguments.get("review", False) else "tests"
+    return "execute", spec
 
 
 class SandboxRuntime(ToolRuntime):

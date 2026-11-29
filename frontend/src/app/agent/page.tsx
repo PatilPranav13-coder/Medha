@@ -4,7 +4,7 @@ import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, type ModelCatalog, type Project } from "@/lib/api";
 import { getAgentRun, getAgentTools, isIdleRun, isTerminalRun, readAgentEvents, runUrl, waitForReconnect, type AgentRun } from "@/lib/agent";
-import { approvalActionPreview, parseAcceptanceCriteria, reportVerificationLabel, type AcceptanceCriterion, type AgentEvent } from "@/lib/agent-events";
+import { approvalActionPreview, parseAcceptanceCriteria, reportVerificationLabel, verificationCheckDetails, type AcceptanceCriterion, type AgentEvent } from "@/lib/agent-events";
 import { buildToolPermissions, retainAvailableTools, selectTool, supportsPreapproval, toolRisks, type AgentTool, type ToolPermissions } from "@/lib/agent-tools";
 import styles from "./agent.module.css";
 
@@ -101,11 +101,8 @@ function Verification({ report }: { report: NonNullable<AgentRun["final_report"]
     <h4>Verification summary</h4>
     <p className={styles.hint}>This status covers the recorded checks below. Any other claims remain unverified.</p>
     {summary.checks.length ? <ul className={styles.checks}>{summary.checks.map((check, index) => {
-      const record = typeof check === "object" && check !== null ? check as Record<string, unknown> : {};
-      const name = typeof record.verifier === "string" ? title(record.verifier) : `Check ${index + 1}`;
-      const status = typeof (record.status ?? record.result) === "string" ? String(record.status ?? record.result) : "inconclusive";
-      const detail = typeof record.summary === "string" ? record.summary : typeof record.reason === "string" ? record.reason : "";
-      return <li key={index}><strong>{name}</strong><span className={styles.badge}>{title(status)}</span>{detail && <p>{detail}</p>}</li>;
+      const { name, status, detail, assurance } = verificationCheckDetails(check, index);
+      return <li key={index}><strong>{name}</strong><span className={styles.badge}>{assurance}</span><span className={styles.badge}>{title(status)}</span>{detail && <p>{detail}</p>}</li>;
     })}</ul> : <p className={styles.hint}>No passing verification records are available.</p>}
     {summary.limitations.length > 0 && <><h4>Limitations</h4><ul className={styles.limitations}>{summary.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
   </section>;

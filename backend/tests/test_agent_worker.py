@@ -12,11 +12,11 @@ from sqlalchemy import select
 
 from app.agent import worker as worker_module
 from app.agent.models import AgentEvent, AgentRun, AgentStep
-from app.agent.queue import Claim, claim_next
+from app.agent.queue import Claim, claim_next, fenced_run
 from app.agent.replay import replay_run
 from app.agent.runtime import PreparedAction, ToolError, ToolRuntime
 from app.agent.schemas import ApprovalRequest, RunCreate
-from app.agent.service import approve_run, control_run, create_run
+from app.agent.service import approve_run, control_run, create_run, content_hash, unverified_report, emit
 from app.agent.worker import AgentWorker
 from app.gateway.types import GatewayEvent
 from app.models import utc_now
@@ -126,9 +126,23 @@ def database(tmp_path, monkeypatch):
         yield factory
 
 
+async def unverified_fixture(agent, claim, run):
+    """Keep orchestration fixtures independent of the separately tested verifiers."""
+    step_id, _ = agent._begin(claim, "verification", {"criteria": run.acceptance_criteria,
+        "artifact_hash": content_hash(run.checkpoint.get("candidate", ""))})
+    report = unverified_report(run.checkpoint.get("candidate", ""), "This orchestration fixture supplies no proof.")
+    with agent.session_factory() as db:
+        current = fenced_run(db, claim)
+        agent._complete(db, current, step_id, report["verification"], {**current.checkpoint, "phase": "complete"})
+        emit(db, current, "verification", report["verification"])
+        agent._finalize(db, current, "succeeded", None, report)
+        db.commit()
+    return False
+
+
 def worker(factory, gateway, tools=None, worker_type=AgentWorker):
     return worker_type(session_factory=factory, gateway_factory=lambda _db: gateway,
-                       tools=tools, poll_seconds=0.02, lease_seconds=30)
+                       tools=tools, poll_seconds=0.02, lease_seconds=30, verification_runner=unverified_fixture)
 
 
 def load(factory, run_id):

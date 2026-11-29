@@ -1,5 +1,30 @@
 # Unified workspace validation
 
+## Agent harness WP6 gate
+
+Canonical pytest **1,145 passed / 15 Docker skips**; retained backend unittest
+**75 passed / 15 Docker skips**; native **30**, websearch **18**, safety **5**,
+redteam **7**, capability **18 passed / 6 Docker skips**. Total Python executions:
+**1,298 passed / 36 skipped / 0 failed**, with **21 distinct unrun Docker cases**.
+Frontend **36 passed / 0 skipped**, ESLint and production build passed (9 pages).
+The established CI Python correctness lint, staged credential scan and diff
+checks passed. No dependency installation or live provider call was required.
+
+315 new offline Python cases cover verifier references/arguments (130), record
+integrity and aggregation (78), actual worker integration (35), and structured
+sandbox helper/worker behavior (72). Seven additional Docker cases are collected
+but unrun here. Integration proves bounded repair, owned citation validation,
+exact execution approvals, retained partial reports, replay without new effects,
+different-model identity after fallback, fail precedence over truncated or stale
+siblings, and rejection of deleted/tampered proof records. Two new frontend cases
+cover assurance labels and fail-closed verified badges.
+
+SQLite migration round trips and PostgreSQL SQL compilation passed in the
+canonical suite. Live PostgreSQL, container image builds and isolation, provider
+review quality, and real-model capability remain **PENDING OWNER RUN**. Structured
+runner measurements are not proof against hostile in-process runtime tampering.
+See `AGENT_VERIFICATION.md` and `SANDBOX_THREAT_MODEL.md` for the tested boundaries.
+
 ## Agent harness WP5 gate
 
 Canonical pytest **830 passed / 8 Docker skips**; retained backend unittest

@@ -91,7 +91,20 @@ fixed-provider paper discovery, content fetch and the six sandbox tools share
 this boundary. The full gate is recorded in `VALIDATION.md`. Optional MCP transport,
 generic web search/fetch and metered semantic agent retrieval are deferred as
 described in `AGENT_TOOLS.md`; no remote-tool compatibility is claimed.
-WP6–WP7 are not yet implemented in this commit.
+
+WP6 integrates six acceptance-check types, immutable version-bound proof records,
+bounded repair, and final reports that retain failed and inconclusive evidence.
+Numeric references use independent calculations; citations resolve owned stored
+passages and exact spans; schema checks validate bounded strict JSON. Executable
+checks use ordinary approvals and the sandbox queue with fixed structured test
+helpers. Code review scans the bounded complete workspace and uses approved Ruff;
+Node syntax checks remain inconclusive for full lint. Independent-model review
+checks the actual provider identity after fallback and cannot verify a run alone.
+Public reports and replay recheck proof integrity. See `AGENT_VERIFICATION.md`
+and the actual local gate in `VALIDATION.md`. Hostile-code attestation, live review
+quality and real Docker execution are not established by the fixture tests.
+WP7's scripted agent evaluations and safety hook are not yet implemented in this
+commit.
 
 ### Broader platform work
 

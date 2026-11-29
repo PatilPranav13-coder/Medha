@@ -68,6 +68,20 @@ def unverified_report(text: str, reason: str = "No verification records have pas
     return {"text": text, "verification": {"status": "unverified", "checks": [], "limitations": [reason]}}
 
 
+def stopped_report(db: Session, run: AgentRun, reason: str) -> dict:
+    """Retain applicable partial check evidence without declaring completion."""
+    from dataclasses import replace
+    from app.agent.verify.engine import context_for
+    from app.agent.verify.records import summary
+    context = context_for(db, run)
+    if context.candidate != run.partial_report:
+        context = replace(context, candidate=run.partial_report, candidate_hash=content_hash(run.partial_report))
+    verification = summary(db, run, context, run.checkpoint.get("repairs", 0))
+    verification["status"] = "unverified"
+    verification["limitations"].append(reason)
+    return {"text": run.partial_report, "verification": verification}
+
+
 def create_run(db: Session, user_id: str, payload: RunCreate) -> AgentRun:
     if payload.project_id and db.scalar(select(Project.id).where(
             Project.id == payload.project_id, Project.user_id == user_id)) is None:
@@ -111,7 +125,7 @@ def control_run(db: Session, user_id: str, run_id: str, action: str) -> AgentRun
             return run
         values = {"state": "cancelled", "lease_token": None, "lease_expires_at": None,
                   "completed_at": utc_now(), "pending_approval": None,
-                  "final_report": unverified_report(run.partial_report, "Run cancelled before completion.")}
+                  "final_report": stopped_report(db, run, "Run cancelled before completion.")}
     elif action == "pause" and run.state in {"queued", "running", "waiting_approval"}:
         values = {"state": "paused", "lease_token": None, "lease_expires_at": None}
     elif action == "resume" and run.state == "paused":
@@ -166,6 +180,13 @@ def run_view(db: Session, run: AgentRun, include_steps: bool = True) -> dict:
     result = {name: getattr(run, name) for name in ("id", "project_id", "goal", "state",
               "acceptance_criteria", "bounds", "partial_report", "final_report", "pending_approval",
               "error_code", "created_at", "updated_at", "completed_at")}
+    report = result["final_report"]
+    if isinstance(report, dict) and report.get("verification", {}).get("status") == "verified":
+        # A persisted display label is never a substitute for its passing records.
+        from app.agent.verify.engine import context_for
+        from app.agent.verify.records import summary
+        verification = summary(db, run, context_for(db, run), run.checkpoint.get("repairs", 0))
+        result["final_report"] = {**report, "verification": verification}
     result["usage"] = usage
     result["permissions"] = {"tool_allowlist": run.flags.get("tool_allowlist", []),
                              "preapproved_tools": run.flags.get("preapproved_tools", []),

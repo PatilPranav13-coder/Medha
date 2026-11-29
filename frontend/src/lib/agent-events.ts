@@ -83,12 +83,28 @@ export function createAgentEventParser(onEvent: (event: AgentEvent) => void, aft
 /** Never turn an absent or failed check set into a verified label. */
 export function reportVerificationLabel(status: string | undefined, checks: unknown[]): string {
   if (status === "failed") return "Checks failed";
+  let deterministic = false;
   const passed = checks.length > 0 && checks.every((check) => {
     if (typeof check !== "object" || check === null) return false;
     const record = check as Record<string, unknown>;
-    return (record.status ?? record.result) === "pass";
+    if (record.assurance === "deterministic") deterministic = true;
+    return (record.status ?? record.result) === "pass" && ["deterministic", "model_review"].includes(String(record.assurance));
   });
-  return status === "verified" && passed ? "Passed the listed checks" : "Unverified";
+  return status === "verified" && passed && deterministic ? "Passed the listed checks" : "Unverified";
+}
+
+/** Present the public check contract without rendering arbitrary evidence payloads. */
+export function verificationCheckDetails(check: unknown, index: number) {
+  const record = typeof check === "object" && check !== null ? check as Record<string, unknown> : {};
+  const name = typeof record.name === "string" && record.name.trim() ? record.name :
+    typeof record.verifier === "string" && record.verifier.trim() ? record.verifier : `Check ${index + 1}`;
+  const outcome = record.status ?? record.result;
+  return {
+    name: name.replaceAll("_", " "),
+    status: typeof outcome === "string" && ["pass", "fail", "inconclusive"].includes(outcome) ? outcome : "inconclusive",
+    detail: typeof record.summary === "string" ? record.summary : typeof record.reason === "string" ? record.reason : "",
+    assurance: record.assurance === "model_review" ? "Model review" : record.assurance === "deterministic" ? "Deterministic check" : "Assurance not recorded",
+  };
 }
 
 /** An approval must not hide internal provider state inside its displayed action. */

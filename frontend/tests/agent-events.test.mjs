@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  approvalActionPreview, createAgentEventParser, parseAcceptanceCriteria, reportVerificationLabel,
+  approvalActionPreview, createAgentEventParser, parseAcceptanceCriteria, reportVerificationLabel, verificationCheckDetails,
 } from "../src/lib/agent-events.ts";
 
 const frame = (id, type, data) => `id: ${id}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -127,11 +127,36 @@ test("an approval containing opaque internal provider state is blocked rather th
 });
 
 test("verification labels require a nonempty set of passing checks and a verified report", () => {
-  assert.equal(reportVerificationLabel("verified", [{ status: "pass" }, { result: "pass" }]), "Passed the listed checks");
-  for (const checks of [[], [{ status: "fail" }], [{ status: "inconclusive" }], [{ status: "pass" }, { status: "fail" }], [null], [{}]]) {
+  const passed = { status: "pass", assurance: "deterministic" };
+  assert.equal(reportVerificationLabel("verified", [passed, { result: "pass", assurance: "model_review" }]), "Passed the listed checks");
+  for (const checks of [[], [{ ...passed, status: "fail" }], [{ ...passed, status: "inconclusive" }], [passed, { ...passed, status: "fail" }], [null], [{}]]) {
     assert.equal(reportVerificationLabel("verified", checks), "Unverified");
   }
-  assert.equal(reportVerificationLabel("unverified", [{ status: "pass" }]), "Unverified");
-  assert.equal(reportVerificationLabel(undefined, [{ status: "pass" }]), "Unverified");
-  assert.equal(reportVerificationLabel("failed", [{ status: "pass" }]), "Checks failed");
+  assert.equal(reportVerificationLabel("unverified", [passed]), "Unverified");
+  assert.equal(reportVerificationLabel(undefined, [passed]), "Unverified");
+  assert.equal(reportVerificationLabel("failed", [passed]), "Checks failed");
+});
+
+test("model review alone or missing assurance cannot establish a verified UI label", () => {
+  for (const checks of [
+    [{ name: "consistency_check", status: "pass", assurance: "model_review" }],
+    [{ name: "schema_check", status: "pass" }],
+    [{ status: "pass", assurance: "deterministic" }, { status: "pass" }],
+    [{ status: "pass", assurance: "deterministic" }, { status: "pass", assurance: "trusted_by_model" }],
+  ]) assert.equal(reportVerificationLabel("verified", checks), "Unverified");
+});
+
+test("verification display reads WP6 names and assurance without exposing internal evidence", () => {
+  assert.deepEqual(verificationCheckDetails({
+    name: "consistency_check", verifier: "legacy_name", status: "pass", assurance: "model_review",
+    summary: "The reviewer listed no unsupported claims.", evidence: { provider_state: { encrypted_content: "opaque" } },
+  }, 0), {
+    name: "consistency check", status: "pass", assurance: "Model review", detail: "The reviewer listed no unsupported claims.",
+  });
+  assert.deepEqual(verificationCheckDetails({ verifier: "schema_check", result: "pass", assurance: "deterministic", reason: "Schema matched." }, 0), {
+    name: "schema check", status: "pass", assurance: "Deterministic check", detail: "Schema matched.",
+  });
+  assert.deepEqual(verificationCheckDetails({ status: "verified", evidence: "untrusted data" }, 2), {
+    name: "Check 3", status: "inconclusive", assurance: "Assurance not recorded", detail: "",
+  });
 });

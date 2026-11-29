@@ -22,7 +22,7 @@ def validate_specification(operation: str, spec: dict) -> None:
     # The runner applies language/path/resource validation again before execution.
     if operation not in OPERATIONS or not isinstance(spec, dict):
         raise ValueError("invalid_sandbox_specification")
-    allowed = {"execute": {"language", "files", "command", "limits"},
+    allowed = {"execute": {"language", "files", "command", "limits", "check_mode"},
                "workspace_read": {"path", "offset", "length"}, "workspace_write": {"path", "content"}, "workspace_list": set()}
     if set(spec) - allowed[operation] or len(canonical(spec).encode()) > 1_500_000:
         raise ValueError("invalid_sandbox_specification")
@@ -32,13 +32,16 @@ def validate_specification(operation: str, spec: dict) -> None:
                 or any(not isinstance(arg, str) or len(arg) > 1000 for arg in spec["command"])
                 or not isinstance(spec.get("limits", {}), dict)):
             raise ValueError("invalid_sandbox_specification")
-        from app.sandbox.runner import SandboxLimits, validate_command
+        from app.sandbox.runner import SandboxLimits, validate_check_mode, validate_command
         from app.sandbox.workspace import validate_files
         limits = SandboxLimits(**spec.get("limits", {}))
         if (limits.workspace_bytes > 8 * 1024 * 1024 or limits.max_files > 128
                 or limits.max_file_bytes > 1024 * 1024 or limits.max_output_bytes > 65_536):
             raise ValueError("sandbox_limits_exceeded")
         validate_command(spec["language"], spec["command"])
+        if "check_mode" in spec and spec["check_mode"] is None:
+            raise ValueError("invalid_check_mode")
+        validate_check_mode(spec["language"], spec["command"], spec.get("check_mode"))
         validate_files(spec.get("files", {}), max_bytes=limits.workspace_bytes,
                        max_files=limits.max_files, max_file_bytes=limits.max_file_bytes)
     elif operation in {"workspace_read", "workspace_write"}:

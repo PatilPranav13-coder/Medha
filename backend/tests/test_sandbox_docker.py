@@ -145,6 +145,55 @@ class _DockerCase(unittest.IsolatedAsyncioTestCase):
 
 @unittest.skipUnless(PYTHON_READY, PYTHON_REASON)
 class TestPythonSandboxDocker(_DockerCase):
+    async def _checks(self, source, *, mode="tests", limits=None):
+        job_id = self._new_job()
+        result = await self.runner.run("python", {"test_measurement.py": source},
+            ["python", "-m", "unittest", "discover"], limits or SandboxLimits(timeout_seconds=15),
+            workspace=self.workspace, job_id=job_id, check_mode=mode)
+        await self._assert_removed(job_id)
+        return result
+
+    async def test_measured_unittest_pass_and_failure_have_structured_counts(self):
+        for assertion, expected in (("self.assertEqual(2 + 2, 4)", "pass"), ("self.assertEqual(2 + 2, 5)", "fail")):
+            with self.subTest(status=expected):
+                result = await self._checks("import unittest\nclass Measured(unittest.TestCase):\n    def test_value(self):\n        " + assertion + "\n")
+                self.assertIsNone(result.error_code)
+                self.assertEqual(result.checks["tests"]["status"], expected)
+                self.assertEqual(result.checks["tests"]["total"], 1)
+                self.assertEqual(result.exit_code, 0 if expected == "pass" else 1)
+
+    async def test_empty_skipped_and_forged_python_output_never_pass(self):
+        sources = {
+            "empty": "# no tests defined\n",
+            "skipped": "import unittest\n@unittest.skip('fixture')\nclass Measured(unittest.TestCase):\n    def test_skip(self):\n        pass\n",
+            "forged": "import os\nprint('Ran 999 tests\\nOK')\nos.write(1, b'Ran 500 tests\\nOK\\n')\n",
+        }
+        for name, source in sources.items():
+            with self.subTest(case=name):
+                result = await self._checks(source)
+                self.assertIsNone(result.error_code)
+                self.assertEqual(result.checks["tests"]["status"], "inconclusive")
+                self.assertEqual(result.checks["tests"]["passed"], 0)
+
+    async def test_review_uses_pinned_ruff_and_ignores_noqa_suppression(self):
+        source = "import unittest\nclass Measured(unittest.TestCase):\n    def test_pass(self):\n        self.assertTrue(True)\n"
+        clean = await self._checks(source, mode="review")
+        self.assertIsNone(clean.error_code)
+        self.assertEqual(clean.checks["lint"], {"status": "pass", "tool": "ruff", "version": "0.17.6", "checked_files": 1, "exit_code": 0})
+        ignored = await self._checks("import math  # noqa: F401\n" + source, mode="review")
+        self.assertIsNone(ignored.error_code)
+        self.assertEqual(ignored.checks["tests"]["status"], "pass")
+        self.assertEqual(ignored.checks["lint"]["status"], "fail")
+
+    async def test_check_helper_timeout_and_diagnostic_flood_cannot_emit_passing_records(self):
+        cases = [("import time\ntime.sleep(30)\n", SandboxLimits(timeout_seconds=1), "timeout"),
+                 ("print('x' * (1024 * 1024), flush=True)\n", SandboxLimits(timeout_seconds=10, max_output_bytes=1024), "output_limit")]
+        for source, limits, error in cases:
+            with self.subTest(error=error):
+                result = await self._checks(source, limits=limits)
+                self.assertEqual(result.error_code, error)
+                self.assertIsNone(result.checks)
+
     async def test_network_has_only_loopback_and_external_connection_fails(self):
         result = await self._python("""import socket
 interfaces = [name for _index, name in socket.if_nameindex()]
@@ -276,6 +325,40 @@ print('allocation-unexpectedly-completed', len(chunks))
 @unittest.skipUnless(NODE_READY, NODE_REASON)
 class TestNodeSandboxDocker(_DockerCase):
     language = "node"
+
+    async def _checks(self, source, *, mode="tests"):
+        job_id = self._new_job()
+        result = await self.runner.run("node", {"measurement.test.cjs": source}, ["node", "--test", "measurement.test.cjs"],
+            SandboxLimits(timeout_seconds=15), workspace=self.workspace, job_id=job_id, check_mode=mode)
+        await self._assert_removed(job_id)
+        return result
+
+    async def test_node_declared_tests_have_structured_pass_and_failure_counts(self):
+        for condition, expected in (("true", "pass"), ("false", "fail")):
+            with self.subTest(status=expected):
+                result = await self._checks("const test=require('node:test');const assert=require('node:assert/strict');\ntest('measured',()=>assert.ok(" + condition + "));\n")
+                self.assertIsNone(result.error_code)
+                self.assertEqual(result.checks["tests"]["status"], expected)
+                self.assertEqual(result.checks["tests"]["total"], 1)
+
+    async def test_node_empty_skipped_and_forged_tap_output_never_pass(self):
+        sources = {"empty": "// no declared tests\n",
+                   "skipped": "require('node:test').skip('fixture',()=>{});\n",
+                   "forged": "console.log('TAP version 13\\n1..999\\n# pass 999');\n"}
+        for name, source in sources.items():
+            with self.subTest(case=name):
+                result = await self._checks(source)
+                self.assertIsNone(result.error_code)
+                self.assertEqual(result.checks["tests"]["status"], "inconclusive")
+                self.assertEqual(result.checks["tests"]["passed"], 0)
+
+    async def test_node_review_reports_syntax_evidence_and_full_lint_inconclusive(self):
+        result = await self._checks("require('node:test')('fixture',()=>{});\n", mode="review")
+        self.assertIsNone(result.error_code)
+        self.assertEqual(result.checks["tests"]["status"], "pass")
+        self.assertEqual(result.checks["lint"]["tool"], "node_check")
+        self.assertEqual(result.checks["lint"]["exit_code"], 0)
+        self.assertEqual(result.checks["lint"]["status"], "inconclusive")
 
     async def test_node_runs_standard_library_code_and_returns_workspace_changes(self):
         job_id = self._new_job()

@@ -17,11 +17,12 @@ from pathlib import Path
 from typing import Protocol
 
 from app.gateway.security import redact
+from app.sandbox.checks import PROTOCOL_MAX_BYTES, decode_checks
 from app.sandbox.workspace import Workspace, WorkspaceError, ignored_path, safe_relative_path, validate_files
 
 
-PYTHON_IMAGE = "medha-sandbox-python:3.11.18-v1"
-NODE_IMAGE = "medha-sandbox-node:24.22.3-v1"
+PYTHON_IMAGE = "medha-sandbox-python:3.11.18-v2"
+NODE_IMAGE = "medha-sandbox-node:24.22.3-v2"
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,12 +66,13 @@ class SandboxResult:
     error_code: str | None = None
     stdout_truncated: bool = False
     stderr_truncated: bool = False
+    checks: dict | None = None
 
 
 class SandboxRunner(Protocol):
     async def run(self, language: str, files: dict[str, str], command: list[str], limits: SandboxLimits,
                   *, workspace: Path | None = None, job_id: str | None = None,
-                  cancel_event: asyncio.Event | None = None) -> SandboxResult: ...
+                  cancel_event: asyncio.Event | None = None, check_mode: str | None = None) -> SandboxResult: ...
 
     async def cancel(self, job_id: str) -> None: ...
 
@@ -133,6 +135,25 @@ def _runtime(language: str) -> tuple[str, list[str]]:
     raise ValueError("invalid_command")
 
 
+def validate_check_mode(language: str, command: list[str], check_mode: str | None) -> None:
+    if check_mode is None:
+        return
+    if (not isinstance(check_mode, str) or check_mode not in {"tests", "review"}
+            or language not in {"python", "node"}
+            or language == "python" and command[:4] != ["python", "-m", "unittest", "discover"]
+            or language == "node" and command[:2] != ["node", "--test"]):
+        raise ValueError("invalid_check_mode")
+    validate_command(language, command)
+
+
+def _check_command(language, command, mode, files, limits):
+    arguments = [mode, json.dumps(command, separators=(",", ":")), json.dumps(sorted(files), separators=(",", ":"))]
+    if language == "python":
+        return ["/usr/local/bin/python", "-I", "-S", "-B", "/opt/medha/checks.py", *arguments]
+    return ["/usr/local/bin/node", "--jitless", "--v8-pool-size=1",
+            f"--max-old-space-size={max(16, limits.memory_mb // 2)}", "/opt/medha/checks.cjs", *arguments]
+
+
 def _container_command(language: str, command: list[str], limits: SandboxLimits) -> list[str]:
     if language == "python":
         prefix = ["/usr/local/bin/python", "-I", "-S", "-B"]
@@ -169,7 +190,8 @@ class _ProcessResult:
 
 async def _bounded_process(argv: list[str], *, environment: dict[str, str], timeout: float,
                            max_bytes: int, payload: bytes | None = None,
-                           cancel_event: asyncio.Event | None = None) -> _ProcessResult:
+                           cancel_event: asyncio.Event | None = None,
+                           stdout_max_bytes: int | None = None) -> _ProcessResult:
     """Drain both pipes concurrently and kill the client immediately on overflow.
 
     A Docker client dying does not stop its container. DockerRunner's outer
@@ -192,7 +214,8 @@ async def _bounded_process(argv: list[str], *, environment: dict[str, str], time
             chunk = await stream.read(4096)
             if not chunk:
                 return
-            remaining = max_bytes - len(buffers[index])
+            bound = stdout_max_bytes if index == 0 and stdout_max_bytes is not None else max_bytes
+            remaining = bound - len(buffers[index])
             buffers[index].extend(chunk[:remaining])
             if len(chunk) > remaining:
                 truncated[index] = True
@@ -277,11 +300,11 @@ class DockerRunner:
 
     async def _call(self, args: list[str], environment: dict[str, str], *, timeout: float = 4,
                     max_bytes: int = 8192, payload: bytes | None = None,
-                    cancel_event: asyncio.Event | None = None) -> _ProcessResult:
+                    cancel_event: asyncio.Event | None = None, stdout_max_bytes: int | None = None) -> _ProcessResult:
         if not self.docker:
             return _ProcessResult(125, error="sandbox_unavailable")
         return await _bounded_process([self.docker, *args], environment=environment, timeout=timeout,
-            max_bytes=max_bytes, payload=payload, cancel_event=cancel_event)
+            max_bytes=max_bytes, payload=payload, cancel_event=cancel_event, stdout_max_bytes=stdout_max_bytes)
 
     async def _available(self, language: str, environment: dict[str, str], cancel_event: asyncio.Event | None = None) -> bool:
         image, _ = _runtime(language)
@@ -359,13 +382,14 @@ class DockerRunner:
 
     async def run(self, language: str, files: dict[str, str], command: list[str], limits: SandboxLimits,
                   *, workspace: Path | None = None, job_id: str | None = None,
-                  cancel_event: asyncio.Event | None = None) -> SandboxResult:
+                  cancel_event: asyncio.Event | None = None, check_mode: str | None = None) -> SandboxResult:
         started = time.monotonic()
         initial: dict[str, str]
         try:
             if not isinstance(limits, SandboxLimits):
                 raise ValueError("invalid_sandbox_limits")
             argv = validate_command(language, command)
+            validate_check_mode(language, argv, check_mode)
             image, helper = _runtime(language)
             initial = Workspace(workspace, limits, create=False).snapshot() if workspace is not None else {}
             initial.update(validate_files(files, limits))
@@ -388,6 +412,7 @@ class DockerRunner:
         output = _ProcessResult(125, error="sandbox_unavailable")
         changed: dict[str, str] = {}
         deleted: list[str] = []
+        checks = None
         launched = False
         cleanup_ok = True
         sampler: asyncio.Task | None = None
@@ -411,8 +436,25 @@ class DockerRunner:
                         output = _ProcessResult(load.code or 125, error=load.error or "sandbox_protocol_error")
                     else:
                         sampler = asyncio.create_task(self._sample_resources(name, environment, resources, stop_sampler))
-                        output = await self._call(["exec", "--workdir=/workspace", name, *_container_command(language, argv, limits)],
-                            environment, timeout=limits.timeout_seconds, max_bytes=limits.max_output_bytes, cancel_event=cancel_event)
+                        command_args = (_check_command(language, argv, check_mode, initial, limits) if check_mode
+                                        else _container_command(language, argv, limits))
+                        call_limits = {"stdout_max_bytes": PROTOCOL_MAX_BYTES} if check_mode else {}
+                        output = await self._call(["exec", "--workdir=/workspace", name, *command_args],
+                            environment, timeout=limits.timeout_seconds, max_bytes=limits.max_output_bytes,
+                            cancel_event=cancel_event, **call_limits)
+                        if check_mode and not output.error:
+                            try:
+                                checks = decode_checks(output.stdout, language, check_mode)
+                                failed = checks["tests"]["status"] == "fail" or checks["lint"]["status"] == "fail"
+                                if output.code != (1 if failed else 0):
+                                    raise ValueError("sandbox_check_protocol_error")
+                                # Protocol data has its own typed field; ordinary candidate
+                                # output is only the separately bounded diagnostic stream.
+                                output.stdout = b""
+                            except ValueError:
+                                checks = None
+                                output.error = "sandbox_check_protocol_error"
+                                output.code = output.code or 125
                         stop_sampler.set()
                         if sampler:
                             sampler.cancel()
@@ -466,9 +508,11 @@ class DockerRunner:
             output.error = "sandbox_cleanup_failed"
             output.code = output.code or 125
             changed, deleted = {}, []
+        if output.error:
+            checks = None
         sanitized_stdout = redact(output.stdout.decode("utf-8", errors="replace")).encode("utf-8")
         sanitized_stderr = redact(output.stderr.decode("utf-8", errors="replace")).encode("utf-8")
         return SandboxResult(output.code, sanitized_stdout[:limits.max_output_bytes].decode("utf-8", errors="ignore"),
             sanitized_stderr[:limits.max_output_bytes].decode("utf-8", errors="ignore"), changed, deleted, time.monotonic() - started,
             resources, output.error, output.stdout_truncated or len(sanitized_stdout) > limits.max_output_bytes,
-            output.stderr_truncated or len(sanitized_stderr) > limits.max_output_bytes)
+            output.stderr_truncated or len(sanitized_stderr) > limits.max_output_bytes, checks)

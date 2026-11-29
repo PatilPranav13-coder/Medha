@@ -26,6 +26,7 @@ from app.gateway.profiles import profile_view, profiles_for
 from app.agent.router import router as agent_router
 from app.agent.tools.router import router as agent_tools_router
 from app.agent.tools import models as agent_tool_models  # noqa: F401
+from app.agent.verify import models as verification_models  # noqa: F401
 from app.sandbox import models as sandbox_models  # noqa: F401 - metadata only, no execution in the API
 
 

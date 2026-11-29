@@ -242,6 +242,20 @@ def _sandbox_result(name):
             "deleted_files": _array(_text(1024, 1), 128), "duration_seconds": {"type": "number", "minimum": 0},
             "resource_use": resources, "error_code": {"type": ["string", "null"], "maxLength": 64},
             "stdout_truncated": BOOLEAN, "stderr_truncated": BOOLEAN})
+        counts = {key: {"type": "integer", "minimum": 0, "maximum": 100000} for key in (
+            "total", "passed", "failed", "errors", "skipped", "expected_failures", "unexpected_successes", "cancelled", "todo")}
+        status = {"enum": ["pass", "fail", "inconclusive"]}
+        checks = _object({"protocol": {"const": "medha_checks_v1"}, "mode": {"enum": ["tests", "review"]},
+            "language": {"enum": ["python", "node"]}, "tests": _object({"status": status, **counts}),
+            "lint": _object({"status": status, "tool": {"enum": ["ruff", "node_check", "not_requested"]},
+                "version": {"type": ["string", "null"], "maxLength": 64},
+                "checked_files": {"type": "integer", "minimum": 0, "maximum": 128},
+                "exit_code": {"type": ["integer", "null"], "minimum": -255, "maximum": 255}}),
+            "limitations": _array(_text(400, 1), 8),
+            "binding": _object({"input_sha256": HASH, "output_sha256": HASH, "command_sha256": HASH, "image": _text(200, 1)})})
+        # Older ordinary execution records may lack this field. A verifier
+        # requires a non-null structured check and its owned job binding.
+        success["properties"]["checks"] = {"anyOf": [{"type": "null"}, checks]}
     return {"oneOf": [success, ERROR]}
 
 

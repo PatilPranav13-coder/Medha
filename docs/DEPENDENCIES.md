@@ -7,7 +7,7 @@ The web server uses the repository's existing FastAPI/Uvicorn dependencies. Sear
 | `sentry-sdk` | `2.77.0` | Optional exception reporting when `SENTRY_DSN` is set. PII capture, request bodies and local variables are disabled, and a scrubber removes credentials and query strings. | The owner must operate a Sentry project and review its retention/access settings. It is absent from the data path when the DSN is unset. The owner authorized this addition. |
 | `python-multipart` | `0.0.34` | Parse bounded browser file uploads in FastAPI. | Multipart bodies are separately size-limited; keep the parser patched with deliberate pin updates. |
 | `pypdf` | `7.2.0` | Extract text from user-uploaded PDFs without external executables. | PDF page and extracted-text limits bound input; scanned image-only PDFs have no OCR. |
-| Ruff | `0.17.6` | CI static lint check for Python code. | Adds a pinned CI-only binary tool. |
+| Ruff | `0.17.6` | CI static lint and reviewed Python checks in the isolated sandbox image. | Existing pinned binary, reused at image build time in WP6; no runtime installation. |
 | pip-audit | `2.10.1` | CI check for known vulnerabilities in the resolved Python requirements. | Requires a vulnerability database lookup during CI. |
 
 Container image tags are pinned in the build files: Python `3.11.18-slim-bookworm`, Caddy `2.11.9`, and optional Ollama `0.40.18`. Review and update these tags deliberately when applying security updates.
@@ -53,14 +53,22 @@ remote references.
 
 ## Agent sandbox runtime
 
-No Python or Node package dependency is added. Candidate images retain the existing
+No new package family is added. Candidate images retain the existing
 version pins `python:3.11.18-slim-bookworm` and `node:24.22.3-bookworm-slim`. The local
-built image names are `medha-sandbox-python:3.11.18-v1` and
-`medha-sandbox-node:24.22.3-v1`. Approved computational packages in this first image
+built image names are `medha-sandbox-python:3.11.18-v2` and
+`medha-sandbox-node:24.22.3-v2`. Approved computational packages in these images
 are Python's standard-library `math`, `statistics`, `decimal`, `fractions`, `csv`
 and `unittest`; Node uses its built-in APIs and test runner. NumPy/SciPy/Pandas and
 specialist solvers are not silently added. Their future addition needs the owner's
 dependency approval and a rebuilt reviewed image. Runtime installers are removed.
+
+WP6 reuses the already approved `ruff==0.17.6` binary inside the Python image,
+installed only at image build time before pip/ensurepip removal. Its fixed review
+invocation ignores candidate configuration and noqa suppressions, selects
+`E4,E7,E9,F`, and never applies fixes. This extends the existing CI dependency's
+execution location; it adds no new dependency or runtime installation path.
+The Node image adds only a read-only helper using built-in `node:test` structured
+events and `node --check`; syntax checking remains **inconclusive for full lint**.
 
 The repository already requires Docker for isolated candidate evaluation. The
 new separate sandbox-worker image pins that existing runtime's CLI to

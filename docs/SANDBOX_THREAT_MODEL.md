@@ -67,7 +67,7 @@ ID is correct.
 | Fork, memory, CPU or disk exhaustion | PID, memory, equal memory-plus-swap, CPU, wall-time, workspace-size, per-file-size and file-count bounds. Readiness fails closed when required Docker resource controls are unavailable. | Limits depend on the worker host's cgroup configuration. A Python allocation failure or arbitrary container error is not evidence that an OOM limit killed a workload. [Resource constraints](https://docs.docker.com/engine/containers/resource_constraints/). |
 | Output flooding | Bound stdout and stderr as bytes arrive; truncate retained output, stop the offending attempt and report truncation. | A bounded result does not make its contents trusted or suitable for unescaped HTML rendering. |
 | Path traversal or hostile export | Reject absolute, parent-traversing and invalid paths. Resolve inside the workspace; reject symlinks and special files. Validate both incoming files and exported results against quotas. | Container output, including any fixed-helper response, remains untrusted at the host boundary. Never extract an arbitrary archive into a host directory. |
-| Runtime dependency installation | Build reviewed packages into versioned images. Runtime `pip`, `ensurepip`, `npm`, `npx` and Corepack installation paths are unavailable; no image pulls occur while handling a job. | WP3 ships standard-library-only runtimes. Scientific packages and arbitrary dependency builds are not implicitly approved. |
+| Runtime dependency installation | Build reviewed packages into versioned images. Runtime `pip`, `ensurepip`, `npm`, `npx` and Corepack installation paths are unavailable; no image pulls occur while handling a job. | Computation uses standard libraries. WP6 reuses approved Ruff 0.17.6 as a build-time-installed checker. Scientific packages and arbitrary dependency builds are not implicitly approved. |
 | Crash, timeout or cancellation | Give every execution attempt a unique identity. Remove that attempt's container on cancellation, timeout or failure; fence stale database completions. | Killing only the Docker client does not prove that the container stopped. Cleanup must be observed against the daemon. Do not mark an uncertain non-idempotent effect safe to retry. |
 | Stale worker cancels replacement work | Bind cancellation and cleanup to an attempt/job identity, not a broad run name that can identify a replacement. | A pause/resume or lease-replacement race must not let the old worker kill the new worker's container. |
 
@@ -91,8 +91,8 @@ command tests do not substitute for observing this behavior on the worker host.
 
 The local candidate image names are:
 
-- `medha-sandbox-python:3.11.18-v1`
-- `medha-sandbox-node:24.22.3-v1`
+- `medha-sandbox-python:3.11.18-v2`
+- `medha-sandbox-node:24.22.3-v2`
 
 The build files use the repository's version-pinned Python and Node base tags.
 Runtime jobs use local images with `--pull=never`. No third-party scientific
@@ -162,8 +162,8 @@ an operator task and may need the version-pinned base images; job execution and
 tests never download images or dependencies. From the repository root:
 
 ```sh
-docker build -f backend/app/sandbox/images/Dockerfile.python -t medha-sandbox-python:3.11.18-v1 .
-docker build -f backend/app/sandbox/images/Dockerfile.node -t medha-sandbox-node:24.22.3-v1 .
+docker build -f backend/app/sandbox/images/Dockerfile.python -t medha-sandbox-python:3.11.18-v2 .
+docker build -f backend/app/sandbox/images/Dockerfile.node -t medha-sandbox-node:24.22.3-v2 .
 ```
 
 Then run the actual isolation gates:
@@ -171,6 +171,56 @@ Then run the actual isolation gates:
 ```sh
 python -m pytest backend/tests/test_sandbox_docker.py -v -rs
 ```
+
+## Structured test and review measurements
+
+`run_tests` uses a fixed, read-only helper in the v2 image. An optional visible
+`review: true` argument requests the same tests plus the approved static checker.
+The queue accepts `check_mode` only for the existing unittest-discovery and
+Node test commands. It cannot turn an arbitrary argv into a host command.
+
+Python measurements read the standard-library
+[unittest TestResult](https://docs.python.org/3.11/library/unittest.html#unittest.TestResult)
+object. Node measurements consume documented
+[TestsStream events](https://nodejs.org/docs/latest-v24.x/api/test.html#class-testsstream)
+under process isolation. The Node helper requires a forwarded declared-test event
+with `entryFile`; the parent runner's successful empty-file wrapper does not count
+as a test. Neither helper parses a printed `Ran N tests`, TAP summary, diagnostic,
+or candidate-authored report file. Empty, skipped-only and TODO-only runs remain
+inconclusive. Missing, duplicate, malformed, oversized or exit-code-inconsistent
+protocol messages fail closed.
+
+The helper protocol uses stdout independently from bounded diagnostics. Python
+redirects ordinary stdout and stderr to the diagnostic stream before importing
+candidate modules; Node forwards stdout/stderr event payloads as diagnostics.
+For the bounded repair loop, each helper also emits up to four failure traceback
+or error excerpts, capped at 8 KiB total, on that diagnostic stream. These excerpts
+remain untrusted data and never supply the structured counts.
+The worker validates the measurements again and adds hashes of the initial
+workspace, resulting workspace and approved command, plus the pinned image tag.
+These hashes are computed outside the candidate process. A helper-supplied binding
+is rejected. Existing queue ownership, immutable specifications, publication
+fences, resource limits and container removal remain required. A verifier must
+check those stored bindings against the current artifact before treating the
+measurements as evidence about it; a changed workspace cannot inherit an older
+passing test result.
+
+Review mode runs pinned Ruff 0.17.6 before candidate Python imports, with isolated
+configuration, ignored noqa suppressions, a fixed `E4,E7,E9,F` selection and no
+fixes. The binary is installed only while building the image. Node syntax checking
+uses only the built-in `--check` operation and remains **inconclusive for full
+lint**, even when syntax checks succeed. A complete code-review verifier also
+requires the separate secret scan and applicable tests; these helpers do not
+certify scientific correctness, test adequacy or absence of vulnerabilities.
+
+**Residual integrity boundary:** a read-only helper and a separate protocol
+stream prevent ordinary printed-output spoofing. They do not provide hostile-code
+attestation. Python candidate imports share the interpreter with unittest and can
+deliberately alter test objects or inspect inherited process state. Node child
+isolation improves separation but is still a shared-UID/container runtime; an
+actively malicious test harness is not proven unable to tamper. Passing records
+must retain this limitation. Independent hidden tests, stronger process identities
+or a hardened external verifier are later hardening work, not implied guarantees.
 
 The dedicated Docker CI job additionally requires all daemon/image prerequisites:
 
@@ -196,6 +246,11 @@ needed. The Docker-gated suite checks:
 7. Cancellation after observing the candidate program running removes its container.
 8. The pinned Node image executes a standard-library program and returns its
    workspace changes with no external network interface.
+9. Python and Node declared tests produce structured passing and failing counts.
+10. Empty, skipped-only and forged stdout summaries do not produce passing records.
+11. Python review uses pinned Ruff and cannot suppress its checks with noqa.
+12. Node syntax evidence remains inconclusive for full lint.
+13. A timed-out or output-flooding check helper cannot publish passing evidence.
 
 In ordinary local runs, each gate is explicitly skipped if Docker, a supported
 local daemon or its pinned image is unavailable. A skip is **PENDING OWNER RUN**,

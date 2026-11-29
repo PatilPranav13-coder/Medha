@@ -17,8 +17,9 @@ from app.core.config import settings
 from app.db import SessionLocal
 from app.models import utc_now
 from app.sandbox.jobs import JobClaim, LostJobLease, claim_job, job_active
+from app.sandbox.checks import validate_checks
 from app.sandbox.models import SandboxJob, SandboxWorkspace
-from app.sandbox.runner import SandboxLimits
+from app.sandbox.runner import NODE_IMAGE, PYTHON_IMAGE, SandboxLimits
 from app.sandbox.store import SnapshotStore
 from app.sandbox.workspace import safe_relative_path, validate_files
 
@@ -149,8 +150,9 @@ class SandboxWorker:
                 initial = {**files, **spec.get("files", {})}
                 validate_files(initial, max_bytes=limits.workspace_bytes, max_files=limits.max_files,
                                max_file_bytes=limits.max_file_bytes)
+                check_options = {"check_mode": spec["check_mode"]} if "check_mode" in spec else {}
                 output = await self.runner.run(spec["language"], initial, spec["command"], limits,
-                                                job_id=claim.token, cancel_event=cancel_event)
+                                                job_id=claim.token, cancel_event=cancel_event, **check_options)
                 result = asdict(output)
                 if (type(output.exit_code) is not int or not isinstance(output.duration_seconds, (int, float))
                         or not math.isfinite(output.duration_seconds) or output.duration_seconds < 0):
@@ -173,6 +175,17 @@ class SandboxWorker:
                         next_files.pop(path, None)
                 result["changed_files"] = [{"path": path, "bytes": len(value.encode()),
                     "sha256": hashlib.sha256(value.encode()).hexdigest()} for path, value in sorted(changes.items())]
+                if "check_mode" in spec and not output.error_code:
+                    checks = validate_checks(output.checks, spec["language"], spec["check_mode"])
+                    failed = checks["tests"]["status"] == "fail" or checks["lint"]["status"] == "fail"
+                    if output.exit_code != (1 if failed else 0):
+                        raise ValueError("invalid_sandbox_result")
+                    checks["binding"] = {"input_sha256": content_hash(initial), "output_sha256": content_hash(next_files),
+                        "command_sha256": content_hash(spec["command"]),
+                        "image": PYTHON_IMAGE if spec["language"] == "python" else NODE_IMAGE}
+                    result["checks"] = checks
+                elif output.checks is not None:
+                    raise ValueError("invalid_sandbox_result")
             else:
                 raise ValueError("invalid_sandbox_operation")
             # The returned files are untrusted even when the container reports success.

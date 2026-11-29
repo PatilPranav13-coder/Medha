@@ -29,6 +29,17 @@ def replay_run(db, user_id: str, run_id: str) -> dict:
                       "output_hash": step.output_hash, "output": public_data(step.data)})
         if step.status != "completed":
             continue
+        if step.type == "verification":
+            if step.data.get("purpose") == "tool_request":
+                if pending:
+                    raise ValueError("replay_integrity_error")
+                pending = [step.data["call"]]
+                messages.append(step.data["message"])
+            if "repair_feedback" in step.data:
+                if pending:
+                    raise ValueError("replay_integrity_error")
+                messages.append(step.data["repair_feedback"])
+            continue
         if step.type == "model_call" and step.data.get("purpose") == "compaction":
             state = step.data.get("compaction")
             if state:
@@ -68,6 +79,12 @@ def replay_run(db, user_id: str, run_id: str) -> dict:
                              "content": untrusted_result(call["name"], step.data.get("context_result", step.data.get("result")))})
     if run.state == "succeeded" and messages != run.checkpoint.get("messages", []):
         raise ValueError("replay_integrity_error")
+    if isinstance(run.final_report, dict) and run.final_report.get("verification", {}).get("status") == "verified":
+        from app.agent.verify.engine import context_for
+        from app.agent.verify.records import summary
+        verified = summary(db, run, context_for(db, run), run.checkpoint.get("repairs", 0))
+        if verified["status"] != "verified" or verified != run.final_report["verification"]:
+            raise ValueError("replay_verification_integrity_error")
     return clean(db, {"run_id": run.id, "state": run.state, "trace": trace, "report": run.final_report,
             "messages": public_data(messages), "transcript_hash": content_hash(messages),
             "replay": True, "notice": "Recorded observations only; no tools, models or new verification executed."})
