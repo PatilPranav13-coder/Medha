@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.db import get_db
 from app.models import AuditEvent, User
 from app.services.ai import model_catalog
+from app.gateway.profiles import profile_view, profiles_for
 
 router = APIRouter(prefix="/api", tags=["platform"])
 
@@ -34,7 +35,14 @@ def capabilities(user: User = Depends(get_current_user)):
 
 
 @router.post("/models/verify")
-async def verify_model(user: User = Depends(get_current_user)):
+async def verify_model(user: User = Depends(get_current_user), db: Session = Depends(get_db),
+                       profile_id: str | None = Query(default=None, min_length=1, max_length=80)):
+    if profile_id is not None:
+        profile = next((row for row in profiles_for(db, user.id) if row.id == profile_id), None) if settings.agent_enabled else None
+        if profile is None:
+            raise HTTPException(404, "Model profile not found.")
+        return {**profile_view(profile), "check": "local_configuration", "capability_evaluated": False,
+                "notice": "Local configuration only. Run the owner smoke command for a live provider check."}
     if settings.ai_provider != "native":
         raise HTTPException(409, "This check loads native Medha checkpoints. Select the native provider first.")
     from app.services.native_model import verify_native

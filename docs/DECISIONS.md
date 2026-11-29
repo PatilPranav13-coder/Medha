@@ -50,3 +50,13 @@ Only a direct “remember that …” request or the memory manager creates a lo
 - Expose a versioned, fixed Studio template rather than claim that a deterministic scaffold can implement arbitrary requests. No user-edited source is executed in the main application.
 - Model inference records exact native checkpoint identity from the generation result. A loaded checkpoint is not promoted to scientifically evaluated status.
 - Do not automatically convert the incompatible old launch database. Require a separate backup/export/import process if real deployment data needs migration.
+
+## Agent harness implementation
+
+- Follow the requested database-backed queue rather than the README's aspirational Redis direction. The existing computational executor is synchronous and supplies approval/CAS patterns, not a queue to reuse.
+- Keep the old model catalogue and native verification contracts. Add opt-in gateway metadata without changing existing chat behavior while the agent feature is off.
+- Treat task completion and verification as distinct states of evidence. Passing checks bind to exact artifact/criteria hashes and establish only their documented boundary.
+- Do not promise exactly-once external effects from a completion row: use idempotency and reconciliation, and stop uncertain non-idempotent retries for review.
+- Preserve conservative usage reservations when a provider's final usage is unavailable. This may overestimate costs but cannot silently grant a free retry.
+- Preserve root websearch protections and document its separate DNS validation/connection resolution race. Do not expose arbitrary agent URL fetching until that boundary has a verified solution.
+- Develop the native models, browser/computer use, richer file formats and domain solver integrations separately; the current work packages establish the harness they can later use.

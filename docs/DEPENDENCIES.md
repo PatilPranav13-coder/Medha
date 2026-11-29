@@ -32,3 +32,11 @@ The canonical API and frontend containers use the inherited pinned Python 3.11.1
 ## Math renderer security update
 
 The existing KaTeX dependency is pinned to **0.18.2**, including the copies used by `rehype-katex` and `micromark-extension-math` through an npm override. This is the first patched release for [GHSA-238p-pmpm-9mq7](https://github.com/KaTeX/KaTeX/security/advisories/GHSA-238p-pmpm-9mq7), where previously polluted prototype properties could enable trusted rendering. No new library is introduced. Node's built-in test runner checks ordinary inline/block rendering and that each consumer rejects inherited permission to load an external image. The override crosses the plugins' declared pre-1.0 range, so retain those compatibility tests when updating it. CI also audits production npm dependencies.
+
+## Agent gateway
+
+WP1 uses existing `httpx==0.29.0`, `sqlalchemy==2.1.9`, `alembic==1.20.1`,
+`jsonschema==4.26.0`, and Python standard-library modules. No provider SDK or
+tokenizer dependency is added. Provider transport tests use `httpx.MockTransport`;
+live smoke checks are explicit owner operations. Token accounting falls back to a
+documented conservative UTF-8 estimate when a tokenizer is not supplied.

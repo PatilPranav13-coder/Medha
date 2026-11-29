@@ -12,6 +12,7 @@ from sqlalchemy import engine_from_config, pool, text
 from app.core.config import settings
 from app.models import Base
 from app.workflows import models as workflow_models  # noqa: F401 - register migration metadata
+from app.gateway import models as gateway_models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

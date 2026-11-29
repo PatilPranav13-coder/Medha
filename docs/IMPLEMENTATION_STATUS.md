@@ -44,6 +44,21 @@ Semantic embeddings are optional and their provider is contacted only on explici
 
 ## Next work in dependency order
 
+### Agent harness branch
+
+WP1 is implemented behind default-off flags: normalized Chat Completions,
+Responses and Anthropic adapters, operator model profiles, owner allowances,
+fallback/circuit breaking, conservative atomic run/user/global budgets and a
+usage ledger. Existing model catalogue and native verification contracts remain.
+168 offline gateway tests pass; the full WP1 gate has 410 Python tests plus four
+frontend tests passing and six explicit Docker skips. Provider contracts were
+checked against official documentation; no live provider or real-model quality
+evaluation was performed. PostgreSQL execution remains a separate CI/owner gate.
+See `MODEL_GATEWAY.md`, `PROVIDER_CONTRACTS.md` and `AGENT_ARCHITECTURE.md`.
+WP2–WP7 are not yet implemented in this commit.
+
+### Broader platform work
+
 1. Maintain the consolidated CI gates; establish a deliberate release policy and branch protection.
 2. Complete a human-reviewed literature demonstration with reference answers and citation-quality measurements.
 3. Add an isolated queued scientific worker with approved dependencies, cancellation and recovery; preserve the existing fail-closed rule.

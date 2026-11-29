@@ -41,6 +41,12 @@ class Settings:
     registration_enabled: bool = os.getenv("MEDHA_REGISTRATION_ENABLED", "true").lower() == "true"
     max_request_bytes: int = int(os.getenv("MEDHA_MAX_REQUEST_BYTES", str(11 * 1024 * 1024)))
     max_response_chars: int = int(os.getenv("MEDHA_MAX_RESPONSE_CHARS", "80000"))
+    agent_enabled: bool = os.getenv("MEDHA_AGENT_ENABLED", "false").lower() == "true"
+    frontier_enabled: bool = os.getenv("MEDHA_FRONTIER_ENABLED", "false").lower() == "true"
+    agent_daily_tokens: int = int(os.getenv("MEDHA_AGENT_DAILY_TOKENS", "0"))
+    agent_daily_cost_usd: str = os.getenv("MEDHA_AGENT_DAILY_COST_USD", "0")
+    agent_global_daily_tokens: int = int(os.getenv("MEDHA_AGENT_GLOBAL_DAILY_TOKENS", "0"))
+    agent_global_daily_cost_usd: str = os.getenv("MEDHA_AGENT_GLOBAL_DAILY_COST_USD", "0")
 
     @property
     def configured_models(self) -> tuple[str, ...]:

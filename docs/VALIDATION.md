@@ -1,5 +1,17 @@
 # Unified workspace validation
 
+## Agent harness WP1 gate
+
+Fresh pre-flight on main and the final WP1 run used the existing pinned
+environment. WP1: canonical pytest **257 passed** (including **168 new gateway
+tests**); retained backend **75**, native **30**, websearch **18**, safety **5**,
+redteam **7**, capability **18 passed / 6 Docker skips**. Total Python:
+**410 passed / 6 skipped / 0 failed**. Frontend: **4 passed**, ESLint passed;
+Python correctness lint and tracked credential scan passed. `npm ci` passed at
+pre-flight. All calls in tests use fakes/fixtures. Live provider smoke,
+real-model evaluation and actual PostgreSQL execution: **PENDING OWNER RUN**.
+These results do not supersede the narrower boundaries of each check below.
+
 Validation recorded on 29 November 2026. Scope is the consolidated source tree, not a trained research model or production deployment.
 
 ## Local results

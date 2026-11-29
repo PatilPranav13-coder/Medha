@@ -22,6 +22,7 @@ from app.models import AuditEvent, User
 from app.services.ai import model_catalog
 from app.workflows.router import catalog_router, router as runs_router
 from app.studio.router import router as studio_router
+from app.gateway.profiles import profile_view, profiles_for
 
 
 @asynccontextmanager
@@ -136,5 +137,9 @@ def ready(db: Session = Depends(get_db)) -> dict[str, str]:
 
 
 @app.get("/api/models")
-def models(_user: User = Depends(get_current_user)) -> dict:
-    return model_catalog()
+def models(_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    catalog = model_catalog()
+    if settings.agent_enabled:
+        catalog["gateway"] = {"enabled": True, "frontier_enabled": settings.frontier_enabled,
+                              "profiles": [profile_view(row) for row in profiles_for(db, _user.id)]}
+    return catalog

@@ -1,0 +1,1 @@
+{"id":"completion-fixture","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":"Checking the reference.","tool_calls":[{"type":"function","id":"call-example","function":{"name":"evidence_search","arguments":"{\"query\":\"heat capacity\"}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":40,"completion_tokens":12,"total_tokens":52}}
