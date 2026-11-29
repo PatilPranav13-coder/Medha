@@ -1,0 +1,48 @@
+# Unified workspace validation
+
+Validation recorded on 29 November 2026. Scope is the consolidated source tree, not a trained research model or production deployment.
+
+## Local results
+
+| Check | Result |
+|---|---|
+| Canonical workspace integration tests, including migrations | 89 passed |
+| Retained backend/data-factory regression suite | 75 passed |
+| Native model/tokenizer/pretraining suite | 30 passed |
+| Web retrieval regressions | 18 passed |
+| Safety policy tests | 5 passed |
+| Red-team harness tests | 7 passed |
+| Capability/evaluation tests | 18 passed; 6 container-dependent tests explicitly skipped |
+| Math renderer compatibility and inherited-trust regressions | 4 passed |
+| Python correctness lint (Ruff E4/E7/E9/F) | Passed |
+| Frontend ESLint and production build | Passed; all six application pages generated |
+| Python dependency advisory audit | No known vulnerabilities reported by pip-audit for pinned requirements |
+| Production npm dependency advisory audit | No known vulnerabilities reported after the KaTeX update |
+| Tracked credential-pattern scan | Passed |
+| Running API + production Next HTTP integration | 12/12 checks passed |
+| Data factory CLI startup | Passed |
+
+Total: **246 passing tests and 6 explicit local skips**, across separate suites. The canonical suite also executes the reviewed Studio template's three application tests; user-edited code is never executed by the authoring API. Python 3.12, Node 24.22.3 and CPU PyTorch 2.15.0 were used locally.
+
+The native training/resume demonstration uses a **39,520-parameter** model and tiny fixtures. Uninterrupted training and checkpoint-resumed training produce identical weights. This verifies mechanics only; it is not a meaningful 1B training run or capability evaluation.
+
+## Migration and security evidence
+
+- A frozen Medha 2.0 schema upgrades while preserving existing document text, PDF page references, conversations and usage counts.
+- The initial migration creates only the original eight tables. Fresh install, downgrade/upgrade, downgrade-to-base and PostgreSQL/SQLite DDL compilation are checked.
+- Owner isolation covers projects, source originals, passages, reports, computational runs and Studio revisions/exports.
+- Regression checks cover revoked cookies, cross-site/oversized requests, file traversal/symlinks/hash mismatches, upload rollback/cleanup, explicit embedding consent, no-match retrieval, malformed provider data, project-memory isolation and stale generation cancellation.
+- Model provenance comes from the checkpoint used during generation, not a mutable later lookup. Unsafe checkpoint pickle payloads are rejected.
+- Source and computation exports retain exact snapshots and hashes; report abstention and the distinction between proposed/computed/physical work are tested.
+
+## External gates
+
+Docker is absent from the local executor. Python and JavaScript candidate-code runtime operations fail closed. Local tests explicitly skip actual container integration; GitHub CI pulls the pinned Python/Node images and runs those tests without the skip flag. Actual PostgreSQL migration, Compose validation and Docker image builds are also CI gates, not inferred from SQLite results.
+
+No live external-model quality evaluation, meaningful native 1B training, GPU/cluster measurement, scientific solver integration, physical experiment, public deployment, security certification or backup-restoration drill occurred. No credentials or model weights were committed.
+
+## Running application integration
+
+A separate synthetic account/database was migrated with Alembic, then served by real Uvicorn and the production Next.js server. Twelve HTTP end-to-end checks passed: registration/project persistence; origin rejection; PDF/text original hashes; evidence/report/export/comparison; two-page reader and exact original bytes; approval gate and identical replay; Studio edits/revisions/restoration and all ZIP hashes; sanitized static preview response; model/audit status; seven cross-account access denials; six frontend route responses; revoked cookie rejection.
+
+These were HTTP-level checks, not browser interaction tests. Rendered screenshots, click flows, mobile overflow and browser enforcement of the iframe sandbox remain unverified. The installed Chromium launcher had no browser binary, and automatic approval review rejected a browser download for the locally scoped QA task. No alternate download workaround was attempted after that rejection.

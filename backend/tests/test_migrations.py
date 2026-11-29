@@ -1,0 +1,133 @@
+"""Offline migrations against both empty and actual pre-consolidation schemas.
+
+The SQL fixture is a frozen schema from medha-2.0, rather than today's ORM
+metadata. This catches missing upgrade steps that create_all-based tests miss.
+"""
+from __future__ import annotations
+
+import os
+import runpy
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.schema import CreateTable
+
+ROOT = Path(__file__).resolve().parents[2]
+CONFIG = ROOT / "backend" / "alembic.ini"
+FIXTURE = Path(__file__).parent / "fixtures" / "medha_2_0_schema.sql"
+HEAD = ScriptDirectory.from_config(Config(str(CONFIG))).get_current_head()
+
+
+def migrate(database: Path, *command: str) -> None:
+    environment = {**os.environ, "MEDHA_DATABASE_URL": f"sqlite:///{database.as_posix()}",
+                   "MEDHA_AUTH_SECRET": "migration-fixture-only-unique-long-secret"}
+    result = subprocess.run([sys.executable, "-m", "alembic", "-c", str(CONFIG), *command],
+        cwd=ROOT, env=environment, capture_output=True, text=True, timeout=45, check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def columns(connection: sqlite3.Connection, table: str) -> set[str]:
+    # Called only with literal, test-owned table names.
+    return {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
+
+
+INITIAL_COLUMNS = {
+    "users": {"id", "email", "password_hash", "created_at"},
+    "projects": {"id", "user_id", "name", "description", "instructions", "created_at", "updated_at"},
+    "conversations": {"id", "user_id", "project_id", "title", "mode", "model_name", "created_at", "updated_at"},
+    "messages": {"id", "conversation_id", "role", "content", "model_name", "input_tokens", "output_tokens", "sources", "created_at"},
+    "documents": {"id", "user_id", "project_id", "filename", "extension", "size_bytes", "extracted_text", "created_at"},
+    "document_chunks": {"id", "document_id", "user_id", "project_id", "chunk_index", "content", "embedding"},
+    "memories": {"id", "user_id", "project_id", "label", "content", "created_at"},
+    "artifacts": {"id", "user_id", "project_id", "conversation_id", "name", "kind", "content", "created_at"},
+}
+
+
+def assert_initial_schema(connection: sqlite3.Connection) -> None:
+    tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert tables == {*INITIAL_COLUMNS, "alembic_version"}
+    for table, expected in INITIAL_COLUMNS.items():
+        assert columns(connection, table) == expected
+
+
+def test_initial_revision_is_frozen_and_can_upgrade(tmp_path):
+    database = tmp_path / "initial.db"
+    migrate(database, "upgrade", "0001_initial")
+    with sqlite3.connect(database) as connection:
+        assert_initial_schema(connection)
+    migrate(database, "upgrade", "head")
+    with sqlite3.connect(database) as connection:
+        assert "active_generation_id" in columns(connection, "conversations")
+    migrate(database, "downgrade", "0001_initial")
+    with sqlite3.connect(database) as connection:
+        assert_initial_schema(connection)
+    migrate(database, "downgrade", "base")
+    with sqlite3.connect(database) as connection:
+        assert {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")} == {"alembic_version"}
+
+
+def test_initial_embedding_schema_is_fixed_across_database_dialects(monkeypatch):
+    # A future setting or ORM edit must not rewrite a historical migration.
+    monkeypatch.setenv("MEDHA_EMBEDDING_DIMENSION", "1536")
+    revision = runpy.run_path(str(ROOT / "backend" / "alembic" / "versions" / "0001_initial.py"))
+    table = revision["metadata"].tables["document_chunks"]
+    assert "embedding VECTOR(768)" in str(CreateTable(table).compile(dialect=postgresql.dialect()))
+    assert "embedding JSON" in str(CreateTable(table).compile(dialect=sqlite.dialect()))
+
+
+def test_fresh_migration_round_trip(tmp_path):
+    database = tmp_path / "fresh.db"
+    migrate(database, "upgrade", "head")
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT version_num FROM alembic_version").fetchone()[0] == HEAD
+        tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert {"research_runs", "account_sessions", "audit_events", "saved_papers", "saved_searches"} <= tables
+        assert {"storage_key", "sha256", "source_url", "license_label", "retrieved_at"} <= columns(connection, "documents")
+        assert {"model_provider", "model_version", "latency_ms"} <= columns(connection, "messages")
+        assert "active_generation_id" in columns(connection, "conversations")
+    migrate(database, "downgrade", "0001_initial")
+    with sqlite3.connect(database) as connection:
+        assert "storage_key" not in columns(connection, "documents")
+        assert "page_number" not in columns(connection, "document_chunks")
+        assert "model_provider" not in columns(connection, "messages")
+        assert "active_generation_id" not in columns(connection, "conversations")
+    migrate(database, "upgrade", "head")
+    migrate(database, "current", "--check-head")
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_upgrade_existing_medha_2_database_preserves_evidence_and_messages(tmp_path):
+    database = tmp_path / "existing.db"
+    with sqlite3.connect(database) as connection:
+        connection.executescript(FIXTURE.read_text(encoding="utf-8"))
+        connection.execute("INSERT INTO users(id,email,password_hash,created_at) VALUES(?,?,?,?)",
+                           ("user", "fixture@example.invalid", "unusable-test-hash", "2026-01-01"))
+        connection.execute("INSERT INTO projects(id,user_id,name,description,instructions,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+                           ("project", "user", "Existing research", "", "", "2026-01-01", "2026-01-01"))
+        connection.execute("INSERT INTO documents(id,user_id,project_id,filename,extension,size_bytes,extracted_text,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                           ("document", "user", "project", "prior.txt", ".txt", 15, "Preserve this.", "2026-01-01"))
+        connection.execute("INSERT INTO document_chunks(id,document_id,user_id,project_id,chunk_index,page_number,content,embedding) VALUES(?,?,?,?,?,?,?,?)",
+                           ("passage", "document", "user", "project", 0, 7, "Preserve this.", None))
+        connection.execute("INSERT INTO conversations(id,user_id,project_id,title,mode,model_name,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
+                           ("conversation", "user", "project", "Prior work", "research", "baseline", "2026-01-01", "2026-01-01"))
+        connection.execute("INSERT INTO messages(id,conversation_id,role,content,model_name,input_tokens,output_tokens,sources,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                           ("message", "conversation", "assistant", "Existing answer", "baseline", 10, 4, "[]", "2026-01-01"))
+        connection.commit()
+    migrate(database, "upgrade", "head")
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT version_num FROM alembic_version").fetchone()[0] == HEAD
+        assert connection.execute("SELECT filename,extracted_text,storage_key,sha256,source_url,license_label FROM documents").fetchone() == (
+            "prior.txt", "Preserve this.", None, None, "", "")
+        assert connection.execute("SELECT content,page_number,embedding_model FROM document_chunks").fetchone() == (
+            "Preserve this.", 7, None)
+        assert connection.execute("SELECT active_generation_id FROM conversations").fetchone() == (None,)
+        assert connection.execute("SELECT content,input_tokens,output_tokens,model_provider,model_version,latency_ms FROM messages").fetchone() == (
+            "Existing answer", 10, 4, "", "", None)
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
