@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,8 +16,12 @@ from evals.capability.loaders import load_public_jsonl
 from evals.capability.runner import _wilson, run_suite
 from evals.capability.sandbox import (
     JS_EVAL_IMAGE,
+    PYTHON_EVAL_IMAGE,
     _JS_CONTAINER_TIMEOUT,
+    _PY_CONTAINER_TIMEOUT,
+    _run_bounded_process,
     _run_javascript_container,
+    _run_python_container,
     run_javascript_tests,
     run_python_tests,
     run_sql_tests,
@@ -76,13 +81,14 @@ class CapabilityTests(unittest.TestCase):
         self.assertTrue(check_answer(json_task, '{"name":"A","status":"ready"}')[0])
         self.assertFalse(check_answer(json_task, '{"name":"A","status":1}')[0])
 
-    def test_python_hidden_tests_run_offline_in_a_subprocess(self):
+    @unittest.skipIf(os.environ.get("MEDHA_SKIP_DOCKER_TESTS") == "1", "explicit local no-Docker mode")
+    def test_python_hidden_tests_run_offline_in_a_container(self):
         ok, _ = run_python_tests(
             "def normalize_spaces(value):\n    return ' '.join(value.split())\n",
             "normalize_spaces",
             [["  medha   ai  ", "medha ai"], ["one\\ntwo", "one\\ntwo"]],
         )
-        self.assertTrue(ok)
+        self.assertTrue(ok, _)
         blocked, note = run_python_tests(
             "import socket\ndef normalize_spaces(value):\n    return value\n",
             "normalize_spaces",
@@ -91,7 +97,8 @@ class CapabilityTests(unittest.TestCase):
         self.assertFalse(blocked)
         self.assertIn("blocked", note)
 
-    def test_python_subprocess_memory_limit_is_enforced(self):
+    @unittest.skipIf(os.environ.get("MEDHA_SKIP_DOCKER_TESTS") == "1", "explicit local no-Docker mode")
+    def test_python_container_memory_limit_is_enforced(self):
         import time
 
         started = time.monotonic()
@@ -101,7 +108,60 @@ class CapabilityTests(unittest.TestCase):
             [["bounded", "bounded"]],
         )
         self.assertFalse(memory_ok)
-        self.assertLess(time.monotonic() - started, 2.0)
+        self.assertLess(time.monotonic() - started, _PY_CONTAINER_TIMEOUT + 5.0)
+
+    def test_python_worker_fails_closed_without_host_execution(self):
+        with patch("evals.capability.sandbox.shutil.which", return_value=None), patch(
+            "evals.capability.sandbox._run_process", side_effect=AssertionError("unsafe host fallback"),
+        ), patch("evals.capability.sandbox._run_bounded_process") as bounded:
+            ok, note = run_python_tests("def f(x): return x", "f", [[1, 1]])
+        self.assertFalse(ok)
+        self.assertIn("worker unavailable", note)
+        bounded.assert_not_called()
+
+    def test_python_worker_receives_only_arguments_and_validates_input(self):
+        with patch("evals.capability.sandbox._run_python_container", return_value=(0, "[73]")) as run:
+            self.assertEqual(run_python_tests("def f(x): return x", "f", [[1, 73]]), (True, ""))
+            payload = json.loads(run.call_args.args[0])
+            self.assertEqual(payload, {"source": "def f(x): return x", "function": "f", "args": [[1]]})
+            self.assertFalse(run_python_tests("", "f; exit()", [[1, 1]])[0])
+            self.assertFalse(run_python_tests("", "f", [])[0])
+            self.assertFalse(run_python_tests("", "f", [[]])[0])
+            self.assertFalse(run_python_tests("", "f", [[float("nan"), 1]])[0])
+            self.assertFalse(run_python_tests("x" * (512 * 1024), "f", [[1, 1]])[0])
+            self.assertEqual(run.call_count, 1)
+
+    def test_python_worker_is_isolated_and_removes_failed_container(self):
+        for failure in (124, 125, 126, 2):
+            with self.subTest(failure=failure), patch(
+                "evals.capability.sandbox.shutil.which", return_value="/usr/bin/docker",
+            ), patch("evals.capability.sandbox._run_bounded_process", return_value=(failure, "")) as run, patch(
+                "evals.capability.sandbox.subprocess.run",
+            ) as cleanup:
+                self.assertEqual(_run_python_container("{}"), (failure, ""))
+                command, payload, timeout = run.call_args.args
+                for option in ("--network=none", "--read-only", "--user=65534:65534", "--cap-drop=ALL",
+                               "--security-opt=no-new-privileges", "--memory=256m", "--memory-swap=256m",
+                               "--pull=never", "--pids-limit=24", "--cpus=1", "cpu=4:4", "core=0:0",
+                               "--entrypoint=python", PYTHON_EVAL_IMAGE, "-I", "-S", "-B"):
+                    self.assertIn(option, command)
+                for forbidden in ("--mount", "-v", "--volume", "--env", "--env-file", "--privileged"):
+                    self.assertNotIn(forbidden, command)
+                self.assertEqual(payload, "{}")
+                self.assertEqual(timeout, _PY_CONTAINER_TIMEOUT)
+                cleanup.assert_called_once()
+                self.assertEqual(cleanup.call_args.args[0],
+                                 ["/usr/bin/docker", "rm", "-f", command[command.index("--name") + 1]])
+
+    def test_container_output_is_bounded_and_timeout_terminates_client(self):
+        # These are fixed trusted helper programs, not candidate code. They test
+        # host-side pipe bounds independently of Docker availability.
+        command = [sys.executable, "-I", "-S", "-c", "import sys; sys.stdout.write('x' * 200000)"]
+        self.assertEqual(_run_bounded_process(command, "", 3), (126, ""))
+        timeout = [sys.executable, "-I", "-S", "-c", "while True: pass"]
+        self.assertEqual(_run_bounded_process(timeout, "", 0.1)[0], 124)
+        echo = [sys.executable, "-I", "-S", "-c", "import sys; sys.stdout.write(sys.stdin.read())"]
+        self.assertEqual(_run_bounded_process(echo, "नमस्ते", 3), (0, "नमस्ते"))
 
     @unittest.skipIf(os.environ.get("MEDHA_SKIP_DOCKER_TESTS") == "1", "explicit local no-Docker mode")
     def test_javascript_worker_stops_synchronous_and_microtask_loops(self):
@@ -194,13 +254,17 @@ class CapabilityTests(unittest.TestCase):
         )
 
     def test_reference_solutions(self):
-        self._check_reference_solutions(javascript_only=False)
+        self._check_reference_solutions(language=None)
+
+    @unittest.skipIf(os.environ.get("MEDHA_SKIP_DOCKER_TESTS") == "1", "explicit local no-Docker mode")
+    def test_python_reference_solutions(self):
+        self._check_reference_solutions(language="python")
 
     @unittest.skipIf(os.environ.get("MEDHA_SKIP_DOCKER_TESTS") == "1", "explicit local no-Docker mode")
     def test_javascript_reference_solutions(self):
-        self._check_reference_solutions(javascript_only=True)
+        self._check_reference_solutions(language="javascript")
 
-    def _check_reference_solutions(self, *, javascript_only: bool):
+    def _check_reference_solutions(self, *, language: str | None):
         python = {
             "normalize_spaces": "def normalize_spaces(value): return ' '.join(value.split())",
             "unique_in_order": "def unique_in_order(values): return list(dict.fromkeys(values))",
@@ -240,7 +304,10 @@ class CapabilityTests(unittest.TestCase):
             "code-css-05": ".toolbar { display: flex; gap: 8px; }",
         }
         for task in load_tasks():
-            if (task.get("language") == "javascript") != javascript_only:
+            candidate_language = task.get("language")
+            if language is not None and candidate_language != language:
+                continue
+            if language is None and candidate_language in {"python", "javascript"}:
                 continue
             if task.get("language") == "python":
                 answer = python[task["function"]]

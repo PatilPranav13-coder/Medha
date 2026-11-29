@@ -10,6 +10,22 @@ Medha should help a researcher move from an initial idea to a defensible result.
 
 ---
 
+## Run the unified workspace
+
+The canonical product is now the **Next.js frontend in `frontend/` and modular FastAPI API in `backend/app/`**. The data factory, native model research, evaluations, and earlier prototypes are preserved. Start here:
+
+- [Local and Docker setup](docs/WORKSPACE_SETUP.md)
+- [Implemented capabilities and remaining work](docs/IMPLEMENTATION_STATUS.md)
+- [Workspace architecture](docs/WORKSPACE_ARCHITECTURE.md)
+- [Validation evidence and limits](docs/VALIDATION.md)
+- [API reference](docs/api.md)
+
+Research files, scholarly collections, source-linked extractive reports, approved deterministic calculations, and the Studio template workflow work without a language model. Chat requires an explicitly configured native checkpoint, Ollama service, or compatible baseline endpoint. No trained native weights are included, and no physical experiments or production deployments are implied.
+
+The original vision below remains the destination. The implementation status document distinguishes tested software from unperformed training, scientific validation, and infrastructure work.
+
+---
+
 ## The ambition
 
 Imagine asking Medha to investigate a new battery material, compare competing turbine designs, develop a jet-engine concept, explore a semiconductor architecture, or build a complete research application.
@@ -363,9 +379,9 @@ Targets should be set after establishing baselines for each domain. A model or w
 
 ## Current project status
 
-Medha is under active development. The repository contains application prototypes and early from-scratch model experiments. Most capabilities in this README — including full experiment execution, aircraft and jet-engine design workflows, semiconductor design, advanced simulation integrations, and autonomous software creation — are long-term goals, not completed features.
+Medha now has a consolidated research workspace and narrow reproducible computation workflows. See the [implementation status](docs/IMPLEMENTATION_STATUS.md) for the tested scope and its evidence. The native 1B training pipeline and 1T architecture are research infrastructure, not trained or validated foundation models. Full autonomous scientific research, validated aircraft and chip design, commercial solver integration, physical laboratory execution, and global operation remain future milestones.
 
-The immediate engineering priority is to establish a dependable research and software foundation, then expand through narrow workflows that can be demonstrated and independently evaluated.
+The next research gates are a rights-approved corpus, measured 1B training on real hardware, held-out capability evaluation, and expert-reviewed end-to-end research demonstrations.
 
 ---
 

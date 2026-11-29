@@ -1,3 +1,5 @@
+> Historical branch document. The unified entry point and current status are in [WORKSPACE_SETUP.md](WORKSPACE_SETUP.md) and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+
 # MedhaAI public beta launch plan
 
 Target date: 1 January 2027. The launch is a public beta for students and engineers researching AI, space/ISRO, and engineering topics. The model-selection decision is a locally served open-weights instruct model; the owner will choose its name and quantisation after running the capability harness on the target hardware.

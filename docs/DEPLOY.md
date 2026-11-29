@@ -1,3 +1,5 @@
+> Historical branch document. The unified entry point and current status are in [WORKSPACE_SETUP.md](WORKSPACE_SETUP.md) and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+
 # Deploy Medha on an Ubuntu host
 
 This is an operator procedure for a single-host beta. It uses one Uvicorn worker because SQLite write coordination and the IP/user rate limiter are local to the process. It does not provision a server, domain, DNS, Sentry project, search credentials, or model weights.

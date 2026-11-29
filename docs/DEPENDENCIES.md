@@ -13,3 +13,18 @@ The web server uses the repository's existing FastAPI/Uvicorn dependencies. Sear
 Container image tags are pinned in the build files: Python `3.11.18-slim-bookworm`, Caddy `2.11.9`, and optional Ollama `0.40.18`. Review and update these tags deliberately when applying security updates.
 
 Existing `requirements.txt` entries predate this launch work and are not newly introduced dependencies. CI tooling is pinned in the workflow: Ruff `0.17.6` and pip-audit `2.10.1`. Any future added package must be pinned to an exact version here and in the relevant requirements file, with its purpose and maintenance trade-off documented.
+
+## Unified workspace dependency decision
+
+The owner requested consolidation of the existing repository and attached checklist. This integrates the dependencies already used by `medha-2.0`, rather than introducing a second new stack. All direct backend and test dependencies are now pinned to the versions used for validation in `backend/requirements.txt` and `backend/requirements-dev.txt`. The frontend keeps its existing npm lockfile.
+
+| Package family | Existing purpose | Constraint |
+|---|---|---|
+| SQLAlchemy, Alembic, psycopg2-binary, pgvector | Canonical PostgreSQL/SQLite models, migrations and vector storage | Migrations must pass on both database engines; no extra database product is required. |
+| httpx | Bounded model and scholarly-provider HTTP adapters | Tests use fixtures, optional private embedding requests require opt-in. |
+| Pydantic/email-validator, pwdlib/Argon2, PyJWT | Typed inputs, password hashing and signed session tokens | Sessions are additionally tracked by token digest for server-side logout. |
+| python-dotenv | Local-only configuration loading | Injected environment values take precedence; `.env` stays out of Git. |
+| pytest | Existing canonical workspace integration suite | Test fixtures isolate database and original-file storage. |
+| PyTorch | Existing native model research and optional serving | CPU CI uses 2.15.0; meaningful CUDA/1B training is a separate measured gate. |
+
+The canonical API and frontend containers use the inherited pinned Python 3.11.18 and Node 24.22.3 image tags; optional Ollama uses the inherited 0.40.18 tag. No new paid service or scientific-solver dependency is introduced.

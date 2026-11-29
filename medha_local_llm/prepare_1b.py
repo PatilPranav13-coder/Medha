@@ -37,17 +37,15 @@ def records(path: Path) -> Iterator[tuple[str, str, str, str, str | None]]:
                 split = row["dataset_split"]
                 if split not in (*SPLITS, "test"):
                     raise ValueError("expected a curated dataset_split")
-                if split == "test":
-                    continue  # Never tokenize or learn from sealed test material.
                 record_id, text = row["record_id"], row["text"]
                 source = provenance["source_dataset"]
                 cluster = provenance.get("duplicate_cluster_id")
                 if not all(isinstance(x, str) and x.strip() for x in
                            (record_id, text, source, provenance["underlying_license"])):
                     raise ValueError("missing record ID, content, provider or licence")
-                if provenance["usage_status"] not in {"approved", "approved_with_attribution"}:
+                if split != "test" and provenance["usage_status"] not in {"approved", "approved_with_attribution"}:
                     raise ValueError("record is not approved for use")
-                if provenance["usage_status"] == "approved_with_attribution" and not provenance.get("attribution_text"):
+                if split != "test" and provenance["usage_status"] == "approved_with_attribution" and not provenance.get("attribution_text"):
                     raise ValueError("attribution was required but not supplied")
                 if cluster is not None and (not isinstance(cluster, str) or not cluster.strip()):
                     raise ValueError("invalid duplicate cluster ID")
@@ -138,22 +136,39 @@ def prepare(source: Path | Sequence[Path], out: Path, vocab_size: int, sample_by
 
     if out.exists() or out.is_symlink() or sample_bytes < 1:
         raise ValueError("Output must be new and tokenizer sample size must be positive.")
-    pieces: Counter[str] = Counter()
-    remaining = sample_bytes
-    for _, split, text, _, _ in rows():
-        if split != "train":
-            continue
-        sample = normalize(text).encode("utf-8")[:remaining]
-        pieces.update(_PRETOKEN.findall(sample.decode("utf-8", errors="ignore")))
-        remaining -= len(sample)
-        if remaining == 0:
-            break
-    tokenizer = learn_bpe(pieces, vocab_size)
-    if tokenizer.vocab_size != vocab_size:
-        raise ValueError(f"Only {tokenizer.vocab_size} of {vocab_size} tokens learned; increase or diversify the training sample.")
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as directory:
         scratch = Path(directory)
+        pieces: Counter[str] = Counter()
+        remaining = sample_bytes
+        staged = scratch / "approved.jsonl"
+        # Inspect every split before learning BPE. Test rows contribute only to
+        # the temporary fingerprint index, never to tokenizer or token streams.
+        # Spooling approved rows also prevents input changes between passes from
+        # invalidating the leakage check and keeps corpus-sized data off the heap.
+        with closing(sqlite3.connect(scratch / "seen.sqlite3")) as seen, staged.open("w", encoding="utf-8") as spool:
+            seen.execute("CREATE TABLE seen (id TEXT PRIMARY KEY, digest TEXT UNIQUE, cluster TEXT, split TEXT)")
+            seen.execute("CREATE INDEX cluster_idx ON seen(cluster)")
+            for index, (record_id, split, text, dataset, cluster) in enumerate(rows(), 1):
+                normal = normalize(text)
+                digest = hashlib.sha256(normal.strip().encode("utf-8")).hexdigest()
+                if cluster and seen.execute("SELECT 1 FROM seen WHERE cluster=? AND split<>?", (cluster, split)).fetchone():
+                    raise ValueError("A known near-duplicate cluster crosses train, validation, or test splits.")
+                try:
+                    seen.execute("INSERT INTO seen VALUES (?, ?, ?, ?)", (record_id, digest, cluster, split))
+                except sqlite3.IntegrityError as exc:
+                    raise ValueError("Duplicate record ID or content in train, validation, or held-out test input.") from exc
+                if split != "test":
+                    spool.write(json.dumps([record_id, split, normal, dataset, cluster], ensure_ascii=False) + "\n")
+                    if split == "train" and remaining:
+                        sample = normal.encode("utf-8")[:remaining]
+                        pieces.update(_PRETOKEN.findall(sample.decode("utf-8", errors="ignore")))
+                        remaining -= len(sample)
+                if index % 10000 == 0:
+                    seen.commit()
+        tokenizer = learn_bpe(pieces, vocab_size)
+        if tokenizer.vocab_size != vocab_size:
+            raise ValueError(f"Only {tokenizer.vocab_size} of {vocab_size} tokens learned; increase or diversify the training sample.")
         built = scratch / "data"
         built.mkdir()
         tokenizer_bytes = json.dumps(tokenizer.state(), separators=(",", ":")).encode("utf-8")
@@ -163,22 +178,13 @@ def prepare(source: Path | Sequence[Path], out: Path, vocab_size: int, sample_by
         document_counts: Counter[str] = Counter()
         source_counts: dict[str, Counter[str]] = {split: Counter() for split in SPLITS}
         with (
-            closing(sqlite3.connect(scratch / "seen.sqlite3")) as seen,
+            staged.open(encoding="utf-8") as spool,
             (built / "train.bin").open("wb") as train,
             (built / "validation.bin").open("wb") as validation,
         ):
-            seen.execute("CREATE TABLE seen (id TEXT PRIMARY KEY, digest TEXT UNIQUE, cluster TEXT, split TEXT)")
-            seen.execute("CREATE INDEX cluster_idx ON seen(cluster)")
             streams = {"train": train, "validation": validation}
-            for index, (record_id, split, text, dataset, cluster) in enumerate(rows(), 1):
-                normal = normalize(text)
-                digest = hashlib.sha256(normal.strip().encode("utf-8")).hexdigest()
-                if cluster and seen.execute("SELECT 1 FROM seen WHERE cluster=? AND split<>?", (cluster, split)).fetchone():
-                    raise ValueError("A known near-duplicate cluster crosses train and validation.")
-                try:
-                    seen.execute("INSERT INTO seen VALUES (?, ?, ?, ?)", (record_id, digest, cluster, split))
-                except sqlite3.IntegrityError as exc:
-                    raise ValueError("Duplicate record ID or content in prepared train/validation input.") from exc
+            for line in spool:
+                _, split, normal, dataset, _ = json.loads(line)
                 ids = array("h", [tokenizer.bos_token_id])
                 ids.extend(tokenizer.encode(normal))
                 ids.append(tokenizer.eos_token_id)
@@ -190,8 +196,6 @@ def prepare(source: Path | Sequence[Path], out: Path, vocab_size: int, sample_by
                 document_counts[split] += 1
                 source_counts[split][dataset] += 1
                 token_counts[split] += len(ids)
-                if index % 10000 == 0:
-                    seen.commit()
         if any(not token_counts[split] for split in SPLITS):
             raise ValueError("Both train and validation must contain approved documents.")
         manifest = {

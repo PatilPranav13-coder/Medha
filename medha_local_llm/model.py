@@ -238,8 +238,10 @@ class MedhaTransformer(nn.Module):
         if 0.0 < top_p < 1.0:
             sorted_logits, sorted_indices = torch.sort(logits, descending=True, dim=-1)
             cumulative = F.softmax(sorted_logits, dim=-1).cumsum(dim=-1)
+            # Keep the smallest prefix whose mass reaches top_p, including the
+            # crossing token. Subtracting its mass already shifts the boundary;
+            # shifting the mask again would keep an extra, out-of-nucleus token.
             remove = cumulative - F.softmax(sorted_logits, dim=-1) >= top_p
-            remove[..., 1:] = remove[..., :-1].clone()
             remove[..., 0] = False
             mask = torch.zeros_like(remove).scatter(-1, sorted_indices, remove)
             logits = logits.masked_fill(mask, float("-inf"))

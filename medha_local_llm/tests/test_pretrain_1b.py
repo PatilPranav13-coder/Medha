@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest.mock import patch
 
 import torch
 
@@ -69,6 +70,56 @@ class NativeTrainingTests(unittest.TestCase):
         self.write(row("a", "train", self.train_row["text"], cluster="together"),
                    row("b", "validation", self.validation_row["text"], cluster="together"))
         with self.assertRaisesRegex(ValueError, "near-duplicate cluster"):
+            prepare(self.source, self.out, 270, 4096)
+
+    def test_held_out_duplicates_are_rejected_before_tokenizer_training(self):
+        for split in ("train", "validation"):
+            reference = self.train_row if split == "train" else self.validation_row
+            for test_first in (True, False):
+                with self.subTest(split=split, test_first=test_first):
+                    held_out = row("sealed", "test", reference["text"].strip(), status="hold")
+                    entries = [self.train_row, self.validation_row]
+                    entries.insert(0 if test_first else len(entries), held_out)
+                    self.write(*entries)
+                    with patch("medha_local_llm.prepare_1b.learn_bpe") as learn:
+                        with self.assertRaisesRegex(ValueError, "held-out test"):
+                            prepare(self.source, self.out, 270, 4096)
+                        learn.assert_not_called()
+                    self.assertFalse(self.out.exists())
+
+    def test_held_out_cluster_is_checked_across_shards(self):
+        self.write(row("a", "train", self.train_row["text"], cluster="sealed-family"),
+                   self.validation_row)
+        holdouts = self.root / "holdouts.jsonl"
+        holdouts.write_text(json.dumps(row("c", "test", self.test_row["text"],
+                                             status="hold", cluster="sealed-family")) + "\n", encoding="utf-8")
+        for sources in ([self.source, holdouts], [holdouts, self.source]):
+            with self.subTest(sources=sources):
+                with self.assertRaisesRegex(ValueError, "near-duplicate cluster"):
+                    prepare(sources, self.out, 270, 4096)
+                self.assertFalse(self.out.exists())
+
+    def test_held_out_id_cannot_be_reused_for_training(self):
+        self.write(self.train_row, self.validation_row,
+                   row(self.train_row["record_id"], "test", self.test_row["text"]))
+        with self.assertRaisesRegex(ValueError, "Duplicate record ID"):
+            prepare(self.source, self.out, 270, 4096)
+
+    def test_held_out_text_never_reaches_the_tokenizer(self):
+        self.write(self.train_row, self.validation_row, self.test_row)
+        original = ByteBPETokenizer.encode
+
+        def tracked_encode(tokenizer, text, *args, **kwargs):
+            self.assertNotIn("sealed text", text)
+            return original(tokenizer, text, *args, **kwargs)
+
+        with patch.object(ByteBPETokenizer, "encode", tracked_encode):
+            prepare(self.source, self.out, 270, 4096)
+
+    def test_preflight_rejects_unicode_normalized_holdout_duplicates(self):
+        self.write(row("a", "train", "cafe\u0301 engineering " * 20), self.validation_row,
+                   row("c", "test", "café engineering " * 20))
+        with self.assertRaisesRegex(ValueError, "held-out test"):
             prepare(self.source, self.out, 270, 4096)
 
     def test_rejects_token_file_corruption(self):

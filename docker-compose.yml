@@ -1,66 +1,65 @@
 services:
-  app:
-    image: medha-app:local
-    build: .
-    env_file: .env
-    environment:
-      MEDHA_DATABASE_PATH: /data/medha.sqlite3
-      MEDHA_UPLOAD_DIR: /data/uploads
-      MEDHA_BRAIN_PROVIDER: ${MEDHA_BRAIN_PROVIDER:-openai_compat}
-      MEDHA_BRAIN_BASE_URL: ${MEDHA_BRAIN_BASE_URL:-http://ollama:11434/v1}
-    volumes:
-      - medha_data:/data
-    expose:
-      - "8000"
+  db:
+    image: pgvector/pgvector:pg16
     restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - medha_db:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
-      interval: 30s
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
       timeout: 5s
-      retries: 3
-      start_period: 30s
-
-  caddy:
-    image: caddy:2.11.9
-    depends_on:
-      app:
-        condition: service_healthy
-    environment:
-      MEDHA_DOMAIN: ${MEDHA_DOMAIN:?Set MEDHA_DOMAIN in .env}
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    restart: unless-stopped
-
-  backup:
-    image: medha-app:local
-    entrypoint:
-      - sh
-      - -c
-      - until [ -f /data/medha.sqlite3 ]; do sleep 30; done; while true; do python scripts/backup.py create --database /data/medha.sqlite3 --destination /data/backups --keep 7; sleep 86400; done
-    volumes:
-      - medha_data:/data
-    restart: unless-stopped
-    depends_on:
-      app:
-        condition: service_started
+      retries: 12
 
   ollama:
-    image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.18}
-    profiles: ["local-brain"]
-    volumes:
-      - ollama_data:/root/.ollama
-    expose:
-      - "11434"
+    image: ollama/ollama:0.40.18
     restart: unless-stopped
+    volumes:
+      - medha_models:/root/.ollama
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MEDHA_INSTALL_NATIVE: ${MEDHA_INSTALL_NATIVE:-false}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MEDHA_DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      MEDHA_STORAGE_DIR: /data/private-documents
+    volumes:
+      - medha_documents:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
 
 volumes:
-  medha_data:
-  caddy_data:
-  caddy_config:
-  ollama_data:
+  medha_db:
+  medha_models:
+  medha_documents:

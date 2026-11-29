@@ -14,3 +14,42 @@ uploads/
 logs/
 medha_local_llm/checkpoints/
 reports/
+
+# Secrets and local state
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+uploads/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+coverage/
+npm-debug.log*
+
+# Editors / operating systems
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+.work/
+
+# Canonical workspace private files and local test outputs
+data/private-documents/
+test_medha.db
+*.egg-info/
+
+*.tsbuildinfo

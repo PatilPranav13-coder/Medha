@@ -1,3 +1,5 @@
+> Historical branch document. The unified entry point and current status are in [WORKSPACE_SETUP.md](WORKSPACE_SETUP.md) and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+
 # Medha research integration and technical audit
 
 Reviewed 2026-11-29. This is a development branch, not a release or a deployment.

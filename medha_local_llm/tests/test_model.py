@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+import pickle
 from pathlib import Path
 
 import torch
@@ -99,6 +100,23 @@ class ModelTests(unittest.TestCase):
         self.assertGreaterEqual(generated.shape[1], tokens.shape[1])
         self.assertLessEqual(generated.shape[1], tokens.shape[1] + 4)
 
+    def test_top_p_keeps_only_smallest_mass_prefix_in_original_order(self):
+        probabilities = torch.tensor([[0.10, 0.65, 0.05, 0.20]], dtype=torch.float64)
+        for top_p, expected in (
+            (0.5, [False, True, False, False]),
+            (0.8, [False, True, False, True]),
+            (0.9, [True, True, False, True]),
+            (1.0, [True, True, True, True]),
+        ):
+            with self.subTest(top_p=top_p):
+                filtered = self.model._filter_logits(probabilities.log(), top_k=0, top_p=top_p)
+                self.assertEqual(torch.isfinite(filtered)[0].tolist(), expected)
+
+    def test_top_p_normalizes_after_top_k_and_keeps_at_least_one_token(self):
+        logits = torch.tensor([[0.10, 0.65, 0.05, 0.20]], dtype=torch.float64).log()
+        filtered = self.model._filter_logits(logits, top_k=2, top_p=0.7)
+        self.assertEqual(torch.isfinite(filtered)[0].tolist(), [False, True, False, False])
+
     def test_versioned_checkpoint_round_trip(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "model.pt"
@@ -115,6 +133,21 @@ class ModelTests(unittest.TestCase):
             torch.save({"checkpoint_version": 1}, path)
             with self.assertRaises(ValueError):
                 load_checkpoint(path, "cpu")
+
+    def test_checkpoint_load_never_executes_pickle_code(self):
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "pickle-executed"
+
+            class UnsafePayload:
+                def __reduce__(self):
+                    # Harmless sentinel if the restricted loader is regressed.
+                    return eval, (f"__import__('pathlib').Path({str(marker)!r}).write_text('unsafe')",)
+
+            path = Path(directory) / "unsafe.pt"
+            torch.save({"checkpoint_version": CHECKPOINT_VERSION, "payload": UnsafePayload()}, path)
+            with self.assertRaises(pickle.UnpicklingError):
+                load_checkpoint(path, "cpu")
+            self.assertFalse(marker.exists())
 
 
 if __name__ == "__main__":
