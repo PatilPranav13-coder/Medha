@@ -28,3 +28,10 @@ python -m medha_local_llm.app
 The launch backend uses `medha_local_llm` as a library, but production chat should use the operator-selected local open-weights instruct model through the configured brain adapter.
 
 Only train on text you own, text with a compatible licence, or material you have permission to use. Never commit `.pt` weights.
+
+## Native one-billion-parameter track
+
+The [Medha 1B research runbook](../docs/MEDHA_1B_RESEARCH.md) prepares approved
+starter-pack records, builds a native tokenizer, and trains the existing
+architecture from random initialization with resumable checkpoints. It is
+separate from the toy chat trainer above and does not supply trained weights.

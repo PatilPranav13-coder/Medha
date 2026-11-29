@@ -15,3 +15,11 @@
 - **Weights and licence:** no launch checkpoint is supplied; no production licence applies to the architecture implementation itself beyond the repository's project terms.
 - **Intended use:** education and model-training experiments only.
 - **Known limits:** the previously described 2.7M-parameter toy trained on nine conversations is not suitable as the production assistant. It is not retrained or presented as a capable general-purpose model.
+
+## Native 1B research track
+
+The [Medha 1B runbook](MEDHA_1B_RESEARCH.md) defines a 1,006,751,232-parameter
+random-initialization preset and a local pretraining pipeline. The parameter
+count and a tiny CPU training/resume fixture have been verified. The full 1B
+model has not been trained or validated, and this track does not select a
+production model.

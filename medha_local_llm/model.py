@@ -6,7 +6,6 @@ locally served open-weights instruct model.
 """
 from __future__ import annotations
 
-import math
 import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -15,6 +14,7 @@ from typing import TypeAlias
 import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
+from torch.utils.checkpoint import checkpoint
 
 try:  # Support both package use and the documented local unittest discovery command.
     from .tokenizer import ByteBPETokenizer
@@ -127,14 +127,16 @@ class GroupedQueryAttention(nn.Module):
             k = k.repeat_interleave(group_size, dim=1)
             v = v.repeat_interleave(group_size, dim=1)
 
-        key_positions = torch.arange(k.shape[-2], device=x.device)
-        query_positions = past_len + torch.arange(query_len, device=x.device)
-        causal = key_positions[None, :] <= query_positions[:, None]
-        scores = (q @ k.transpose(-2, -1)) / math.sqrt(self.head_dim)
-        scores = scores.masked_fill(~causal[None, None, :, :], torch.finfo(scores.dtype).min)
-        weights = F.softmax(scores.float(), dim=-1).to(dtype=q.dtype)
-        weights = F.dropout(weights, p=self.dropout, training=self.training)
-        attended = weights @ v
+        dropout = self.dropout if self.training else 0.0
+        if past_len == 0:
+            # Let PyTorch choose a fused causal kernel on suitable accelerators.
+            attended = F.scaled_dot_product_attention(q, k, v, is_causal=True, dropout_p=dropout)
+        else:
+            # Cached decoding uses an offset query window, not a top-left causal mask.
+            key_positions = torch.arange(k.shape[-2], device=x.device)
+            query_positions = past_len + torch.arange(query_len, device=x.device)
+            causal = key_positions[None, :] <= query_positions[:, None]
+            attended = F.scaled_dot_product_attention(q, k, v, attn_mask=causal, dropout_p=dropout)
         attended = attended.transpose(1, 2).contiguous().view(batch, query_len, -1)
         return self.out_proj(attended), present
 
@@ -177,6 +179,7 @@ class MedhaTransformer(nn.Module):
     def __init__(self, config: ModelConfig) -> None:
         super().__init__()
         self.config = config
+        self.gradient_checkpointing = False
         self.token_embedding = nn.Embedding(config.vocab_size, config.n_embed)
         self.blocks = nn.ModuleList(TransformerBlock(config) for _ in range(config.n_layers))
         self.norm = RMSNorm(config.n_embed, config.rms_norm_eps)
@@ -213,7 +216,10 @@ class MedhaTransformer(nn.Module):
         presents: list[tuple[Tensor, Tensor]] = []
         for index, block in enumerate(self.blocks):
             past = None if past_key_values is None else past_key_values[index]
-            hidden, present = block(hidden, past, use_cache)
+            if self.training and self.gradient_checkpointing and past is None and not use_cache:
+                hidden, present = checkpoint(block, hidden, use_reentrant=False)
+            else:
+                hidden, present = block(hidden, past, use_cache)
             if present is not None:
                 presents.append(present)
         logits = self.lm_head(self.norm(hidden))
@@ -295,7 +301,13 @@ class MedhaTransformer(nn.Module):
         return output
 
 
-def save_checkpoint(path: Path, model: MedhaTransformer, tokenizer: ByteBPETokenizer) -> None:
+def save_checkpoint(
+    path: Path,
+    model: MedhaTransformer,
+    tokenizer: ByteBPETokenizer,
+    *,
+    training_state: dict | None = None,
+) -> None:
     """Write a versioned, tensor-and-primitive-only checkpoint atomically."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -306,6 +318,8 @@ def save_checkpoint(path: Path, model: MedhaTransformer, tokenizer: ByteBPEToken
         "tokenizer": tokenizer.state(),
         "model": model.state_dict(),
     }
+    if training_state is not None:
+        payload["training"] = training_state
     try:
         with temporary.open("wb") as stream:
             torch.save(payload, stream)
