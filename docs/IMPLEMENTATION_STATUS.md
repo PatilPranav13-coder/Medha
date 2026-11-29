@@ -51,3 +51,9 @@ Semantic embeddings are optional and their provider is contacted only on explici
 5. Evaluate native capability against held-out science/coding/tool benchmarks before promoting it in the model gateway.
 6. Select one solver/domain and validate it against trusted reference cases before expanding disciplines.
 7. Harden one production region, restore backups and pilot with real researchers before global expansion or 1T scale.
+
+## Chat foundation follow-up (Sprint 1)
+
+- Owner-supplied artwork is reused for the chat avatar, sign-in, welcome mark and site icon. CSS animation is bound to the active response ID (including regeneration), not to historical messages, and respects reduced motion.
+- Chat now identifies incomplete SSE streams, serializes submission preparation, blocks conversation switching during a request, and reconciles the transcript with persisted messages after completion/cancellation when the API is reachable.
+- Remaining Sprint 1 gates: durable feedback, branching/version history, configurable response length/effort, full-content search and pagination in the UI, complete browser/refresh/cancellation acceptance coverage. Later modules and native training remain open as specified above. No native mobile app or external deployment is claimed.
