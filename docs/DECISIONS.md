@@ -1,5 +1,10 @@
 # Launch decisions
 
+## Scientific training pilot and numerical experiments
+
+- Keep the verified dense trillion-parameter architecture as the scaling target. Run the native trainer on a CPU-sized control until there is a reviewed corpus, a distributed runtime and an allocated GPU cluster. Measure held-out loss against a train-only baseline and score engineering tasks independently.
+- Allow numerical parameter sweeps through the existing project approval and replay workflow. A bounded expression interpreter supports reproducible scalar calculations and checks without starting a shell or executing submitted Python on the application host.
+
 ## 2026-11-27 — Rebuild the missing model refactor foundation locally
 
 The connected GitHub default branch returned 404 for `medha_local_llm/tokenizer.py`; the local checkout also lacked that file and the model test directory. The user explicitly directed that missing pieces be built. A dependency-free byte-level BPE tokenizer, version-2 checkpoint support, and tests are being reconstructed locally. This is an experimental research path only; it is not a production brain and its weights are not retrained here.

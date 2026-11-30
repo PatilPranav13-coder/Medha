@@ -142,9 +142,13 @@ def _posix_limits() -> None:
 
 
 def _run_process(command: list[str], cwd: str, input_text: str, timeout: float = TIME_LIMIT_SECONDS) -> tuple[int, str]:
+    worker_env = {"PATH": os.environ.get("PATH", "")}
+    if os.name == "nt":
+        # Windows resolves system DLLs and providers through this directory.
+        worker_env["SystemRoot"] = os.environ["SystemRoot"]
     kwargs: dict[str, Any] = {
         "cwd": cwd, "stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.DEVNULL,
-        "text": True, "encoding": "utf-8", "errors": "replace", "env": {"PATH": os.environ.get("PATH", "")},
+        "text": True, "encoding": "utf-8", "errors": "replace", "env": worker_env,
     }
     if os.name == "posix":
         kwargs["preexec_fn"] = _posix_limits

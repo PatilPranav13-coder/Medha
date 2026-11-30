@@ -5,7 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { api, apiBase, ApiError, DocumentFile, Project } from "@/lib/api";
 import styles from "./lab.module.css";
 
-type ToolId = "brayton_sweep" | "csv_summary" | "linear_regression" | "decay_ode";
+type ToolId = "brayton_sweep" | "csv_summary" | "linear_regression" | "decay_ode" | "formula_sweep";
 type Tool = { id: ToolId; name: string; description: string; limitations: string[]; evidence_level: string };
 type Run = {
   id: string; project_id: string; parent_run_id: string | null; objective: string; hypothesis: string; protocol: string;
@@ -17,6 +17,7 @@ type Run = {
   environment: Record<string, string>; error_code: string | null;
   result: { metrics: Record<string, number | null>; method: string; warnings: string[];
     mean_interval_95?: number[] | null; series?: Record<string, number>[]; series_truncated?: boolean;
+    cases?: { parameters: Record<string, number>; outputs: Record<string, number>; checks: { name: string; left: number; right: number; passed: boolean }[] }[];
     verification: { passed: boolean; checks: string[] }; references?: { title: string; url: string }[] } | null;
 };
 type Comparison = { identical_results: boolean; same_inputs: boolean; same_tool_version: boolean;
@@ -26,6 +27,16 @@ const titleFor = (text: string) => text.replaceAll("_", " ");
 const show = (value: number | null | undefined) => value == null ? "Not defined" : new Intl.NumberFormat("en", { maximumSignificantDigits: 7, notation: Math.abs(value) >= 1e6 || (value !== 0 && Math.abs(value) < 0.001) ? "scientific" : "standard" }).format(value);
 const runPath = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}/runs`;
 const samples: Record<ToolId, { objective: string; hypothesis: string; protocol: string; inputs: Record<string, string | number> }> = {
+  formula_sweep: {
+    objective: "Which supply voltages keep the current within the 80 mA limit?",
+    hypothesis: "A 100 Ω resistor stays within the limit at 5 V and exceeds it at 10 V.",
+    protocol: "Calculate the current at each voltage and compare it with 0.08 A.",
+    inputs: { spec_json: JSON.stringify({
+      parameters: { voltage_V: [5, 10], resistance_ohm: [100] },
+      formulas: { current_A: "voltage_V / resistance_ohm" },
+      checks: [{ name: "80 mA limit", left: "current_A", op: "le", right: "0.08" }],
+    }, null, 2) },
+  },
   brayton_sweep: {
     objective: "How does pressure ratio change ideal Brayton cycle efficiency?",
     hypothesis: "Ideal thermal efficiency rises with pressure ratio when gamma stays constant.",
@@ -130,6 +141,12 @@ function RunDetail({ run, runs, busy, onAction, onUseInputs }: {
       <div className={styles.metrics}>{Object.entries(run.result.metrics).map(([key, value]) => <div key={key}><span>{titleFor(key)}</span><strong>{show(value)}</strong></div>)}</div>
       {run.result.mean_interval_95 && <p className={styles.notice}>95% normal-approximation mean interval: {show(run.result.mean_interval_95[0])} to {show(run.result.mean_interval_95[1])}. Review the independence and sample-size assumptions below.</p>}
       <ResultChart run={run} />
+      {run.result.cases && <details className={styles.disclosure}>
+        <summary>Parameters, outputs and checks for all {run.result.cases.length} cases</summary>
+        {run.result.cases.map((row, index) => <div key={index}>
+          <h4>Case {index + 1}</h4><pre className={styles.code}>{JSON.stringify(row, null, 2)}</pre>
+        </div>)}
+      </details>}
       <p>{run.result.method}</p>
       {run.result.references && run.result.references.length > 0 && <p className={styles.meta}>Method references: {run.result.references.map((reference, index) => <span key={reference.url}>{index > 0 && " · "}<a href={reference.url} target="_blank" rel="noopener noreferrer">{reference.title} ↗</a></span>)}</p>}
       <ul className={styles.limitations}>{run.result.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
@@ -193,6 +210,11 @@ function ProjectLab({ projectId, tools }: { projectId: string; tools: Tool[] }) 
   function pickTool(id: ToolId) {
     setToolId(id); setInputs({ ...samples[id].inputs }); setObjective(samples[id].objective);
     setHypothesis(samples[id].hypothesis); setProtocol(samples[id].protocol); setDocumentId("");
+    if (id === "formula_sweep") {
+      setAssumptions("The resistor has constant resistance.\nVoltages are ideal steady-state inputs.");
+      setVariables({ independent: "supply voltage (V)", dependent: "current (A)", controlled: "resistance (Ω)" });
+      return;
+    }
     setAssumptions(id === "brayton_sweep" ? "Ideal gas with constant gamma.\nIsentropic compression and expansion.\nNo pressure losses or temperature constraints." : id === "decay_ode" ? "Decay rate and duration use compatible units.\nThe decay model is a mathematical assumption." : "Observations are independent.\nThe supplied dataset is representative of the question.");
     setVariables(id === "brayton_sweep" ? { independent: "pressure ratio", dependent: "ideal thermal efficiency", controlled: "gamma" } : id === "decay_ode" ? { independent: "time", dependent: "state value", controlled: "decay rate and initial state" } : { independent: "", dependent: "", controlled: "" });
   }
@@ -250,6 +272,11 @@ function ProjectLab({ projectId, tools }: { projectId: string; tools: Tool[] }) 
             <label>Assumptions, one per line<textarea rows={4} maxLength={10000} value={assumptions} onChange={(e) => setAssumptions(e.target.value)} /></label>
           </details>
           <fieldset className={styles.inputs}><legend>Computational inputs</legend>
+            {toolId === "formula_sweep" && <label>Numerical experiment (JSON)
+              <textarea className={styles.csv} required rows={12} maxLength={16384} spellCheck={false}
+                value={inputs.spec_json || ""} onChange={(e) => setInputs({ spec_json: e.target.value })} />
+              <span className={styles.meta}>Edit the parameter values, equations and pass criteria. Up to 64 combinations can be tested in one run.</span>
+            </label>}
             {toolId === "brayton_sweep" && <div className={styles.numericGrid}>{numeric("pressure_ratio_min", "Minimum pressure ratio", 1, 100)}{numeric("pressure_ratio_max", "Maximum pressure ratio", 1, 100)}{numeric("gamma", "Heat-capacity ratio γ", 1.001, 2)}{numeric("points", "Sweep points", 2, 200, 1)}</div>}
             {toolId === "decay_ode" && <><div className={styles.numericGrid}>{numeric("initial_value", "Initial value", 0.000001, 1e9)}{numeric("decay_rate", "Decay rate k", 0.000001, 100)}{numeric("duration", "Duration", 0.000001, 10000)}{numeric("steps", "Integration steps", 4, 2000, 1)}</div><p className={styles.meta}>Use reciprocal units for time and k. Choose enough steps that k × duration / steps ≤ 0.5.</p></>}
             {isCsv && <>
@@ -300,7 +327,7 @@ export default function ComputationalLab() {
   return <main className={styles.shell}>
     <header className={styles.nav}><Link href="/">← Medha workspace</Link><nav><Link href="/papers">Research Lab</Link><span>COMPUTATIONAL LAB</span></nav></header>
     <section className={styles.intro}><p className={styles.eyebrow}>Medha / Research you can reproduce</p><h1>From question<br />to calculation.</h1><p>Plan a bounded experiment, inspect every input, and keep the result with its evidence, limitations and computational history.</p>
-      <div className={styles.capabilities}><span>4 registered tools</span><span>Explicit human approval</span><span>Versioned input snapshots</span></div>
+      <div className={styles.capabilities}>{tools.length > 0 && <span>{tools.length} registered tools</span>}<span>Explicit human approval</span><span>Versioned input snapshots</span></div>
     </section>
     <div className={styles.boundary}>These tools perform reviewed deterministic calculations. They do not execute arbitrary code, run physical experiments, or certify engineering designs.</div>
     {status === "loading" && <p role="status">Opening your notebook…</p>}

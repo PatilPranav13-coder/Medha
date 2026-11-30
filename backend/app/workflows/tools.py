@@ -15,6 +15,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from research_lab import engine as lab
+
 VERSION = "1.0.0"
 MAX_ROWS = 10_000
 
@@ -48,14 +50,27 @@ class Decay(Inputs):
     steps: int = Field(default=100, ge=4, le=2000, strict=True)
 
 
+class FormulaSweep(Inputs):
+    spec_json: str = Field(min_length=2, max_length=lab.MAX_SPEC_BYTES,
+                           description="JSON with parameters, formulas and checks. Up to 64 numerical cases.")
+
+
 SCHEMAS = {
     "csv_summary": CsvSummary,
     "linear_regression": Regression,
     "brayton_sweep": BraytonSweep,
     "decay_ode": Decay,
+    "formula_sweep": FormulaSweep,
 }
 
 CATALOG = [
+    {
+        "id": "formula_sweep", "name": "Numerical experiment sandbox", "version": VERSION,
+        "description": "Sweep parameter combinations, compute scalar equations and evaluate test assertions.",
+        "evidence_level": "computed", "requires_model": False,
+        "limitations": ["Computed values depend on the supplied equations, units and inputs.",
+                        "Passing these checks does not establish agreement with experimental observations."],
+    },
     {
         "id": "csv_summary", "name": "CSV descriptive statistics", "version": VERSION,
         "description": "Summarise one numeric column and estimate a mean confidence interval for n ≥ 30.",
@@ -92,7 +107,10 @@ CATALOG = [
 
 
 def source_hash() -> str:
-    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    # Freeze the evaluator version as well as the wrapper used by a reviewed run.
+    digest = hashlib.sha256(Path(__file__).read_bytes())
+    digest.update(Path(lab.__file__).read_bytes())
+    return digest.hexdigest()
 
 
 def parse_csv(text: str) -> tuple[list[str], list[list[str]]]:
@@ -149,7 +167,10 @@ def normalise_inputs(tool_id: str, raw: dict[str, Any]) -> dict[str, Any]:
     if schema is None:
         raise ValueError("Choose a tool from the registered tool catalogue.")
     inputs = schema.model_validate(raw).model_dump()
-    if tool_id == "csv_summary":
+    if tool_id == "formula_sweep":
+        spec = lab.decode_spec(inputs["spec_json"].encode("utf-8"))
+        lab.prepare_experiment(spec)
+    elif tool_id == "csv_summary":
         numeric_rows(inputs, [inputs["column"]])
     elif tool_id == "linear_regression":
         if inputs["x_column"] == inputs["y_column"]:
@@ -260,8 +281,20 @@ def _decay(inputs: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _formula_sweep(inputs: dict[str, Any]) -> dict[str, Any]:
+    spec = lab.decode_spec(inputs["spec_json"].encode("utf-8"))
+    result = lab.run_experiment(spec)
+    return {
+        "metrics": {key: result[key] for key in ("case_count", "check_count", "failure_count")},
+        "method": "Evaluated each supplied assertion for every combination of parameter values.",
+        "warnings": ["Check the equations and units against the physical system and independent measurements."],
+        "verification": {"passed": result["passed"], "checks": [item["name"] for item in spec["checks"]]},
+        "cases": result["cases"],
+    }
+
+
 EXECUTORS = {"csv_summary": _summary, "linear_regression": _regression,
-             "brayton_sweep": _brayton, "decay_ode": _decay}
+             "brayton_sweep": _brayton, "decay_ode": _decay, "formula_sweep": _formula_sweep}
 
 
 def execute(tool_id: str, inputs: dict[str, Any]) -> dict[str, Any]:

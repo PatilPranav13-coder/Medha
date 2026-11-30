@@ -25,6 +25,7 @@ COPY --from=dependencies /opt/venv /opt/venv
 COPY backend ./backend
 COPY medha_local_llm ./medha_local_llm
 COPY prompts ./prompts
+COPY research_lab ./research_lab
 COPY safety ./safety
 COPY websearch ./websearch
 COPY scripts ./scripts

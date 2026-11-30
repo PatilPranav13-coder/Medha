@@ -1,6 +1,7 @@
 """Acceptance checks for approved, reproducible computational research."""
 from __future__ import annotations
 
+import json
 import math
 
 import pytest
@@ -124,6 +125,9 @@ def test_csv_snapshot_survives_document_deletion(signed_in):
 
 @pytest.mark.parametrize("tool, inputs", [
     ("shell", {"command": "whoami"}),
+    ("formula_sweep", {"spec_json": '{"parameters":{},"formulas":{"x":"read(1)"},"checks":[]}'}),
+    ("formula_sweep", {"spec_json": "x" * 16385}),
+    ("formula_sweep", {"spec_json": '{"parameters":{},"parameters":{}}'}),
     ("brayton_sweep", {"gamma": "Infinity"}),
     ("brayton_sweep", {"points": 201}),
     ("brayton_sweep", {"pressure_ratio_min": 10, "pressure_ratio_max": 2}),
@@ -181,5 +185,25 @@ def test_snapshot_tampering_fails_closed(signed_in):
 def test_catalog_describes_execution_without_claiming_sandbox(signed_in):
     result = signed_in.get("/api/tools")
     assert result.status_code == 200
-    assert len(result.json()["tools"]) == 4
+    assert {tool["id"] for tool in result.json()["tools"]} == {
+        "formula_sweep", "csv_summary", "linear_regression", "brayton_sweep", "decay_ode"}
     assert result.json()["arbitrary_code_execution"] is False
+
+
+def test_formula_sweep_requires_review_and_preserves_failures_in_report(signed_in, monkeypatch):
+    pid = project(signed_in)
+    spec = {"parameters": {"p": [2, 3]}, "formulas": {"power": "p**2"},
+            "checks": [{"name": "limit", "op": "le", "left": "power", "right": "5"}]}
+    # Preview validates the grammar and budget; computing the cases needs approval.
+    with monkeypatch.context() as ctx:
+        ctx.setattr(tools.lab, "_calculate", lambda *_: pytest.fail("evaluation before approval"))
+        run = create(signed_in, pid, tool="formula_sweep", inputs={"spec_json": json.dumps(spec)})
+        path = f"/api/projects/{pid}/runs/{run['id']}"
+        assert run["status"] == "pending_review" and run["result"] is None
+        assert signed_in.post(f"{path}/execute").status_code == 409
+    done = approved_run(signed_in, pid, run)
+    assert done["status"] == "failed" and done["error_code"] == "verification_failed"
+    assert done["evidence_level"] == "computed"
+    assert done["result"]["metrics"] == {"case_count": 2, "check_count": 2, "failure_count": 1}
+    assert done["result"]["cases"][1]["outputs"] == {"power": 9}
+    assert signed_in.get(f"{path}/report?format=json").json()["result"] == done["result"]

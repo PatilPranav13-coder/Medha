@@ -9,6 +9,19 @@
 
 ## 1. Verified current state
 
+The [local native training run](TRAINING_PILOT.md) records the configuration, data, checkpoint and validation measurements obtained with the tiny CPU preset. The [engineering evaluation](../evals/engineering/README.md) adds checks for units, uncertainty, missing inputs and conclusions that require specific evidence.
+
+### Priorities for scientific and engineering quality
+
+| Gap | Next experiment | Evidence to keep |
+|---|---|---|
+| Corpus coverage | Inventory approved tokens by discipline, language, source, licence and document family. Include reproducible methods, assumptions and negative results alongside solved problems. Keep related editions and problem variants in the same split. | Source manifest, actual token counts after tokenization, duplicate clusters, and a private test set with independent reviewers. |
+| Research reasoning | Ask the same checkpoints to interpret conflicting observations, identify missing controls and produce a numerical answer with units. For literature synthesis, have reviewers judge whether each cited passage actually supports the claim. | Per-sector denominators, value/unit errors, unsupported claims and cases where abstention was correct. |
+| Engineering verification | Compare one representative workflow per sector with an independent reference calculation, measurement or validated solver. Include out-of-range inputs and record the model's assumptions. | Input and software versions, reference values with tolerance, failed checks and a replayable record. |
+| Training scale | Measure throughput, peak memory and restart fidelity at small scale, then run the existing 1B CUDA pilot. Before a 1T allocation, demonstrate sharded initialization, equivalent gradient updates and distributed checkpoint recovery on the intended runtime. | Global tokens per optimizer step, held-out loss, sector scores, checkpoint hashes, throughput and measured hardware cost. |
+
+Set the eventual token budget from measured pilots and available compute. Hoffmann et al. measured the interaction between dataset size and parameter count across hundreds of runs. Their results motivate measuring both as Medha scales. [Training Compute-Optimal Large Language Models](https://arxiv.org/abs/2203.15556)
+
 ### The 1T architecture exists as a tested design
 
 `medha_local_llm/research_1t.py` constructs the real Medha module on PyTorch's metadata-only device and counts unique parameter tensors without allocating them.

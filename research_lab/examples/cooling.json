@@ -1,0 +1,15 @@
+{
+  "parameters": {
+    "t_s": [0, 10, 20],
+    "initial_c": [80],
+    "ambient_c": [20],
+    "k_per_s": [0.1]
+  },
+  "formulas": {
+    "temperature_c": "ambient_c + (initial_c - ambient_c) * exp(-k_per_s * t_s)"
+  },
+  "checks": [
+    {"name": "At or above ambient", "left": "temperature_c", "op": "ge", "right": "ambient_c"},
+    {"name": "At or below initial", "left": "temperature_c", "op": "le", "right": "initial_c"}
+  ]
+}
