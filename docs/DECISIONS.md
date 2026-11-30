@@ -1,5 +1,33 @@
 # Launch decisions
 
+## 2026-11-30 — Connect a bounded paper reproduction workflow
+
+- Serialize the existing agent-run quota and all Studio quota writers on the
+  same owner row used by reproduction publication. Two-session tests cover
+  commit/rollback at the last run slot and concurrent template/publication at
+  the last Studio slot. Preserve optimistic file revision guards.
+- Preserve historical call profile IDs and explicitly label provider/model names
+  as profile configuration at publication. The existing ledger lacks a frozen
+  name snapshot; do not infer one or expose private provider continuation data.
+
+- Build `feat/paper-reproduction` on the already tested `feat/agent-harness`
+  dependency (`d25eaf4`); latest main is still `7c670fd`. Preserve the seven
+  harness commits and publish the combined feature without rewriting history.
+- Reuse agent and Artifact records instead of a second workflow queue or new
+  tables. Create source snapshots and a queued run atomically.
+- Start with CSV descriptive statistics and ordinary least squares, existing
+  reviewed computations and standard-library sandbox images. Broader scientific
+  methods and dependencies require their own validated integrations.
+- Protect mandatory source, numeric, citation and executable criteria even on
+  generic approval routes. Resolve dataset references server-side so uploaded
+  CSV cannot enter the model context as trusted criterion instructions.
+- Use fixed independent tests and immutable source receipts for publication.
+  Report a numeric target match separately from scientific reproduction.
+- Provide a trusted numeric viewer and revision-bound Studio source import.
+  Generated web code is not executed inside the main application origin.
+- User authorization covers building and publishing these changes to GitHub.
+  No provider, credential, paid service or production host is selected silently.
+
 ## 2026-11-27 — Rebuild the missing model refactor foundation locally
 
 The connected GitHub default branch returned 404 for `medha_local_llm/tokenizer.py`; the local checkout also lacked that file and the model test directory. The user explicitly directed that missing pieces be built. A dependency-free byte-level BPE tokenizer, version-2 checkpoint support, and tests are being reconstructed locally. This is an experimental research path only; it is not a production brain and its weights are not retrained here.

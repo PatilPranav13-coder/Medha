@@ -21,6 +21,7 @@ The canonical product is now the **Next.js frontend in `frontend/` and modular F
 - [API reference](docs/api.md)
 - [Optional agent harness: setup, approvals and worker operation](docs/AGENT_OPERATIONS.md)
 - [Agent evaluation tasks and measurement boundaries](evals/agent/README.md)
+- [Paper + dataset reproduction workflow](docs/REPRODUCTION_WORKFLOW.md)
 
 Research files, scholarly collections, source-linked extractive reports, approved deterministic calculations, and the Studio template workflow work without a language model. Chat requires an explicitly configured native checkpoint, Ollama service, or compatible baseline endpoint. No trained native weights are included, and no physical experiments or production deployments are implied.
 
@@ -29,6 +30,15 @@ owner-approved tools, isolated execution, context management and version-bound
 verification. Its flags default off. Enable it only after configuring model/tool
 allowances and running the relevant worker-host gates. Deterministic fixture
 evaluations measure the harness; real-model capability remains a separate result.
+
+The `/reproduce` workspace connects a paper and CSV to an owner-reviewed plan,
+model-written analysis, approved sandbox execution, independent checks, plots,
+a Studio source revision and a downloadable evidence report. Its first methods
+are descriptive statistics and ordinary least squares. See the
+[synthetic walkthrough](examples/reproduction/README.md) and configuration guide
+above. A calculation passing its checks is distinct from reproducing a paper's
+scientific claim; live model quality and production operation require their own
+measured gates.
 
 The original vision below remains the destination. The implementation status document distinguishes tested software from unperformed training, scientific validation, and infrastructure work.
 

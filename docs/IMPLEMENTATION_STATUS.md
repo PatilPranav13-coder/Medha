@@ -13,14 +13,46 @@ The consolidation preserves `main`'s data factory and rights-aware acquisition k
 | 0 — Foundation | Consolidated application/model/data/evaluation code; pinned Python dependencies; frontend lockfile; local initialization; Docker configuration; backend/frontend/migration/evaluation CI | Branch protection and release policy; separately operated dev/staging/production; deliberate legacy data migration |
 | 1 — Core platform | Accounts, Argon2 hashes, HTTP-only signed and revocable sessions; owner-scoped projects/documents/conversations/memory; PostgreSQL/SQLite; Alembic; original private files; metadata-only audit events; bounded requests; model selection and usage/latency recording | Team workspaces, account recovery, object storage backend, higher-throughput queueing, distributed ingress limits and unified storage quotas, automated operational backups and monitoring |
 | 2 — Research Lab | Crossref/optional OpenAlex/Semantic Scholar metadata; bibliographic collections and RIS; saved searches; PDF/text parsing; page-aware passages; retained authenticated originals; source/rights metadata and SHA-256; BM25 + compatible embeddings with reciprocal-rank fusion; extractive comparison/reports with source snapshots and explicit no-evidence abstention | Licensed full-text acquisition, OCR/layout/equation/table extraction, author graphs, learned reranking, contradiction/scientific synthesis evaluation, human-reviewed literature quality benchmark |
-| 3 — Research agent | Approved deterministic workflows plus an opt-in model-driven plan/act/observe/verify loop; owner-scoped background claims/checkpoints; exact tool approval; budgets, context, repair, cancellation/recovery and replay | Measured autonomous research quality, dynamic dependency scheduling, scientifically evaluated hypotheses, expert-reviewed research-quality benchmark |
+| 3 — Research agent | Approved deterministic workflows plus an opt-in model-driven plan/act/observe/verify loop; owner-scoped background claims/checkpoints; exact tool approval; budgets, context, repair, cancellation/recovery and replay; connected paper/CSV reproduction with frozen sources, mandatory checks and reports | Measured live-model reproduction and autonomous research quality, dynamic dependency scheduling, scientifically evaluated hypotheses, expert-reviewed research-quality benchmark |
 | 4 — Computational Lab | CSV descriptive statistics/approximate uncertainty; least-squares regression; ideal Brayton parameter sweep; RK4 exponential decay versus analytic reference; finite/range/resource bounds; tool/version/source hash; exact input/result snapshots and exports; separate container-isolated Python/JS candidate evaluation | Notebook UI and approved NumPy/SciPy/Pandas/Jupyter image integration, optimization/Monte Carlo, validated OpenFOAM/SU2/OpenMDAO/FEA/QuTiP connectors |
 | 5 — Engineering Lab | Ideal Brayton efficiency calculation with ideal-gas assumptions and units; analytical/numerical reference checks for supported tools | Validated aircraft sizing/aerodynamics/structures; real engine cycle/component/thrust models; semiconductor/RTL/EDA; materials database; quantum, robotics and other specialist workflows; independent expert review |
-| 6 — Studio | Complete fixed experiment-tracker application template; requirements capture; inspectable multi-file source; editing/version history; restricted static preview; source ZIP with manifest, tests and deployment files | Integrate the agent workspace and repair loop into Studio; dependency builds and live backend preview; Git/deploy integrations; native mobile/desktop generation; measured application-generation quality |
+| 6 — Studio | Fixed experiment-tracker template; inspectable multi-file source and revisions; restricted static preview; model-written reproduction analysis imported from checked agent workspace with revision-bound test evidence; trusted numerical plots and downloadable interactive viewer; source ZIP and manifest | General application creation/editing through the agent repair loop; rerunning edited Studio revisions; dependency builds and live backend preview; Git/deploy integrations; native mobile/desktop generation; measured application-generation quality |
 | 7 — Model Lab | Native Transformer and byte BPE; rights-aware preparation; held-out overlap protection; tiny deterministic training/resume tests; safe checkpoints; corrected top-p sampling; 1B training architecture; 1T parameter/topology estimates; optional native serving adapter | Approved useful corpus; actual CUDA 1B smoke run/throughput/memory/recovery; meaningful 1B pretraining/SFT/evaluations; model experiment dashboard/cards; FSDP/tensor/pipeline parallelism; any measured 1T training |
 | 8 — Knowledge/memory | Project documents, exact retained originals, source URLs/rights labels, page passages, embeddings tagged by model, file/passage/result hashes, memories, comparison and report history | Global versioned source registry, concept/knowledge graph, source revision conflict detection, full scientific-document parsing |
 | 9 — Infrastructure | Local non-root Docker services, persistent volumes, database migrations, live/ready health endpoints, cookie/origin protections and CI | Hosted service, managed PostgreSQL/S3, GPU inference service, TLS/secret operations, tested backup restoration, distributed limits, load testing, regions/data residency, incident response drill and independent security assessment |
 | 10 — R&D pilots | Testable synthetic workflows and reviewable artifacts for a narrow research loop | Real expert-reviewed literature/research projects, aircraft/chip/materials/quantum demonstrations, external research teams, measured benefits, reliable institutional onboarding |
+
+## Connected paper and dataset workflow
+
+`/reproduce` now connects retained owned sources to an explicit model profile,
+an approved plan, model-written Python, approved sandbox execution, four mandatory
+verification criteria, numerical plots, an immutable Studio revision and a
+downloadable Markdown/ZIP evidence report. It reuses the existing gateway,
+workers, content store, approval system, proof records and artifact tables.
+
+The implemented boundary is UTF-8 CSV up to 8 KiB, a PDF/text/Markdown paper with
+extractable passages, an exact quotation, declared units and a numeric target.
+Methods are descriptive statistics and ordinary least squares with an intercept.
+Independent checks recompute metrics and validate sources/schema/units; a fixed
+three-test program runs the analysis on original and altered datasets. The UI
+distinguishes passing computation checks from numeric agreement with the selected
+paper target. Neither proves that the scientific method or physical experiment
+was reproduced.
+
+Creation and publication are atomic and owner-scoped. Current complete sandbox
+receipts and intact proof records are necessary for publication. Archived file
+hashes bind exports; the original Studio source revision has the applicable
+test evidence, while edited/restored revisions do not inherit it. The exporter
+uses reviewed rendering code; browser interaction is labelled unverified.
+
+Local worker tests use deterministic provider and runner fixtures, with separate
+Docker-gated tests for actual execution. Feature flags and daily/global budgets
+remain off/zero by default. No provider was selected, credential entered, paid
+service added or live model capability measured. Live smoke, a real-model
+paper/dataset evaluation and deployment to an operated application/worker host
+remain owner gates. See [REPRODUCTION_WORKFLOW.md](REPRODUCTION_WORKFLOW.md), the
+[synthetic walkthrough](../examples/reproduction/README.md), and actual results
+in [VALIDATION.md](VALIDATION.md).
 
 ## What works without a model
 

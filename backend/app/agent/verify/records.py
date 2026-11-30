@@ -27,7 +27,7 @@ SCOPE = "approved_acceptance_criteria_only"
 _CODE = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 _HASH = re.compile(r"[a-f0-9]{64}\Z")
 _VERIFIERS = frozenset({"tests_pass", "numeric_check", "citation_check", "schema_check",
-                        "consistency_check", "code_review_check"})
+                        "consistency_check", "code_review_check", "reproduction_check"})
 _FIELDS = ("user_id", "run_id", "step_id", "round_index", "criterion_index", "criteria_hash",
            "artifact_hash", "candidate_hash", "workspace_hash", "verifier", "version", "status",
            "assurance", "evidence", "limitations", "summary", "code")

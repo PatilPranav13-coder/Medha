@@ -298,7 +298,7 @@ export default function ComputationalLab() {
     catch (issue) { setError(failure(issue)); } finally { setCreating(false); }
   }
   return <main className={styles.shell}>
-    <header className={styles.nav}><Link href="/">← Medha workspace</Link><nav><Link href="/papers">Research Lab</Link><span>COMPUTATIONAL LAB</span></nav></header>
+    <header className={styles.nav}><Link href="/">← Medha workspace</Link><nav><Link href="/papers">Research Lab</Link><Link href="/reproduce">Reproduce a result</Link><span>COMPUTATIONAL LAB</span></nav></header>
     <section className={styles.intro}><p className={styles.eyebrow}>Medha / Research you can reproduce</p><h1>From question<br />to calculation.</h1><p>Plan a bounded experiment, inspect every input, and keep the result with its evidence, limitations and computational history.</p>
       <div className={styles.capabilities}><span>4 registered tools</span><span>Explicit human approval</span><span>Versioned input snapshots</span></div>
     </section>

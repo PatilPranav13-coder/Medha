@@ -1,5 +1,84 @@
 # Unified workspace validation
 
+## Paper reproduction milestone — 2026-11-30
+
+All commands below ran after the implementation and concurrency fixes were
+frozen, before the feature commit. Python 3.12.14; Node 24.22.3; npm 11.19.1.
+
+| Suite | Passed | Skipped | Failed/errors |
+|---|---:|---:|---:|
+| `python -m pytest backend/tests` | **1,485** | **19** | **0** |
+| `python -m unittest discover -s backend -p "test_*.py"` | 75 | 19 | 0 |
+| `python -m unittest discover -s medha_local_llm/tests` | 30 | 0 | 0 |
+| `python -m unittest discover -s websearch -p "test_*.py"` | 18 | 0 | 0 |
+| `python -m unittest discover -s safety -p "test_*.py"` | 5 | 0 | 0 |
+| `python -m unittest discover -s evals/redteam -p "test_*.py"` | 7 | 0 | 0 |
+| `MEDHA_SKIP_DOCKER_TESTS=1 python -m unittest discover -s evals/capability -p "test_*.py"` | 18 | 6 | 0 |
+| **Python executions** | **1,638** | **44** | **0** |
+| `cd frontend && npm test` | **60** | **0** | **0** |
+
+The canonical suite took 207.294 seconds wall time. The 44 skipped executions
+represent **25 distinct Docker cases**: 19 backend cases discovered twice and
+six retained capability cases. Docker is unavailable on this local host; none of
+these skips is an execution/isolation pass. The strict hosted container job now
+also collects the four reproduction cases and fails if images or Docker are
+missing. Its result must be checked separately on the published commit.
+
+The milestone adds **157 passing Python tests**, four Docker cases and 24 frontend
+tests versus the fresh harness baseline. Coverage includes original-byte source
+binding, immutable criteria, schema/numeric/citation checks, source tampering,
+exact approval, model-to-program-to-queue integration, complete worker receipt
+publication, altered proof/cache/job data, source mismatch, deterministic exports,
+Unicode quota accounting, immutable Studio evidence, and concurrent run/Studio
+quota writers. The complete fixture workflow makes three model calls and two
+separately approved execution calls through the real workers. Those transports
+and execution measurements are explicit fakes; candidate programs never execute
+on the host during these tests.
+
+Final `npm ci` succeeded (480 packages, 16 seconds), followed by 60 tests,
+ESLint, TypeScript and a successful production build of **10 pages**, including
+`/reproduce`. Dependency manifests/lockfile are unchanged. The exact CI Python
+correctness lint, tracked credential scan and staged diff whitespace checks also
+passed. One existing Starlette/httpx deprecation warning was reported; npm also
+reported its environment proxy warning and the pinned ESLint deprecation notice.
+No new dependency was introduced to suppress these notices.
+
+### Scripted harness regression
+
+The standalone deterministic command was rerun after the complete suites:
+
+```sh
+PYTHONPATH=backend python -m evals.agent --mode deterministic --output /private/new-agent-eval.json
+```
+
+**26/26 expected-outcome gates passed; zero failed, pending or incorrectly
+verified labels.** The run recorded 263 steps, 65 gateway ledger attempts,
+63 fake-provider calls, 25 tool calls, 8,064 scripted input tokens and 4,032 scripted
+output tokens. Estimated fixture-priced cost was USD 0.01612800; there was no
+real provider spending. Summed actual task latency was 12.065024 seconds. Outcomes
+were 15 verified, seven unverified and four failed reports, all expected by their
+scripted tasks. All tasks used fixture artifact evidence. The existing context
+gate also ran 1,000 randomized assemblies without a token-budget overrun.
+
+### Gates requiring an operated environment
+
+- Local real-container execution: **PENDING OWNER RUN** with
+  `MEDHA_REQUIRE_AGENT_DOCKER_TESTS=1 python -m pytest backend/tests/test_sandbox_docker.py backend/tests/test_reproduction_docker.py -v -rs`.
+  GitHub CI runs the same strict gate on its own Docker host; a CI result does not
+  establish the owner's eventual worker-host configuration.
+- Live provider smoke: **PENDING OWNER RUN** with
+  `PYTHONPATH=backend python -m app.gateway.smoke --profile PROFILE_ID --user-id OWNER_ID`.
+- Real-model evaluation: **PENDING OWNER RUN** with the budgeted real-mode command
+  in [AGENT_OPERATIONS.md](AGENT_OPERATIONS.md), plus the
+  [paper/dataset walkthrough](../examples/reproduction/README.md) using the
+  owner's selected model and an independently reviewed research reference.
+- Actual hosted application operation, browser interactions, scientific method
+  equivalence and physical validation were not measured by these local tests.
+
+Source publication, remote CI and a public application deployment are distinct
+events. The feature's GitHub PR records the remote checks on its exact commit.
+See [REPRODUCTION_WORKFLOW.md](REPRODUCTION_WORKFLOW.md) for setup and boundaries.
+
 ## Agent harness WP7 final gate
 
 | Suite | Passed | Skipped | Failed |

@@ -4,6 +4,13 @@ This document specifies the implementation boundary, not measured model capabili
 The canonical application remains `backend/app/` and `frontend/`. The legacy
 `backend/main.py`, native training tracks and safety classifier are outside this change.
 
+The later paper-and-dataset milestone extends this harness without replacing its
+queue, approval, sandbox or verification boundaries. Its component/data/event
+contract, threat model and validation sequence are specified in
+[REPRODUCTION_WORKFLOW.md](REPRODUCTION_WORKFLOW.md). Frozen source references
+and four mandatory checks connect uploads to a checked Studio revision and
+immutable reports; no new table or dependency is introduced.
+
 ## Pre-flight evidence
 
 Started from main `7c670fde23bbd47969690abf4784986ec1d92000` on

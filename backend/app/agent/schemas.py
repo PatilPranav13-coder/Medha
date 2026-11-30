@@ -13,7 +13,7 @@ class StrictModel(BaseModel):
 
 class Criterion(StrictModel):
     description: str = Field(min_length=1, max_length=2000)
-    verifier: Literal["tests_pass", "numeric_check", "citation_check", "schema_check", "consistency_check", "code_review_check"]
+    verifier: Literal["tests_pass", "numeric_check", "citation_check", "schema_check", "consistency_check", "code_review_check", "reproduction_check"]
     arguments: dict = Field(default_factory=dict)
 
     @field_validator("arguments")

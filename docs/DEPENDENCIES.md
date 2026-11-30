@@ -1,5 +1,20 @@
 # Dependency decisions
 
+## Paper and dataset reproduction milestone
+
+The connected reproduction workflow adds no runtime or development dependency.
+It reuses the pinned FastAPI/Pydantic/SQLAlchemy/jsonschema stack, existing project
+PDF/text extraction, and reviewed standard-library statistical tools. Generated
+analysis and the fixed tests run in the existing pinned Python sandbox image;
+CSV/JSON/Decimal/statistics, unittest and subprocess are standard-library modules.
+Ruff remains the existing reviewed image-build dependency. Plot/export rendering
+uses Python and React, with no chart library, external script or runtime package
+installation. Frontend dependency manifests and lockfile remain unchanged.
+
+The fixed tests launch fresh candidate Python processes only inside the sandbox.
+They do not add a host execution capability. Scientific packages, notebook
+runtimes and binary artifact conversion remain separate dependency decisions.
+
 The web server uses the repository's existing FastAPI/Uvicorn dependencies. Search networking, model-compatible streaming, password hashing, and SQLite use the Python standard library. CPU model code uses the repository's existing PyTorch dependency.
 
 | Package | Pin | Purpose | Trade-off |

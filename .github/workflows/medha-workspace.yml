@@ -85,7 +85,7 @@ jobs:
       - name: Run real container isolation gates
         env:
           MEDHA_REQUIRE_AGENT_DOCKER_TESTS: "1"
-        run: python -m pytest backend/tests/test_sandbox_docker.py -v -rs
+        run: python -m pytest backend/tests/test_sandbox_docker.py backend/tests/test_reproduction_docker.py -v -rs
       - name: Validate optional worker service configuration
         env:
           POSTGRES_DB: medha_ci

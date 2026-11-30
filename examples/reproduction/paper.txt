@@ -1,0 +1,18 @@
+Synthetic linear calibration demonstration
+
+This is an authored software example, not a published research paper or an
+experimental discovery. The accompanying dataset is synthetic.
+
+Method
+Fit distance in metres as an ordinary least-squares function of time in seconds,
+including an intercept. Treat every supplied row as an equally weighted
+observation. No measurements are missing in this dataset.
+
+Reported result
+The fitted slope is 2 metres per second.
+
+Limits
+These constructed points lie exactly on distance = 1 + 2 * time. Agreement with
+the stated slope verifies a narrow numerical workflow. It does not establish
+measurement quality, causal inference, physical validation or general scientific
+reproduction capability.

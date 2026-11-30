@@ -138,6 +138,7 @@ export default function PaperFinder() {
   return <main className={styles.shell}>
     <header className={styles.header}>
       <Link href="/">← Medha workspace</Link>
+      <Link href="/reproduce">Reproduce a result →</Link>
       <Link href="/lab">Computational Lab →</Link>
     </header>
     <section className={styles.intro}>

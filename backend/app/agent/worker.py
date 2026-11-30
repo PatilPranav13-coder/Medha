@@ -34,7 +34,7 @@ the already approved criteria. Finish with the useful result and its limitations
 PLAN_INSTRUCTION = """Propose a concise plan as JSON only, with keys plan (1-20 strings)
 and acceptance_criteria (1-20 objects: description, verifier, arguments). Available verifier
 names: tests_pass, numeric_check, citation_check, schema_check, consistency_check,
-code_review_check. Preserve all supplied owner criteria. The owner will review this plan
+code_review_check, reproduction_check. Preserve all supplied owner criteria. The owner will review this plan
 before tools or implementation proceed. No tool calls during planning.
 Verifier arguments: schema_check uses {schema, target?:{source:'candidate'|'workspace',path?}}
 and checks strict JSON against a bounded schema without refs or regexes. numeric_check
@@ -48,7 +48,10 @@ run_tests permission and actual structured sandbox evidence. code_review_check u
 {language,paths:[...],tests:{command:[...],minimum_tests:1}} and needs workspace_list,
 workspace_read and run_tests; all current workspace files are included in its scan.
 consistency_check takes {} and requires a different permitted cheap
-model; its review alone cannot verify a result. Do not invent passing evidence."""
+model; its review alone cannot verify a result. reproduction_check is supplied by
+a frozen server-created paper/dataset workflow. Preserve its arguments and any
+numeric_check source_binding exactly; do not replace bound references with raw
+uploaded data or invent a reproduction contract. Do not invent passing evidence."""
 
 
 def untrusted_result(name: str, value) -> str:

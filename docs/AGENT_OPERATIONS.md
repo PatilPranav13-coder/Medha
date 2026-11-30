@@ -43,7 +43,10 @@ criteria. All required current records must pass, with at least one deterministi
 check, before the console can display that the listed checks passed. Model review
 alone remains unverified. A failed check triggers bounded repair; inconclusive
 evidence remains visible. Model prose cannot set the report's verification badge.
-See `AGENT_VERIFICATION.md` for the six check types and their limits.
+See `AGENT_VERIFICATION.md` for the general check types and their limits. The
+`/reproduce` workflow additionally uses a source-bound `reproduction_check` and
+fixed independent tests; see `REPRODUCTION_WORKFLOW.md` for its operator setup,
+specific limits and synthetic walkthrough.
 
 The validated tool registry intersects operator-managed owner grants with explicit
 run selections. The console exposes the allowed catalog and exact approvals;
