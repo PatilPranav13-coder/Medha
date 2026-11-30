@@ -37,8 +37,12 @@ def test_complete_template_has_real_runnable_tests_and_escapes_configuration(tmp
         target = tmp_path / validate_path(name)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
+    fixture_env = {"PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"}
+    if os.name == "nt":
+        # The test client imports Winsock, which needs the Windows system directory.
+        fixture_env["SystemRoot"] = os.environ["SystemRoot"]
     result = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
-                            cwd=tmp_path, env={"PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"},
+                            cwd=tmp_path, env=fixture_env,
                             capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Ran 3 tests" in result.stderr

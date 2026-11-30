@@ -18,6 +18,9 @@ The canonical product is now the **Next.js frontend in `frontend/` and modular F
 - [Implemented capabilities and remaining work](docs/IMPLEMENTATION_STATUS.md)
 - [Workspace architecture](docs/WORKSPACE_ARCHITECTURE.md)
 - [Validation evidence and limits](docs/VALIDATION.md)
+- [Native CPU training run and checkpoint evaluation](docs/TRAINING_PILOT.md)
+- [Scientific reasoning tasks and scoring](evals/engineering/README.md)
+- [Run a numerical experiment and check its results](research_lab/README.md)
 - [API reference](docs/api.md)
 
 Research files, scholarly collections, source-linked extractive reports, approved deterministic calculations, and the Studio template workflow work without a language model. Chat requires an explicitly configured native checkpoint, Ollama service, or compatible baseline endpoint. No trained native weights are included, and no physical experiments or production deployments are implied.

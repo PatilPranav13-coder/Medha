@@ -34,10 +34,12 @@ jobs:
           python -m unittest discover -s safety -p "test_*.py" -v
           python -m unittest discover -s evals/redteam -p "test_*.py" -v
           python -m unittest discover -s evals/capability -p "test_*.py" -v
+          python -m unittest discover -s evals/engineering -p "test_*.py" -v
+          python -m unittest discover -s research_lab -p "test_*.py" -v
           python -m pytest backend/tests/test_platform.py -q
       - name: Lint Python sources
         # The separately owned data-factory package is outside the launch scope.
-        run: python -m ruff check --select E4,E7,E9,F --extend-exclude backend/medha_data_factory backend medha_local_llm websearch safety evals scripts
+        run: python -m ruff check --select E4,E7,E9,F --extend-exclude backend/medha_data_factory backend medha_local_llm websearch safety evals scripts research_lab
       - name: Audit Python dependencies
         run: pip-audit -r backend/requirements.txt
       - name: Scan tracked files for common credential formats
