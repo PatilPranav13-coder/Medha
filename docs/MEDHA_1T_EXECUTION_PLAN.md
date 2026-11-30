@@ -45,7 +45,7 @@ The 1T architecture tests pass in the current branch CI run. The design is not a
 ### What does not exist yet
 
 - No trained 1T checkpoint or model weights.
-- No distributed 1T training runtime.
+- A full-scale GPU run of the experimental FSDP2 trainer is pending. [Trainer, cluster smoke test and recovery procedure](FULL_PARAMETER_TRAINING.md)
 - No validated tensor-parallel / pipeline-parallel / FSDP composition for this model.
 - No measured multi-node throughput, memory peak, convergence or training cost.
 - No production inference deployment for this model.

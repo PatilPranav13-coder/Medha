@@ -19,6 +19,7 @@ The canonical product is now the **Next.js frontend in `frontend/` and modular F
 - [Workspace architecture](docs/WORKSPACE_ARCHITECTURE.md)
 - [Validation evidence and limits](docs/VALIDATION.md)
 - [Native CPU training run and checkpoint evaluation](docs/TRAINING_PILOT.md)
+- [Train every parameter of the dense 1T model on an allocated cluster](docs/FULL_PARAMETER_TRAINING.md)
 - [Scientific reasoning tasks and scoring](evals/engineering/README.md)
 - [Run a numerical experiment and check its results](research_lab/README.md)
 - [API reference](docs/api.md)
