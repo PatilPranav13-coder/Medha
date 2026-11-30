@@ -13,6 +13,8 @@ __pycache__/
 uploads/
 logs/
 medha_local_llm/checkpoints/
+*.distcp
+**/rank-*/.metadata
 reports/
 
 # Secrets and local state

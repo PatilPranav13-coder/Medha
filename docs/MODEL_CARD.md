@@ -26,6 +26,4 @@ production model.
 
 ## Native 1T architecture design
 
-The [Medha 1T design](MEDHA_1T_RESEARCH.md) has 1,001,103,584,256 unique dense
-parameters verified on the metadata-only device. It has no trained weights,
-distributed runtime, or measured capability, and is not a production model.
+Medha's dense 1T design has 1,001,103,584,256 unique parameters. A metadata-only backward pass reached every trainable tensor. The full-scale model has completed **zero numeric optimizer steps**. Scientific capability and performance against Claude remain unmeasured. The experimental FSDP2 trainer, local recovery measurements and GPU trial instructions are documented in the [training guide](FULL_PARAMETER_TRAINING.md).

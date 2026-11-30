@@ -2,6 +2,8 @@
 
 ## Scientific training pilot and numerical experiments
 
+- Add an experimental fully sharded trainer for the entire dense configuration. Keep the full-scale launch target fixed, share the same CLI across future AWS and Yotta allocations, and validate the gradient graph separately from numerical update and recovery tests. Use a fixed world size for restart so per-rank sampling coordinates remain reproducible.
+
 - Keep the verified dense trillion-parameter architecture as the scaling target. Run the native trainer on a CPU-sized control until there is a reviewed corpus, a distributed runtime and an allocated GPU cluster. Measure held-out loss against a train-only baseline and score engineering tasks independently.
 - Allow numerical parameter sweeps through the existing project approval and replay workflow. A bounded expression interpreter supports reproducible scalar calculations and checks without starting a shell or executing submitted Python on the application host.
 
