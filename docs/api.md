@@ -2,6 +2,39 @@
 
 FastAPI serves interactive OpenAPI docs at `/docs`. Authentication is cookie based: send `medha_session` automatically by using same-site requests or browser requests with credentials enabled. The token expires after 12 hours.
 
+## Paper and dataset reproduction
+
+These routes require the same authenticated, owner-scoped, rate-limited agent
+dependency and default-off `MEDHA_AGENT_ENABLED` flag. Creating a run also requires
+the sandbox flag, an explicitly selected permitted profile and required operator
+tool grants. Uploads continue to use the existing project document endpoint.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/api/reproductions/config` | Supported methods, CSV byte limit, required tool names and sandbox configuration state. |
+| GET | `/api/reproductions/projects/{project_id}/documents/{document_id}?offset=` | Owned CSV columns or a bounded page of stored paper passages. |
+| POST | `/api/reproductions` | Atomically freeze source/target contract and queue an agent run. Never executes generated code in the API. |
+| GET | `/api/reproductions?project_id=&limit=&offset=` | List only the owner's reproduction runs. |
+| GET | `/api/reproductions/{run_id}` | Run, source contract summary, publication state and checked structured results. |
+| POST | `/api/reproductions/{run_id}/publish` | Idempotently archive currently verified workspace receipts, report, plot and a Studio revision. |
+| GET | `/api/reproductions/{run_id}/report` | Authenticated Markdown download; stopped unpublished runs return an explicitly partial report. |
+| GET | `/api/reproductions/{run_id}/export` | Authenticated deterministic ZIP; requires complete current checks and publication. |
+
+Creation takes `project_id`, `paper_document_id`, `dataset_document_id`,
+`passage_id`, an exact `quote`, `goal`, `method`, selected `column` or
+`x_column`/`y_column`, matching `input_units`, `target` (`metric`, `value`,
+`absolute_tolerance`), `profile_id` and optional agent `bounds`. Sources are
+retained UTF-8 CSV (at most 8 KiB) and PDF/text/Markdown with an extractable paper
+passage. Methods are `csv_summary` and `linear_regression` with an intercept.
+
+Use the existing `/api/agent/runs/{run_id}/events` and
+`cancel|pause|resume|approve` endpoints for progress and controls. Generic approval
+also preserves the reproduction's mandatory checks. Publication never accepts
+model-written verification badges: it checks stored proof, exact source/test
+hashes and complete current sandbox file-read receipts. A correct computation
+can produce `result.comparison.status="different"`; agreement alone does not
+prove scientific reproduction. See [the workflow guide](REPRODUCTION_WORKFLOW.md).
+
 ## Authentication
 
 | Method | Path | Description |

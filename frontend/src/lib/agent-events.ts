@@ -30,6 +30,18 @@ export function parseAcceptanceCriteria(text: string, allowEmpty = true): Accept
   });
 }
 
+/** Reproduction source bindings and mandatory checks cannot be edited in either console. */
+export function canEditApprovalCriteria(saved: unknown, proposed: unknown, requested = true): boolean {
+  const protectedCriteria = [saved, proposed].some((criteria) => Array.isArray(criteria) && criteria.some((criterion) =>
+    criterion !== null && typeof criterion === "object" && !Array.isArray(criterion) && criterion.verifier === "reproduction_check"));
+  return requested && !protectedCriteria;
+}
+
+/** Undefined keeps protected approval requests limited to the exact approval hash. */
+export function parseEditableApprovalCriteria(text: string, saved: unknown, proposed: unknown, requested = true): AcceptanceCriterion[] | undefined {
+  return canEditApprovalCriteria(saved, proposed, requested) ? parseAcceptanceCriteria(text, false) : undefined;
+}
+
 export function createAgentEventParser(onEvent: (event: AgentEvent) => void, after = 0, maxFrameChars = 131072) {
   if (!Number.isSafeInteger(after) || after < 0) throw new Error("Invalid event cursor.");
   let buffer = "";

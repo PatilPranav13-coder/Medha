@@ -13,7 +13,7 @@ from app.agent.schemas import ApprovalRequest, RunCreate
 from app.gateway.models import BudgetCounter, ModelProfile
 from app.gateway.profiles import profiles_for
 from app.gateway.security import redact_data
-from app.models import Project, utc_now
+from app.models import Project, User, utc_now
 
 TERMINAL = frozenset({"succeeded", "failed", "cancelled", "budget_exhausted"})
 EVENT_KINDS = frozenset({"step_started", "step_finished", "text_delta", "tool_call",
@@ -82,7 +82,7 @@ def stopped_report(db: Session, run: AgentRun, reason: str) -> dict:
     return {"text": run.partial_report, "verification": verification}
 
 
-def create_run(db: Session, user_id: str, payload: RunCreate) -> AgentRun:
+def create_run(db: Session, user_id: str, payload: RunCreate, *, commit: bool = True) -> AgentRun:
     if payload.project_id and db.scalar(select(Project.id).where(
             Project.id == payload.project_id, Project.user_id == user_id)) is None:
         raise ValueError("not_found")
@@ -91,6 +91,13 @@ def create_run(db: Session, user_id: str, payload: RunCreate) -> AgentRun:
     data = payload.model_dump(mode="json")
     if clean(db, data) != data:
         raise ValueError("credential_content_rejected")
+    # Serialize every creation path on the existing owner row before counting.
+    # The lock survives commit=False until the caller publishes all source data
+    # or rolls back. No existing run is locked while acquiring this owner lock.
+    locked = db.execute(update(User).where(User.id == user_id).values(id=User.id),
+                        execution_options={"synchronize_session": False})
+    if locked.rowcount != 1:
+        raise ValueError("not_found")
     # A bounded history quota complements request rate limiting; no implicit deletion.
     if db.scalar(select(func.count()).select_from(AgentRun).where(AgentRun.user_id == user_id)) >= 500:
         raise ValueError("run_quota_exhausted")
@@ -104,8 +111,13 @@ def create_run(db: Session, user_id: str, payload: RunCreate) -> AgentRun:
     db.add(run)
     db.flush()
     emit(db, run, "budget", {"state": "queued", "bounds": run.bounds})
-    db.commit()
-    db.refresh(run)
+    if commit:
+        db.commit()
+        db.refresh(run)
+    else:
+        # Reproduction creation must publish the run, frozen sources and parent
+        # record in one transaction. No worker may claim a partial setup.
+        db.flush()
     return run
 
 
@@ -148,17 +160,25 @@ def approve_run(db: Session, user_id: str, run_id: str, payload: ApprovalRequest
         raise ValueError("approval_conflict")
     checkpoint = dict(run.checkpoint)
     values = {"state": "queued", "pending_approval": None}
+    required = []
+    if "reproduction" in run.flags:
+        from app.reproduction.contracts import validate_contract
+        required = validate_contract(run.flags["reproduction"])["required_criteria"]
     if pending["kind"] == "plan":
         criteria = ([criterion.model_dump(mode="json") for criterion in payload.acceptance_criteria]
                     if payload.acceptance_criteria is not None else pending["action"]["acceptance_criteria"])
         if not criteria or clean(db, criteria) != criteria:
             raise ValueError("invalid_criteria")
+        if any(criterion not in criteria for criterion in required):
+            raise ValueError("reproduction_criteria_required")
         values["acceptance_criteria"] = criteria
         checkpoint["phase"] = "act"
         checkpoint["criteria_hash"] = content_hash(criteria)
     elif pending["kind"] == "tool":
         if payload.acceptance_criteria is not None:
             raise ValueError("invalid_criteria")
+        if any(criterion not in run.acceptance_criteria for criterion in required):
+            raise ValueError("reproduction_criteria_required")
         checkpoint["approved_action_hash"] = payload.approval_hash
     else:
         raise ValueError("approval_conflict")

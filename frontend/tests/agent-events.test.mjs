@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  approvalActionPreview, createAgentEventParser, parseAcceptanceCriteria, reportVerificationLabel, verificationCheckDetails,
+  approvalActionPreview, canEditApprovalCriteria, createAgentEventParser, parseAcceptanceCriteria, parseEditableApprovalCriteria, reportVerificationLabel, verificationCheckDetails,
 } from "../src/lib/agent-events.ts";
 
 const frame = (id, type, data) => `id: ${id}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -95,6 +95,31 @@ test("creation accepts an empty proposal but approval requires reviewable criter
   assert.deepEqual(parseAcceptanceCriteria("[]"), []);
   assert.throws(() => parseAcceptanceCriteria("[]", false), /at least one/);
   assert.deepEqual(parseAcceptanceCriteria(JSON.stringify([criterion]), false), [criterion]);
+});
+
+test("reproduction approvals protect saved or proposed criteria and omit edits in either console", () => {
+  const protectedCriterion = { description: "Preserve the paper and dataset binding.", verifier: "reproduction_check", arguments: {} };
+  for (const [saved, proposed] of [
+    [[protectedCriterion], [protectedCriterion, criterion]],
+    [[protectedCriterion], [criterion]],
+    [[criterion], [protectedCriterion]],
+  ]) {
+    assert.equal(canEditApprovalCriteria(saved, proposed), false);
+    assert.equal(parseEditableApprovalCriteria(JSON.stringify(proposed), saved, proposed), undefined);
+    assert.equal(parseEditableApprovalCriteria("untrusted or stale editor text", saved, proposed), undefined);
+  }
+  assert.throws(() => parseAcceptanceCriteria(JSON.stringify([protectedCriterion]), false), /supported verifier/);
+});
+
+test("ordinary agent approvals retain strict editing while explicitly locked consoles omit edits", () => {
+  assert.equal(canEditApprovalCriteria([criterion], [criterion]), true);
+  assert.deepEqual(parseEditableApprovalCriteria(JSON.stringify([criterion]), [criterion], [criterion]), [criterion]);
+  assert.throws(() => parseEditableApprovalCriteria("not JSON", [criterion], [criterion]), /valid JSON/);
+  assert.throws(() => parseEditableApprovalCriteria("[]", [criterion], [criterion]), /at least one/);
+  assert.equal(canEditApprovalCriteria([criterion], [criterion], false), false);
+  assert.equal(parseEditableApprovalCriteria("not JSON", [criterion], [criterion], false), undefined);
+  assert.equal(canEditApprovalCriteria(null, undefined), true);
+  assert.equal(canEditApprovalCriteria([null, "reproduction_check", {}], [criterion]), true);
 });
 
 test("criteria reject unknown tools, injection fields, malformed arguments, and excessive counts", () => {

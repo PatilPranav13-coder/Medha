@@ -1,4 +1,5 @@
 .shell { min-height: 100vh; max-width: 1480px; margin: 0 auto; padding: 28px clamp(18px, 4vw, 60px) 60px; color: var(--text); }
+.shell.embedded { min-height: 0; max-width: none; margin: 0; padding: 0; }
 .shell :is(button, input, textarea, select, a, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .shell a { text-underline-offset: 4px; }
 .nav { display: flex; align-items: center; justify-content: space-between; gap: 20px; font-size: .86rem; }

@@ -460,6 +460,7 @@ export function Workspace() {
         <Link href="/studio" className="mode-nav-item"><Code2 size={16} /><span>Studio</span></Link>
         <Link href="/models" className="mode-nav-item"><Activity size={16} /><span>Model Lab & activity</span></Link>
         {catalog.gateway?.enabled && <Link href="/agent" className="mode-nav-item"><Activity size={16} /><span>Agent runs</span></Link>}
+        {catalog.gateway?.enabled && <Link href="/reproduce" className="mode-nav-item"><Atom size={16} /><span>Reproduce a result</span></Link>}
         <div className="sidebar-section-head projects-head"><span>PROJECTS</span><button onClick={() => setProjectDialog(true)} aria-label="Create project"><Plus size={15} /></button></div>
         <div className="project-list">
           <button className={`project-row ${activeProjectId === null ? "selected" : ""}`} onClick={() => { setActiveProjectId(null); setDocuments([]); }}><FolderKanban size={15} /><span>All conversations</span></button>

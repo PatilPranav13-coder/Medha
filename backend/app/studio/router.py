@@ -14,7 +14,7 @@ from app.api.dependencies import get_current_user
 from app.db import get_db
 from app.models import Artifact, Project, User
 from app.studio.service import (MAX_FILE_BYTES, MAX_REVISIONS, append_revision, create_state, encode_state,
-                                export_zip, file_hash, revision_at, static_preview, validate_path)
+                                export_zip, file_hash, revision_at, revision_test_evidence, static_preview, validate_path)
 from app.studio.template import FEATURES, TEMPLATE_ID
 
 router = APIRouter(prefix="/api/studio", tags=["studio"])
@@ -69,10 +69,23 @@ def view(artifact: Artifact, revision: int | None = None, include_files: bool = 
               "sha256": selected["sha256"], "updated_at": selected["created_at"], "file_count": len(selected["files"]),
               "execution_status": "not_run", "history": [{key: value for key, value in item.items() if key != "files"}
                                                             for item in state["revisions"]]}
+    evidence = revision_test_evidence(state, selected)
+    if evidence is not None:
+        result["execution_status"] = "tests_passed"
+        result["test_evidence"] = evidence
     if include_files:
         result["files"] = [{"path": path, "content": content, "sha256": file_hash(content)}
                            for path, content in sorted(selected["files"].items())]
     return result
+
+
+def _lock_archive_owner(db: Session, user_id: str) -> None:
+    # Share the reproduction publisher's owner lock. Counting first would allow
+    # concurrent template imports or edits to spend the same remaining quota.
+    locked = db.execute(update(User).where(User.id == user_id).values(id=User.id),
+                        execution_options={"synchronize_session": False})
+    if locked.rowcount != 1:
+        raise HTTPException(404, "Studio owner not found.")
 
 
 def save_revision(db: Session, artifact: Artifact, state: dict[str, Any], files: dict[str, str],
@@ -83,6 +96,7 @@ def save_revision(db: Session, artifact: Artifact, state: dict[str, Any], files:
         encoded = encode_state(append_revision(state, files, change))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    _lock_archive_owner(db, artifact.user_id)
     used = db.scalar(select(func.sum(func.length(Artifact.content))).where(
         Artifact.user_id == artifact.user_id, Artifact.kind == "studio_project", Artifact.id != artifact.id)) or 0
     if used + len(encoded.encode("utf-8")) > 10 * 1024 * 1024:
@@ -119,6 +133,7 @@ def list_apps(project_id: str, user: User = Depends(get_current_user), db: Sessi
 @router.post("/projects/{project_id}/apps", status_code=201)
 def create_app(project_id: str, body: CreateApp, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_project(db, user, project_id)
+    _lock_archive_owner(db, user.id)
     count = db.scalar(select(func.count()).select_from(Artifact).where(Artifact.user_id == user.id,
                                                                        Artifact.kind == "studio_project")) or 0
     if count >= 20:
