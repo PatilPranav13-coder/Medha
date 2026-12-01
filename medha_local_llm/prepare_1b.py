@@ -13,6 +13,7 @@ from array import array
 from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence
 from contextlib import closing
+from functools import lru_cache
 from pathlib import Path
 
 from medha_local_llm.tokenizer import BYTE_VOCAB_SIZE, SPECIAL_TOKENS, ByteBPETokenizer, _PRETOKEN
@@ -125,7 +126,8 @@ def learn_bpe(pieces: Counter[str], size: int, min_frequency: int = 2) -> ByteBP
     return ByteBPETokenizer(merges)
 
 
-def prepare(source: Path | Sequence[Path], out: Path, vocab_size: int, sample_bytes: int) -> dict:
+def prepare(source: Path | Sequence[Path], out: Path, vocab_size: int, sample_bytes: int,
+            min_merge_frequency: int = 2) -> dict:
     sources = [source] if isinstance(source, Path) else source
     if not sources:
         raise ValueError("Provide at least one input shard.")
@@ -166,7 +168,7 @@ def prepare(source: Path | Sequence[Path], out: Path, vocab_size: int, sample_by
                         remaining -= len(sample)
                 if index % 10000 == 0:
                     seen.commit()
-        tokenizer = learn_bpe(pieces, vocab_size)
+        tokenizer = learn_bpe(pieces, vocab_size, min_frequency=min_merge_frequency)
         if tokenizer.vocab_size != vocab_size:
             raise ValueError(f"Only {tokenizer.vocab_size} of {vocab_size} tokens learned; increase or diversify the training sample.")
         built = scratch / "data"
@@ -175,6 +177,9 @@ def prepare(source: Path | Sequence[Path], out: Path, vocab_size: int, sample_by
         (built / "tokenizer.json").write_bytes(tokenizer_bytes)
         hashes = {split: hashlib.sha256() for split in SPLITS}
         token_counts: Counter[str] = Counter()
+        # A scientific corpus repeats many lexical pieces. Bound this per-tokenizer
+        # cache so re-encoding the same unit or word does not repeat the merge scan.
+        encode_piece = lru_cache(maxsize=65536)(tokenizer._encode_piece)
         document_counts: Counter[str] = Counter()
         source_counts: dict[str, Counter[str]] = {split: Counter() for split in SPLITS}
         with (
@@ -186,7 +191,8 @@ def prepare(source: Path | Sequence[Path], out: Path, vocab_size: int, sample_by
             for line in spool:
                 _, split, normal, dataset, _ = json.loads(line)
                 ids = array("h", [tokenizer.bos_token_id])
-                ids.extend(tokenizer.encode(normal))
+                for piece in _PRETOKEN.finditer(normal):
+                    ids.extend(encode_piece(piece.group()))
                 ids.append(tokenizer.eos_token_id)
                 if sys.byteorder != "little":
                     ids.byteswap()
@@ -221,8 +227,11 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--vocab-size", type=int, default=32768)
     parser.add_argument("--sample-bytes", type=int, default=8 * 1024 * 1024)
+    parser.add_argument("--min-merge-frequency", type=int, default=2,
+                        help="Minimum observed training occurrences required for a BPE merge")
     args = parser.parse_args()
-    print(json.dumps(prepare(args.input, args.out, args.vocab_size, args.sample_bytes), indent=2))
+    print(json.dumps(prepare(args.input, args.out, args.vocab_size, args.sample_bytes,
+                             args.min_merge_frequency), indent=2))
 
 
 if __name__ == "__main__":
