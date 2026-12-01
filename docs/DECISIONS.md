@@ -1,5 +1,11 @@
 # Launch decisions
 
+## Scientific corpus and paired research evaluation
+
+The scientific starter uses publisher-identified CC BY 4.0 research articles and attributed teaching excerpts. The native tokenizer learns only from training documents. The release builder verifies hashes, re-encodes the audited JSONL, checks both evaluation banks for copied text and packages the inputs expected by the full-parameter trainer. Binary archives and private assessment instances stay outside Git.
+
+Use a shared, closed-evidence task and balanced anonymous answer positions for the first comparison. Keep calibration and private scores separate. A provider failure, missing answer or missing blind judgment remains visible in the denominator. Independently authored sealed tasks and expert judgment are required for a broader scientific capability claim.
+
 ## Scientific training pilot and numerical experiments
 
 - Add an experimental fully sharded trainer for the entire dense configuration. Keep the full-scale launch target fixed, share the same CLI across future AWS and Yotta allocations, and validate the gradient graph separately from numerical update and recovery tests. Use a fixed world size for restart so per-rank sampling coordinates remain reproducible.

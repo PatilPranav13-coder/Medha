@@ -17,7 +17,9 @@ from typing import Any, TypeVar
 import torch
 import torch.distributed as dist
 import torch.distributed.checkpoint as dcp
-from torch.distributed.checkpoint.state_dict import StateDictOptions, get_state_dict, set_state_dict
+from torch.distributed.checkpoint.state_dict import (
+    StateDictOptions, get_model_state_dict, get_state_dict, set_model_state_dict, set_state_dict,
+)
 from torch.distributed.tensor import DTensor
 
 
@@ -154,15 +156,16 @@ def save_checkpoint(directory: Path, model: torch.nn.Module, optimizer: torch.op
     _all_succeed(publish)
 
 
-def load_checkpoint(directory: Path, model: torch.nn.Module, optimizer: torch.optim.AdamW,
-                    *, settings: dict[str, Any]) -> int:
-    """Restore model and AdamW into local shards and return the completed step."""
+def _verified_manifest(directory: Path, settings: dict[str, Any], manifest_sha256: str | None = None) -> dict:
     rank_dir = directory / f"rank-{_rank():06d}"
 
     def read_manifest() -> dict[str, Any]:
         if not (directory / "complete.json").is_file():
             raise ValueError("Checkpoint completion manifest is missing.")
-        manifest = json.loads((directory / "complete.json").read_bytes())
+        raw = (directory / "complete.json").read_bytes()
+        if manifest_sha256 is not None and hashlib.sha256(raw).hexdigest() != manifest_sha256:
+            raise ValueError("The checkpoint identity changed after comparison setup.")
+        manifest = json.loads(raw)
         if (manifest["format"] != _FORMAT or manifest["torch"] != str(torch.__version__)
                 or manifest["world_size"] != _world() or _json(manifest["settings"]) != _json(settings)):
             raise ValueError("Checkpoint format, PyTorch, world size or training settings differ.")
@@ -172,7 +175,33 @@ def load_checkpoint(directory: Path, model: torch.nn.Module, optimizer: torch.op
             raise ValueError("Checkpoint shard or metadata digest differs.")
         return manifest
 
-    manifest = _all_succeed(read_manifest)
+    return _all_succeed(read_manifest)
+
+
+def load_model_checkpoint(directory: Path, model: torch.nn.Module, *, settings: dict[str, Any],
+                          manifest_sha256: str) -> int:
+    """Load only the authenticated local weight shards for inference on the original mesh."""
+    manifest = _verified_manifest(directory, settings, manifest_sha256)
+
+    def restore_rank() -> int:
+        weights = get_model_state_dict(model, options=_OPTIONS)
+        state = {"model": _rank_views(weights), "step": torch.tensor(0, dtype=torch.int64)}
+        # A subset read skips the two AdamW moment tensors entirely. DCP reads
+        # just this rank's private file and fills the local views in place.
+        dcp.load(state, checkpoint_id=directory / f"rank-{_rank():06d}", no_dist=True)
+        if state["step"].item() != manifest["step"]:
+            raise ValueError("The checkpoint manifest and model step disagree.")
+        set_model_state_dict(model, model_state_dict=weights, options=_OPTIONS)
+        return manifest["step"]
+
+    return _all_succeed(restore_rank)
+
+
+def load_checkpoint(directory: Path, model: torch.nn.Module, optimizer: torch.optim.AdamW,
+                    *, settings: dict[str, Any]) -> int:
+    """Restore model and AdamW into local shards and return the completed step."""
+    rank_dir = directory / f"rank-{_rank():06d}"
+    manifest = _verified_manifest(directory, settings)
 
     def restore_rank() -> int:
         state = _state(model, optimizer, 0)

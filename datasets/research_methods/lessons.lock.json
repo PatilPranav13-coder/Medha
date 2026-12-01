@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "curricula": [
+    {
+      "repository": "datacarpentry/R-ecology-lesson",
+      "commit": "4b7e68a6f4cf79a7635a812aa67b3f5341bdf289",
+      "family": "carpentries-r-ecology",
+      "license_sha256": "19ca32fb148b79acb9da57402cbbcbc8c0cc5d8d6f83c1a80ab9eff168361317",
+      "episodes": [
+        {"file":"how-r-thinks-about-data.Rmd","title":"Exploring and understanding data","sha256":"c3f6d8bdcaa2234a209e2bff58d2eb4ebdbfe051f978f716db6e1a4b628f65fb","ranges":[[86,86],[220,220],[439,439]]},
+        {"file":"visualizing-ggplot.Rmd","title":"Data visualization with ggplot2","sha256":"8f68d8b29263d9f19ebca33cfcf6d42647b1853eba56656bfaf2941154414266","ranges":[[530,530]]},
+        {"file":"working-with-data.Rmd","title":"Working with data","sha256":"e2ba52edd4796b3ef7ed59b8a3eadc0e85b1c364d39bdb1c78e0834b81bab220","ranges":[[308,308]]}
+      ]
+    },
+    {
+      "repository": "datacarpentry/sql-ecology-lesson",
+      "commit": "f04d588e3f2c2bb2169b1b1b3473cd6daaadb317",
+      "family": "carpentries-sql-ecology",
+      "license_sha256": "18e8f47d59cbfeceb31226ab9617fe195faa88b206fa7fe75e0bd0ac7422cf3c",
+      "episodes": [
+        {"file":"00-sql-introduction.md","title":"Introducing Databases and SQL","sha256":"0709365e5f04c76816c70f6d5f80106d9f22663f6100fac0cb3045cf49ca7c82","ranges":[[93,95],[97,99],[101,101],[133,135],[139,143]]},
+        {"file":"01-sql-basic-queries.md","title":"Accessing Data With Queries","sha256":"77c56c8aeadbb4bb50aa5bcfb97f98a898ad51320975e78aae14582f7c4df491","ranges":[[205,209],[225,226],[260,261],[318,319]]},
+        {"file":"02-sql-aggregation.md","title":"Aggregating and Grouping Data","sha256":"6953808b06aba8eed57a40db7e6c5d7f3fdb8d3efd2f65d3d750ed98d434b3e5","ranges":[[26,27],[147,148],[180,180],[247,252]]},
+        {"file":"03-sql-joins.md","title":"Combining Data With Joins","sha256":"652534b36cdcfed0c37887cf48eca41a6687843c5c0dfc38de83281fd86556f7","ranges":[[26,28],[30,30],[425,425]]}
+      ]
+    },
+    {
+      "repository": "swcarpentry/python-novice-gapminder",
+      "commit": "f0a25e447b0eb90672fc63f56ccc06b6f718dee8",
+      "family": "carpentries-python-gapminder",
+      "license_sha256": "18e8f47d59cbfeceb31226ab9617fe195faa88b206fa7fe75e0bd0ac7422cf3c",
+      "episodes": [
+        {"file":"08-data-frames.md","title":"Pandas DataFrames","sha256":"706e4f130a8e243f9691f21a08000474cbb76a9fab6aef0435dd5beb705cb06e","ranges":[[31,33],[39,41],[247,248]]},
+        {"file":"18-style.md","title":"Programming Style","sha256":"dced124f74d7a73f2861c545c101eeb5dfca667c6a235f30003109372ae8fd56","ranges":[[44,44],[48,48],[61,61],[131,133]]}
+      ]
+    },
+    {
+      "repository": "datacarpentry/spreadsheet-ecology-lesson",
+      "commit": "56957b89e3ef57756459761d69a44d4b46f9c571",
+      "family": "carpentries-spreadsheet-ecology",
+      "license_sha256": "18e8f47d59cbfeceb31226ab9617fe195faa88b206fa7fe75e0bd0ac7422cf3c",
+      "episodes": [
+        {"file":"00-intro.md","title":"Introduction","sha256":"e6b0916fcf714bf9f2455d54b261604393206bd5eb1559774d15d16ec5bb1ac0","ranges":[[19,23],[37,44],[101,104],[106,113]]},
+        {"file":"01-format-data.md","title":"Formatting data tables in Spreadsheets","sha256":"cb412e505c359f00024298694ecaf818f21a32ce5bab5c6baba41bd7df1b9cb8","ranges":[[20,26],[28,31],[33,42],[48,51],[116,117]]},
+        {"file":"02-common-mistakes.md","title":"Formatting problems","sha256":"617226dece8c7de38808688c7053272e3a32cca7a1a28fedf0d6d7cb04ae24f9","ranges":[[58,58],[67,67],[69,71],[73,73],[298,299],[309,313]]},
+        {"file":"03-dates-as-data.md","title":"Dates as data","sha256":"4dad337d924e67c52316b18733e4824227fedc7e23431fa9de917e77ef9aafe9","ranges":[[119,119],[123,123],[216,217],[219,220]]},
+        {"file":"04-quality-control.md","title":"Quality control","sha256":"21a513e496b3f3d2343f853be512ba4bec88518abbdd05c7d2ea7870fedddea9","ranges":[[19,24],[28,33],[35,37],[81,85],[106,109],[148,149],[151,151]]},
+        {"file":"05-exporting-data.md","title":"Exporting data","sha256":"ebb9c3aa91058f01490a4c7541bca70e70f6b5cd00476bae7245bca932cc0d05","ranges":[[48,56]]}
+      ]
+    }
+  ]
+}

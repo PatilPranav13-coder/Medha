@@ -12,6 +12,8 @@ python -m unittest medha_local_llm.tests.test_sharded_model medha_local_llm.test
 
 ## Before reserving compute
 
+A prepared scientific starter and a paired research evaluation are available for this trial. [Data, attribution, integrity checks and evaluation commands](SCIENCE_DATA_AND_COMPARISON.md)
+
 1. Prepare rights-reviewed scientific text with the existing native data pipeline. Keep source permissions, attribution and held-out problem families with the corpus records. The training input is one immutable POSIX shared mount containing the preparer's `manifest.json`, `tokenizer.json`, `train.bin` and `validation.bin`. The 1T preset needs the native 32,768-token vocabulary. Rank zero verifies the digests and token range. All ranks check their local metadata against the same fingerprint.
 2. Stage identical code and a CUDA-enabled build of the repository's PyTorch version on each Linux node. Use one process per native BF16-capable CUDA GPU, a working NCCL interconnect and private shared checkpoint storage. The driver creates a one-dimensional FSDP2 mesh across the allocated GPUs. Tensor and pipeline parallelism are separate experiments.
 3. Budget **16.018 TB** across the GPUs for FP32 weights, gradients and two AdamW moments. Budget **at least 12.013 TB of disk per retained checkpoint**, plus staging and filesystem overhead. BF16 compute still uses FP32 master parameters. Activations, gathered projections, communication buffers, optimizer temporaries and runtime overhead increase peak memory. Checkpoint staging and host page caches also consume node RAM. The capacity check can reject an insufficient allocation. An actual measurement must establish a sufficient one.
