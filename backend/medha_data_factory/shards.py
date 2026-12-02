@@ -3,6 +3,7 @@
 The two-pass design keeps record bodies out of RAM and ensures a duplicate found
 in train and test is written only to the highest-priority split (test first).
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -12,7 +13,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Iterator
 
-from .core import _record_fingerprint
+from .pool_products import body_hash, product_of, validate
 
 SPLIT_PRIORITY = {"test": 0, "validation": 1, "train": 2}
 SPLIT_BITS = {"train": 1, "validation": 2, "test": 4}
@@ -34,10 +35,17 @@ def _iter_rows(paths: list[Path]) -> Iterator[tuple[Path, int, dict[str, Any], s
                 if not isinstance(row, dict):
                     raise ValueError(f"Each JSONL row must be an object: {source_path}:{line_number}")
                 metadata = row.get("source_metadata") or {}
-                split = row.get("dataset_split") or row.get("split") or metadata.get("dataset_split") or metadata.get("split")
+                split = (
+                    row.get("dataset_split")
+                    or row.get("split")
+                    or metadata.get("dataset_split")
+                    or metadata.get("split")
+                    or row.get("source_split")
+                )
                 if split not in SPLIT_PRIORITY:
                     raise ValueError(f"Missing or invalid dataset split in {source_path}:{line_number}")
-                yield source_path, line_number, row, str(split), _record_fingerprint(row)
+                validate(row, product_of(row), legacy=True)
+                yield source_path, line_number, row, str(split), body_hash(row)
 
 
 def build_shards(
@@ -45,6 +53,7 @@ def build_shards(
     output_dir: Path,
     *,
     examples_per_shard: int = 100_000,
+    product: str | None = None,
 ) -> dict[str, Any]:
     """Write bounded JSONL shards with memory-bounded deduplication.
 
@@ -60,33 +69,47 @@ def build_shards(
     if any(output.iterdir()):
         raise FileExistsError(f"Output directory must be empty: {output}")
 
+    with tempfile.TemporaryDirectory(prefix=".medha-shards-", dir=output.parent) as tmp:
+        target = Path(tmp) / "complete"
+        target.mkdir()
+        result = _write_validated(input_paths, target, examples_per_shard, product)
+        target.replace(output)
+        return result
+
+
+def _write_validated(input_paths: list[Path], output: Path, examples_per_shard: int, product: str | None) -> dict:
     scanned = 0
     written = 0
     duplicate_rows = 0
     shard_manifest: list[dict[str, Any]] = []
     split_counts = {split: 0 for split in SPLIT_PRIORITY}
-    active: dict[str, Any] = {}
+    product_counts: dict[tuple[str, str], int] = {}
+    active = {}
 
-    def close_shard(split: str) -> None:
-        state = active.pop(split, None)
+    def close_shard(key: tuple[str, str]) -> None:
+        state = active.pop(key, None)
         if state is None:
             return
         state["handle"].close()
-        shard_manifest.append({
-            "split": split,
-            "path": state["path"].name,
-            "examples": state["examples"],
-            "bytes": state["bytes"],
-            "sha256": state["digest"].hexdigest(),
-        })
+        shard_manifest.append(
+            {
+                "split": key[0],
+                "product": key[1],
+                "path": state["path"].name,
+                "examples": state["examples"],
+                "bytes": state["bytes"],
+                "sha256": state["digest"].hexdigest(),
+            }
+        )
 
     def write_row(split: str, row: dict[str, Any]) -> None:
-        local_count = split_counts[split]
+        key = (split, product_of(row))
+        local_count = product_counts.get(key, 0)
         shard_index = local_count // examples_per_shard
-        state = active.get(split)
+        state = active.get(key)
         if state is None or state["shard_index"] != shard_index:
-            close_shard(split)
-            path = output / f"{split}-{shard_index:05d}.jsonl"
+            close_shard(key)
+            path = output / f"{split}-{key[1]}-{shard_index:05d}.jsonl"
             state = {
                 "handle": path.open("wb"),
                 "path": path,
@@ -95,13 +118,14 @@ def build_shards(
                 "bytes": 0,
                 "digest": hashlib.sha256(),
             }
-            active[split] = state
+            active[key] = state
         payload = (json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
         state["handle"].write(payload)
         state["digest"].update(payload)
         state["bytes"] += len(payload)
         state["examples"] += 1
         split_counts[split] += 1
+        product_counts[key] = local_count + 1
 
     with tempfile.TemporaryDirectory(prefix=".medha-shard-index-", dir=str(output.parent)) as temp_dir:
         database = Path(temp_dir) / "fingerprints.sqlite3"
@@ -114,10 +138,17 @@ def build_shards(
                 "CREATE TABLE fingerprints (fingerprint TEXT PRIMARY KEY, best_priority INTEGER NOT NULL, split_mask INTEGER NOT NULL)"
             )
             connection.execute("CREATE TABLE emitted (fingerprint TEXT PRIMARY KEY)")
+            connection.execute("CREATE TABLE spool (id INTEGER PRIMARY KEY, row TEXT, split TEXT, fingerprint TEXT)")
             pending = 0
 
             # Pass one: record the best split for every unique content fingerprint.
-            for _, _, _, split, fingerprint in _iter_rows(input_paths):
+            for _, _, row, split, fingerprint in _iter_rows(input_paths):
+                if product is not None and product_of(row) != product:
+                    raise ValueError("mixed product export")
+                connection.execute(
+                    "INSERT INTO spool(row,split,fingerprint) VALUES (?,?,?)",
+                    (json.dumps(row, ensure_ascii=False), split, fingerprint),
+                )
                 scanned += 1
                 priority = SPLIT_PRIORITY[split]
                 bit = SPLIT_BITS[split]
@@ -138,7 +169,9 @@ def build_shards(
             connection.commit()
 
             # Pass two: emit only the preferred split copy, once.
-            for _, _, row, split, fingerprint in _iter_rows(input_paths):
+            for payload, split, fingerprint in connection.execute(
+                "SELECT row,split,fingerprint FROM spool ORDER BY id"
+            ):
                 priority = SPLIT_PRIORITY[split]
                 preferred = connection.execute(
                     "SELECT best_priority FROM fingerprints WHERE fingerprint = ?",
@@ -150,7 +183,7 @@ def build_shards(
                     connection.execute("INSERT INTO emitted VALUES (?)", (fingerprint,))
                 except sqlite3.IntegrityError:
                     continue
-                write_row(split, row)
+                write_row(split, json.loads(payload))
                 written += 1
 
             for split in list(active):
@@ -159,10 +192,10 @@ def build_shards(
             cross_split_duplicates = connection.execute(
                 "SELECT COUNT(*) FROM fingerprints WHERE (split_mask & (split_mask - 1)) != 0"
             ).fetchone()[0]
-            unique_fingerprints = connection.execute(
-                "SELECT COUNT(*) FROM fingerprints"
-            ).fetchone()[0]
+            unique_fingerprints = connection.execute("SELECT COUNT(*) FROM fingerprints").fetchone()[0]
         finally:
+            for state in active.values():
+                state["handle"].close()
             connection.close()
 
     manifest = {
@@ -178,7 +211,7 @@ def build_shards(
         "examples_per_shard": examples_per_shard,
         "shard_count": len(shard_manifest),
         "shards": shard_manifest,
-        "memory_strategy": "record bodies streamed; fingerprints indexed in temporary SQLite database",
+        "memory_strategy": "validated records spooled once; fingerprints indexed in temporary SQLite database",
     }
     (output / "manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",

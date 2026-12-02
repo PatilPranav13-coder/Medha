@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version","origin","events","artifact_refs","final_answer","verification"],
+  "properties": {
+    "version":{"const":"1.0"},
+    "origin":{"const":"deterministic_simulation"},
+    "events":{"type":"array","minItems":2,"maxItems":2,"items":{
+      "type":"object","additionalProperties":false,
+      "required":["call_id","tool","arguments","permission","observation"],
+      "properties":{
+        "call_id":{"type":"string","pattern":"^call-[1-9][0-9]*$"},
+        "tool":{"enum":["cache.read","instrument.read","request_approval"]},
+        "arguments":{"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"integer"}}},
+        "permission":{"enum":["allowed","pending"]},
+        "observation":{"type":"object","minProperties":1}
+      }
+    }},
+    "artifact_refs":{"type":"array","items":{"type":"string"}},
+    "final_answer":{"type":"string","minLength":1},
+    "verification":{"enum":["pass","fail","inconclusive","not_run"]}
+  }
+}

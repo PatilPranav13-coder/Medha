@@ -65,6 +65,8 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--test-command", required=True)
     verify.add_argument("--timeout", type=int, default=180)
     verify.add_argument("--out", required=True, type=Path)
+    verify.add_argument("--candidate", type=Path, help="Reviewed change descriptor to bind to the frozen tree.")
+    verify.add_argument("--review", type=Path, help="Reviewed answer for a bound change descriptor.")
 
     promote = commands.add_parser("promote-sft", help="Promote one reviewed candidate to SFT.")
     promote.add_argument("--candidate", required=True, type=Path)
@@ -98,6 +100,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     shard = commands.add_parser("shard-jsonl", help="Stream-deduplicate and create bounded train/validation/test JSONL shards.")
     shard.add_argument("--input", required=True, nargs="+", type=Path)
+    shard.add_argument("--product", choices=("sft","preference","evaluation","pretraining"))
     shard.add_argument("--out", required=True, type=Path)
     shard.add_argument("--examples-per-shard", type=int, default=100000)
 
@@ -105,13 +108,28 @@ def build_parser() -> argparse.ArgumentParser:
     dedupe.add_argument("--input", required=True, nargs="+", type=Path)
     dedupe.add_argument("--out", required=True, type=Path)
     dedupe.add_argument("--ledger", required=True, type=Path)
+    pool = commands.add_parser("pool", help="Build or inspect an immutable bounded release.")
+    from .pool_sources import CONFIG
+    pool.add_argument("--config", type=Path, default=CONFIG)
+    pool.add_argument("--mode", choices=["offline", "approved"], default="offline")
+    pool.add_argument("--root", type=Path)
+    pool.add_argument("--verify-code",action="store_true",help="Replay debug tasks in preinstalled, approved worker images.")
+    pool.add_argument("--prime-code", choices=["python","javascript"], help="Checkpoint verified evidence for one isolated worker before building the release.")
+    pool.add_argument("--dry-run", action="store_true")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        if args.command == "inspect":
+        if args.command == "pool":
+            import os
+            from .pool import run
+            root = args.root or os.environ.get("MEDHA_DATA_ROOT")
+            if not root and not args.dry_run:
+                raise ValueError("Set --root or MEDHA_DATA_ROOT.")
+            result = run(Path(root or "/tmp/medha-dry-run"), args.config, args.mode, args.dry_run, args.verify_code,args.prime_code)
+        elif args.command == "inspect":
             result = inspect_repository(args.repo)
         elif args.command == "discover":
             result = discover_repositories(args.query, args.limit, set(args.allowed_license) if args.allowed_license else None)
@@ -134,11 +152,30 @@ def main(argv: list[str] | None = None) -> int:
                 args.out.parent.mkdir(parents=True, exist_ok=True)
                 args.out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         elif args.command == "shard-jsonl":
-            result = build_shards(args.input, args.out, examples_per_shard=args.examples_per_shard)
+            result = build_shards(args.input, args.out, examples_per_shard=args.examples_per_shard, product=args.product)
         elif args.command == "deduplicate":
             result = deduplicate_jsonl(args.input, args.out, args.ledger)
         elif args.command == "verify":
-            result = verify_in_docker(args.repo, args.image, args.test_command, timeout_seconds=args.timeout)
+            from .pool_sources import canonical, digest
+            evidence={}
+            files={}
+            if bool(args.candidate)!=bool(args.review):
+                raise ValueError("Supply both --candidate and --review for a bound replay.")
+            if args.candidate:
+                candidate=json.loads(args.candidate.read_bytes())
+                review=json.loads(args.review.read_bytes())
+                if candidate["verification_command"]!=args.test_command:
+                    raise ValueError("command differs from reviewed change")
+                evidence=dict(candidate_sha256=digest(canonical(candidate)),revision=candidate["source_revision"],
+                              answer_sha256=digest(review["assistant_answer"].strip().encode()),
+                              patch_sha256=digest(candidate["patch"].encode()),test_sha256=digest(candidate["test_source"].encode()))
+                files={candidate["patch_path"]:evidence["patch_sha256"],candidate["test_path"]:evidence["test_sha256"]}
+                if len(files)!=2:
+                    raise ValueError("patch and test paths must be distinct")
+            result = verify_in_docker(args.repo, args.image, args.test_command, timeout_seconds=args.timeout,bound_files=files)
+            if args.candidate and result["tree_sha256"]!=candidate["tree_sha256"]:
+                raise ValueError("snapshot differs from reviewed tree")
+            result.update(evidence)
             args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         elif args.command == "promote-sft":
