@@ -47,7 +47,8 @@ def paragraphs(node: ET.Element) -> Iterator[str]:
         yield from paragraphs(child)
 
 
-def extract(accession: str, doi: str, field: str, split: str, metadata: bytes, raw: bytes) -> tuple[bytes, dict]:
+def extract(accession: str, doi: str, field: str, split: str, metadata: bytes, raw: bytes, *,
+            equations: bool = False) -> tuple[bytes, dict]:
     url = prefix(accession)
     if field not in FIELDS or split not in {"train", "validation"}:
         raise ValueError("Unknown discipline or split")
@@ -92,17 +93,30 @@ def extract(accession: str, doi: str, field: str, split: str, metadata: bytes, r
     if not title or not authors:
         raise ValueError("Missing title or authors")
     sections = [node for path in ("front/article-meta/abstract", "body") if (node := article.find(path)) is not None]
-    body = list(dict.fromkeys(p for section in sections for p in paragraphs(section)))
+    equation_info = {}
+    modification = MODIFICATION
+    extract_blocks = paragraphs
+    if equations:
+        from datasets.multidisciplinary_papers.equations import CLOSE, NOTE, OPEN, blocks, math_count, relation_count
+        if any(OPEN in value or CLOSE in value for value in article.itertext()):
+            raise ValueError("Source contains a reserved equation delimiter")
+        modification, extract_blocks = NOTE, blocks
+    body = list(dict.fromkeys(p for section in sections for p in extract_blocks(section)))
+    if equations:
+        count = sum(map(relation_count, body))
+        if not count:
+            raise ValueError("Paper needs a supported quantitative equation")
+        equation_info = {"equation_count": count, "math_span_count": sum(map(math_count, body))}
     if len(body) < 3 or sum(map(len, body)) < 1800:
         raise ValueError("Insufficient eligible prose")
     data = ("\n\n".join([title, *body]) + "\n").encode()
     source_id = accession.lower().replace(".", "-v")
-    credit = f"{', '.join(authors)}. {title}. https://doi.org/{doi}. CC BY 4.0 ({LICENSE}). {MODIFICATION}"
+    credit = f"{', '.join(authors)}. {title}. https://doi.org/{doi}. CC BY 4.0 ({LICENSE}). {modification}"
     return data, {"id": source_id, "path": source_id + ".txt", "doi": doi, "title": title, "authors": authors,
                   "family": pmc.lower(), "discipline": field, "split": split, "sha256": sha(data),
                   "source_url": f"https://pmc.ncbi.nlm.nih.gov/articles/{pmc}/", "xml_url": url + ".xml",
                   "xml_sha256": sha(raw), "license": "CC-BY-4.0", "license_url": LICENSE,
-                  "attribution": credit, "approved_for_training": True}
+                  "attribution": credit, "approved_for_training": True, **equation_info}
 
 
 def cached(path: Path, url: str, expected: str, offline: bool) -> bytes:
@@ -131,7 +145,7 @@ def cached(path: Path, url: str, expected: str, offline: bool) -> bytes:
 def replay(lock: Path, cache: Path, out: Path, offline: bool) -> None:
     frozen = json.loads(lock.read_bytes())
     rows = frozen["papers"]
-    if (frozen["version"] != 1 or not rows or len({r["doi"] for r in rows}) != len(rows)
+    if (frozen["version"] not in {1, 2} or not rows or len({r["doi"] for r in rows}) != len(rows)
             or len({r["accession"].split(".")[0] for r in rows}) != len(rows)):
         raise ValueError("Expected distinct papers and DOIs")
     if out.exists():
@@ -147,7 +161,12 @@ def replay(lock: Path, cache: Path, out: Path, offline: bool) -> None:
             url = prefix(accession)
             meta, raw = [cached(cache / (accession + ext), url + ext, row[key], offline)
                          for ext, key in ((".json", "metadata_sha256"), (".xml", "xml_sha256"))]
-            data, source = extract(accession, row["doi"], row["discipline"], row["split"], meta, raw)
+            equations = frozen["version"] == 2
+            data, source = extract(accession, row["doi"], row["discipline"], row["split"], meta, raw, equations=equations)
+            if equations and (type(row.get("equation_count")) is not int or row["equation_count"] != source["equation_count"]):
+                raise ValueError(f"Changed equation count for {accession}")
+            if equations and (type(row.get("math_span_count")) is not int or row["math_span_count"] != source["math_span_count"]):
+                raise ValueError(f"Changed math span count for {accession}")
             if sha(data) != row["sha256"]:
                 raise ValueError(f"Changed extracted text for {accession}")
             (stage / source["path"]).write_bytes(data)

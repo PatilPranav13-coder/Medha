@@ -15,17 +15,25 @@ from medha_local_llm.science_corpus import build, reviewed_sources, source_path
 def combine(roots: list[Path], target: Path) -> Path:
     target.mkdir()
     rows = []
+    paper_dois: set[str] = set()
     for root in roots:
         manifest = root / "sources.json"
         verified = reviewed_sources(manifest)
         entries = {row["id"]: row for row in json.loads(manifest.read_bytes())["sources"]}
         for source in verified:
+            # Separate source locks can name the same article under different archive IDs.
+            entry = entries[source.id]
+            if "doi" in entry:
+                doi = entry["doi"].casefold()
+                if doi in paper_dois:
+                    raise ValueError(f"Repeated paper DOI across the cumulative sources: {doi}")
+                paper_dois.add(doi)
             # Use the validated identifier for the new file. Each source directory
             # retains its own path boundary until its files have passed the audit.
             name = source.id + ".txt"
             with source_path(root, source.path).open("rb") as src, (target / name).open("xb") as dst:
                 shutil.copyfileobj(src, dst)
-            rows.append(dict(entries[source.id], path=name))
+            rows.append(dict(entry, path=name))
     output = target / "sources.json"
     output.write_bytes((json.dumps({"version": 1, "sources": sorted(rows, key=lambda r: r["id"])},
                                    ensure_ascii=False, indent=2) + "\n").encode())
