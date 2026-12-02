@@ -1,5 +1,9 @@
 # Launch decisions
 
+## Equation-bearing scientific training and inverse problems
+
+Use versioned, attributed articles with machine-readable publisher mathematics. Preserve supported MathML in bounded, delimited expressions and verify those expressions after decoding the actual native training records. Count relations separately from isolated symbols. Keep earlier paper splits fixed and reject duplicate DOIs across source locks. Freeze the public calibration tasks and private inverse problems before packaging the corpus. Give the private panel to model operators as requests only. [Release measurements and cluster instructions](EQUATION_RESEARCH.md)
+
 ## Four-field scientific release
 
 Use versioned NLM article metadata and article-level CC BY 4.0 permissions to publish selected research prose with author credits and discipline intact. Keep whole papers in a single split. Rebuild the cumulative tokenizer for a fresh cloud run so it can learn vocabulary from the four added fields. Freeze public calibration and private tasks in distinct families, publish the generators and keep the instantiated private questions with the evaluator. [Measurements and commands](MULTIDISCIPLINARY_RESEARCH.md)

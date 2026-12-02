@@ -125,6 +125,13 @@ def attribution_files(attribution: Path, sources: Path) -> tuple[dict, dict, dic
             if original["discipline"] not in {"physics", "chemistry", "materials", "engineering"}:
                 raise ValueError("Unknown paper discipline.")
             row["discipline"] = original["discipline"]
+        if "equation_count" in original:
+            count = original["equation_count"]
+            spans = original.get("math_span_count")
+            if type(count) is not int or count < 1 or type(spans) is not int or spans < count:
+                raise ValueError("Invalid equation count.")
+            row["equation_count"] = count
+            row["math_span_count"] = spans
         if "xml_sha256" in original:
             xml = urlsplit(original["xml_url"])
             if (not re.fullmatch("[0-9a-f]{64}", original["xml_sha256"]) or xml.scheme != "https"
