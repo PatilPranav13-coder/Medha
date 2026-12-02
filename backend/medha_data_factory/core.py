@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 from datetime import datetime, timezone
@@ -138,6 +139,11 @@ def secret_type(text: str) -> str | None:
     return None
 
 
+def require_revision(revision: str | None) -> None:
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", revision or ""):
+        raise PermissionError("An immutable source revision is required for admission.")
+
+
 def validate_source_policy(source: dict[str, Any]) -> None:
     required = ("source_id", "repository_url", "declared_license", "underlying_license",
                 "usage_status", "license_evidence_url", "reviewed_at", "reviewer", "license_scope")
@@ -146,6 +152,8 @@ def validate_source_policy(source: dict[str, Any]) -> None:
         raise PermissionError(f"Source manifest is incomplete: {', '.join(missing)}")
     if source["usage_status"] not in {"approved", "approved_with_attribution"}:
         raise PermissionError(f"Source {source['source_id']} is not approved for ingestion.")
+    if source["reviewer"].strip().lower() in {"pending-human-review","pending","unknown","not_run"}:
+        raise PermissionError("Source review is pending.")
     if source["underlying_license"].strip().lower() in {"unknown", "noassertion", "other", "none"}:
         raise PermissionError("Underlying file/code licence is unknown; ingestion is blocked.")
     if source["license_scope"] not in {"repository-reviewed", "file-reviewed"}:
@@ -216,6 +224,7 @@ def ingest_local_repository(
 
     repository_id = source["repository_url"].rstrip("/").lower()
     revision = source.get("revision") or _git_revision(root)
+    require_revision(revision)
     split = stable_split(repository_id, seed)
     frameworks = detect_frameworks(root)
     seen: dict[str, dict[str, Any]] = {}
@@ -376,6 +385,10 @@ def ingest_local_repository(
             "verification_required": True, "dataset_split": split,
             "source_repository": repository_id, "source_revision": revision,
         })
+    for candidate in candidates:
+        candidate.update(synthetic=True, generation_lineage={"generator": "repository-prompts/v1", "seed": seed,
+                         "source_revision": revision, "template_sha256": sha256_text(candidate["task_type"]+"@repository-prompts/v1"),
+                         "parameters": {"context_paths": candidate["context_paths"]}})
     _write_jsonl(output / "task_candidates.jsonl", candidates)
     report = {
         "repository": repository_id, "revision": revision, "dataset_split": split,
@@ -408,13 +421,38 @@ def promote_reviewed_candidate(
         "reviewer": repository_index["reviewer"],
         "license_scope": repository_index["license_scope"],
     })
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", str(repository_index.get("revision", ""))):
+        raise PermissionError("Immutable repository revision required.")
+    if type(candidate.get("synthetic", False)) is not bool:
+        raise ValueError("Invalid synthetic lineage.")
     for field in ("human_reviewed", "safety_reviewed", "factuality_pass"):
         if review.get(field) is not True:
             raise PermissionError(f"Review gate failed: {field} must be true.")
-    if review.get("requires_execution", True):
+    if not review.get("reviewer_id") or not review.get("reviewed_at"):
+        raise PermissionError("Human review identity and date required.")
+    if review.get("requires_execution", True) or candidate.get("verification_required") is True:
         verification = review.get("verification_report") or {}
         if verification.get("status") != "passed" or verification.get("exit_code") != 0:
             raise PermissionError("Executable task requires a successful isolated verification report.")
+        from .pool_sources import canonical, digest
+        if (verification.get("worker_limits_available") is not True
+                or verification.get("repository_code_executed") is not True
+                or verification.get("image") not in os.environ.get("MEDHA_VERIFICATION_IMAGES","").split(",")
+                or not candidate.get("verification_command")
+                or verification.get("command")!=candidate["verification_command"]
+                or verification.get("tree_sha256")!=candidate.get("tree_sha256")):
+            raise PermissionError("Execution resources, command, image or reviewed tree do not match.")
+        if not all(isinstance(candidate.get(k), str) and candidate[k] for k in ("patch", "test_source")):
+            raise PermissionError("Executable promotion requires the reviewed patch and regression tests.")
+        if (verification.get("patch_sha256") != sha256_text(candidate["patch"])
+                or verification.get("test_sha256") != sha256_text(candidate["test_source"])
+                or verification.get("candidate_sha256") != digest(canonical(candidate))
+                or verification.get("revision") != repository_index["revision"]
+                or verification.get("answer_sha256") != sha256_text(review.get("assistant_answer", "").strip())
+                or not re.fullmatch(r".+@sha256:[0-9a-f]{64}", str(verification.get("image")))
+                or any(not re.fullmatch(r"[0-9a-f]{64}", str(verification.get(k)))
+                       for k in ("tree_sha256", "patch_sha256", "test_sha256"))):
+            raise PermissionError("Verification report is not bound to this change.")
         if review.get("build_passed") is not True or int(review.get("tests_passed") or 0) < 1:
             raise PermissionError("Executable task requires passing build and at least one test.")
         if verification.get("network_enabled") is not False or verification.get("source_mount_read_only") is not True:
@@ -438,6 +476,7 @@ def promote_reviewed_candidate(
         },
         "source_metadata": {
             "candidate_id": candidate["candidate_id"],
+            "generation_lineage": candidate.get("generation_lineage"),
             "repository": repository_index["repository_url"],
             "revision": repository_index.get("revision"),
             "dataset_split": repository_index["dataset_split"],
@@ -445,7 +484,7 @@ def promote_reviewed_candidate(
             "reviewed_at": review.get("reviewed_at"),
             "verification_report": review.get("verification_report"),
         },
-        "synthetic": False,
+        "synthetic": candidate.get("synthetic", False),
         "provenance": {
             "source_dataset": "medha-reviewed-software-tasks",
             "source_revision": repository_index.get("revision"),
@@ -533,10 +572,6 @@ def inspect_repository(repository_path: Path) -> dict[str, Any]:
 
 
 def _record_fingerprint(record: dict[str, Any]) -> str:
-    provenance = record.get("provenance") or {}
-    fingerprint = provenance.get("content_sha256")
-    if fingerprint and re.fullmatch(r"[0-9a-f]{64}", str(fingerprint)):
-        return str(fingerprint)
     body = record.get("text")
     if body is None:
         body = json.dumps(record.get("messages") or record, ensure_ascii=False, sort_keys=True)
@@ -612,6 +647,9 @@ def make_preference_record(
 ) -> dict[str, Any]:
     """Build a preference pair only from an explicit non-tied human comparison."""
     validate_source_policy(source)
+    require_revision(source.get("revision"))
+    if not preference_reason.strip():
+        raise ValueError("A comparison reason is required.")
     if not isinstance(preference_strength, int) or isinstance(preference_strength, bool) or not -3 <= preference_strength <= 3:
         raise ValueError("preference_strength must be an integer from -3 to +3.")
     if preference_strength == 0:
@@ -680,6 +718,7 @@ def make_evaluation_record(
 ) -> dict[str, Any]:
     """Create a sealed test-only evaluation record; never emits it to train JSONL."""
     validate_source_policy(source)
+    require_revision(source.get("revision"))
     if not prompt.strip() or not reference_answer.strip():
         raise ValueError("Evaluation prompt and reference answer are required.")
     if not rubric or sum(float(item.get("weight", 0)) for item in rubric) <= 0:

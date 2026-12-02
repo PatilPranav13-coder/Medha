@@ -127,6 +127,7 @@ class MedhaDataFactoryTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             ingest_local_repository(self.repo, self.source, output)
 
+    @patch.dict("os.environ",MEDHA_VERIFICATION_IMAGES="python@sha256:"+"1"*64)
     def test_sft_promotion_requires_verification_and_human_review(self):
         index = {
             "repository_id": self.source["repository_url"],
@@ -154,7 +155,16 @@ class MedhaDataFactoryTests(unittest.TestCase):
             },
             "reviewer_id": "reviewer-1", "reviewed_at": "2026-11-16",
         }
+        from backend.medha_data_factory.pool_sources import canonical, digest
+        candidate.update(synthetic=True, verification_command="python -m unittest",tree_sha256="2"*64, patch="fixture change",test_source="fixture assertions", generation_lineage={"seed":42,"generator":"unit-fixture"})
+        review["verification_report"].update(worker_limits_available=True,image="python@sha256:"+"1"*64, candidate_sha256=digest(canonical(candidate)),
+            revision=index["revision"], answer_sha256=digest(review["assistant_answer"].encode()),
+            tree_sha256="2"*64,patch_sha256=digest(candidate["patch"].encode()),test_sha256=digest(candidate["test_source"].encode()))
         record = promote_reviewed_candidate(candidate, review, index)
+        self.assertTrue(record["synthetic"])
+        self.assertEqual(record["source_metadata"]["generation_lineage"], candidate["generation_lineage"])
+        with self.assertRaises(PermissionError):
+            promote_reviewed_candidate(dict(candidate,prompt="changed"),review,index)
         self.assertEqual(record["task_type"], "debugging")
         self.assertGreaterEqual(record["quality_checks"]["quality_score"], 85)
         self.assertTrue(record["quality_checks"]["training_eligible"])
