@@ -1,5 +1,9 @@
 # Launch decisions
 
+## Four-field scientific release
+
+Use versioned NLM article metadata and article-level CC BY 4.0 permissions to publish selected research prose with author credits and discipline intact. Keep whole papers in a single split. Rebuild the cumulative tokenizer for a fresh cloud run so it can learn vocabulary from the four added fields. Freeze public calibration and private tasks in distinct families, publish the generators and keep the instantiated private questions with the evaluator. [Measurements and commands](MULTIDISCIPLINARY_RESEARCH.md)
+
 ## Scientific corpus and paired research evaluation
 
 The scientific starter uses publisher-identified CC BY 4.0 research articles and attributed teaching excerpts. The native tokenizer learns only from training documents. The release builder verifies hashes, re-encodes the audited JSONL, checks both evaluation banks for copied text and packages the inputs expected by the full-parameter trainer. Binary archives and private assessment instances stay outside Git.

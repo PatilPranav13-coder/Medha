@@ -1,5 +1,7 @@
 # Scientific research head-to-head
 
+The four-field extension adds 40 cases for physics, chemistry, materials and engineering. Each discipline has one public calibration case and nine private instances from three additional families. The sealed release uses the same collection, blinding and scoring commands below. See the [expanded corpus and evaluation guide](../../docs/MULTIDISCIPLINARY_RESEARCH.md).
+
 The primary outcome is the blind reviewer’s preference on paired answers. Each participant receives the same question, evidence, citation instructions and output budget. Reviewers assess the method and its scientific limits against a case-specific reference and rubric. Numeric and citation checks provide separate diagnostics.
 
 ## Prepare

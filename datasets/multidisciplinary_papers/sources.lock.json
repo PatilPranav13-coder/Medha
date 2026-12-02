@@ -1,0 +1,1247 @@
+{
+  "version": 1,
+  "papers": [
+    {
+      "accession": "PMC10006682.1",
+      "doi": "10.1016/j.heliyon.2023.e14144",
+      "discipline": "engineering",
+      "metadata_sha256": "8d518fc14a16f9bcca9f5997a0ad11493b01eb13a1a993ba1a32dbefc773b1d4",
+      "xml_sha256": "2fa4b1c3c7c13f38b249584b290494b4445390b4035ad1c4b9f4e1da4a3ccf09",
+      "sha256": "f3bc6fb9db68a3dd1f40ffd4e4bf7a4721e568c0ab4abc9a1116650980f8a500",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10045376.1",
+      "doi": "10.3390/bioengineering10030313",
+      "discipline": "physics",
+      "metadata_sha256": "a81a7f8626859df3193ef5f185261d2bad887d816c381e6e01930f3b7d0c4ce7",
+      "xml_sha256": "5725b48b634cc735a28fe775d5d3a43d98cbb81ae6c8d867f900056482e1083e",
+      "sha256": "64ad1aa41326a41847da944ba4ba428f3476040483f6c6231ce4d642ba242d5f",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10053309.1",
+      "doi": "10.3390/polym15061552",
+      "discipline": "materials",
+      "metadata_sha256": "4c7d4cf0a39cf52516b22231a5ef14991343549130767ce80e32675073981d39",
+      "xml_sha256": "8368fa1cdcec70b4a37e9eb9400b59bef5f9228e1fb0abcd61b4b763e262377b",
+      "sha256": "70ad82443a56585375c479a5544bdc0137b920caf9e1d1dd70690fd8de9b9775",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10200348.1",
+      "doi": "10.1098/rsta.2022.0250",
+      "discipline": "chemistry",
+      "metadata_sha256": "a039fe46f8ea3e00bc8d22f7b114306feadd43a725c952dbf45876c57c049dfa",
+      "xml_sha256": "7c87772f579e6a94546591a4db21bdf3472266cd234b353f657c1f6eff7f3a51",
+      "sha256": "2330ef7faf429a380ab4466004270c86c3c5194eb8be765e7cca20e222fc4ce8",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10220382.1",
+      "doi": "10.1016/j.heliyon.2023.e16275",
+      "discipline": "chemistry",
+      "metadata_sha256": "d160375c25912157a68c905a00071e6dd5e2ee5e4b678a3f1650d894fbcfa52a",
+      "xml_sha256": "5cec4e58a0f571ba68b3cb1f64e0fa7094912c78b4a48ed8f4f26d93132a684d",
+      "sha256": "d76e998648e3d0e9b5582e3134873e5c0423e802ace7c33f6bb443768ac6391e",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10220655.1",
+      "doi": "10.3390/polym15102326",
+      "discipline": "materials",
+      "metadata_sha256": "54bc113fc48efd2f15925ea24bb3ddb6d47842b49fbb315d8ce96a0523a37539",
+      "xml_sha256": "3e4bb1c5298473e6d0538d43a5aad6679a6feba588631dba456f32e2fdf4e730",
+      "sha256": "71b6620c171a27f272dc1caa791254c5ec6b9497844d81e99444d4d1ff05eac1",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10254669.1",
+      "doi": "10.3390/ma16114110",
+      "discipline": "materials",
+      "metadata_sha256": "9f8a7a8ec1812228291efd3e6f8d49900f9079c075d6d0d3cc5c4f0caf10c081",
+      "xml_sha256": "fafc89db3de5f597de0730403b099dae26450baa642dfd47d17290e65e0ccd2c",
+      "sha256": "0b4b3e09c6a34c0868baf026ce15fc6754d0938fcd298fea75475d568fc7a97e",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10275884.1",
+      "doi": "10.1038/s41598-023-36400-0",
+      "discipline": "physics",
+      "metadata_sha256": "8eb6cbe5b47560d75ca91ff27e8b474d7f2a05ff786bc109a4914de16a48da0b",
+      "xml_sha256": "bf2227a7d66c8cc84e6dcdd2db4ce7fc0cc085b9f7ce315744a98f054d92ff76",
+      "sha256": "9f0fd3c167f4e00a5d54c647b2d90d5ba38824ae1689adb3e1e82af51bcd97ee",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10304485.1",
+      "doi": "10.3390/molecules28124623",
+      "discipline": "chemistry",
+      "metadata_sha256": "ed6d1fcf445f037a67ba4e5d99b9d44fb592c265098ae4324cbbcdf15d265dbc",
+      "xml_sha256": "630fe451e1c1b3d552d819e393a044db4e4796821fdadf7c074951b1c3f8d073",
+      "sha256": "db597be39a67e1f2af500c30f877a1c50794f1c4430e2af60d4307e709f997bc",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10342667.1",
+      "doi": "10.3390/ma16134596",
+      "discipline": "materials",
+      "metadata_sha256": "4e9ed4b2a4042c38600233092fc40afe9f0502d74d489fc1104657003ef550ef",
+      "xml_sha256": "5b3e92a57010d5b32018894fe8ee7c5dbdcdc06f06d71f5f5554a1a89570a855",
+      "sha256": "df82b16d9ee13faa6847fd3c6fe49807b880cecab08049212cd4b2b15e9e602a",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC10384258.1",
+      "doi": "10.3390/nano13142116",
+      "discipline": "physics",
+      "metadata_sha256": "9429abf599cfe82f0607e3e6e571a12fbbabd1e4225bef606ad48435aec11b32",
+      "xml_sha256": "d48a742118da4f78c6104572f3cef1597b0c98b8ef0473e8cc56339f6c9992d9",
+      "sha256": "16a13ec808f91f3083700a72a988c5c0628cd3455371659253dbddca86892e06",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10420235.1",
+      "doi": "10.3390/ma16155481",
+      "discipline": "chemistry",
+      "metadata_sha256": "a53809271ebe3c51eecde93ff8d79ec8c384f5e511fe80e39c2da6e30e4427f4",
+      "xml_sha256": "c55cf093f8dd0c3c6f1e0b1e39c35790d5ec8543099859c81003602cf50c81d4",
+      "sha256": "6b7129b0a13a7d706fb87083a2533c3c5a12581155757c4ac9558204d03596fb",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC10425342.1",
+      "doi": "10.1038/s41598-023-40355-7",
+      "discipline": "engineering",
+      "metadata_sha256": "4dab2f56c021383faaad3c9365c91ff790ad60a2c449dd563ffeec98f03a3a12",
+      "xml_sha256": "215bc87e0779ea5e3c209588839e0a24af381240c83d120b63741a072e6edbf1",
+      "sha256": "d68aa47b58699be32683e7c01067cd43f897671099c4cc0dff6ea1b6e9f6c29c",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10488519.1",
+      "doi": "10.3390/ma16175853",
+      "discipline": "materials",
+      "metadata_sha256": "a5360cbcb4cefcc8e3aa43d80bdac1ec6302b6f14045f56e6ccf8289fea9d158",
+      "xml_sha256": "b09805ee8f3ecc0aadba0f3205fe1382e462ed4024e076e5b9a13b3445fe276e",
+      "sha256": "c04e1948e7f473e5bd6807f35f6c35ec628cb4e2f0e80dd30f900bacc3c102bb",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10488608.1",
+      "doi": "10.3390/ma16175756",
+      "discipline": "materials",
+      "metadata_sha256": "2bc20e1bf4e37212c93b0cc3991fca039e2529028d461db4ca211cc1b6d43104",
+      "xml_sha256": "e500b6258eb77c6cf17329c2fa152ae21a8201e53de174d5ef5f6150d868705b",
+      "sha256": "424ace2468b375b698069793386e7dff76ce31a75d0e3657cc7954a54393e507",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10495457.1",
+      "doi": "10.1038/s41377-023-01264-6",
+      "discipline": "physics",
+      "metadata_sha256": "87d39de59821b223799a9f67344120029449c163bfa56a7a887693b7b62fbfd6",
+      "xml_sha256": "3ae6634a86a0b3e7080c8256d0bb2f6df9f0c083ac34f49296ce97f35c90da14",
+      "sha256": "ea19c5ba579ca88b35264b8dc2028c3cec0157a8a7fa5722957e35b4ed18de12",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC10511533.1",
+      "doi": "10.1038/s41598-023-42223-w",
+      "discipline": "physics",
+      "metadata_sha256": "382dd75b1e808238497c928b0029db850df791666875393e1288e25995da5230",
+      "xml_sha256": "6f49bd0182247a0313354b734488b649778d6f5bc2a82c3b0e9612a9f0c32b59",
+      "sha256": "6b4cb1957756d2982d37ff66ebce3554d03960241d0b4605e99db4ffcefd36b5",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10537731.1",
+      "doi": "10.3390/molecules28186718",
+      "discipline": "materials",
+      "metadata_sha256": "47ece2283b2abc0a2a147e4f348c6e86b4c7f9458ac4293a9ebf5074463a077b",
+      "xml_sha256": "3f302f5b15417a0c7733d80bac5d2c761f40dbda4214e0519baa791875842f1c",
+      "sha256": "68a7a2bb491183ae6840ea7be6455f01fe0f4854f6adc62d2f05f6bfbe3caf2d",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10556008.1",
+      "doi": "10.1038/s41377-023-01276-2",
+      "discipline": "physics",
+      "metadata_sha256": "14e9442f32048cfdf73d1fae5b01c6d435fb1d75320c3746cfc9a5bae54b75cd",
+      "xml_sha256": "a65d33d6f6056aed0127357f9b87daa8bc14a6178a6ed916158363ba99275bb5",
+      "sha256": "908e9cbf75a8e9cf3a411e940fee6a9e92457e8140381c069fdad04bb7a44d55",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10608203.1",
+      "doi": "10.3390/ma16206744",
+      "discipline": "materials",
+      "metadata_sha256": "d401315324c11cdc8c65813444cc7e6b1357692c567b9ae306e2047b2df93221",
+      "xml_sha256": "b902e27e6b2d10df011d38b8cd4e52b662ca2da7d0cc7fe17b3da866a31695ca",
+      "sha256": "ee9b79b252a980ee559cbcf0b1fb2337a65aa1a44301a83b53336c2b226302a9",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10647368.1",
+      "doi": "10.3390/ma16216958",
+      "discipline": "materials",
+      "metadata_sha256": "62db3b982b2bf98bca332a664fe8dc944edfdacd36e341a4ffa098de062deab0",
+      "xml_sha256": "c7fad7ef7611cc2de3628e80643c754e1eed2c18551f1604aac8020e8587ba81",
+      "sha256": "7166dcbda8826c6055e820b739138d6bc6e08cab4a75784f1c84594ffedeb84b",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10647783.1",
+      "doi": "10.3390/molecules28217343",
+      "discipline": "materials",
+      "metadata_sha256": "a6312a68da35bc6a5add088e79b3783f5864f7afe6411d9a17c468302b8d6b86",
+      "xml_sha256": "7a35f77656c6f29a5655a99b633e8dab2fdc5df194b901333dc3aa90beee78cb",
+      "sha256": "90bc7cacd90be89ab5cbfae8c8c04adb8a0ccd4b85776ca2dc25c11d97c5d368",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10647801.1",
+      "doi": "10.3390/ma16217028",
+      "discipline": "materials",
+      "metadata_sha256": "15b3f327fbf1807d8877f9702ed895aae57223ee9077a39881b98d34bbc6905c",
+      "xml_sha256": "e6721ba8504289b9044f188bfcc127da7a63b54cdaf88cb1fd7d6f1679c57441",
+      "sha256": "b250fb80a8448c0595342b83aea252d4ea3ea869326ba1b71d8b4c04a4747cec",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10707859.1",
+      "doi": "10.3390/nano13233026",
+      "discipline": "chemistry",
+      "metadata_sha256": "35dfa1c7570e64cc8070a46385b2d2ffe50a0f69f771dfe2e2f155d0f79cbbec",
+      "xml_sha256": "3208b234e0a08fdc3714e646395c77ca7d0125cd087c769e31fea779533e66e3",
+      "sha256": "1f7613dd8483a410f4acbd6e07633afd747e32b2b83cdba9ea057463a354dcd6",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10708995.1",
+      "doi": "10.1016/j.isci.2023.108432",
+      "discipline": "engineering",
+      "metadata_sha256": "2c71478f22095ec5cb8972aaf65e0d9a7db38875113fee3c610a654d8f49ca15",
+      "xml_sha256": "092f44c8e8c48af441f7d837d3244fbdcbb4a81c2f85695a9e02760928808c5a",
+      "sha256": "c1cd986e422f8d5f8adc249638f75ced4a65365ad1a933209a39da80052928f7",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10712881.1",
+      "doi": "10.1371/journal.pone.0295315",
+      "discipline": "engineering",
+      "metadata_sha256": "1a7d26d9fd0ec490f71e41db819c049bdfc2af29ec9fecb9bfa76f5df9f25206",
+      "xml_sha256": "83f88c08b3ac2d47c811e70d734dceb1486dfe416cff6f1c65ccf1f87310a566",
+      "sha256": "0434d3979a9ac93f494fa3163b30cf8c9a549e07ba11d33dc2f0fb122cab028a",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC10734010.1",
+      "doi": "10.1021/acsomega.3c07075",
+      "discipline": "physics",
+      "metadata_sha256": "c957b358dd392956ecc3ba02a1e1eb9b18bb6def058b0e9e5e1cf45c91f63cd7",
+      "xml_sha256": "437f8e8f9c9c3fed831daaba60931fd2531a753ecc71055c6f1d066be3520d0c",
+      "sha256": "95321c0f3db9d1f68777b295e6af1d427ddf36a405f261fb8d645b26b1048bb4",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10779790.1",
+      "doi": "10.3390/ma17010097",
+      "discipline": "materials",
+      "metadata_sha256": "677c408bddadee3dabe7fe6643dd51dee4b2076d325fac6fe307313cf1f5cee7",
+      "xml_sha256": "5970596d383aeabf5a6e6ba06a73e9f7223de757db814add34d1349f06bb8147",
+      "sha256": "6db490969a74331f7bc4f1965b94c119bc314235342c2626ecef0a8eda168930",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC10817483.1",
+      "doi": "10.3390/ma17020287",
+      "discipline": "materials",
+      "metadata_sha256": "de5705273e6301905ed3f3c509591c66db2ee50ceddc74cc3491fd98dd068e13",
+      "xml_sha256": "98e6b6b3b89a97d17ad48c594cda4b2215aa514bc1c2cf189328c1a26345fb1d",
+      "sha256": "633e09c7c244f51b330070f4d2cc9a0da1a2cc99862249f51210df36d9a2762c",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10877192.1",
+      "doi": "10.1016/j.heliyon.2024.e24634",
+      "discipline": "engineering",
+      "metadata_sha256": "c4ba3d3788262b1e84eca5591257017677fa064db12132a5f839d88cda2ded45",
+      "xml_sha256": "a6854c1b19b0f542dd6626d4313116f5040e389217f3770861a76e3b77e25f83",
+      "sha256": "4b78415f942b0437da87b52d0e461b5f17b850856f52a3236c4178fe81e91eef",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10908794.1",
+      "doi": "10.1038/s41598-024-55331-y",
+      "discipline": "materials",
+      "metadata_sha256": "d85349ecc74497f81eacad772cca809471d314df985adaed5c45bcd7f5e66341",
+      "xml_sha256": "c0c884a4e180c56c2bf8b17e575d872ca96dfe9bda3d04d3c683417252428f76",
+      "sha256": "4252cf0c0e0bc210d1c31aee9f0e6d15c3224ed1423ec45971c6c8c83bc67e19",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10934230.1",
+      "doi": "10.3390/ma17051058",
+      "discipline": "materials",
+      "metadata_sha256": "d19499523776a07f06b42385260107c813a180a4b742943fafc53143ea2e4400",
+      "xml_sha256": "2f27a3c25ff879b193dd3a322408cd4d2b820ceef7a4d993c702dbe4f7af7f31",
+      "sha256": "60817ae46a34488fedadbc23382f4d743f501ceca6e765df901382a18ae20feb",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10934758.1",
+      "doi": "10.3390/s24051593",
+      "discipline": "engineering",
+      "metadata_sha256": "944f2f6937e752e9cadf916c3b2abcf8e77cde3cdfaa2e89b311a983a77a7e72",
+      "xml_sha256": "d703db2bacd594dc2b8bc5ca0a787cfe1d5b209d5bf4200e3fb9696642f2eff8",
+      "sha256": "f5dd25882dcad4a624d03f75d8111574bddb417ed45e5d61e017d07496a5fbe8",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10970059.1",
+      "doi": "10.3390/gels10030208",
+      "discipline": "chemistry",
+      "metadata_sha256": "6627e4ad4e486763951a863e8eb476361e39ff09ead7a02a63babc73e861d6a8",
+      "xml_sha256": "843ba2fdcaab931197d9f46fe0d5736d53a47a392777f2e3d414ae31d17d6171",
+      "sha256": "cec757d5dad266cefb0150ee3778dc83cd04ffd4630f9506a2e0335e89f1fd80",
+      "split": "train"
+    },
+    {
+      "accession": "PMC10975174.1",
+      "doi": "10.3390/nano14060501",
+      "discipline": "physics",
+      "metadata_sha256": "0e295a9192981910f37f4bc6e25827280bb00aa09d9bcec05b28ee3b9b3b0858",
+      "xml_sha256": "e0eafc7f4a89e913309be79d2c8bba27eb1d4be42543c680de39f24707f90bef",
+      "sha256": "6c6b826741980fb712bff7e92c1b90e37d1342e7fe99346a7925fc23662edce9",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11013021.1",
+      "doi": "10.3390/ma17071571",
+      "discipline": "materials",
+      "metadata_sha256": "7b9afe612efd1bc995b5b14a654b61c57295848034f9b676677a12ec425679ce",
+      "xml_sha256": "79fcf5aa50321e48d99c81041289b113eeedb43bb9bec586cf729d87b8ae5c0e",
+      "sha256": "56f1ccfabe62e282b31d209992b71c73640753b3668265add824e0b7383badac",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11013990.1",
+      "doi": "10.3390/s24072115",
+      "discipline": "engineering",
+      "metadata_sha256": "2940b59afff5548c823f260c9610b4a1e2d93d13d4ac841c79bff1723e03927c",
+      "xml_sha256": "56b0d225a686f4dbfae55bc87c2249540466bf2aac8edb093873ecd1bc42516a",
+      "sha256": "69182a1870aefc1cca994a6464a5946b59c71196eba7069876c1b0637094f016",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11021499.1",
+      "doi": "10.1038/s41598-024-59231-z",
+      "discipline": "physics",
+      "metadata_sha256": "e54c8471779cfef987c19d47900d174bacf58c9087ee4082994eae668389595c",
+      "xml_sha256": "0bea08ad291b2e73d2d9e24c3246d134d0a3d84f2970e03eea78cd1d8b3b76ab",
+      "sha256": "bd2e2ffe5cfe3f51d79e39fe3e69b630425d974de7064e330dda101d9ab5b8b3",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11039745.1",
+      "doi": "10.1038/s41467-024-47335-z",
+      "discipline": "physics",
+      "metadata_sha256": "8dcd84f511c6dfb72f97b5e7c21cafbe8d67958a650a8e57d03b9e571710bc94",
+      "xml_sha256": "aacc3d285c658d4416144e5c24bab464c48b798234b3989cf86c2e44c4404aaa",
+      "sha256": "5f90c629da05fe4ee667115520a8a8129a65ffdc80180331ce69ca9ddc272de1",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11052056.1",
+      "doi": "10.3390/ma17081904",
+      "discipline": "materials",
+      "metadata_sha256": "7e29e23b94da38dc9682b8f8984a5376d2c33792d470808fcc622ce27ef96c87",
+      "xml_sha256": "62270127eb72e96f52d3124dfb54ca5e915bff03ad77c2915986e09f61eef16b",
+      "sha256": "b55508ed41dc3feb4a783f17c718e87c235bce9f2d74bd16b5fe4650be3b6049",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11053571.1",
+      "doi": "10.3390/polym16081169",
+      "discipline": "materials",
+      "metadata_sha256": "52d2e3e6721f279287e120544c4cbe2838964bf3f5c7a4c668253e703290bfb0",
+      "xml_sha256": "d87113f0c67e3c4a2621be6e1494eb6d3c8d81cf614b1aa1af44b4c9548fed5d",
+      "sha256": "287bb1e4a32c4550c1001715f38396c7cccc22f72716282067b1a659e2a60aff",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11084442.1",
+      "doi": "10.3390/ma17092085",
+      "discipline": "materials",
+      "metadata_sha256": "8e2f55e99709398b8f7a8995922e56c36ecbca3a95bea3342751e754078ea10c",
+      "xml_sha256": "675f489f9632b99739b7b1d1e7c633fe66ace91249f27cab5f2a43d2ddf48fb5",
+      "sha256": "d1f3334defeca07c927b12b83e0742ed04cc6f157c88025575503c3634c53745",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11122776.1",
+      "doi": "10.3390/ma17102235",
+      "discipline": "materials",
+      "metadata_sha256": "c62952288e715086cf972c6a70b108e8ee3fccdd9e97079bb54647c90f27c568",
+      "xml_sha256": "01396e738ee0f212f01ba28d10f66d8992117b20748db8523e6947a7f76408d0",
+      "sha256": "a4470f9ef3634852159505a3b9330945d7b11b96aa776453c0659aaf9bc78e2f",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC11124498.1",
+      "doi": "10.3390/molecules29102387",
+      "discipline": "chemistry",
+      "metadata_sha256": "a4d9d1a67bbb2af8b5919e648d308985d73264de29bfd117fe1ced402d7d3ced",
+      "xml_sha256": "e029097fdc090731c80f942a4f7e73c0683c50538c36b9cacb68fd08e43d8d95",
+      "sha256": "79d46051d8fc3671baf9294206b4f2e872107168116550fd5453ecbdc5b361be",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11164377.1",
+      "doi": "10.1371/journal.pone.0304097",
+      "discipline": "engineering",
+      "metadata_sha256": "58cdb951ba1a12a96e5d8aa0f51b4f8cc46a60ca63683e397aabd2f856169461",
+      "xml_sha256": "07c1ec9a1b7215a9368f1bbebc06a4b50ed31d3b5bbb97c019154f2b36997fe6",
+      "sha256": "a20cdce01a89becbcfeafec6e8aff0305685d66e047c5c5fbe5acb7ee6f5a3db",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11173784.1",
+      "doi": "10.3390/molecules29112581",
+      "discipline": "chemistry",
+      "metadata_sha256": "7a9ec3a67d90fbca0d5850113e8353768aa3be7dde55d82d1d347c4403546258",
+      "xml_sha256": "18e051bec35cb9fa86203889344c40ce221c8a1a879f84b982ff3fe0f2a7541a",
+      "sha256": "e52d46e0f7a7467bf66c09f0112cf45f804ba752912ae4650100e283cd9cecf2",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11174648.1",
+      "doi": "10.3390/s24113338",
+      "discipline": "physics",
+      "metadata_sha256": "8993ad48d9b5a62c14ef457bf87240488c0c27e42a499d4187e570f882a1797b",
+      "xml_sha256": "280c7323ec493f8835800d6b1b85fdb7692a79b29e2dcef0b205b28e97ca4a78",
+      "sha256": "c09bb52e08bf4ea407a3f1f975542fe6f748c7cf6ccca616e6cc5178d29eaa0d",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11205642.1",
+      "doi": "10.3390/ma17122914",
+      "discipline": "materials",
+      "metadata_sha256": "2eb68eaa2824523dc28ffa99b5f30c5991d6302a0d644df410d9444e511aef4b",
+      "xml_sha256": "04a057339bb9ef8d24b1cae7f83d0aebfc78de6fb5ace1f8bbdac3e6c2eb5f0d",
+      "sha256": "2f9906e1ed0c5d34dae4cce7f48a949d4f1291162820c216434d03c04e792be0",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11238330.1",
+      "doi": "10.1021/acs.biomac.4c00371",
+      "discipline": "chemistry",
+      "metadata_sha256": "8517a3f084e4638e8c0b6b9e408213e7e7e207119e6e0af203664bdcd0099c27",
+      "xml_sha256": "81d288481527ef603fe8ffca71a8aa59dde5b27d5d2466175257d53d02939ad0",
+      "sha256": "98f617ecac71e38f03f4e6773c69a4702a2e78cf10f6aada1572a8c738e0160a",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11283152.1",
+      "doi": "10.1016/j.heliyon.2024.e33999",
+      "discipline": "materials",
+      "metadata_sha256": "1acee37dfe57ed04d93398282ecc4576e1ab37998d2a7fa642959ae08ebde586",
+      "xml_sha256": "3c9dedf3938c6528ddc476c1e9cab9957c2844b68c77340b6d7df444d6b6b9d1",
+      "sha256": "b8f3e22e80537a5d795c3da071c9fcc9e0eb2eaaf21d10344f8607b0a4258ddf",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11294365.1",
+      "doi": "10.1038/s41598-024-66761-z",
+      "discipline": "chemistry",
+      "metadata_sha256": "f62ea1b8122e7dc515c4838c4e7c3f495c98b37a26ad82b7bec70ec2f88dbe8e",
+      "xml_sha256": "9dcc10d60b1799b9415801147be2b33218de769cd7889474d9596b8601ea6903",
+      "sha256": "aaf3d03a9cb45bdc07d94ae24ad9c908766d77a47f965c6229ab50f6a2576145",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11321640.1",
+      "doi": "10.1002/advs.202400693",
+      "discipline": "physics",
+      "metadata_sha256": "fac1b5eb14daa0f024a740109e4b0ef0d9f64206aad57a23a0c6da3fbe7c12d8",
+      "xml_sha256": "1bd7189ae8c32195e1202782dd42db1694b6a2f8bfd0ca80803d2977c3e3bff4",
+      "sha256": "14335d38d0fdb09777e466a2dfe806243129047b69bdd7d909dd8efc48e6b842",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC11325511.1",
+      "doi": "10.1021/acsomega.4c06163",
+      "discipline": "chemistry",
+      "metadata_sha256": "d679dc43409a7136b758ff2abb597ee2d4235243820e98b73ec2ac7e71150786",
+      "xml_sha256": "460faa232971245b5b6c8087ce6bc097521fe98eb308bc915e5a01fd6b71b056",
+      "sha256": "b59a8b1b86b96ab8d4c2a344e91a7a53583c3009cca3968a6a307882a4eed1aa",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11333578.1",
+      "doi": "10.1038/s41377-024-01536-9",
+      "discipline": "physics",
+      "metadata_sha256": "c67e2d510e1fda66572c4fa2fdf9fb3197eb9fe2080d82029edcc4646c698237",
+      "xml_sha256": "f10fdd92adaadaa3a89a2b5de2156440565c50169103bbb87a5d1a3043bc8782",
+      "sha256": "4caf5579002a09143ad128afb4310b6edd9e8588850c20a85627b39a3630daba",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11355950.1",
+      "doi": "10.3390/ma17164007",
+      "discipline": "materials",
+      "metadata_sha256": "da6e471ff3f798cb862c4a3bfb9b8c41dfbb34ecc85cbc83630f7cceb8b06df4",
+      "xml_sha256": "1c2af71a6efcbf8bb4c8cf5a18f58093a96f30f272563141dd90f8a804d38315",
+      "sha256": "a2e6234aaa743786f5454cf1261964e0fe96fd403bba82f9c0b6863ac9bee44b",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11356383.1",
+      "doi": "10.3390/mi15080983",
+      "discipline": "physics",
+      "metadata_sha256": "30435477956581cc9fbbf514f80447ca96ab158a8ae923986bce5aa9d9223864",
+      "xml_sha256": "2aae9bc845960e8d541724c39a0bbde6231837621dec5c237704506d7102663a",
+      "sha256": "fc6a0b6b90e77a7737fad536738d4a65be638826eeb1f83b446b999b6de318c5",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11359350.1",
+      "doi": "10.3390/polym16162297",
+      "discipline": "physics",
+      "metadata_sha256": "44c01f4b2bdeb47fa4999dacd40fb7fdfa1c71a72f3c085565e5cbddfab130cf",
+      "xml_sha256": "710b7b95398cc94803491253756afa0b0bd44ecadda1a4c4b7abb49710a71499",
+      "sha256": "14da32d13fa95a411f9ae0acca8050bf2d458f0425874c22001b3229436b8f0c",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11386285.1",
+      "doi": "10.1016/j.heliyon.2024.e36428",
+      "discipline": "engineering",
+      "metadata_sha256": "007ba23fe1b70d9efb1efcda40fe658b6e350385cc8b3a9cd0c18a8380399811",
+      "xml_sha256": "b21fecc5463cd277c8b68f36ea9aac16cb24a5992be1c973703a6d10e0262078",
+      "sha256": "8e053bd0bc18050c92a6eb61039758022f47ad4a9ea7d293b8e542df306c6bfc",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11396775.1",
+      "doi": "10.3390/ma17174329",
+      "discipline": "chemistry",
+      "metadata_sha256": "83ddbb80243e9d00b81b39ff20317748bdd6a1b636a2f002a52415867ddf8ce2",
+      "xml_sha256": "52a1f79714d4a577017a526c5dc820010996ce797461bf8442a3d9adc56c33d8",
+      "sha256": "492297517f265c53eff123c0c51bfeb3f3f7e461a4079a100d6b0a52e0341066",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC11397410.1",
+      "doi": "10.3390/molecules29174144",
+      "discipline": "chemistry",
+      "metadata_sha256": "6f68bb5a29433fb0abcdda82dfef2f0ea90c0a2ce9fbe1d502c0ed3bb06ef900",
+      "xml_sha256": "0945e8815a2d66c865899c38fcef3344594cc8c788638b43575044707278e2c0",
+      "sha256": "b2fbfb8695fd8352bcc14d86960c829f6c9d3f2dfdb671dc12c6719594a2e032",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11433557.1",
+      "doi": "10.3390/ma17184458",
+      "discipline": "chemistry",
+      "metadata_sha256": "f5ca5f30d8ff2335ae2373e99fc87ac705f56e4cc71dd41fc2e9e8a15e2013d2",
+      "xml_sha256": "3b3374dbbae4917aedfc900e23899627d7babd17621ec2579f1dc745858fcdeb",
+      "sha256": "acad1633518528620f082051c3c457e7e9c97dddb7b9062cced3cb14e152d589",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11434811.1",
+      "doi": "10.3390/polym16182555",
+      "discipline": "chemistry",
+      "metadata_sha256": "5e7d1a85adec8a0e2ad11b5e24978566dc7be47d0d3baaa7ea834068d86314ca",
+      "xml_sha256": "e767d71983933cc0e0fa9534b3c4a6a6cfc306be6fbaa10b616650e8f592ae25",
+      "sha256": "d43b9be9b92079d39a99c23a24b678632a43481985d9dc6a981bf8e0b72039ef",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11464627.1",
+      "doi": "10.1038/s41598-024-71979-y",
+      "discipline": "chemistry",
+      "metadata_sha256": "f2b72b778509aa23193978c36248e6428ded02d063d0e54def954a02056fda10",
+      "xml_sha256": "147f67830edb3ed661946bff90f6550138b1bdd86c11d30608a96bc171960999",
+      "sha256": "2af094f423fae029b79ff836646e30bb564221659776d51fdc45f3ff23ca49fd",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11466304.1",
+      "doi": "10.1021/acsomega.4c05906",
+      "discipline": "materials",
+      "metadata_sha256": "13e7c43f5fd3527215f8e5a3daf7e5e65549201158caedd7c871445f456b82fb",
+      "xml_sha256": "6e9bac7543924039fe20287b9cda7e6b60441bd4d131c0fff0b99036d0b68ed1",
+      "sha256": "738a3f657ff3f173674b85c18651bd47cffae877a708e41c06dd4a0c3405a0ff",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11471770.1",
+      "doi": "10.1038/s41598-024-74751-4",
+      "discipline": "engineering",
+      "metadata_sha256": "53f675371c7043e1df46a4b807f5e94500e6c262aa769fa982991619d14c8a30",
+      "xml_sha256": "54e231ec148a227548f7bc5246c6e40d5fab1969a70597889fc59829f3de0c07",
+      "sha256": "1181a7631c2033c71a09b6cb814938011fd47cd15c565e3a9d97585b1b21a2e7",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11477900.1",
+      "doi": "10.3390/ma17194715",
+      "discipline": "materials",
+      "metadata_sha256": "ea9ecdf12e77f2993746dbe67fc504bc6dbe795f8f1b31a45d40ad9b0e45098a",
+      "xml_sha256": "49a2cb386b489b6a2cff37300142395a77b9b6589b2894ffc9296e76bde838f7",
+      "sha256": "8a98be73e7ec7e9be5f39e41156edee72da443a27bce902f60223e0775a35fe0",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11478325.1",
+      "doi": "10.3390/nano14191605",
+      "discipline": "physics",
+      "metadata_sha256": "a37aa1d644c2c90a6da0d0a3c7f83e59ec6e617e103e93514d6cbc49286e769e",
+      "xml_sha256": "2455bcc3434fb91a9d82b922cf3653e70f0799ba59106f84b822c82da6720d25",
+      "sha256": "cffb0dc5d4eb2342a7e4682aa389ff8b3bf797a41b6e0f189e5e01697a7819c4",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11478864.1",
+      "doi": "10.1371/journal.pone.0306281",
+      "discipline": "engineering",
+      "metadata_sha256": "832b5769def84a5165882ae374248591b5bbdbd185406bee7b2314a2816259c3",
+      "xml_sha256": "42caca6b896ba34099c87278daecd97fb8dd864da1aa446fb6d28117e8e28459",
+      "sha256": "5001da70f4de3bcb9c8643612af181ea62b24802656222eab811250036c8d433",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11478986.1",
+      "doi": "10.3390/polym16192810",
+      "discipline": "physics",
+      "metadata_sha256": "299074393b59c24f8733bc489e8402b329e737b26603476994aa73899e139a3d",
+      "xml_sha256": "2437d5a70c804bd4ca31bb8b4fa5eee744f963d29b1319c222a93b10a2fddc93",
+      "sha256": "5beab1c72e77a10a197d97af00ea6ee9b578853ca6ee1a3a6fa4dbc414cb11c2",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11479329.1",
+      "doi": "10.3390/s24196390",
+      "discipline": "engineering",
+      "metadata_sha256": "c1d0909e77cace28d42c5b0e5d87e5ab1cfa54017267fc567f9e9a9e99c0776f",
+      "xml_sha256": "cf085ea2e1fe2a2cbc5eb486d50003891b48a60cd9c5f07645ea89714e284777",
+      "sha256": "479d711fb65bfec548aa3141dc29910c9fa56f43ac6d041547b2fd82f0b634ec",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC11507091.1",
+      "doi": "10.3390/gels10100617",
+      "discipline": "chemistry",
+      "metadata_sha256": "c39776558a0f64175af2a09c5ff801aa49f7f3fc2c83291d024e46c63439d397",
+      "xml_sha256": "4d202575d105210619719781dc832106f61b6b3926716e156116c7477587721b",
+      "sha256": "d64eea3e207269edcc453ce6f84d58bf8e9fc4aaf032174acd39d18dfeb95674",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11507251.1",
+      "doi": "10.3390/e26100824",
+      "discipline": "engineering",
+      "metadata_sha256": "9ad887cc63e07af6cf3c260a67dfaf4ebed4b4add04df174bae3dc67bbbc3de1",
+      "xml_sha256": "372f5eb6f14ed7519c0af91763d663c863f435d8badbb03812b9f0bec60420c5",
+      "sha256": "e15270804a3fb4c0b953e6739edab6b5507ad1898352276dbd43c3c192b3750d",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11510863.1",
+      "doi": "10.3390/s24206590",
+      "discipline": "engineering",
+      "metadata_sha256": "fc356e80f4b66d1470ddac19ed48f1e63e991fdd02dac05af3e9f968fa67e806",
+      "xml_sha256": "d5bae6fa02f77cc7fb05ba76d6563ddb694b85d02fc20f30cbf718d846a4b84b",
+      "sha256": "69755f435c429dd891041247475b12317cb772e29d45b6a9683a28e1f2691fce",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11511859.1",
+      "doi": "10.1038/s41598-024-74187-w",
+      "discipline": "engineering",
+      "metadata_sha256": "c05428f54bfcc05a69a9d6b9bcf7527fb392518d94e070472647c3104cc34dae",
+      "xml_sha256": "c451c6326c4ac8c96332ad964d727a9b56e75e6a36095912ed26acc7861495a6",
+      "sha256": "73385c1a09bdafa637035b013771b1b4ffe0e96543a0b520b287fd8c27819414",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11519937.1",
+      "doi": "10.1038/s41467-024-47483-2",
+      "discipline": "engineering",
+      "metadata_sha256": "484c0049460d0366dcb53d134e6d5570d20138ced92e472a6636d6a8229cb560",
+      "xml_sha256": "d36a6d5cb7dffc253cdb36c7c4c2c5cd6ce00d9d1b2f864333631fdacb40fab1",
+      "sha256": "aa288adff0a6735bcdc526ba2ed1e706d263e2c27114233599a32d0caac6d446",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11538336.1",
+      "doi": "10.1038/s41598-024-78133-8",
+      "discipline": "physics",
+      "metadata_sha256": "e1bf507c620836123f2ea3b26242cc42cebfdf185198475151d710fe4d1a2a6b",
+      "xml_sha256": "ca763011f7983c260f255db907dac2eb78821ef41de2b9f304c429baf29c1de1",
+      "sha256": "0e72deacdd83b45064b3b5113a9d2ae447c63d670f7f64ece51a9eeb9fcd6e88",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11539323.1",
+      "doi": "10.1016/j.heliyon.2024.e39676",
+      "discipline": "materials",
+      "metadata_sha256": "ed1c3f4b57b3ae50fe64ea74d06277b2c5f2fff2d20211fdc7e29e9b7e82afeb",
+      "xml_sha256": "b7baf810688b3c961151b4c3afb013a02d935e3830cbf8f8919a67e2a7ac8312",
+      "sha256": "66dfddb756f1c44f062f3db39737a0c00e04d9c5dde3d411e0b63d94bc31ac30",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11546656.1",
+      "doi": "10.3390/ma17215138",
+      "discipline": "materials",
+      "metadata_sha256": "d7f2e1112832f970359a481c9b518cd05d4a9212144ea89e1cf2c87049cc92fd",
+      "xml_sha256": "3a172db0fcf4d1fb18106e5eda5b7ee66a1ccd6828f51331a17aaccc47ab0abb",
+      "sha256": "f3b5af304f8c9acc92d2ff606d064bc3b88b5a0f9648bcac55a50391f863ac48",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11547553.1",
+      "doi": "10.3390/molecules29215213",
+      "discipline": "chemistry",
+      "metadata_sha256": "5a94e963cf0938850d6961a60982acf1e7cbd312137b203beace19df03833dda",
+      "xml_sha256": "2e02eb7d1784e5a09bdd9527dfc25a4122f7877c7cf53ec6bc8036fcff15af4c",
+      "sha256": "471e3ae04d0dc7a1c8ec402272c5741054c7adf6474abcf858c6523fabe9de15",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11547588.1",
+      "doi": "10.3390/ma17215287",
+      "discipline": "materials",
+      "metadata_sha256": "2a419bf7f4f2f1a710e46661671d17d4b0767614c70ac8050b58330f5b25ebfd",
+      "xml_sha256": "1bf925a8ba2de5c324268b29bd7f45175536d7a8712be1c9bcbff9ec34d74541",
+      "sha256": "d274f995db50211529b9cbce2296cd1d741218113678c33abe46978bfc7c0c25",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC11547629.1",
+      "doi": "10.3390/ma17215210",
+      "discipline": "materials",
+      "metadata_sha256": "3b739f55fc8beb6f6b3bfea2339b9f65d8722fc28b9326681d9cbda741668e09",
+      "xml_sha256": "6b275fca524c37b20fd301b4018d62e495dc1d1e15b377f62bea200ddccc71a3",
+      "sha256": "5ad33d113d4404741b2d49ac01a2a44a0faa45baf817adf3a88a2276ec147827",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11547932.1",
+      "doi": "10.3390/ma17215280",
+      "discipline": "materials",
+      "metadata_sha256": "b519afe02e8cea439acab1f89241e40138a91b90daa872d70e4990217d3a020d",
+      "xml_sha256": "5b62ad4c47149d99a769315af3f414bc039748801d0efe54377af9f4714ad07a",
+      "sha256": "9244f5ff4795e2a6e67b34c540320139d4baea6a87e436fa1c8255937be55b0d",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11547944.1",
+      "doi": "10.3390/ma17215321",
+      "discipline": "materials",
+      "metadata_sha256": "e30617253ceaf1fbd5ea08a633ec435ee01a757b8211560e6564362829e9d0c7",
+      "xml_sha256": "6e6a54fd0e7d77380dc4fa30ca1485a469f267f4722b59e790eae1c120164510",
+      "sha256": "03418ef4b0c16e9f0693d19ce0d2c859b8a1217147b8f495607ed7548ccdb111",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11561169.1",
+      "doi": "10.1038/s41598-024-79094-8",
+      "discipline": "physics",
+      "metadata_sha256": "7abb759da14147ee9c6dc94506b201c5087b3a17aeae949b29a249a1cf9ff24d",
+      "xml_sha256": "298c4e4b56b082ff5e51e94b9b5da6c872a208c2e912c408318f11134163d58a",
+      "sha256": "86012781871f3e2759b7e6ad7a2b0bd82643b3418b74776b87378ab09af9d692",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11592293.1",
+      "doi": "10.3390/bios14110550",
+      "discipline": "physics",
+      "metadata_sha256": "6ccd04bc848c5e74124af1d163b779d50c141368d2907a656e4bd92045a736c0",
+      "xml_sha256": "4fe6f8509b8eb067cc8d35aea5a069a3288b5c2207d4ae26a2464d0879dd120f",
+      "sha256": "a341af0b7d045d3699906243f526067cb0f0813ad2db426d71b2f2fcbb87c5c3",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC11595595.1",
+      "doi": "10.3390/ma17225633",
+      "discipline": "materials",
+      "metadata_sha256": "fa6125a7d1e62bcb0d7a14b8658be2fe7745a5c6013125c7598f2971d71d2b7d",
+      "xml_sha256": "7f0007a93d6314fb66d4b4c788dc1d0c7f9a4fe7f42dafb255775e5768af1e26",
+      "sha256": "09af0e28db5f73d916384fe905ca47c81b4cbf3f4617f8ee88c386ace60da896",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11611132.1",
+      "doi": "10.1371/journal.pone.0314648",
+      "discipline": "materials",
+      "metadata_sha256": "1ce196a6bbfcb92607b98b8e338b6f0656166ebceee51903f84a9650848ea994",
+      "xml_sha256": "23c42494a6479201ad21c80f88ead1477fb24a0ac8a53e36c615fbdebb60a643",
+      "sha256": "6d477f42702c33da1d73891f5d60d6d74c1780a81f1bb47ab80a1d44c049f05d",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11642021.1",
+      "doi": "10.3390/ma17235787",
+      "discipline": "engineering",
+      "metadata_sha256": "cdfa6a26ddf2b9ec22e4e64aacb8c7ed0dd8e5dc69eb06f093da7db1570fddf0",
+      "xml_sha256": "c0d6f97e87f40414ab860f95322f93a23823edc000136c702f09b9247f3c503d",
+      "sha256": "9dceacbd0bc791081feb024a44031cfb41d063b9694e929649608aa944caae81",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11643062.1",
+      "doi": "10.3390/ma17236023",
+      "discipline": "chemistry",
+      "metadata_sha256": "3c3657bcc0a0c9d0e39fb7f85de15562b135d393ce7342051d62bb8d6631210b",
+      "xml_sha256": "8a8dc1ef4d6daa74e6ed4245e5471bdbb5e0614568b71e6ebeef7fc185bcd9ae",
+      "sha256": "89e19b29f667f2674a14ed3412e750975d44dd5dac7dffaf700ecaa86d4585d8",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11643401.1",
+      "doi": "10.3390/ma17235968",
+      "discipline": "materials",
+      "metadata_sha256": "586fad0e8d70cbc3645963937d703d3e88e070163d3b496e3a6c198fd373e5fb",
+      "xml_sha256": "a68a974d51f25150557c3b2823dafe76131d83d6f0c7076d11220fb267d89fea",
+      "sha256": "95e814c161cdadc6ea1aead91200c81b1b47cc359ac4b8e72ef49dc07fee5cac",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11667040.1",
+      "doi": "10.1016/j.heliyon.2024.e40922",
+      "discipline": "materials",
+      "metadata_sha256": "35ca32a72396dff021f420ea8ba97967793030bbd320bfd5f9c749f0b335da75",
+      "xml_sha256": "23aca82c69b29a7f8455068ab97ae42c764eaff7cf4185369079b01329772e41",
+      "sha256": "ad51de998339bd92fd4bf7b7ebe15b4db0951a58405af779a692023dd3713139",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11667581.1",
+      "doi": "10.1098/rsta.2024.0447",
+      "discipline": "physics",
+      "metadata_sha256": "05079f995653cceebd1a8cea74b7ec300bc0ab03c9d824ca59c3e42afc3a5f24",
+      "xml_sha256": "8f9c4de182d142aa0c298f7bd859d76b2a0fbb75efd90456c2f339f02c46d391",
+      "sha256": "d8767eafd6d25224a535c2ac3f8b59b5076a2bbf5f9531a8883662bfe0f72546",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11688448.1",
+      "doi": "10.1038/s41598-024-65531-1",
+      "discipline": "chemistry",
+      "metadata_sha256": "6d4ac5555acad15a7c00ebcaa26852e21576ef36825f1de53b2365ef02db8831",
+      "xml_sha256": "f5d080ef40125791e77e52d96bd5ceb7a82363705aadca8b6153ea0814b2ec11",
+      "sha256": "0eb6e265037a77577ed0c0081dae7e9d1c016b64a79f3584a672d5335330c6ae",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC11693879.1",
+      "doi": "10.1016/j.heliyon.2024.e39924",
+      "discipline": "materials",
+      "metadata_sha256": "27634ab870e3ad50ca4df58533dd334125e2ca8b12bbebecc8b7b599147c67b3",
+      "xml_sha256": "059c2992c3e308ab01aaa71517236681e93bcecbf8e4e390fa5056eb5cb0c553",
+      "sha256": "047cac0e36ea4f71bca3d5ccd232cc87f8dd8a72d54cad03ee77b2fed080cce5",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC11721239.1",
+      "doi": "10.1016/j.heliyon.2024.e41150",
+      "discipline": "chemistry",
+      "metadata_sha256": "b297b28c0b7f0f49aba97d1832eefaa86bb27642f4d2b09e88152513aab23dce",
+      "xml_sha256": "dc9bd0003ecf85a9d091da1541834627787793927adb28254602bc2fb6119a4e",
+      "sha256": "b21d1021cf898e47e1cd61ca6c1bd7f8c2c4feae9719afee45da558b7156ac61",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11723025.1",
+      "doi": "10.3390/s25010116",
+      "discipline": "physics",
+      "metadata_sha256": "d26f84e943a714de9cd53854602beb069d1d209d0042aa83eb26111ad3d55d65",
+      "xml_sha256": "2958af902f40ca98f016ad168249239e21c9f6c36d444f59c6198976c844e30d",
+      "sha256": "43c217eb013ba6d69d905e8ad829e4d90df5c3a1d35e9f61b6deb9b4fa9e142d",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11731215.1",
+      "doi": "10.1016/j.heliyon.2024.e41250",
+      "discipline": "chemistry",
+      "metadata_sha256": "699689f262cb08a841089ebd767194567386cb901bd91c7605f82f92005cb76a",
+      "xml_sha256": "ce4f3fa2464839b28c2123bcc6aca87d3d9e6e81ba7da238263dfbf3b7e19397",
+      "sha256": "69eff03d13a4b4993b02e8f5ba3ecff62991d1903bf362fe44c1824d8eecd39a",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11739939.1",
+      "doi": "10.1021/acsomega.4c07325",
+      "discipline": "chemistry",
+      "metadata_sha256": "467d4cd06213bfb1a9f3d434e906fc413e90312e4bc925d9fc7ab41d06f4a9d8",
+      "xml_sha256": "e08b59ab6f0e7f04f5631ae131f23180232196be37d31bf651a2a90083a5a526",
+      "sha256": "efd7679d8f27d769da7f5bbb9d45366a09a65f7a8bf437f6774ddc8de7d79144",
+      "split": "train"
+    },
+    {
+      "accession": "PMC11903613.1",
+      "doi": "10.1007/s13349-024-00885-8",
+      "discipline": "engineering",
+      "metadata_sha256": "52de5b5b41e1adaded475a683cdca2c2ee0d86b824871e209d18589a73a0f6a7",
+      "xml_sha256": "3526d8c65b2e7ba5edc0a112c609b5ea1679ddc657680400dddd60413b839dcb",
+      "sha256": "7898ad727c192804f74fd27a4db3fad75c4f334bb3cf131286fe3521291eb8ee",
+      "split": "train"
+    },
+    {
+      "accession": "PMC7074688.1",
+      "doi": "10.3390/mi11020218",
+      "discipline": "engineering",
+      "metadata_sha256": "ddd0a30f9594b4fc16ee1d604aedf1354df2dda53b00b7a7578c53cb833e1611",
+      "xml_sha256": "546370c6b4fc750e6f39f18551cdb7471965bce4e6718f5c01edc9a6b892ba79",
+      "sha256": "d9607b59dfad743d450c281992d9e004ec3e6c164725ae26fa5a326245d5a5ec",
+      "split": "train"
+    },
+    {
+      "accession": "PMC7372354.1",
+      "doi": "10.3390/ma13132890",
+      "discipline": "engineering",
+      "metadata_sha256": "59c2598f412c4d65458de70267f0129c3d7e20f947ace5b0250fba191fa515e9",
+      "xml_sha256": "e5fd444da80cc25580baea7c2f390b86104fe8080a646458341ca5b609571590",
+      "sha256": "eaa27e324cf67aeeb0776cf471b42fd00bc24c87e6e6e74eafd308299b5d8197",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC7519663.1",
+      "doi": "10.1038/s41598-020-72591-6",
+      "discipline": "physics",
+      "metadata_sha256": "256ffc53bec75270ccf1b307c6afc931543bcf7b37bd28c2a6ce0c08183e555e",
+      "xml_sha256": "0db14c6f676f26055475dc165ef74d5d6f02172e0e9a4fba17c80eb24bcb18c2",
+      "sha256": "e6bde0a998d41b2d0ff53ab01015f4f9ede14aacb77789fd6f08384d5c65a664",
+      "split": "train"
+    },
+    {
+      "accession": "PMC7699854.1",
+      "doi": "10.3390/ma13225260",
+      "discipline": "physics",
+      "metadata_sha256": "bbb48d6e4da27b39331521f7df3b0201687be2ba5d5e09225407fa27aebe01f2",
+      "xml_sha256": "b261c46db01b35a9927e4fb974a28e8ed49b7a22c64b691aedf112b81873bf61",
+      "sha256": "bd1e896c9e456fbaa3d96bef51008386835a55e64c69df4701f63575aa4fe5df",
+      "split": "train"
+    },
+    {
+      "accession": "PMC7731222.1",
+      "doi": "10.3390/s20236894",
+      "discipline": "engineering",
+      "metadata_sha256": "74072ce24dc68dfdbe0514a6007a64c0f41da8aae758f27c313c9d65d2711d22",
+      "xml_sha256": "d5fd4a11533e21ce0d2cd54017c01b46447eb04476dcace0b12e2c1ce24ee89c",
+      "sha256": "7784db344b2ed56ec4fe366de2d5a4a18b888dfc514c613b7e4a74bcc185d208",
+      "split": "train"
+    },
+    {
+      "accession": "PMC7766546.1",
+      "doi": "10.3390/s20247272",
+      "discipline": "engineering",
+      "metadata_sha256": "57ba006e3fb7ca21c1d29c6715875091ee60223ab14cb6fc34f9a48cea83a148",
+      "xml_sha256": "02f3da1fe6738c3b639daf2d9f3ac1e96bf585b1a2bca38d43e3c26ccdaf76d6",
+      "sha256": "38acdf0583cfd13e7f00565e5ece64d69c1af7ac588b2c4bc175315f160b40dd",
+      "split": "train"
+    },
+    {
+      "accession": "PMC7823451.1",
+      "doi": "10.3390/e23010047",
+      "discipline": "engineering",
+      "metadata_sha256": "d922b6d0f133db0f24ba2aedaf6e51ccf6e0b97ae23e54ea0dcad05b0a7e342d",
+      "xml_sha256": "bc4165a85e4f7555ebc20c68c7787ae87d807629d2fe1e52a1e74296c0de9d6d",
+      "sha256": "157484c93ac0b5ccdaa116db69f90cee80f2a41830b9b82910f0db18e53d86a7",
+      "split": "train"
+    },
+    {
+      "accession": "PMC7931397.1",
+      "doi": "10.1021/acsomega.0c05673",
+      "discipline": "physics",
+      "metadata_sha256": "7303636809fa91f7e70f1443ac6c1d494380d750942abd58178201c645b3313a",
+      "xml_sha256": "a1dc4164ac36571a681e4205238bf63bb15f71e4e5a82f77030a08144807cdb7",
+      "sha256": "f5f2d61f47f013468db1d87c4bd694960ac85855dd2d43f5e00ce0b9fb33153f",
+      "split": "train"
+    },
+    {
+      "accession": "PMC7996803.1",
+      "doi": "10.3390/nano11030591",
+      "discipline": "physics",
+      "metadata_sha256": "8626fd5a21ebb17b54f4622f03b9ad8884d43fed86ad09923c3b0a24675fc5c0",
+      "xml_sha256": "232af1dc53c111496f6a4b2e39c1c05f970c7a84de3addacb5b8034458bab270",
+      "sha256": "3afb0644a58d55e18511407d2b8bcfb684314acbabe667ba64f6f135ac605795",
+      "split": "train"
+    },
+    {
+      "accession": "PMC8064232.1",
+      "doi": "10.7717/peerj-cs.482",
+      "discipline": "engineering",
+      "metadata_sha256": "3d1602ead3d6bccf29243646431aa2dbec9a768b135dc9d3e9509ea6b99bf0ee",
+      "xml_sha256": "b073796f188aab9bd26159cb5d8e521f3b078e5237c0cad29bd611854a27d635",
+      "sha256": "8293c7cb695695dca8e3bae439bf58161d722e7657ea671146146ff8a6c20923",
+      "split": "train"
+    },
+    {
+      "accession": "PMC8272194.1",
+      "doi": "10.3390/molecules26134098",
+      "discipline": "chemistry",
+      "metadata_sha256": "34c05df4bccad83e35b5df0b8db2afbf478d15bcdf82b434a047d76df6f46f8e",
+      "xml_sha256": "525cdaf511ca513b81f5f94496d09813ddd1fa321990a347eb4e690e76472f91",
+      "sha256": "10e8cfc0af4cec7525480ba5b42f73d458938ac5bb75450017c20d9126777248",
+      "split": "train"
+    },
+    {
+      "accession": "PMC8306897.1",
+      "doi": "10.3390/nano11071709",
+      "discipline": "materials",
+      "metadata_sha256": "3a9b14fa32d5fc74accdca9749bbc31a4126475ea8b4c445fe6e5eed7e4e58de",
+      "xml_sha256": "673b457331faf0e0c6cb493320408306e65a4c8022c1d46817d217c92a9bd31a",
+      "sha256": "122854ff8b2fbaad4ae49ed850c5ca10544c1e450f65e4bbb66c8d7ae6125a20",
+      "split": "train"
+    },
+    {
+      "accession": "PMC8309549.1",
+      "doi": "10.3390/s21144696",
+      "discipline": "physics",
+      "metadata_sha256": "9596019f4aa2077d995d26defe1499a06fa7faab6e4427cc1f0a8af888b9c1f1",
+      "xml_sha256": "a7f203c358abf34dd21230330d4ec48ba03c887b4f207c83770c1c5e181013e3",
+      "sha256": "086db38c30adcdce9f7c0009cc1090e439a9546e04d2c6bc157dbaaeb72a278e",
+      "split": "train"
+    },
+    {
+      "accession": "PMC8399926.1",
+      "doi": "10.3390/s21165492",
+      "discipline": "physics",
+      "metadata_sha256": "80b58d2547e41b77ae06d480664e969aff76b680604a78018d02e8828da3be1b",
+      "xml_sha256": "54879301fc7e13f8abc99b5df4ed0c2e1c59fc9346d2293bb3e2677fe8d39bd3",
+      "sha256": "171d8169737d401375f7c477e1ea4c5199f7cca0e5dec1a26a75e28e1e4b13db",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC8502910.1",
+      "doi": "10.1016/j.crfs.2021.09.011",
+      "discipline": "engineering",
+      "metadata_sha256": "21aefe5b5e69596bc540e4c2629641c0ed6dc974a10c86073010c1e9a6258022",
+      "xml_sha256": "db988a38f5425db7a0537c62e3f469e1bdaa1f5eb18bf7b96fc5878ab89fb670",
+      "sha256": "60d2370b6a4b5de6c4c930465157f1caa2d48bab67648c3ec38490ad45f9d4ea",
+      "split": "train"
+    },
+    {
+      "accession": "PMC8538815.1",
+      "doi": "10.3390/s21206928",
+      "discipline": "physics",
+      "metadata_sha256": "690755cb6295112db6387c1ad40533b611707593bb984d7274e641faa655f8e8",
+      "xml_sha256": "6cca6aefbed6b4b490d004ca40a05a52878dd5f9254a3f6f1810a4a0a6ccf280",
+      "sha256": "7431b7745f6859d6a3f322224d996245a9831bd252ccd77deec8d5c57a8e46c3",
+      "split": "train"
+    },
+    {
+      "accession": "PMC8619847.1",
+      "doi": "10.3390/nano11112813",
+      "discipline": "physics",
+      "metadata_sha256": "f1ad570dbec1db0e5211b3ecff9a59ab4a7f85740a2d31e3795c4fd8778b581f",
+      "xml_sha256": "4961aa2b3dcc745c2d39ac7890d7b0d113b3823f00d7b5b36d49fcf20694e1a9",
+      "sha256": "bb28aa86c758d72bb0d14978910db3441348aaf29f07cf3a365832855a96b7f7",
+      "split": "train"
+    },
+    {
+      "accession": "PMC8620080.1",
+      "doi": "10.3390/nano11112891",
+      "discipline": "materials",
+      "metadata_sha256": "4e880ab7e05dbb3703d61cadcb542b2d7fa6194c48505298b2eb617cb18a02f1",
+      "xml_sha256": "1398d5726a2cf96aa6096ce83b70eeb1ed5747ff025158c3f094440a432797b8",
+      "sha256": "8faa2497eab831d3e1d01aba5ffcdce12008768b58eaa67b6cee2e8b47956a72",
+      "split": "train"
+    },
+    {
+      "accession": "PMC8658575.1",
+      "doi": "10.3390/ma14237248",
+      "discipline": "engineering",
+      "metadata_sha256": "91ddafff4e5a5cad06c146079cf720c8d5c109687cc0f230ab4274beff76b815",
+      "xml_sha256": "c70427894f1332a2a035f92db8f6eb0fb98f94984274a0df973d175a3d313532",
+      "sha256": "38e2e28ce1f76410beb5898ccc09ba514460ab5417b87240b2c498b004484078",
+      "split": "train"
+    },
+    {
+      "accession": "PMC8659917.1",
+      "doi": "10.3390/polym13234270",
+      "discipline": "physics",
+      "metadata_sha256": "c28a46cef4982915854affe4caee59590aa88e748e009c91ba64f9b3a2ec5e2a",
+      "xml_sha256": "7e202032557663c9216e3aeecb4936b05f6dbf1b14739d3bd15308863933b58a",
+      "sha256": "0833404fae3ca1bfa5f5cdea902b44ecb113b00bc40ba53d239b6e3da202eed8",
+      "split": "train"
+    },
+    {
+      "accession": "PMC8780660.1",
+      "doi": "10.3390/polym14020323",
+      "discipline": "materials",
+      "metadata_sha256": "c051561c81a6ea03c9160275528d8403e1b18268fc23d33c251273b11367f234",
+      "xml_sha256": "ac1d74c0382bd34a230a1ca5859c248b53cd4557117e1b7cef35a97e6ff4dea9",
+      "sha256": "25b2011adabef199fef006a728f9a1e5773fccbd8c67c5ad6d464c8b6691b63c",
+      "split": "train"
+    },
+    {
+      "accession": "PMC8871135.1",
+      "doi": "10.3390/e24020192",
+      "discipline": "chemistry",
+      "metadata_sha256": "1e944e9e0e472556b53db5a85776f787453b9ebecce00d11c1445f3aed080c50",
+      "xml_sha256": "60b7fe4bbb306912b95db18c0723eb0f986d76b44880873463b5ddae33e7a9cd",
+      "sha256": "6820906c9c914edcbd5151c4b68b4c6089450ed3a5f09bef5527eccfed31ede1",
+      "split": "train"
+    },
+    {
+      "accession": "PMC8983346.1",
+      "doi": "10.1016/j.heliyon.2022.e09204",
+      "discipline": "chemistry",
+      "metadata_sha256": "8dacc8f8b2059d048862190910378ee546572235bd7ced91475a0d8730d0106a",
+      "xml_sha256": "7f4afb55c7f5a46a3a8153bbcfd98ceaef6e70eec649ccea6905c8893eabe911",
+      "sha256": "828720bdf4a01e211ff75f61afba478e40cbde1367454b60324dbee9b781c153",
+      "split": "train"
+    },
+    {
+      "accession": "PMC9181859.1",
+      "doi": "10.3390/molecules27113522",
+      "discipline": "chemistry",
+      "metadata_sha256": "0402b480890032a256e54f632b9cd12770a961475560791d371226c0c78b3054",
+      "xml_sha256": "bacccfeb8ea39a528914b0bd50928ab28ff73ad7719d22fb52843c3264742c82",
+      "sha256": "0e932ffec7f8658893b4464751f88d287d02f3722f8e00e0dc4808dcecf0b1d0",
+      "split": "train"
+    },
+    {
+      "accession": "PMC9230094.1",
+      "doi": "10.3390/polym14122374",
+      "discipline": "materials",
+      "metadata_sha256": "cd66cd2630feb8d15d066a03340e198299a0694740c4c74dcbce8321cc5376b4",
+      "xml_sha256": "92f43d40a7903341ab2422a3c87f2dec179575406851a0e489bd454dabdca79c",
+      "sha256": "5e52f64d53b94b1151fdeebd5b66d18d2426d7eba3a4e6c04471df6ba84cbc83",
+      "split": "train"
+    },
+    {
+      "accession": "PMC9317793.1",
+      "doi": "10.3390/e24070887",
+      "discipline": "engineering",
+      "metadata_sha256": "ddd44e5612ea488d26f8bb1fc6673817bb37f651884afb4afb8e89fde5b016ba",
+      "xml_sha256": "6e46359b1d96a848c75a3d9e08a067c00ee1ac9941cb5ec955476b13e6abf141",
+      "sha256": "452b53e80e4b0cf6e6ea093ca15b6765a39739ae735267647d01d57b59b46ad1",
+      "split": "train"
+    },
+    {
+      "accession": "PMC9317815.1",
+      "doi": "10.3390/ma15144812",
+      "discipline": "physics",
+      "metadata_sha256": "7c509c6bf302e3113c37ff1677f4204d8566cf4d647f9d2073b20dd51220b489",
+      "xml_sha256": "e8b8dfcfaa34fddec247edc2d66241dca21afb65e001aefc7e22c31e5a0adb95",
+      "sha256": "6fc0b2e53d1a65dfe43fdee97664d233a71c614d2218ff57b1f5b0c0d04d751c",
+      "split": "train"
+    },
+    {
+      "accession": "PMC9370222.1",
+      "doi": "10.3390/nano12152642",
+      "discipline": "chemistry",
+      "metadata_sha256": "8196e3debeab0370c0a517e6fd522dae2fbbe989e01abed4dfd509b08b32f036",
+      "xml_sha256": "570949de1ed8d0e3b93f3f11184dd8aed707f909ab1ff68c0f8fa91122a617f9",
+      "sha256": "e8c5ed3421557790a8d93b1a7bad3c2815d53bfa33594afdf851ef1ceb6fccc3",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC9371818.1",
+      "doi": "10.1155/2022/8906838",
+      "discipline": "engineering",
+      "metadata_sha256": "64720d698f7dcd1ac108c8e9f64ec1d50b268d31a7a27f450f98322b2de1dc6c",
+      "xml_sha256": "f112d514a43d625f9132a4861dc4c2a58c0a905d9a768651933bce3eb4a07d18",
+      "sha256": "62c6dc98650f563e6a161031e9c871b04c8150e3c57ea18b2b43150630f0eab4",
+      "split": "validation"
+    },
+    {
+      "accession": "PMC9414403.1",
+      "doi": "10.3390/polym14163284",
+      "discipline": "materials",
+      "metadata_sha256": "80fc5ff7b50bc0f86462bd1e141fb40978c17887b425fae5020a255c156e294b",
+      "xml_sha256": "2bc26ef7f0913f333fd73033f5de17dce4a42a455cd3a9023a1cddb9a84e0031",
+      "sha256": "e4cb2a823101b845e04d16dac3ddcd469381ac4f641911fda72a9704b037e648",
+      "split": "train"
+    },
+    {
+      "accession": "PMC9414641.1",
+      "doi": "10.3390/s22166185",
+      "discipline": "engineering",
+      "metadata_sha256": "5cdd5161394f2f5ffe720743eae8e311a336fe0fc9a1d6b7401855f1f0183bb7",
+      "xml_sha256": "3486c9a1812d7ebcad6075ac66699cfa2e4b124da00c5923b4f46a681888015c",
+      "sha256": "f3528737d123463a36c1d5aa158b37d0127b1a75121ad9a6ae84b17d14970eb8",
+      "split": "train"
+    },
+    {
+      "accession": "PMC9573620.1",
+      "doi": "10.3390/ma15196920",
+      "discipline": "engineering",
+      "metadata_sha256": "37bf8368ecc623c554b409a8a28adaa720aeb15b9449e30835832e0b78a435a0",
+      "xml_sha256": "22c67af3ae4671a45b8e0d0e237a78bb2f4769bff766aa228ef7eb7a3d00ea51",
+      "sha256": "259af89968a6cd5dc6a6f84f878686ef0fe2ae33a7a6e4def64c02eb170412ea",
+      "split": "train"
+    },
+    {
+      "accession": "PMC9612389.1",
+      "doi": "10.3390/nano12203634",
+      "discipline": "engineering",
+      "metadata_sha256": "ec07d8b64f9d76da0258cf7a01bcaa610dec9879c345e9f2c6ac86a72ad7f0da",
+      "xml_sha256": "29f84af86060f21014c21145e7f83ab946d152335da40fe9903b451db34fb4be",
+      "sha256": "2c7a6d7df9f070d13c3fdbc94479e4ecc1c18f83c7007f65fc9288aeefeb5f86",
+      "split": "train"
+    },
+    {
+      "accession": "PMC9658940.1",
+      "doi": "10.3390/foods11213509",
+      "discipline": "engineering",
+      "metadata_sha256": "6561537c67360f25b6ae55751583dd5edf1971abf22e5e4f4603b4ebee98d018",
+      "xml_sha256": "15a9887211870241188ac242b06f07fddd66deda2b1a3c3e4416541cc1147842",
+      "sha256": "d16ed282092a72fb03a361a7cb2e2108d485472220da071330b5d90be6c5ee3f",
+      "split": "train"
+    },
+    {
+      "accession": "PMC9698385.1",
+      "doi": "10.3390/ma15228157",
+      "discipline": "materials",
+      "metadata_sha256": "c6bf4fce379f522c830b42747b3a498c76816055869d6b8e34ba2efaa20f0d1f",
+      "xml_sha256": "595b014be3fb09e0c198e2d118e3bcc3bdcb94ad06a0bfbff71513e47a7d0960",
+      "sha256": "420c8e085e64bc9340f2843663b8a0c10e6673664deae4ccfefe9ef8f94fff32",
+      "split": "train"
+    },
+    {
+      "accession": "PMC9732327.1",
+      "doi": "10.1016/j.heliyon.2022.e11950",
+      "discipline": "engineering",
+      "metadata_sha256": "2693fb6f75fbb3e8d71ecbfbb7e2eb1bd71e63f6ba37d91f5b59122e5d1398e4",
+      "xml_sha256": "fbcde8348f71042b5faf93a36a04dbfb3c91750829204e385bd47da7f82b1bd7",
+      "sha256": "53662ef3386caeef3b5622c0f124ced20e89631a6d9d3efe188906c775812021",
+      "split": "train"
+    },
+    {
+      "accession": "PMC9824450.1",
+      "doi": "10.3390/s23010396",
+      "discipline": "engineering",
+      "metadata_sha256": "40076365d73375f05f351859d97e435695982019bc45c4cfb966c1108e078fc3",
+      "xml_sha256": "45a7206b91d80cb8758845d4d8915f1ddc3372eabded1f8a98e704c22d4b7a7a",
+      "sha256": "060de613f48d3e516ca17fc538782720c7ae140b76d13c321e15139b7a6622c8",
+      "split": "train"
+    },
+    {
+      "accession": "PMC9825401.1",
+      "doi": "10.1038/s41598-023-27704-2",
+      "discipline": "engineering",
+      "metadata_sha256": "fbd42df906ad53fce5b585ccc1e1af942d7d8ec1959861d3ab2392a7c4ac5990",
+      "xml_sha256": "d8eaf89113da0b25cb7aef7ce5cd19564938eaeeb7984aa8a37fcd3d88ccc984",
+      "sha256": "a1be105468440b9da7b98af957f907c59c5d4fbcbec8393523624a28aca181d5",
+      "split": "train"
+    },
+    {
+      "accession": "PMC9921771.1",
+      "doi": "10.3390/s23031591",
+      "discipline": "engineering",
+      "metadata_sha256": "c8d2d329e78f6d0c45b9667a3087b6c61077efec73d63dcde6789e93124e6989",
+      "xml_sha256": "7c395df1202c5066f5ae0e1e580396c452abaf062821eb783a6b636cd8508e2e",
+      "sha256": "26b89365c6fc8800345c74545c4f30b61dad2da15ab470caedfab460bc78725f",
+      "split": "validation"
+    }
+  ]
+}
