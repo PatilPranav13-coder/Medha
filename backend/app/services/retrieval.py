@@ -219,7 +219,11 @@ def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: 
     return memories[:limit]
 
 
-_EVIDENCE_STOP = frozenset("the for and was were from this that with what when where which does how can did".split())
+# Ignore common grammatical matches in English questions while retaining short
+# scientific terms such as "pH" and "Hz" and words in other languages.
+_EVIDENCE_STOP = frozenset(
+    "the an of is are to for and was were from this that with what when where which does how can did".split()
+)
 
 
 def evidence_payload(item: DocumentChunk) -> dict:

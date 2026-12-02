@@ -50,3 +50,7 @@ Only a direct “remember that …” request or the memory manager creates a lo
 - Expose a versioned, fixed Studio template rather than claim that a deterministic scaffold can implement arbitrary requests. No user-edited source is executed in the main application.
 - Model inference records exact native checkpoint identity from the generation result. A loaded checkpoint is not promoted to scientifically evaluated status.
 - Do not automatically convert the incompatible old launch database. Require a separate backup/export/import process if real deployment data needs migration.
+
+## Literature evidence benchmark
+
+The first literature demonstration uses two attributable, CC BY 3.0 abstract excerpts and local lexical retrieval. Checking citation integrity separately from annotated support exposes passages that resolve correctly but do not answer the question. One unsupported question deliberately shares a scientific event name with a paper. CI retains the automated evidence packet alongside an unfilled human-review worksheet.

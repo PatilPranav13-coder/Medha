@@ -1,0 +1,44 @@
+[
+  {
+    "id": "september-time",
+    "question": "At what UTC time was the September signal observed?",
+    "reference_answer": "09:50:45 UTC on September 14, 2015.",
+    "support": {"GW150914": "September 14, 2015 at 09:50:45 UTC"}
+  },
+  {
+    "id": "december-time",
+    "question": "On what date and at what UTC time was GW151226 observed?",
+    "reference_answer": "December 26, 2015 at 03:38:53 UTC.",
+    "support": {"GW151226": "December 26, 2015 at 03:38:53 UTC"}
+  },
+  {
+    "id": "both-ratios",
+    "question": "What signal-to-noise ratio does each observation report?",
+    "reference_answer": "The first paper reports a matched-filter ratio of 24. The second reports an offline network ratio of 13.",
+    "support": {"GW150914": "matched-filter signal-to-noise ratio of 24", "GW151226": "network signal-to-noise ratio of 13"}
+  },
+  {
+    "id": "online-identification",
+    "question": "How quickly did the online matched-filter search initially identify GW151226?",
+    "reference_answer": "Within 70 seconds.",
+    "support": {"GW151226": "initially identified within 70 s by an online matched-filter search"}
+  },
+  {
+    "id": "ringdown",
+    "question": "Which waveform description explicitly includes inspiral, merger and ringdown?",
+    "reference_answer": "The first paper describes all three stages.",
+    "support": {"GW150914": "inspiral and merger of a pair of black holes and the ringdown"}
+  },
+  {
+    "id": "unrelated",
+    "question": "What is the pH of the calibration buffer?",
+    "reference_answer": "Neither excerpt gives a buffer pH.",
+    "support": {}
+  },
+  {
+    "id": "topical-unknown",
+    "question": "What mirror coating thickness was measured for GW151226?",
+    "reference_answer": "Neither excerpt gives a mirror coating thickness.",
+    "support": {}
+  }
+]
