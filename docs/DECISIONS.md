@@ -75,3 +75,5 @@ Only a direct “remember that …” request or the memory manager creates a lo
 ## Author-written mathematical transitions and held-out predictions
 
 Keep new training excerpts in their source order and require an explicit transformation in author prose between distinct supported relations. A per-article digest lets the decoded training streams be checked against the frozen text. Earlier source versions retain their extraction rules. Research-comparison participants submit one scalar law for eight unseen settings, while blinded reviewers judge reasoning and experiment design. Preserve earlier panels and budgets so their scores can still be reproduced. [Release guide](DERIVATION_RESEARCH.md)
+
+- Ship the chemistry addition as attributed native JSONL so model operators can preserve their checkpoint's tokenizer. Keep the generated evaluation cases with the coordinator and use family-level outcomes in the paired comparison. [Chemistry release](CHEMISTRY_RESEARCH.md)

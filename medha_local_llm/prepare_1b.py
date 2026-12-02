@@ -127,7 +127,7 @@ def learn_bpe(pieces: Counter[str], size: int, min_frequency: int = 2) -> ByteBP
 
 
 def prepare(source: Path | Sequence[Path], out: Path, vocab_size: int, sample_bytes: int,
-            min_merge_frequency: int = 2) -> dict:
+            min_merge_frequency: int = 2, *, tokenizer_path: Path | None = None) -> dict:
     sources = [source] if isinstance(source, Path) else source
     if not sources:
         raise ValueError("Provide at least one input shard.")
@@ -142,7 +142,7 @@ def prepare(source: Path | Sequence[Path], out: Path, vocab_size: int, sample_by
     with tempfile.TemporaryDirectory(dir=out.parent) as directory:
         scratch = Path(directory)
         pieces: Counter[str] = Counter()
-        remaining = sample_bytes
+        remaining = sample_bytes if tokenizer_path is None else 0
         staged = scratch / "approved.jsonl"
         # Inspect every split before learning BPE. Test rows contribute only to
         # the temporary fingerprint index, never to tokenizer or token streams.
@@ -168,12 +168,22 @@ def prepare(source: Path | Sequence[Path], out: Path, vocab_size: int, sample_by
                         remaining -= len(sample)
                 if index % 10000 == 0:
                     seen.commit()
-        tokenizer = learn_bpe(pieces, vocab_size, min_frequency=min_merge_frequency)
-        if tokenizer.vocab_size != vocab_size:
-            raise ValueError(f"Only {tokenizer.vocab_size} of {vocab_size} tokens learned; increase or diversify the training sample.")
+        if tokenizer_path is None:
+            tokenizer = learn_bpe(pieces, vocab_size, min_frequency=min_merge_frequency)
+            if tokenizer.vocab_size != vocab_size:
+                raise ValueError(f"Only {tokenizer.vocab_size} of {vocab_size} tokens learned; increase or diversify the training sample.")
+            tokenizer_bytes = json.dumps(tokenizer.state(), separators=(",", ":")).encode("utf-8")
+        else:
+            # Token IDs already index the checkpoint's embedding table. Preserve the file digest, too.
+            tokenizer_bytes = tokenizer_path.read_bytes()
+            state = json.loads(tokenizer_bytes)
+            if not isinstance(state, dict) or set(state) != {"version", "merges"}:
+                raise ValueError("Expected a native tokenizer.json")
+            tokenizer = ByteBPETokenizer.from_state(state)
+            if not 1 <= vocab_size <= 32768 or tokenizer.vocab_size != vocab_size:
+                raise ValueError("Frozen tokenizer vocabulary differs from the requested vocabulary")
         built = scratch / "data"
         built.mkdir()
-        tokenizer_bytes = json.dumps(tokenizer.state(), separators=(",", ":")).encode("utf-8")
         (built / "tokenizer.json").write_bytes(tokenizer_bytes)
         hashes = {split: hashlib.sha256() for split in SPLITS}
         token_counts: Counter[str] = Counter()
@@ -229,9 +239,10 @@ def main() -> None:
     parser.add_argument("--sample-bytes", type=int, default=8 * 1024 * 1024)
     parser.add_argument("--min-merge-frequency", type=int, default=2,
                         help="Minimum observed training occurrences required for a BPE merge")
+    parser.add_argument("--tokenizer", type=Path, help="Reuse the native tokenizer.json associated with an existing model")
     args = parser.parse_args()
     print(json.dumps(prepare(args.input, args.out, args.vocab_size, args.sample_bytes,
-                             args.min_merge_frequency), indent=2))
+                             args.min_merge_frequency, tokenizer_path=args.tokenizer), indent=2))
 
 
 if __name__ == "__main__":
