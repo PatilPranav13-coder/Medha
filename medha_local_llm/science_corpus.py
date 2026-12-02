@@ -107,11 +107,12 @@ def verified_chunks(path: Path, source: Source) -> Iterator[str]:
                     end = CHUNK
                 # Keep the complete bounded expression in one training example. Account
                 # for a proposed split inside either delimiter as well as inside the math.
-                begin = pending.rfind("⟦MATH ", 0, end + len("⟦MATH ") - 1)
-                if 0 < begin < end:
-                    close = pending.find(" MATH⟧", begin)
-                    if close < 0 or end < close + len(" MATH⟧"):
-                        end = begin
+                for opening, closing in (("⟦MATH ", " MATH⟧"), ("⟦DERIVATION ", " DERIVATION⟧")):
+                    begin = pending.rfind(opening, 0, end + len(opening) - 1)
+                    if 0 < begin < end:
+                        close = pending.find(closing, begin)
+                        if close < 0 or end < close + len(closing):
+                            end = begin
                 piece, pending = pending[:end].strip(), pending[end:]
                 if piece:
                     yield piece

@@ -48,7 +48,7 @@ def paragraphs(node: ET.Element) -> Iterator[str]:
 
 
 def extract(accession: str, doi: str, field: str, split: str, metadata: bytes, raw: bytes, *,
-            equations: bool = False) -> tuple[bytes, dict]:
+            equations: bool = False, derivations: bool = False) -> tuple[bytes, dict]:
     url = prefix(accession)
     if field not in FIELDS or split not in {"train", "validation"}:
         raise ValueError("Unknown discipline or split")
@@ -96,17 +96,28 @@ def extract(accession: str, doi: str, field: str, split: str, metadata: bytes, r
     equation_info = {}
     modification = MODIFICATION
     extract_blocks = paragraphs
+    equations = equations or derivations
     if equations:
         from datasets.multidisciplinary_papers.equations import CLOSE, NOTE, OPEN, blocks, math_count, relation_count
         if any(OPEN in value or CLOSE in value for value in article.itertext()):
             raise ValueError("Source contains a reserved equation delimiter")
         modification, extract_blocks = NOTE, blocks
+    if derivations:
+        from datasets.multidisciplinary_papers import derivations as derivation_text
+        if any(derivation_text.OPEN in value or derivation_text.CLOSE in value for value in article.itertext()):
+            raise ValueError("Source contains a reserved derivation delimiter")
+        modification, extract_blocks = derivation_text.NOTE, derivation_text.blocks
     body = list(dict.fromkeys(p for section in sections for p in extract_blocks(section)))
     if equations:
         count = sum(map(relation_count, body))
         if not count:
             raise ValueError("Paper needs a supported quantitative equation")
         equation_info = {"equation_count": count, "math_span_count": sum(map(math_count, body))}
+    if derivations:
+        count, fingerprint = derivation_text.inventory(body)
+        if not count:
+            raise ValueError("Paper needs an intact mathematical transition in author prose")
+        equation_info.update(derivation_count=count, derivation_sha256=fingerprint)
     if len(body) < 3 or sum(map(len, body)) < 1800:
         raise ValueError("Insufficient eligible prose")
     data = ("\n\n".join([title, *body]) + "\n").encode()
@@ -145,7 +156,7 @@ def cached(path: Path, url: str, expected: str, offline: bool) -> bytes:
 def replay(lock: Path, cache: Path, out: Path, offline: bool) -> None:
     frozen = json.loads(lock.read_bytes())
     rows = frozen["papers"]
-    if (frozen["version"] not in {1, 2} or not rows or len({r["doi"] for r in rows}) != len(rows)
+    if (frozen["version"] not in {1, 2, 3} or not rows or len({r["doi"] for r in rows}) != len(rows)
             or len({r["accession"].split(".")[0] for r in rows}) != len(rows)):
         raise ValueError("Expected distinct papers and DOIs")
     if out.exists():
@@ -161,8 +172,14 @@ def replay(lock: Path, cache: Path, out: Path, offline: bool) -> None:
             url = prefix(accession)
             meta, raw = [cached(cache / (accession + ext), url + ext, row[key], offline)
                          for ext, key in ((".json", "metadata_sha256"), (".xml", "xml_sha256"))]
-            equations = frozen["version"] == 2
-            data, source = extract(accession, row["doi"], row["discipline"], row["split"], meta, raw, equations=equations)
+            equations = frozen["version"] >= 2
+            derivations = frozen["version"] == 3
+            data, source = extract(accession, row["doi"], row["discipline"], row["split"], meta, raw,
+                                   equations=equations, derivations=derivations)
+            if derivations and (type(row.get("derivation_count")) is not int
+                                or row["derivation_count"] != source["derivation_count"]
+                                or row.get("derivation_sha256") != source["derivation_sha256"]):
+                raise ValueError(f"Changed derivation inventory for {accession}")
             if equations and (type(row.get("equation_count")) is not int or row["equation_count"] != source["equation_count"]):
                 raise ValueError(f"Changed equation count for {accession}")
             if equations and (type(row.get("math_span_count")) is not int or row["math_span_count"] != source["math_span_count"]):
