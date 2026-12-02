@@ -97,6 +97,9 @@ def load_cases(path: Path) -> list[Row]:
         ids = {e["id"] for e in exhibits}
         if len(ids) != len(exhibits) or not all(_text(r) for r in rubric) or not isinstance(checks, dict):
             raise ValueError(f"Invalid rubric, exhibit IDs or checks for {key}.")
+        if "law" in checks:
+            from .laws import validate
+            validate(checks["law"])
         nums, cites = checks.get("numbers"), checks.get("citations")
         if not isinstance(cites, list) or not all(_text(c) and c in ids for c in cites) or not isinstance(nums, list):
             raise ValueError(f"Invalid reference checks for {key}.")

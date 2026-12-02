@@ -132,6 +132,13 @@ def attribution_files(attribution: Path, sources: Path) -> tuple[dict, dict, dic
                 raise ValueError("Invalid equation count.")
             row["equation_count"] = count
             row["math_span_count"] = spans
+        if "derivation_count" in original:
+            count = original["derivation_count"]
+            fingerprint = original.get("derivation_sha256", "")
+            if (type(count) is not int or count < 1 or 2*count > row.get("equation_count",0)
+                    or not isinstance(fingerprint,str) or not re.fullmatch("[a-f0-9]{64}",fingerprint)):
+                raise ValueError("Invalid derivation inventory.")
+            row.update(derivation_count=count, derivation_sha256=fingerprint)
         if "xml_sha256" in original:
             xml = urlsplit(original["xml_url"])
             if (not re.fullmatch("[0-9a-f]{64}", original["xml_sha256"]) or xml.scheme != "https"

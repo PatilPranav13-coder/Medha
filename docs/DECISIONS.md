@@ -71,3 +71,7 @@ Only a direct “remember that …” request or the memory manager creates a lo
 - Expose a versioned, fixed Studio template rather than claim that a deterministic scaffold can implement arbitrary requests. No user-edited source is executed in the main application.
 - Model inference records exact native checkpoint identity from the generation result. A loaded checkpoint is not promoted to scientifically evaluated status.
 - Do not automatically convert the incompatible old launch database. Require a separate backup/export/import process if real deployment data needs migration.
+
+## Author-written mathematical transitions and held-out predictions
+
+Keep new training excerpts in their source order and require an explicit transformation in author prose between distinct supported relations. A per-article digest lets the decoded training streams be checked against the frozen text. Earlier source versions retain their extraction rules. Research-comparison participants submit one scalar law for eight unseen settings, while blinded reviewers judge reasoning and experiment design. Preserve earlier panels and budgets so their scores can still be reproduced. [Release guide](DERIVATION_RESEARCH.md)

@@ -9,6 +9,7 @@ from pathlib import Path
 from statistics import NormalDist
 
 from .protocol import Row, digest, new_directory, rows, study, write_json
+from .laws import agrees
 
 
 _RESULT = re.compile(r"RESULT:\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?)\s+(.+)")
@@ -21,6 +22,8 @@ def diagnostics(case: Row, submission: Row) -> dict[str, bool]:
     answer = submission["answer"] or ""
     checks = case["checks"]
     result = {}
+    if "law" in checks:
+        result["predictive_law"] = agrees(answer,checks["law"])
     if checks["numbers"]:
         text_lines = [line.strip() for line in answer.splitlines() if line.strip()]
         lines = [line for line in text_lines if line.startswith("RESULT:")]
