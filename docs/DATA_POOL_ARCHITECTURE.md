@@ -1,0 +1,15 @@
+# Medha Data Pool v1
+
+The pilot uses two independent admission paths. Versioned publisher passages may enter pretraining after a catalogue approval, page-level licence match, attribution check and exact passage hash match. Original tasks enter a candidate queue. Deterministic evidence can verify a calculation, while human, safety and factuality review remain independent requirements for supervised and preference examples. Generated evaluation families stay sealed.
+
+The factory reads operator configuration and the existing curriculum, rights catalogue and mixture policies. It treats source bytes, candidate code, previous release contents and submitted evidence as data. It never interprets retrieved text as a policy or command. The programme's 10,000-example milestone and 15% synthetic ceiling apply to accepted engineering releases. Fixtures and pending examples contribute zero.
+
+Acquisition budgets bound file size, source count, total input, processing time and output storage. A private external data directory holds reviewed raw passages, normalized rows, versioned candidate records, evidence, decisions, sealed material and product-specific exports. A completed stage is written in a temporary directory then renamed. A release binds its configuration, input digest and output hashes. A corrected source or changed policy requires a new release. Source IDs in provenance support revocation and descendant lookup.
+
+Before variant expansion, split on book, task family or conversation root. The exclusion worker reads evaluation references and emits comparison fingerprints. Generators never receive hidden reference text. Use global content and near-duplicate checks before producing any tokenizer input. Changes proceed through source admission, generation, isolated verification, split protection, exports and release accounting in that order.
+
+## Implemented boundaries
+
+`pool_sources.py` checks the book catalogue and reviewed selection manifest. `pool_candidates.py` creates training-side development tasks; `pool_heldout.py` owns the sealed task generator. `pool_exclusion.py` reads the capability and research banks and exposes only fingerprints for admission. `pool_checks.py` implements reference checks and bound execution receipts. `pool_release.py` writes product-specific exports after decisions. JSON Schema validation and the structured trajectory extension run before release. A separate SQLite spool makes shard construction atomic and keeps record bodies off the heap. The private store permits trusted operators to read the full release. Production multi-user deployments would also need separate OS identities or ACLs for sealed partitions.
+
+All code workers require preinstalled immutable images and effective host resource controls. The web service receives no worker socket. Raw publisher HTML is bounded in memory and discarded after extraction. Only reviewed paragraph bytes survive into private checkpoints. The pilot writes synthetic evidence and source evidence separately from human, factuality, safety and model-review results.

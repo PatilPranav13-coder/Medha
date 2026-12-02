@@ -1,0 +1,114 @@
+{
+  "version": "1.0.0",
+  "seed": 42,
+  "candidates": 100,
+  "max_records": 1000,
+  "page_bytes": 300000,
+  "total_input_bytes": 1200000,
+  "output_bytes": 4000000,
+  "seconds": 90,
+  "synthetic_max_fraction": 0.15,
+  "sources": [
+    {
+      "book": "LTX-014",
+      "url": "https://eng.libretexts.org/Bookshelves/Mechanical_Engineering/Applied_Fluid_Mechanics_Lab_Manual_(Ahmari_and_Kabir)/01%3A_Lab_Manual/01.1%3A_Experiment_%231%3A_Hydrostatic_Pressure",
+      "sha256": "0d54c932d8a46c95f0ab3d7001d1ff202645d1d64041452f89658283cb791326",
+      "credit": "Habib Ahmari and Shah Md Imran Kabir, University of Texas at Arlington, Mavs Open Press, via LibreTexts",
+      "domain": "fluid-mechanics",
+      "split": "train"
+    },
+    {
+      "book": "LTX-014",
+      "url": "https://eng.libretexts.org/Bookshelves/Mechanical_Engineering/Applied_Fluid_Mechanics_Lab_Manual_(Ahmari_and_Kabir)/01%3A_Lab_Manual/01.3%3A_Experiment_%233%3A_Energy_Loss_in_Pipe_Fittings",
+      "sha256": "c24d2d19da68f1c61027a603fe56679eb05695ec286a09e76597c7db604b0698",
+      "credit": "Habib Ahmari and Shah Md Imran Kabir, University of Texas at Arlington, Mavs Open Press, via LibreTexts",
+      "domain": "fluid-mechanics",
+      "split": "train"
+    },
+    {
+      "book": "LTX-009",
+      "url": "https://phys.libretexts.org/Courses/Bowdoin_College/Phys1140%3A_Introductory_Physics_II%3A_Part_2/01%3A_The_Nature_of_Light/1.03%3A_The_Law_of_Reflection",
+      "sha256": "e1ebf767417701fcd337a084adec12e0500983d86c9d2ea3828ff81a17da558b",
+      "credit": "OpenStax via Elizabeth McCormack, Bowdoin College and LibreTexts",
+      "domain": "optics",
+      "split": "validation"
+    },
+    {
+      "book": "LTX-009",
+      "url": "https://phys.libretexts.org/Courses/Bowdoin_College/Phys1140%3A_Introductory_Physics_II%3A_Part_2/01%3A_The_Nature_of_Light/1.04%3A_Refraction",
+      "sha256": "fc5dbff659aa3de51148767c5fa80a27cb3dac812a7d2b61e9bf4e845fb8e548",
+      "credit": "OpenStax via Elizabeth McCormack, Bowdoin College and LibreTexts",
+      "domain": "optics",
+      "split": "validation"
+    }
+  ],
+  "families": [
+    "interval-union",
+    "boundary-debug",
+    "resistor-divider",
+    "paired-measurements",
+    "sort-instructions",
+    "tool-recovery",
+    "tool-permission",
+    "evidence-comparison",
+    "energy-balance",
+    "boundary-conditions",
+    "numeric-sort-debug"
+  ],
+  "curriculum": "datasets/medha_dataset_starter_pack/config/software_engineering_curriculum.json",
+  "mixture": "datasets/medha_dataset_starter_pack/config/software_engineering_100m_plan.json",
+  "verification_images": {
+    "python": "python@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1",
+    "node": "node@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530"
+  },
+  "coverage": {
+    "software": [
+      "Python",
+      "JavaScript",
+      "TypeScript",
+      "testing",
+      "repository understanding",
+      "API",
+      "database",
+      "frontend accessibility",
+      "maintenance",
+      "complete applications",
+      "clarification",
+      "architecture tradeoffs"
+    ],
+    "research": [
+      "source-grounded explanations",
+      "literature comparison",
+      "paper and dataset reproduction",
+      "uncertainty",
+      "methods and limitations"
+    ],
+    "mathematics_engineering": [
+      "algebra",
+      "calculus",
+      "probability",
+      "linear algebra",
+      "numerical methods",
+      "units",
+      "boundary conditions",
+      "mechanics",
+      "circuits",
+      "control systems",
+      "materials",
+      "robotics",
+      "quantum computing"
+    ],
+    "assistant": [
+      "format adherence",
+      "clarification",
+      "context",
+      "tool arguments",
+      "recovery",
+      "permissions",
+      "cancellation",
+      "budgets",
+      "untrusted retrieval",
+      "partial completion"
+    ]
+  }
+}
