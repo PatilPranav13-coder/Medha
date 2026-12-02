@@ -16,3 +16,5 @@ This folder contains the canonical data formats and ingestion policy for Medha. 
 - `schemas/*.schema.json` — strict JSON Schemas.
 
 **No source dataset is copied here.** All ingestion must be bounded and explicit. Do not bulk-download the source corpora automatically. The Stack v2 remains on hold pending gated access, Software Heritage/INRIA conditions and file-level licence controls.
+
+The v1 pilot reuses these product schemas and curriculum files. Its operator configuration and versioned tool-trajectory extension are in `datasets/data_pool_v1/`. Keep raw passages, generated candidates, sealed tasks, token streams and release manifests in a private data root outside Git. See `docs/DATA_POOL_RUNBOOK.md`.

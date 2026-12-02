@@ -50,3 +50,9 @@ Only a direct “remember that …” request or the memory manager creates a lo
 - Expose a versioned, fixed Studio template rather than claim that a deterministic scaffold can implement arbitrary requests. No user-edited source is executed in the main application.
 - Model inference records exact native checkpoint identity from the generation result. A loaded checkpoint is not promoted to scientifically evaluated status.
 - Do not automatically convert the incompatible old launch database. Require a separate backup/export/import process if real deployment data needs migration.
+
+## 2 December 2026 · Bounded engineering data pilot
+
+The first release uses four CC BY 4.0 publisher paragraphs from two catalogue-approved books. The unit of selection is a reviewed paragraph digest and its attribution. Books own their partitions. Generated task families own their variants and evaluation data has priority during deduplication. Training generators receive no held-out answers. Curriculum coverage entries describe targets and require evidence before they count as achieved. A generated response remains synthetic after human review. A deterministic pass cannot stand in for the required factuality, safety and human reviews. Only approved pretraining exports feed the native preparation smoke check. Keep the first 10,000-example milestone quality-gated.
+
+The cloud worker reported unavailable cgroup memory, swap, CPU and PID controls. The factory checks daemon capabilities before executing candidate code and records unavailable verification. Explicitly simulating a tool outcome creates a simulated trajectory. It does not establish that a remote tool ran.

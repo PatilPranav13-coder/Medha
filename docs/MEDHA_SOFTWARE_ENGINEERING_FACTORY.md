@@ -103,3 +103,9 @@ python -m backend.medha_data_factory --help
 ```
 
 GitHub Actions runs these checks on factory-related pushes and pull requests.
+
+## Data Pool v1
+
+Use `python -m backend.medha_data_factory pool --help` for the bounded four-product workflow. The runbook gives the exact commands, evidence gates and loader contracts. Executable review promotion requires an immutable revision, candidate and answer hashes, reviewed patch and test contents, and a matching isolated execution report. The sandbox requires an allowlisted digest and effective worker resource limits. Source-derived template tasks carry synthetic lineage. See `docs/DATA_POOL_RUNBOOK.md`.
+
+To bind a generic executable review, put the reviewed patch and test files in the prepared repository snapshot. In the candidate descriptor include their relative paths (`patch_path`, `test_path`), exact contents (`patch`, `test_source`), immutable `source_revision`, approved `verification_command` and expected snapshot `tree_sha256`. Obtain the reviewed tree digest from the bounded snapshot helper. Use the same candidate and review JSON with `verify --candidate CANDIDATE --review REVIEW` and `promote-sft`. The verifier checks both files in its frozen copy and binds the command, tree, image and reviewed answer. The trusted reviewer remains responsible for the relationship between the patch, checked-out source, selected tests and the requested change.

@@ -51,3 +51,7 @@ Semantic embeddings are optional and their provider is contacted only on explici
 5. Evaluate native capability against held-out science/coding/tool benchmarks before promoting it in the model gateway.
 6. Select one solver/domain and validate it against trusted reference cases before expanding disciplines.
 7. Harden one production region, restore backups and pilot with real researchers before global expansion or 1T scale.
+
+## Data Pool v1
+
+The local data factory now produces immutable pilot manifests, four typed products, decision and evidence ledgers, and native train/validation token streams. The 2 December pilot generated 100 original candidates across 11 families and exported four reviewed publisher passages. Ten candidates remain quarantined and one is reserved for evaluation. Accepted engineering examples stand at 0 of 10,000. The release measures data preparation. See `docs/DATA_POOL_RUNBOOK.md` and `docs/DATA_POOL_PILOT.md`.

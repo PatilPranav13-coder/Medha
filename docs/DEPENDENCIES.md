@@ -32,3 +32,7 @@ The canonical API and frontend containers use the inherited pinned Python 3.11.1
 ## Math renderer security update
 
 The existing KaTeX dependency is pinned to **0.18.2**, including the copies used by `rehype-katex` and `micromark-extension-math` through an npm override. This is the first patched release for [GHSA-238p-pmpm-9mq7](https://github.com/KaTeX/KaTeX/security/advisories/GHSA-238p-pmpm-9mq7), where previously polluted prototype properties could enable trusted rendering. No new library is introduced. Node's built-in test runner checks ordinary inline/block rendering and that each consumer rejects inherited permission to load an external image. The override crosses the plugins' declared pre-1.0 range, so retain those compatibility tests when updating it. CI also audits production npm dependencies.
+
+## Data Pool v1
+
+Pool orchestration uses Linux file locks and the standard library for bounded HTTP, hashing, SQLite, snapshots and atomic writes. Product validation uses the existing pinned jsonschema. Native smoke preparation calls the repository Byte-BPE implementation. Docker is optional for development and required for executable promotion. Verification images use content digests in `datasets/data_pool_v1/config.json`. The operator preinstalls and allowlists them. No new runtime package, teacher or paid service is required.

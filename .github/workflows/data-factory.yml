@@ -5,6 +5,10 @@ on:
     paths:
       - "backend/medha_data_factory/**"
       - "backend/test_data_factory.py"
+      - "backend/test_pool_v1.py"
+      - "datasets/data_pool_v1/**"
+      - "evals/capability/research_cases.py"
+      - "medha_local_llm/prepare_1b.py"
       - "backend/test_main.py"
       - "backend/requirements.txt"
       - "datasets/medha_dataset_starter_pack/schemas/**"
@@ -13,6 +17,10 @@ on:
     paths:
       - "backend/medha_data_factory/**"
       - "backend/test_data_factory.py"
+      - "backend/test_pool_v1.py"
+      - "datasets/data_pool_v1/**"
+      - "evals/capability/research_cases.py"
+      - "medha_local_llm/prepare_1b.py"
       - "backend/test_main.py"
       - "backend/requirements.txt"
       - "datasets/medha_dataset_starter_pack/schemas/**"
@@ -32,6 +40,20 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r backend/requirements.txt
       - name: Run backend and data-factory tests
-        run: python -m unittest backend.test_main backend.test_data_factory -v
+        run: python -m unittest backend.test_main backend.test_data_factory backend.test_pool_v1 -v
       - name: Check the CLI
         run: python -m backend.medha_data_factory --help
+      - name: Build the offline pool with downloads disabled
+        run: |
+          python -m backend.medha_data_factory pool --mode offline --root "$RUNNER_TEMP/medha-pool"
+          python -m backend.medha_data_factory pool --mode offline --root "$RUNNER_TEMP/medha-pool"
+      - name: Preinstall pinned images for worker integration
+        run: |
+          python -c 'import json; print(*json.load(open("datasets/data_pool_v1/config.json"))["verification_images"].values(), sep="\n")' |
+          while read -r image; do docker pull "$image" || exit 1; done
+      - name: Run isolated code-replay integration
+        env:
+          MEDHA_POOL_DOCKER_INTEGRATION: "1"
+        run: |
+          export MEDHA_VERIFICATION_IMAGES=$(python -c 'import json; print(",".join(json.load(open("datasets/data_pool_v1/config.json"))["verification_images"].values()))')
+          python -m unittest backend.test_pool_v1.PoolTests.test_real_pinned_python_and_javascript_replays -v
