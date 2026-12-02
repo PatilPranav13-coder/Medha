@@ -74,4 +74,6 @@ Only a direct “remember that …” request or the memory manager creates a lo
 
 ## Author-written mathematical transitions and held-out predictions
 
+The chemistry expansion also pins article titles and scores independent measurements under four outcomes. Separate “both fit” from “neither fits” so a model cannot earn full credit by choosing a mechanism on every trial. [Chemistry release](CHEMISTRY_RESEARCH.md)
+
 Keep new training excerpts in their source order and require an explicit transformation in author prose between distinct supported relations. A per-article digest lets the decoded training streams be checked against the frozen text. Earlier source versions retain their extraction rules. Research-comparison participants submit one scalar law for eight unseen settings, while blinded reviewers judge reasoning and experiment design. Preserve earlier panels and budgets so their scores can still be reproduced. [Release guide](DERIVATION_RESEARCH.md)

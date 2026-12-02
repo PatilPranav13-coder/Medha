@@ -176,6 +176,8 @@ def replay(lock: Path, cache: Path, out: Path, offline: bool) -> None:
             derivations = frozen["version"] == 3
             data, source = extract(accession, row["doi"], row["discipline"], row["split"], meta, raw,
                                    equations=equations, derivations=derivations)
+            if "title" in row and row["title"] != source["title"]:
+                raise ValueError(f"Changed article title for {accession}")
             if derivations and (type(row.get("derivation_count")) is not int
                                 or row["derivation_count"] != source["derivation_count"]
                                 or row.get("derivation_sha256") != source["derivation_sha256"]):

@@ -8,13 +8,23 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import NormalDist
 
-from .protocol import Row, digest, new_directory, rows, study, write_json
+from .protocol import CONTROL_DECISIONS, Row, digest, new_directory, rows, study, write_json
 from .laws import agrees
 
 
 _RESULT = re.compile(r"RESULT:\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?)\s+(.+)")
 _CITATION = re.compile(r"\[([A-Za-z0-9_-]+)\]")
 _CITATION_GROUP = re.compile(r"\[([^]\n]*\bE\d+\b[^]\n]*)\]")
+
+
+def reported_decision(answer: str) -> str:
+    lines = [line.strip() for line in answer.splitlines() if line.strip().startswith("DECISION:")]
+    if not lines:
+        return "MISSING"
+    for choice in CONTROL_DECISIONS:
+        if lines == ["DECISION: " + choice]:
+            return choice
+    return "INVALID"
 
 
 def diagnostics(case: Row, submission: Row) -> dict[str, bool]:
@@ -24,6 +34,8 @@ def diagnostics(case: Row, submission: Row) -> dict[str, bool]:
     result = {}
     if "law" in checks:
         result["predictive_law"] = agrees(answer,checks["law"])
+    if "decision" in checks:
+        result["model_discrimination"] = reported_decision(answer) == checks["decision"]
     if checks["numbers"]:
         text_lines = [line.strip() for line in answer.splitlines() if line.strip()]
         lines = [line for line in text_lines if line.startswith("RESULT:")]
@@ -86,6 +98,7 @@ def score(run: Path, judgments: Path, out: Path | None = None) -> Row:
     by_family: dict[str, Counter] = defaultdict(Counter)
     by_category: dict[str, Counter] = defaultdict(Counter)
     machine: dict[str, dict[str, Row]] = {side: {} for side in submissions}
+    decisions: dict[str, dict[str, Counter]] = {side: defaultdict(Counter) for side in submissions}
     for case in cases:
         key = case["id"]
         for group, name in ((by_family, case["family"]), (by_category, case["category"])):
@@ -93,6 +106,9 @@ def score(run: Path, judgments: Path, out: Path | None = None) -> Row:
             if key in votes:
                 group[name][votes[key]] += 1
         for side, responses in submissions.items():
+            if "decision" in case["checks"]:
+                expected = case["checks"]["decision"]
+                decisions[side][expected][reported_decision(responses[key]["answer"] or "")] += 1
             for metric, passed in diagnostics(case, responses[key]).items():
                 counter = machine[side].setdefault(metric, {"passed": 0, "attempted": 0})
                 counter["attempted"] += 1
@@ -118,6 +134,8 @@ def score(run: Path, judgments: Path, out: Path | None = None) -> Row:
               "case_preferences": _wlt(totals), "family_preferences": family_summary,
               "categories": {key: {"attempted": c["attempted"], **_wlt(c)} for key, c in by_category.items()},
               "machine_diagnostics": machine}
+    if any(decisions.values()):
+        report["control_decisions_expected_by_reported"] = decisions
     if out is not None:
         with new_directory(out) as directory:
             write_json(directory / "report.json", report)

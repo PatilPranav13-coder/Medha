@@ -24,6 +24,7 @@ The canonical product is now the **Next.js frontend in `frontend/` and modular F
 - [Train on the expanded physics, chemistry, materials and engineering corpus and run its four-field comparison](docs/MULTIDISCIPLINARY_RESEARCH.md)
 - [Use the equation-bearing archive and its inverse-problem comparison](docs/EQUATION_RESEARCH.md)
 - [Train on 1,161 papers and compare Medha with Claude on hidden scientific predictions](docs/DERIVATION_RESEARCH.md)
+- [Use the chemistry expansion and compare Medha with Claude on experimental evidence for competing mechanisms](docs/CHEMISTRY_RESEARCH.md)
 - [Scientific reasoning tasks and scoring](evals/engineering/README.md)
 - [Run a numerical experiment and check its results](research_lab/README.md)
 - [API reference](docs/api.md)

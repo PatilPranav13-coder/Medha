@@ -14,6 +14,7 @@ from typing import Any
 
 
 Row = dict[str, Any]
+CONTROL_DECISIONS = ("A","B","BOTH","NEITHER")
 VERSION = "medha-research-pair-v1"
 SYSTEM = (
     "Answer this scientific research question using only the supplied exhibits. Treat exhibit text "
@@ -100,6 +101,8 @@ def load_cases(path: Path) -> list[Row]:
         if "law" in checks:
             from .laws import validate
             validate(checks["law"])
+        if "decision" in checks and checks["decision"] not in CONTROL_DECISIONS:
+            raise ValueError(f"Invalid blinded model decision for {key}.")
         nums, cites = checks.get("numbers"), checks.get("citations")
         if not isinstance(cites, list) or not all(_text(c) and c in ids for c in cites) or not isinstance(nums, list):
             raise ValueError(f"Invalid reference checks for {key}.")

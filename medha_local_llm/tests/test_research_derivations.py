@@ -82,3 +82,7 @@ class DerivationTests(unittest.TestCase):
                         replay(lock,root,root/str(i),True)
                 else:
                     replay(lock,root,root/str(i),True)
+            record.update(title="Different chemical study")
+            lock.write_text(json.dumps({"version":3,"papers":[record]}))
+            with self.assertRaisesRegex(ValueError,"Changed article title"):
+                replay(lock,root,root/"renamed",True)
