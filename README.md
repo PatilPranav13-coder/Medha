@@ -21,6 +21,7 @@ The canonical product is now the **Next.js frontend in `frontend/` and modular F
 - [Native CPU training run and checkpoint evaluation](docs/TRAINING_PILOT.md)
 - [Train every parameter of the dense 1T model on an allocated cluster](docs/FULL_PARAMETER_TRAINING.md)
 - [Prepare the scientific training archive and run a blinded Medha–Claude comparison](docs/SCIENCE_DATA_AND_COMPARISON.md)
+- [Train on the expanded physics, chemistry, materials and engineering corpus and run its four-field comparison](docs/MULTIDISCIPLINARY_RESEARCH.md)
 - [Scientific reasoning tasks and scoring](evals/engineering/README.md)
 - [Run a numerical experiment and check its results](research_lab/README.md)
 - [API reference](docs/api.md)

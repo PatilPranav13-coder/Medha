@@ -245,11 +245,14 @@ def private_cases(seed: int, variants: int = 2) -> list[dict]:
 
 
 def write_private(path: Path, variants: int = 2) -> int:
+    return write_private_bank(path, private_cases(secrets.randbits(256), variants))
+
+
+def write_private_bank(path: Path, cases: list[dict]) -> int:
     path = path.resolve()
     repo = Path(__file__).resolve().parents[2]
     if not path.is_relative_to(repo / "reports") and any((parent / ".git").exists() for parent in path.parents):
         raise ValueError("Store private instances in this checkout's ignored reports/ directory or outside Git.")
-    cases = private_cases(secrets.randbits(256), variants)
     payload = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in cases)
     path.parent.mkdir(parents=True, exist_ok=True)
     # An operator may already have sealed and scored an earlier panel at this path.

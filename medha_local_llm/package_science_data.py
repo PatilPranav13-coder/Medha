@@ -121,6 +121,10 @@ def attribution_files(attribution: Path, sources: Path) -> tuple[dict, dict, dic
             if keys & {"token", "access_token", "sig", "api_key", "apikey", "x-amz-credential", "x-amz-signature"}:
                 raise ValueError("Use a public publisher reference without credentials in the query.")
         original = by_id[key]
+        if "discipline" in original:
+            if original["discipline"] not in {"physics", "chemistry", "materials", "engineering"}:
+                raise ValueError("Unknown paper discipline.")
+            row["discipline"] = original["discipline"]
         if "xml_sha256" in original:
             xml = urlsplit(original["xml_url"])
             if (not re.fullmatch("[0-9a-f]{64}", original["xml_sha256"]) or xml.scheme != "https"
