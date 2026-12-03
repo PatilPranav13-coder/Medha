@@ -49,3 +49,26 @@ jobs:
           docker compose config --quiet
       - name: Build the production image
         run: docker build --tag medha-ci .
+      - name: Boot the release image with an isolated staging environment
+        run: |
+          echo 'BRAVE_API_KEY=production-fixture' >> .env
+          cat > .env.staging <<'EOF'
+          MEDHA_DOMAIN=staging.example.test
+          MEDHA_BRAIN_PROVIDER=stub
+          MEDHA_BOOTSTRAP_INVITE_CODE=staging-fixture
+          EOF
+          docker tag medha-ci medha-ci-staging-app:local
+          staging=(docker compose -p medha-ci-staging --env-file .env.staging)
+          trap '"${staging[@]}" down' EXIT
+          "${staging[@]}" up -d --no-build --wait --wait-timeout 90 app
+          "${staging[@]}" exec -T app python - <<'PY'
+          import json
+          import os
+          import urllib.request
+
+          assert os.geteuid() != 0
+          assert os.environ.get("MEDHA_BOOTSTRAP_INVITE_CODE") == "staging-fixture"
+          assert not os.environ.get("BRAVE_API_KEY")
+          with urllib.request.urlopen("http://127.0.0.1:8000/readyz", timeout=3) as response:
+              assert json.load(response) == {"status": "ready", "brain": "stub"}
+          PY

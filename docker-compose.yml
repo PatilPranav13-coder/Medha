@@ -1,13 +1,47 @@
 services:
   app:
-    image: medha-app:local
+    image: ${COMPOSE_PROJECT_NAME}-app:local
     build: .
-    env_file: .env
     environment:
       MEDHA_DATABASE_PATH: /data/medha.sqlite3
       MEDHA_UPLOAD_DIR: /data/uploads
       MEDHA_BRAIN_PROVIDER: ${MEDHA_BRAIN_PROVIDER:-openai_compat}
       MEDHA_BRAIN_BASE_URL: ${MEDHA_BRAIN_BASE_URL:-http://ollama:11434/v1}
+      # Resolve optional settings from the selected Compose environment.
+      # Missing values stay absent so the app can apply its own defaults.
+      MEDHA_BRAIN_MODEL:
+      MEDHA_BRAIN_API_KEY:
+      MEDHA_BRAIN_TIMEOUT_SECONDS:
+      MEDHA_BRAIN_RETRIES:
+      MEDHA_BRAIN_SEARCH_SYNTHESIS:
+      MEDHA_MAX_CONCURRENT_GENERATIONS:
+      MEDHA_MAX_QUEUED_GENERATIONS:
+      MEDHA_GENERATION_QUEUE_TIMEOUT_SECONDS:
+      MEDHA_MAX_OUTPUT_TOKENS:
+      MEDHA_HISTORY_TOKEN_BUDGET:
+      MEDHA_TEMPERATURE:
+      MEDHA_TOP_P:
+      MEDHA_EXPERIMENTAL_CHECKPOINT:
+      MEDHA_BOOTSTRAP_INVITE_CODE:
+      MEDHA_MAX_USERS:
+      MEDHA_SIGNUPS_ENABLED:
+      MEDHA_MAINTENANCE:
+      MEDHA_READ_ONLY:
+      MEDHA_COOKIE_SECURE:
+      MEDHA_SESSION_TTL_SECONDS:
+      MEDHA_MAX_REQUEST_BYTES:
+      MEDHA_MAX_CONVERSATION_MESSAGES:
+      MEDHA_CHAT_IP_RATE_PER_MINUTE:
+      MEDHA_CHAT_USER_RATE_PER_MINUTE:
+      MEDHA_MAX_UPLOAD_BYTES:
+      MEDHA_USER_UPLOAD_QUOTA_BYTES:
+      MEDHA_LOG_RETENTION_DAYS:
+      MEDHA_CONSENT_NOTICE_VERSION:
+      MEDHA_SEARCH_PROVIDER:
+      MEDHA_SEARXNG_URL:
+      BRAVE_API_KEY:
+      GRIEVANCE_EMAIL:
+      SENTRY_DSN:
     volumes:
       - medha_data:/data
     expose:
@@ -28,9 +62,9 @@ services:
     environment:
       MEDHA_DOMAIN: ${MEDHA_DOMAIN:?Set MEDHA_DOMAIN in .env}
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "${MEDHA_HTTP_BIND:-80}:80"
+      - "${MEDHA_HTTPS_BIND:-443}:443"
+      - "${MEDHA_HTTPS_BIND:-443}:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -38,7 +72,7 @@ services:
     restart: unless-stopped
 
   backup:
-    image: medha-app:local
+    image: ${COMPOSE_PROJECT_NAME}-app:local
     entrypoint:
       - sh
       - -c
