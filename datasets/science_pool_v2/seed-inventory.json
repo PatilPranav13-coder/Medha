@@ -1,0 +1,418 @@
+{
+  "scope": "Existing local raw inventory; redistribution and training eligibility vary by source.",
+  "files": [
+    {
+      "path": "educational-text/fineweb-edu/000_00000.parquet",
+      "bytes": 2152819114,
+      "sha256": "b1ba7b2ce4cb5ea6ef42dca40263eabb85f37700d01693a68e9b30a31d78e871",
+      "source": "https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu",
+      "reuse": "ODC-BY 1.0 database license. Underlying Common Crawl documents can carry their own terms."
+    },
+    {
+      "path": "educational-text/fineweb-edu/002_00000.parquet",
+      "bytes": 2151796315,
+      "sha256": "547ae182d132c9f06b6ce63149567208ea9f57630bfd9b1a2938e504f0c9ebd7",
+      "source": "https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu",
+      "reuse": "ODC-BY 1.0 database license. Underlying Common Crawl documents can carry their own terms."
+    },
+    {
+      "path": "educational-text/fineweb-edu/004_00000.parquet",
+      "bytes": 2152338550,
+      "sha256": "33557ddd87a07a4ae6fcaf7a4789c7b484e5cc0c273ca12a65b74200e6d8748b",
+      "source": "https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu",
+      "reuse": "ODC-BY 1.0 database license. Underlying Common Crawl documents can carry their own terms."
+    },
+    {
+      "path": "educational-text/fineweb-edu/006_00000.parquet",
+      "bytes": 2152689867,
+      "sha256": "554fa2613c9261d6c9c396caab881de3160175794c6c3e1856bf28a0e9cb9b76",
+      "source": "https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu",
+      "reuse": "ODC-BY 1.0 database license. Underlying Common Crawl documents can carry their own terms."
+    },
+    {
+      "path": "educational-text/fineweb-edu/008_00000.parquet",
+      "bytes": 2151274846,
+      "sha256": "a6d9dcc0c72ecd7c7f0173c2d06b3a4249a2ccaa94961469d1a522ca689bbf1a",
+      "source": "https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu",
+      "reuse": "ODC-BY 1.0 database license. Underlying Common Crawl documents can carry their own terms."
+    },
+    {
+      "path": "educational-text/fineweb-edu/010_00000.parquet",
+      "bytes": 2152798864,
+      "sha256": "e5a2eae25f057f0856a10bfae314c6ca8ea8bb08456d2131e9e89b2b8305e2f6",
+      "source": "https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu",
+      "reuse": "ODC-BY 1.0 database license. Underlying Common Crawl documents can carry their own terms."
+    },
+    {
+      "path": "educational-text/fineweb-edu/012_00000.parquet",
+      "bytes": 2152069689,
+      "sha256": "08b47a3e1c25161f796d2f8dbf99ccf60affdebdcea4910833d0d5783315551f",
+      "source": "https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu",
+      "reuse": "ODC-BY 1.0 database license. Underlying Common Crawl documents can carry their own terms."
+    },
+    {
+      "path": "educational-text/fineweb-edu/013_00000.parquet",
+      "bytes": 540632672,
+      "sha256": "b393f51fefab26cd6f4c8f65707c1924f6666c4961a0ebebe04bb57f7ec832de",
+      "source": "https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu",
+      "reuse": "ODC-BY 1.0 database license. Underlying Common Crawl documents can carry their own terms."
+    },
+    {
+      "path": "educational-text/libretexts-engineering/libretexts-engineering.jsonl.gz",
+      "bytes": 41959646,
+      "sha256": "48ac4d60c0d8a7c80ff318b1a5cfeaf1b42df0740e493978b61abb19c0fae0ef",
+      "source": "https://huggingface.co/datasets/common-pile/libretexts",
+      "reuse": "Each row retains its upstream attribution and per-document license. See the license field in metadata."
+    },
+    {
+      "path": "engineering/epa-automotive-trends/model-year-2024-footprint-data.csv",
+      "bytes": 453596,
+      "sha256": "cd4f6a2a28451fae8d2db314a4c688e6d811ade924178d000ac281602ca62375",
+      "source": "https://www.epa.gov/automotive-trends/explore-automotive-trends-data",
+      "reuse": "Public EPA download. Cite the 2025 EPA Automotive Trends Report and dataset. File-specific license is not specified on collection page."
+    },
+    {
+      "path": "engineering/epa-automotive-trends/model-year-2024-fuel-economy-and-technology-data.csv",
+      "bytes": 1870791,
+      "sha256": "7064184ae464d2ff6b1bfdaa27a1c95b40ce9eaf7bfcb07e92a866e74a68cf10",
+      "source": "https://www.epa.gov/automotive-trends/explore-automotive-trends-data",
+      "reuse": "Public EPA download. Cite the 2025 EPA Automotive Trends Report and dataset. File-specific license is not specified on collection page."
+    },
+    {
+      "path": "engineering/medha-engineering-seed.zip",
+      "bytes": 14997844,
+      "sha256": "6d3ab8451e00545e2f0dbb22d8b5fbdf3afc0915bbf02ae6fa1ff577b9ae188e",
+      "source": "Medha engineering seed archive from the preceding collection",
+      "reuse": "See sources.json inside the seed archive for per-file rights and attribution. Includes original synthetic CAD."
+    },
+    {
+      "path": "engineering/nasa-tmr/cfl3d-lines-0012-nopv.zip",
+      "bytes": 6608235,
+      "sha256": "e0c9bc68d1ea756144d8d3a3b94074c0b5ca752e5a1617cb6199bcf747a9ccdb",
+      "source": "https://www.nasa.gov/reference/turbulence-modeling-resource-large-files/",
+      "reuse": "Public NASA benchmark download. File-specific license was not listed on the collection page. Preserve upstream attribution and check any third-party rights."
+    },
+    {
+      "path": "engineering/nasa-tmr/flatplategrids-grids.zip",
+      "bytes": 16445241,
+      "sha256": "4b0a64c2c1648f696f92bf9a91e64e972e6c32e76e8daa70ffa65ed8dd641412",
+      "source": "https://www.nasa.gov/reference/turbulence-modeling-resource-large-files/",
+      "reuse": "Public NASA benchmark download. File-specific license was not listed on the collection page. Preserve upstream attribution and check any third-party rights."
+    },
+    {
+      "path": "engineering/nasa-tmr/fun3d-lines-0012-nopv.zip",
+      "bytes": 2605085,
+      "sha256": "558a1ba45d70c6f1f8224a96f3f505da3824a50bfee1dcfd2eaa0536b7c484b4",
+      "source": "https://www.nasa.gov/reference/turbulence-modeling-resource-large-files/",
+      "reuse": "Public NASA benchmark download. File-specific license was not listed on the collection page. Preserve upstream attribution and check any third-party rights."
+    },
+    {
+      "path": "engineering/nasa-tmr/jfm-clean-wing-2022-02-14-mm-v4-stp.zip",
+      "bytes": 936964,
+      "sha256": "fa27247d48f73ae5d580811e3507923442be9b91860e70dece447d88f78d6ef5",
+      "source": "https://www.nasa.gov/reference/turbulence-modeling-resource-large-files/",
+      "reuse": "Public NASA benchmark download. File-specific license was not listed on the collection page. Preserve upstream attribution and check any third-party rights."
+    },
+    {
+      "path": "engineering/nasa-tmr/naca0012-grids.zip",
+      "bytes": 110097999,
+      "sha256": "b4418dd04ab6aee04dc700f9f7769b6eca1af0dd31ccefb958b7d89da53ff1c4",
+      "source": "https://www.nasa.gov/reference/turbulence-modeling-resource-large-files/",
+      "reuse": "Public NASA benchmark download. File-specific license was not listed on the collection page. Preserve upstream attribution and check any third-party rights."
+    },
+    {
+      "path": "engineering/nasa-tmr/naca0012numerics-grids.zip",
+      "bytes": 2981888037,
+      "sha256": "3982924aa3d97e59c7b854b0db50287be9e1540d2b51acfcfdd8a7f0049b2c9f",
+      "source": "https://www.nasa.gov/reference/turbulence-modeling-resource-large-files/",
+      "reuse": "Public NASA benchmark download. File-specific license was not listed on the collection page. Preserve upstream attribution and check any third-party rights."
+    },
+    {
+      "path": "engineering/nasa-tmr/naca4412-flowfield-expt-dat.zip",
+      "bytes": 394958,
+      "sha256": "b692c39db6c75ee01fb37005534ae544dee01b3e7c85e2483022760e96463f4b",
+      "source": "https://www.nasa.gov/reference/turbulence-modeling-resource-large-files/",
+      "reuse": "Public NASA benchmark download. File-specific license was not listed on the collection page. Preserve upstream attribution and check any third-party rights."
+    },
+    {
+      "path": "engineering/nasa-tmr/naca4412sep-grids.zip",
+      "bytes": 113193931,
+      "sha256": "4f7888230086573afe6fba012f6c3a33c8cd99c425b3e743f34488040e275745",
+      "source": "https://www.nasa.gov/reference/turbulence-modeling-resource-large-files/",
+      "reuse": "Public NASA benchmark download. File-specific license was not listed on the collection page. Preserve upstream attribution and check any third-party rights."
+    },
+    {
+      "path": "engineering/nasa-tmr/nasahump-grids.zip",
+      "bytes": 115880295,
+      "sha256": "59371f3fd81758459c54909b15091a029e6eadfb33e2c9952be314ced9690962",
+      "source": "https://www.nasa.gov/reference/turbulence-modeling-resource-large-files/",
+      "reuse": "Public NASA benchmark download. File-specific license was not listed on the collection page. Preserve upstream attribution and check any third-party rights."
+    },
+    {
+      "path": "engineering/nasa-tmr/wallhump-widespan-originaltopwallcontour-dat.zip",
+      "bytes": 55852445,
+      "sha256": "8a231205333d42093404203e04bd9d549b094c7196c5a4c60ca19e537ab836ef",
+      "source": "https://www.nasa.gov/reference/turbulence-modeling-resource-large-files/",
+      "reuse": "Public NASA benchmark download. File-specific license was not listed on the collection page. Preserve upstream attribution and check any third-party rights."
+    },
+    {
+      "path": "engineering/nasa-tmr/wingtip-expdata.zip",
+      "bytes": 312606,
+      "sha256": "049ed8c005eaafb16f7141c4753a36c25dfc235fde2c6fd14e96b7a169d71afd",
+      "source": "https://www.nasa.gov/reference/turbulence-modeling-resource-large-files/",
+      "reuse": "Public NASA benchmark download. File-specific license was not listed on the collection page. Preserve upstream attribution and check any third-party rights."
+    },
+    {
+      "path": "materials/nist-jarvis/cfid_3d-8-18-2021.json.zip",
+      "bytes": 446150956,
+      "sha256": "5ba75694eda858ec7916226c0d9a2d0392b71b3f1b6fc37bc41bbfd100197502",
+      "source": "https://doi.org/10.6084/m9.figshare.6815699",
+      "reuse": "CC BY 4.0, cite the NIST JARVIS project. Structures/properties and CFID descriptors are separate releases."
+    },
+    {
+      "path": "materials/nist-jarvis/jdft_3d-9-24-2025.json.zip",
+      "bytes": 48447610,
+      "sha256": "f9e0a3309f0000d5de1ec9e49c93963109ea45e63f451103f8f6595d2eabf7f5",
+      "source": "https://doi.org/10.6084/m9.figshare.6815699",
+      "reuse": "CC BY 4.0, cite the NIST JARVIS project. Structures/properties and CFID descriptors are separate releases."
+    },
+    {
+      "path": "mathematics/finemath-4plus/train-00000-of-00064.parquet",
+      "bytes": 286267316,
+      "sha256": "5d0b26114b4cf309c82a4ba8f6f45857480b27812e23a46b61b45e8bbed61fe5",
+      "source": "https://huggingface.co/datasets/HuggingFaceTB/finemath",
+      "reuse": "ODC-BY 1.0 database license. Underlying web documents may carry their own terms."
+    },
+    {
+      "path": "mathematics/finemath-4plus/train-00004-of-00064.parquet",
+      "bytes": 284684820,
+      "sha256": "9644be6589159f9ab85a147f71a48b4ea40ed712cb7c7b5b42bf91b1bb844973",
+      "source": "https://huggingface.co/datasets/HuggingFaceTB/finemath",
+      "reuse": "ODC-BY 1.0 database license. Underlying web documents may carry their own terms."
+    },
+    {
+      "path": "mathematics/finemath-4plus/train-00008-of-00064.parquet",
+      "bytes": 287847133,
+      "sha256": "39224cfcc751afbc04671bc9491266a90d58c30c27fd58f93551db8766ca96c6",
+      "source": "https://huggingface.co/datasets/HuggingFaceTB/finemath",
+      "reuse": "ODC-BY 1.0 database license. Underlying web documents may carry their own terms."
+    },
+    {
+      "path": "mathematics/finemath-4plus/train-00012-of-00064.parquet",
+      "bytes": 286861763,
+      "sha256": "8357ab429ac19c08290ae78ee8280d75140a3d82c4f18b1e747607b70eeece93",
+      "source": "https://huggingface.co/datasets/HuggingFaceTB/finemath",
+      "reuse": "ODC-BY 1.0 database license. Underlying web documents may carry their own terms."
+    },
+    {
+      "path": "mathematics/finemath-4plus/train-00016-of-00064.parquet",
+      "bytes": 285230750,
+      "sha256": "4d086cac2cd42a82979903d532d39c7e87ad0088f86409f6a7c2f9e8e290e3af",
+      "source": "https://huggingface.co/datasets/HuggingFaceTB/finemath",
+      "reuse": "ODC-BY 1.0 database license. Underlying web documents may carry their own terms."
+    },
+    {
+      "path": "mathematics/finemath-4plus/train-00020-of-00064.parquet",
+      "bytes": 288418140,
+      "sha256": "938e6ffcf290d7925df11239d67fc953791c361f1d3db37527fcb5468a371a95",
+      "source": "https://huggingface.co/datasets/HuggingFaceTB/finemath",
+      "reuse": "ODC-BY 1.0 database license. Underlying web documents may carry their own terms."
+    },
+    {
+      "path": "mathematics/finemath-4plus/train-00024-of-00064.parquet",
+      "bytes": 287841727,
+      "sha256": "d1042d40e62790e2e265e9986ee2e88359e2e294d0e3e7b31fa2b1562edc3cb4",
+      "source": "https://huggingface.co/datasets/HuggingFaceTB/finemath",
+      "reuse": "ODC-BY 1.0 database license. Underlying web documents may carry their own terms."
+    },
+    {
+      "path": "mathematics/finemath-4plus/train-00028-of-00064.parquet",
+      "bytes": 285140740,
+      "sha256": "e2fcc0241110c215bb69291d5acc3a36cb963a4421547065341372989196d87e",
+      "source": "https://huggingface.co/datasets/HuggingFaceTB/finemath",
+      "reuse": "ODC-BY 1.0 database license. Underlying web documents may carry their own terms."
+    },
+    {
+      "path": "physics-simulations/pdebench/train/2D_DarcyFlow_beta0.1_Train.hdf5",
+      "bytes": 1310724488,
+      "sha256": "74bbdf8b5db9cfd36168b003114673261337fd0422fa492ab1cb0c79f5d157e8",
+      "source": "https://doi.org/10.18419/darus-2986",
+      "reuse": "CC BY 4.0, cite Takamoto et al. 2D Darcy flow, upstream Train files."
+    },
+    {
+      "path": "physics-simulations/pdebench/train/2D_DarcyFlow_beta1.0_Train.hdf5",
+      "bytes": 1310724488,
+      "sha256": "bef7c3659e67fe04907db34890148eb21be093bd282079819cc053d0c8cf5ac9",
+      "source": "https://doi.org/10.18419/darus-2986",
+      "reuse": "CC BY 4.0, cite Takamoto et al. 2D Darcy flow, upstream Train files."
+    },
+    {
+      "path": "physics-simulations/rayleigh-benard/test/rayleigh_benard_Rayleigh_1e6_Prandtl_1.hdf5",
+      "bytes": 1082130432,
+      "sha256": "da1c78cad663c59a5b43d1554848aeb8bf236935acde8c08e6246e818911ff6e",
+      "source": "https://huggingface.co/datasets/polymathic-ai/rayleigh_benard",
+      "reuse": "CC BY 4.0. Upstream test split."
+    },
+    {
+      "path": "physics-simulations/shear-flow/test/shear_flow_Reynolds_1e4_Schmidt_1e0.hdf5",
+      "bytes": 1694498816,
+      "sha256": "9a9be873a7802ed60c7733020967b4a02529b99ef06f98dfcfb3747478e2eac0",
+      "source": "https://huggingface.co/datasets/polymathic-ai/shear_flow",
+      "reuse": "CC BY 4.0. Upstream test split."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00000_arxiv-papers.jsonl.gz",
+      "bytes": 25372261,
+      "sha256": "af8b5379a50dfe77974d03218c586311b5fcb46e841ca821cf7e15662437c73b",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00001_arxiv-papers.jsonl.gz",
+      "bytes": 53192214,
+      "sha256": "eb6aa0b36afce226b20485d96a272950557e96fa59811021660b4875ff5e82dd",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00002_arxiv-papers.jsonl.gz",
+      "bytes": 64904367,
+      "sha256": "3bd6792a78a3f31cfea08813b67c75a59376ff86cee0de484b4032b84afe83c5",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00003_arxiv-papers.jsonl.gz",
+      "bytes": 67196277,
+      "sha256": "98ad00d18bfcd1baf71d935e24d2e23b06e795a6cb83f8f9a44f3b33aef982ff",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00004_arxiv-papers.jsonl.gz",
+      "bytes": 64397011,
+      "sha256": "b4d12a96cc85845d7c184b6b62adf7d1c8f151388c3a182fe609509b3ffb507e",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00005_arxiv-papers.jsonl.gz",
+      "bytes": 62243426,
+      "sha256": "3d923aa35ab7a2e4f88ca2bd9c5ee41665832b9a4ecf430a2a9aa86887907008",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00006_arxiv-papers.jsonl.gz",
+      "bytes": 61968803,
+      "sha256": "a49e5adefa40d3c2570519f6b5b51925d19aafc841187149c7c8585395ac3ad2",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00007_arxiv-papers.jsonl.gz",
+      "bytes": 63713244,
+      "sha256": "38f2c2edc18371ad4689e8dcf1722ac42ce37846e2d3930adebe7a1460eadf96",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00008_arxiv-papers.jsonl.gz",
+      "bytes": 61363459,
+      "sha256": "dcae3026e7bcc2ecd03a5509993b25942a7d2b7707f2e2c65351096bc7de1d9e",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00009_arxiv-papers.jsonl.gz",
+      "bytes": 62174161,
+      "sha256": "0fcb08e2c145291b17076c5fc094f4cd53711d420fc8cf7f6a411bbf717784bd",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00010_arxiv-papers.jsonl.gz",
+      "bytes": 64451125,
+      "sha256": "9969e3cd1b78c753cacddf014bd4e1b21b557a53d2af9ed89d26e71aebf308de",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00011_arxiv-papers.jsonl.gz",
+      "bytes": 61638828,
+      "sha256": "d0a4c0e2b6c48dc9ca4c629ded5a517e09fab0a462a05705d9e6b4afa290fd8f",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00012_arxiv-papers.jsonl.gz",
+      "bytes": 64640635,
+      "sha256": "700522b1d336b880949d600355ccaabb693da4d3c88ac94c3556f2bd7d3e2711",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00013_arxiv-papers.jsonl.gz",
+      "bytes": 62276273,
+      "sha256": "217feb1c5d410f60fabf553efe7b28023ce4151c97d011c948fca700f2b05ca3",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00014_arxiv-papers.jsonl.gz",
+      "bytes": 58256137,
+      "sha256": "65eb0d0eb507211a57fcca911ceca68985ce098629b9579299e2de3ee0f6306c",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00015_arxiv-papers.jsonl.gz",
+      "bytes": 61272505,
+      "sha256": "0abb718c21d42486d2aa828f6a056758584dec3c18ac8ebed669e9f6f1335225",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00016_arxiv-papers.jsonl.gz",
+      "bytes": 60522386,
+      "sha256": "e3849b7062ca28e672582faa10664c5b194b709a1b83d2b7bad5be4c939d75bb",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00017_arxiv-papers.jsonl.gz",
+      "bytes": 60563779,
+      "sha256": "322367da25e45fdf5a8af23883803a0088fa754c89f373cfa7cafb09708d7052",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00018_arxiv-papers.jsonl.gz",
+      "bytes": 55106223,
+      "sha256": "dd599306bc644c7eb2ef1085394faa57823d83427de97c96f69ef80a713aa87f",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00019_arxiv-papers.jsonl.gz",
+      "bytes": 61160151,
+      "sha256": "569648e3ac400a4ff5d22ba8775bab21b4bb586a8016a6f1936a1d756ff246e2",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00020_arxiv-papers.jsonl.gz",
+      "bytes": 50820091,
+      "sha256": "6fb4778c1fda496f8134897fad3429d59f202a740c47b315e3a446243a5b4745",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    },
+    {
+      "path": "research-papers/arxiv-engineering/00021_arxiv-papers.jsonl.gz",
+      "bytes": 39848347,
+      "sha256": "acc2b60ee37b62f89de98d278326d1d7509f5867a4bfe01e35d1740e328d265d",
+      "source": "https://huggingface.co/datasets/common-pile/arxiv_papers",
+      "reuse": "Per-paper arXiv snapshot license CC BY 4.0, CC BY-SA 4.0 or CC0 1.0. Metadata retains source attribution and publisher license. Text from Common Pile conversion."
+    }
+  ]
+}

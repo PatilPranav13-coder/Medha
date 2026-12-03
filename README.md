@@ -390,6 +390,8 @@ The next research gates are a rights-approved corpus, measured 1B training on re
 
 ## Deep-tech training corpus
 
+[Scientific data pool, verified first batch and terabyte acquisition catalog](datasets/science_pool_v2/README.md)
+
 Medha maintains a rights-aware textbook acquisition kit for scientific and engineering learning material. It is intended for textbooks and teaching resources — not an indiscriminate dump of general web articles.
 
 - [Deep-tech book corpus acquisition kit](datasets/deeptech_books_v0_1/README.md)
