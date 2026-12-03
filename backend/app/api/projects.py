@@ -17,11 +17,12 @@ from app.api.dependencies import get_current_user
 from app.db import get_db
 from app.models import Document, DocumentChunk, Project, User, utc_now
 from app.schemas import DocumentView, ProjectCreate, ProjectUpdate, ProjectView
+from app.services.library_files import IMAGE_TYPES, WORD_TYPES, validate_image, word_text
 from app.services.retrieval import find_evidence, index_document
 from app.services.storage import delete_original, read_original, save_original
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
-ALLOWED_EXTENSIONS = {".pdf", ".txt", ".md", ".py", ".js", ".ts", ".tsx", ".jsx", ".html", ".css", ".json", ".csv"}
+ALLOWED_EXTENSIONS = {".pdf", ".txt", ".md", ".py", ".js", ".ts", ".tsx", ".jsx", ".html", ".css", ".json", ".csv", *IMAGE_TYPES, *WORD_TYPES}
 
 
 class EvidenceRequest(BaseModel):
@@ -176,7 +177,7 @@ async def upload_document(
     filename = PurePosixPath((file.filename or "upload").replace("\\", "/")).name
     extension = PurePosixPath(filename).suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
-        raise HTTPException(status_code=415, detail="Supported files: PDF, TXT, MD, Python, JavaScript, TypeScript, HTML, CSS, JSON, and CSV.")
+        raise HTTPException(status_code=415, detail="Choose a supported image, Word document, PDF, text, code or CSV file.")
     from app.core.config import settings
 
     content = await file.read(settings.max_upload_bytes + 1)
@@ -185,7 +186,12 @@ async def upload_document(
         raise HTTPException(status_code=413, detail=f"Files are limited to {limit_mb} MB.")
     pages = None
     try:
-        if extension == ".pdf":
+        if extension in IMAGE_TYPES:
+            validate_image(extension, content)
+            text = ""
+        elif extension in WORD_TYPES:
+            text = await run_in_threadpool(word_text, extension, content)
+        elif extension == ".pdf":
             pages = await run_in_threadpool(_extract_pdf, content)
             text = "\n\n".join(pages)
         else:
@@ -193,24 +199,35 @@ async def upload_document(
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=422, detail="Medha could not read this file as UTF-8 text or PDF.") from exc
+        raise HTTPException(status_code=422, detail="Medha could not read this file in the selected format.") from exc
     text = text.strip()
-    if not text:
+    if not text and extension not in {*IMAGE_TYPES, *WORD_TYPES, ".pdf"}:
         raise HTTPException(status_code=422, detail="No readable text was found in this file.")
     if len(text) > 1_000_000:
         raise HTTPException(413, "The extracted text exceeds the current document limit.")
-    key, digest = await run_in_threadpool(save_original, content)
     document = Document(
         user_id=user.id, project_id=project.id, filename=filename[:255], extension=extension,
-        size_bytes=len(content), extracted_text=text, storage_key=key, sha256=digest,
+        size_bytes=len(content), extracted_text=text,
         source_url=provenance.source_url, license_label=provenance.license_label, retrieved_at=utc_now(),
     )
-    db.add(document)
+    return await persist_document(db, document, content, pages=pages, use_semantic=use_semantic)
+
+
+async def persist_document(db: Session, document: Document, content: bytes, *,
+                           pages: list[str] | None = None, use_semantic: bool = False) -> DocumentView:
     try:
+        key, digest = await run_in_threadpool(save_original, content)
+    except ValueError as exc:
+        raise HTTPException(413, "This file exceeds the configured storage limit.") from exc
+    document.storage_key, document.sha256 = key, digest
+    try:
+        db.add(document)
         db.flush()
-        chunk_count = await index_document(db, document, pages, use_semantic=use_semantic)
+        chunk_count = 0
+        if document.extracted_text and not document.producer:
+            chunk_count = await index_document(db, document, pages, use_semantic=use_semantic)
         db.commit()
-    except Exception:
+    except BaseException:
         db.rollback()
         delete_original(key)
         raise
@@ -233,8 +250,11 @@ def download_original(
 ) -> Response:
     document = get_owned_document(db, project_id, document_id, user.id)
     content = original_bytes(document)
-    disposition = "attachment" if download else "inline"
-    media_type = "application/pdf" if document.extension == ".pdf" else "text/plain; charset=utf-8"
+    disposition = "attachment" if download or document.extension in WORD_TYPES else "inline"
+    media_types = {**IMAGE_TYPES, **WORD_TYPES, ".pdf": "application/pdf"}
+    if document.producer == "chart":
+        media_types[".svg"] = "image/svg+xml"
+    media_type = media_types.get(document.extension, "text/plain; charset=utf-8")
     return Response(content, media_type=media_type, headers={
         "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(document.filename, safe='')}",
         "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",

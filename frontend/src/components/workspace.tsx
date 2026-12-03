@@ -16,6 +16,7 @@ import {
   FileText,
   FolderKanban,
   Layers3,
+  Library,
   LoaderCircle,
   LogOut,
   Menu,
@@ -33,6 +34,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { supportedFiles } from "../app/library/types";
 import React, { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
@@ -485,6 +487,7 @@ export function Workspace() {
         </nav>
         <Link href="/papers" className="mode-nav-item"><BookOpenText size={16} /><span>Paper Finder</span></Link>
         <Link href="/lab" className="mode-nav-item"><Atom size={16} /><span>Computational Lab</span></Link>
+        <Link href={activeProjectId ? `/library?project=${activeProjectId}` : "/library"} className="mode-nav-item"><Library size={16} /><span>Project library</span></Link>
         <Link href="/studio" className="mode-nav-item"><Code2 size={16} /><span>Studio</span></Link>
         <Link href="/models" className="mode-nav-item"><Activity size={16} /><span>Model Lab & activity</span></Link>
         <div className="sidebar-section-head projects-head"><span>PROJECTS</span><button onClick={() => setProjectDialog(true)} aria-label="Create project"><Plus size={15} /></button></div>
@@ -535,7 +538,7 @@ export function Workspace() {
             )}
             {isLoadingMessages && <div className="loading-thread"><LoaderCircle className="spin" size={18} /> Loading conversation…</div>}
             <div className="message-stack">
-              {messages.map((message) => <MessageRow key={message.id} message={message} streaming={isStreaming && message.id.startsWith("stream-")} disabled={isStreaming} onRegenerate={() => void regenerate(message)} onResend={(content) => void resendEdited(message, content)} />)}
+              {messages.map((message) => <MessageRow key={message.id} message={message} projectId={activeConversation?.project_id ?? null} streaming={isStreaming && message.id.startsWith("stream-")} disabled={isStreaming} onRegenerate={() => void regenerate(message)} onResend={(content) => void resendEdited(message, content)} />)}
             </div>
             {streamError && <div className="stream-status" role="status"><span />{streamError}</div>}
             {authNotice && <div className="notice-banner"><span>{authNotice}</span><button onClick={() => setAuthNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
@@ -555,7 +558,7 @@ export function Workspace() {
             <div className="composer-bottom">
               <div className="composer-tools">
                 <button className="tool-button" type="button" onClick={() => activeProjectId ? fileInput.current?.click() : setAuthNotice("Select or create a project before adding files.")} title={activeProjectId ? "Attach a project file" : "Choose a project before attaching files"}><FilePlus2 size={15} /><span>Attach</span></button>
-                <input ref={fileInput} type="file" className="visually-hidden" accept=".pdf,.txt,.md,.py,.js,.ts,.tsx,.jsx,.html,.css,.json,.csv" onChange={(event) => void uploadFile(event)} />
+                <input ref={fileInput} type="file" className="visually-hidden" accept={supportedFiles} onChange={(event) => void uploadFile(event)} />
                 <label className="web-toggle"><input type="checkbox" checked={webSearch} onChange={(event) => setWebSearch(event.target.checked)} /><span className="toggle-track"><span /></span><span>Web sources</span></label>
                 <span className="composer-divider" />
                 <select aria-label="Technical mode" value={mode} onChange={(event) => setMode(event.target.value as Mode)}>
@@ -579,7 +582,7 @@ export function Workspace() {
       {rightOpen && <aside className="context-panel">
         <div className="context-head"><div><span className="eyebrow">WORKSPACE CONTEXT</span><h2>{activeProject ? activeProject.name : "Project context"}</h2></div><button className="icon-button context-close" onClick={() => setRightOpen(false)} aria-label="Close context panel"><X size={16} /></button></div>
         <section className="context-section">
-          <div className="context-section-head"><div><span>PROJECT FILES</span><small>{documents.length} indexed</small></div><button className="small-icon-button" onClick={() => activeProjectId ? fileInput.current?.click() : setProjectDialog(true)} aria-label={activeProjectId ? "Add project file" : "Create a project to add files"}><Plus size={15} /></button></div>
+          <div className="context-section-head"><div><span>PROJECT FILES</span><small>{documents.length} saved</small></div><button className="small-icon-button" onClick={() => activeProjectId ? fileInput.current?.click() : setProjectDialog(true)} aria-label={activeProjectId ? "Add project file" : "Create a project to add files"}><Plus size={15} /></button></div>
           {!activeProject && <div className="context-empty"><FileCode2 size={18} /><p>Choose a project to keep files, conversations and instructions together.</p><button onClick={() => setProjectDialog(true)}>Create project</button></div>}
           {activeProject && documents.length === 0 && <div className="context-empty"><FileText size={18} /><p>Upload code or research files for Medha to use as project context.</p><button onClick={() => fileInput.current?.click()}>Add a file</button></div>}
           <div className="document-list">{documents.map((file) => <div className="document-row" key={file.id}><span className="file-type"><FileText size={15} /></span><span className="document-meta"><strong title={file.filename}>{file.filename}</strong><small>{shortSize(file.size_bytes)} · {file.chunk_count} passages</small></span><button onClick={() => void removeDocument(file.id)} className="small-icon-button" title={`Remove ${file.filename}`}><Trash2 size={14} /></button></div>)}</div>
@@ -600,12 +603,14 @@ export function Workspace() {
 
 function MessageRow({
   message,
+  projectId,
   streaming,
   disabled,
   onRegenerate,
   onResend,
 }: {
   message: Message;
+  projectId: string | null;
   streaming: boolean;
   disabled: boolean;
   onRegenerate: () => void;
@@ -638,6 +643,7 @@ function MessageRow({
         {!isUser && message.sources?.length > 0 && <div className="source-grid">{message.sources.map((source, index) => <SourceCard key={`${source.url}-${index}`} source={source} />)}</div>}
         {!editing && <div className="message-actions">
           <button onClick={() => void copy()} title="Copy message">{copied ? <Check size={13} /> : <Copy size={13} />}<span>{copied ? "Copied" : "Copy"}</span></button>
+          {message.role === "assistant" && !disabled && !message.id.startsWith("stream-") && <Link className="save-reply" href={`/library?reply=${encodeURIComponent(message.id)}${projectId ? "&project=" + encodeURIComponent(projectId) : ""}`}><Library size={13} />Save to library</Link>}
           {isUser && <button onClick={() => { setDraft(message.content); setEditing(true); }} disabled={disabled} title="Edit and resend"><Pencil size={13} /><span>Edit</span></button>}
           {!isUser && !streaming && <button onClick={onRegenerate} disabled={disabled} title="Regenerate response"><Activity size={13} /><span>Regenerate</span></button>}
         </div>}

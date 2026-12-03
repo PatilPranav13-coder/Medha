@@ -103,8 +103,19 @@ class ChatPoolCandidate(Base):
     contributed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
+class ProjectPlugin(Base):
+    __tablename__ = "project_plugins"
+
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    plugin_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+
+
 class Document(Base):
     __tablename__ = "documents"
+    __table_args__ = (Index("ux_document_library_source", "project_id", "library_key", unique=True),)
+
+    producer: Mapped[str | None] = mapped_column(String(40))
+    library_key: Mapped[str | None] = mapped_column(String(100))
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
