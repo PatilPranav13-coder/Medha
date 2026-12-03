@@ -1,0 +1,55 @@
+[
+  {
+    "path": "materials/curated-properties/d2-12-12-2022.json.zip",
+    "title": "JARVIS-DFT 2D dataset (jdft_2d.json)",
+    "bytes": 8394653,
+    "sha256": "eb38d5d16c15e8b9afeef964a47dd6434d2770fc601c21eab35b354ac2b06914",
+    "upstream_md5": "d0ef2601c2d0459e2f2190a53e672c15",
+    "url": "https://ndownloader.figshare.com/files/38521268",
+    "source": "https://figshare.com/articles/dataset/jdft_2d-7-7-2018_json/6815705",
+    "doi": "10.6084/m9.figshare.6815705.v8",
+    "revision": 8,
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "authors": [
+      "Kamal Choudhary"
+    ],
+    "split": "unassigned"
+  },
+  {
+    "path": "materials/curated-properties/elastic_tensor.zip",
+    "title": "ALIGNN2 dataset: elastic_tensor",
+    "bytes": 6763761,
+    "sha256": "e142cc69818be41fd47deed9da63cc5b38e92660172821d5eb9017086b6504ed",
+    "upstream_md5": "12fac92931383f56444721e66944a015",
+    "url": "https://ndownloader.figshare.com/files/67810041",
+    "source": "https://figshare.com/articles/dataset/ALIGNN2_dataset_elastic_tensor/33325278",
+    "doi": "10.6084/m9.figshare.33325278.v1",
+    "revision": 1,
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "authors": [
+      "Kamal Choudhary"
+    ],
+    "split": "unassigned"
+  },
+  {
+    "path": "materials/curated-properties/transport_data.csv",
+    "title": "Data-driven Discovery of 3D and 2D Thermoelectric Materials",
+    "bytes": 3940067,
+    "sha256": "c1a8448cb6fc47e66e25657c18836ee3bce69ed302f893172d7cd1837eff0008",
+    "upstream_md5": "ddf076e91cd0d4665dcd8b057980bd78",
+    "url": "https://ndownloader.figshare.com/files/22686782",
+    "source": "https://figshare.com/articles/dataset/Data-driven_Discovery_of_3D_and_2D_Thermoelectric_Materials/12095658",
+    "doi": "10.6084/m9.figshare.12095658.v4",
+    "revision": 4,
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "authors": [
+      "Kamal Choudhary",
+      "Kevin Garrity",
+      "Francesca Tavazza"
+    ],
+    "split": "unassigned"
+  }
+]

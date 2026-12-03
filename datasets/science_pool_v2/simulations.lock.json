@@ -1,0 +1,976 @@
+{
+  "format": "medha-scientific-source-lock-v1",
+  "target_bytes": 1000000000000,
+  "source_bytes": 1000492498944,
+  "upstream_split": "train",
+  "datasets": [
+    {
+      "dataset": "active_matter",
+      "topic": "soft-matter flow",
+      "repository": "polymathic-ai/active_matter",
+      "revision": "dc3e9135a75b4e5a0d979086219fc97fe668f7a3",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "attribution/active_matter.md",
+      "card_sha256": "94c99b8586ca0468c249d908b39a32cac1a7b4204ca6285a1f5987bad1797683"
+    },
+    {
+      "dataset": "gray_scott_reaction_diffusion",
+      "topic": "reaction–diffusion patterns",
+      "repository": "polymathic-ai/gray_scott_reaction_diffusion",
+      "revision": "913ef5679d5c4b4ccd6fcd52c055509dfbf190f9",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "attribution/gray_scott_reaction_diffusion.md",
+      "card_sha256": "80c8bd2a6b16d1be59d28bb836d21c36b37419d4426225d463decdfc7f680c96"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "topic": "thermal convection",
+      "repository": "polymathic-ai/rayleigh_benard",
+      "revision": "10e143ebedae8a9b1c699b95d5b1eb8feaae09b5",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "attribution/rayleigh_benard.md",
+      "card_sha256": "e3982558406506f69c6d03b57672289e08c4d28f9c5b23026b231766729f03ce"
+    },
+    {
+      "dataset": "viscoelastic_instability",
+      "topic": "viscoelastic channel flow",
+      "repository": "polymathic-ai/viscoelastic_instability",
+      "revision": "cf278827760865b35ae89326f919bb85abc49372",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "attribution/viscoelastic_instability.md",
+      "card_sha256": "fb88038a0838a035642e49f63022e180353b7110010202aa2d8a818253fdf1a4"
+    },
+    {
+      "dataset": "shear_flow",
+      "topic": "fluid mixing",
+      "repository": "polymathic-ai/shear_flow",
+      "revision": "1bca59aef4f2167f1d07d875ace6ea8c646d7cce",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "attribution/shear_flow.md",
+      "card_sha256": "e7540aa03c9c6f9a3293c86e31acb10f3863266555e1a46d5bd943d584cc9e7a"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "topic": "wave propagation through inclusions",
+      "repository": "polymathic-ai/acoustic_scattering_inclusions",
+      "revision": "c17cd1d16fd351594ccea628e575650b404c4a91",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "attribution/acoustic_scattering_inclusions.md",
+      "card_sha256": "2c484fa7933ea83088ffc7f12f731c99b9ebb900c18c70a95dbe0d0c4c6c8dd8"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "topic": "wave propagation across interfaces",
+      "repository": "polymathic-ai/acoustic_scattering_discontinuous",
+      "revision": "1103c80a2975647674a07e08bcf5be0fe4c71ea1",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "attribution/acoustic_scattering_discontinuous.md",
+      "card_sha256": "4a05449f3f8efba9aa20e24f27e7709b9145760b8ba44c84023b1207ffdea78a"
+    },
+    {
+      "dataset": "planetswe",
+      "topic": "planetary shallow-water flow",
+      "repository": "polymathic-ai/planetswe",
+      "revision": "33eabc3e7e33454644ce5c10aee76b2e22605abd",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "attribution/planetswe.md",
+      "card_sha256": "a9ea955d64a2416fdb9ca43b57918ffea3ba1979ae745480ad43bae6bbb70b3b"
+    },
+    {
+      "dataset": "turbulent_radiative_layer_2D",
+      "topic": "radiative fluid mixing",
+      "repository": "polymathic-ai/turbulent_radiative_layer_2D",
+      "revision": "2ee7756575ff6f90981d0308cbcb6a2ab5995bdc",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "attribution/turbulent_radiative_layer_2D.md",
+      "card_sha256": "53aadbad8db0d3782078a0306b54d0e9f6e6e15fef25f951c7cd9b0546461501"
+    }
+  ],
+  "files": [
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_11.0_alpha_-4.0.hdf5",
+      "bytes": 276824064,
+      "sha256": "1e2ecba9baffa47ffb08e9c2ab88da8010355c558f382cfb61f6e5741dbe517a"
+    },
+    {
+      "dataset": "gray_scott_reaction_diffusion",
+      "file": "gray_scott_reaction_diffusion_bubbles_F_0.098_k_0.057.hdf5",
+      "bytes": 21021851648,
+      "sha256": "fc53a8d65d05442cd8fcd9fbf01331ddd32fb745e82b7b38dc55d2fc85d53207"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e10_Prandtl_1.hdf5",
+      "bytes": 8405385216,
+      "sha256": "588452f312b1f5d4f9d5969c564dca53c1770a263d74379ce8d77bba34944b35"
+    },
+    {
+      "dataset": "viscoelastic_instability",
+      "file": "viscoelastic_instability_AH.hdf5",
+      "bytes": 2701131776,
+      "sha256": "a2a99f466602fd381198d94fb82ed23b0427dabb1be1f7f8c56beecd936a4450"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_1e4_Schmidt_1e-1.hdf5",
+      "bytes": 13438550016,
+      "sha256": "2f313f254da380838ecc3825ba989eac8dfe8f1f433d66f75d5edc3fb7b351e6"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_27.hdf5",
+      "bytes": 8036286464,
+      "sha256": "6a2fbaaa30c88f8df375e6c45a714f75badcad6e597e19062e708e1a138e982e"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_0.hdf5",
+      "bytes": 8111783936,
+      "sha256": "89cc58f6bc178c445980d86c8ac23326b7c948fa3ccf456d48771a103bdd8588"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC00_s1.hdf5",
+      "bytes": 1602224128,
+      "sha256": "27f2a8952675c177443118cad79ec824bd62ea74a48fdd33802c689b3aced450"
+    },
+    {
+      "dataset": "turbulent_radiative_layer_2D",
+      "file": "turbulent_radiative_layer_tcool_0.03.hdf5",
+      "bytes": 654311424,
+      "sha256": "28bf420ba755421e485b93257538456586fffa661629af78d702ab4bc33aa07d"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_15.0_alpha_-5.0.hdf5",
+      "bytes": 511705088,
+      "sha256": "7a06f70f17d7adc719d0b443908f4ac1dfd832a8c4347ee0f0cbc25f02c7996a"
+    },
+    {
+      "dataset": "gray_scott_reaction_diffusion",
+      "file": "gray_scott_reaction_diffusion_gliders_F_0.014_k_0.054.hdf5",
+      "bytes": 21021851648,
+      "sha256": "b12aa07a0a4a1c280884fd72d01702072884af1702220523b05fc0385a6f32a0"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e10_Prandtl_10.hdf5",
+      "bytes": 8405385216,
+      "sha256": "233382c45298dafd86cdbd867bfccbf7e796f86f988a4751752b247907693dfa"
+    },
+    {
+      "dataset": "viscoelastic_instability",
+      "file": "viscoelastic_instability_transtochaos_EIT_SAR.hdf5",
+      "bytes": 5049942016,
+      "sha256": "8b507b85a5b1e6f03c498838fcc258853bf027f97ce342bdaa48ed6d0f7073de"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_1e4_Schmidt_1e0.hdf5",
+      "bytes": 13438550016,
+      "sha256": "277066937494f458934514a47d13eeeb4fe4f968acb7a231a6abe6cba1916d7f"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_8.hdf5",
+      "bytes": 8036286464,
+      "sha256": "7c1335dbefe80025a1d772694e2102ff1f53aacd398cef0fe6ef2fec717f4e96"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_1.hdf5",
+      "bytes": 8111783936,
+      "sha256": "261f8e55bc93039f36e5dd0a22e46578d260941afa7cb6271fe9376fe48764ab"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC00_s2.hdf5",
+      "bytes": 1602224128,
+      "sha256": "03e08c84114f86165b833097741099a587ac6014d77181c3064a125b0de3666e"
+    },
+    {
+      "dataset": "turbulent_radiative_layer_2D",
+      "file": "turbulent_radiative_layer_tcool_0.06.hdf5",
+      "bytes": 654311424,
+      "sha256": "79294070bcb0d16d55afa198902495d9f0b5f9f230396dc9e09f6e53a771f2c8"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_1.0_alpha_-1.0.hdf5",
+      "bytes": 738197504,
+      "sha256": "4ea15b3238bc1389411d0fd9a425216df3fe1756e2e98330e1ccd5976734a7bb"
+    },
+    {
+      "dataset": "gray_scott_reaction_diffusion",
+      "file": "gray_scott_reaction_diffusion_maze_F_0.029_k_0.057.hdf5",
+      "bytes": 21021851648,
+      "sha256": "78344f11a4c2187562138c13290567d3af17b1db01768270d494e971f7ebaca8"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e10_Prandtl_1e-1.hdf5",
+      "bytes": 8405385216,
+      "sha256": "0c133dc8e1ae1edf54fe755b14762b5b175a8fad35bbfa4553c3f87aa68aded0"
+    },
+    {
+      "dataset": "viscoelastic_instability",
+      "file": "viscoelastic_instability_transtononchaos_EIT_L.hdf5",
+      "bytes": 5226102784,
+      "sha256": "b4567a2d4ab92f0e20470a2611510148ad62eacc7dde92530f0faf481c770643"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_1e4_Schmidt_1e1.hdf5",
+      "bytes": 13438550016,
+      "sha256": "809c05147bd15f6a8f60bee925f8f08787608f7a2d1b287da127ef548d0c0327"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_0.hdf5",
+      "bytes": 8111783936,
+      "sha256": "daaa7a4cf5b11eb48ab718d2ce95e9bdc2b9f8461424886643d765ca612d49cd"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_10.hdf5",
+      "bytes": 8111783936,
+      "sha256": "ee1dc55e60304166c4987cdd49c5444578ede98c95054166eb899a3bc75b412d"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC00_s3.hdf5",
+      "bytes": 1602224128,
+      "sha256": "4bd687a45e3bdc1f950522567f0dcaf4854bc7c98c8e54c4018e5d73eb8b135a"
+    },
+    {
+      "dataset": "turbulent_radiative_layer_2D",
+      "file": "turbulent_radiative_layer_tcool_0.10.hdf5",
+      "bytes": 654311424,
+      "sha256": "1534cddf841b9ad0cea419d091bbef470c6bdfee8d64d58cc45b9bcc7162d01d"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_1.0_alpha_-3.0.hdf5",
+      "bytes": 738197504,
+      "sha256": "45c39200e7ef1a8bb43ee9e2d7a4cae3b6613a2f6477e0a9ab207b01f5c6ede2"
+    },
+    {
+      "dataset": "gray_scott_reaction_diffusion",
+      "file": "gray_scott_reaction_diffusion_spirals_F_0.018_k_0.051.hdf5",
+      "bytes": 21021851648,
+      "sha256": "25db53d4a508704719a82f6fd453fbab3a84b107c144a0e342bc4cf6800b08ee"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e10_Prandtl_2.hdf5",
+      "bytes": 8405385216,
+      "sha256": "8637f35efde3cc099827268f00dab7787d0e60083fd5d29e92cc04a322c8f234"
+    },
+    {
+      "dataset": "viscoelastic_instability",
+      "file": "viscoelastic_instability_transtochaos_EIT_L.hdf5",
+      "bytes": 5897191424,
+      "sha256": "fc94790d49f624ec54d4066ae450c51e0d3b4afd588fe589f122888296f905d3"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_1e4_Schmidt_2e-1.hdf5",
+      "bytes": 13438550016,
+      "sha256": "814d2c4d050bd1948d20fc0842d5427f447dbfa84bbc7a93055fbdbdc7e8acb2"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_1.hdf5",
+      "bytes": 8111783936,
+      "sha256": "9eb17ed10afd0a722b1a479aae73a29c9848c31882b36db3e5b9be7fbc5b7d5c"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_11.hdf5",
+      "bytes": 8111783936,
+      "sha256": "a3bb691574f9db8446d7bd7d77e95aea3b0a0df0bbcb4f42ab7699bb7397db89"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC01_s1.hdf5",
+      "bytes": 1602224128,
+      "sha256": "3b6480c13b436c831255e0dea6952606a04bf265129b1cc1579e7a2c987f3f16"
+    },
+    {
+      "dataset": "turbulent_radiative_layer_2D",
+      "file": "turbulent_radiative_layer_tcool_0.18.hdf5",
+      "bytes": 654311424,
+      "sha256": "bc299be9ca49c1cc5ff9a295ab7f56ff0905bfb6cbcbb6ffbbcc2802dd3b009d"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_11.0_alpha_-2.0.hdf5",
+      "bytes": 738197504,
+      "sha256": "aabce3ff0107d7644e68b727aaf337e833921c360775b8dee7796b3389138039"
+    },
+    {
+      "dataset": "gray_scott_reaction_diffusion",
+      "file": "gray_scott_reaction_diffusion_spots_F_0.03_k_0.062.hdf5",
+      "bytes": 21021851648,
+      "sha256": "7a51b17891a51d68ccae81777a2f7af6e22c6c7871ab7d6299d2ecf3f764ee72"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e10_Prandtl_2e-1.hdf5",
+      "bytes": 8405385216,
+      "sha256": "0f61c66f071154c517bbaa5e6796bba4b4b622fb8b38a51414520f1b72a263fc"
+    },
+    {
+      "dataset": "viscoelastic_instability",
+      "file": "viscoelastic_instability_transtononchaos_EIT_SAR.hdf5",
+      "bytes": 6727663616,
+      "sha256": "1b01d6b29a9d0ced2b4350e56ac8fb7eac44f03e98ba642c92081bace27273b4"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_1e4_Schmidt_2e0.hdf5",
+      "bytes": 13438550016,
+      "sha256": "6993e4eaaee281f6b2c2c1b756bbeae279ee8a9c2aacc94afd9c0944cd2d58ba"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_10.hdf5",
+      "bytes": 8111783936,
+      "sha256": "1e28163c997757810ce48cbce261fe8bf62e35b27ce8f31a799bfd3cc5891c18"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_12.hdf5",
+      "bytes": 8111783936,
+      "sha256": "852849eab35e2b70d86e6afc6dc1eeffb33c4fd28b1b073bc68ae7988d29fdc5"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC01_s2.hdf5",
+      "bytes": 1602224128,
+      "sha256": "f8b5f373c7f1268a866c1e692c3b911da053bc18243d3a5e907790ebf86ebf68"
+    },
+    {
+      "dataset": "turbulent_radiative_layer_2D",
+      "file": "turbulent_radiative_layer_tcool_0.32.hdf5",
+      "bytes": 654311424,
+      "sha256": "2d8551a0513e1bf3372ffb401b820467b154c4125edb34344fed7c5339839e1e"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_11.0_alpha_-3.0.hdf5",
+      "bytes": 738197504,
+      "sha256": "719c0dccc2433438c8106fb1d3f6b8e11ba2cd5af91fbd97848502252603f124"
+    },
+    {
+      "dataset": "gray_scott_reaction_diffusion",
+      "file": "gray_scott_reaction_diffusion_worms_F_0.058_k_0.065.hdf5",
+      "bytes": 21021851648,
+      "sha256": "4aa508c14dd9dfb5ddc9a4c1204428a19af33fb2df66ed032397e92478e6ad03"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e10_Prandtl_5.hdf5",
+      "bytes": 8405385216,
+      "sha256": "7849af65cd0f0e3a899eba86f6adcfe570f43523bda873710b2399b8d693e9b0"
+    },
+    {
+      "dataset": "viscoelastic_instability",
+      "file": "viscoelastic_instability_EIT.hdf5",
+      "bytes": 14109638656,
+      "sha256": "6e05678cbcc7cdc544725f3567e130809690cf1b783cf180ce03db6c67e8c4e2"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_1e4_Schmidt_5e-1.hdf5",
+      "bytes": 13438550016,
+      "sha256": "0b9cd6fee3d2e4fc22e74867ca6222636c0813340697a00b452965350839245c"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_11.hdf5",
+      "bytes": 8111783936,
+      "sha256": "812edda7d81bd2de142363aef0a2bd30c686db3cb1798616329e934deabe3310"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_13.hdf5",
+      "bytes": 8111783936,
+      "sha256": "58ef135e709d2078a91f435264a8106bad25cfefde9d63e01590a88c8109a4c3"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC01_s3.hdf5",
+      "bytes": 1602224128,
+      "sha256": "933f0dc0ec042b155ac024cef18b8a8043de6bd48897f6b79ea2eb1fd16e0af3"
+    },
+    {
+      "dataset": "turbulent_radiative_layer_2D",
+      "file": "turbulent_radiative_layer_tcool_0.56.hdf5",
+      "bytes": 654311424,
+      "sha256": "fe0441e70db85ba142185992f94d38253d28af42e5f2c1fa75c4b5ed44d07d1b"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_13.0_alpha_-3.0.hdf5",
+      "bytes": 738197504,
+      "sha256": "b83fbcaf47600463d277a10b757cb03214d9b0f9a289ad24609fa948e2738cec"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e10_Prandtl_5e-1.hdf5",
+      "bytes": 8405385216,
+      "sha256": "c926e0b3bdf4ceb6aed389744a56baaca489e2e14fcc557c8e3dfba51b055391"
+    },
+    {
+      "dataset": "viscoelastic_instability",
+      "file": "viscoelastic_instability_CAR.hdf5",
+      "bytes": 16634609664,
+      "sha256": "d4b763434f19304c6428043f5721c2931aad15207c188b2beea98e11416a4fec"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_1e4_Schmidt_5e0.hdf5",
+      "bytes": 13438550016,
+      "sha256": "86ded7b27feee92c869641065a38b5a12839b60e5c4f75ceabe829d3258c6663"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_12.hdf5",
+      "bytes": 8111783936,
+      "sha256": "ff95c72e9104397c0904bb99ea2e67aa08e280e312d9c65acfe2e44de5a4c7bf"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_14.hdf5",
+      "bytes": 8111783936,
+      "sha256": "8a93647706406e72004f896265984c660d89bb973fc5230441b1550aba3b1e54"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC02_s1.hdf5",
+      "bytes": 1602224128,
+      "sha256": "98b38759fce7a2621dcd0c62fc11585c93e213613a790c90ab3da8043bf58d7d"
+    },
+    {
+      "dataset": "turbulent_radiative_layer_2D",
+      "file": "turbulent_radiative_layer_tcool_1.00.hdf5",
+      "bytes": 654311424,
+      "sha256": "7ac5fec8803d79d55d83c783f3a571d1ed65b0d5b4294954c37bd39ccb1e591e"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_17.0_alpha_-3.0.hdf5",
+      "bytes": 738197504,
+      "sha256": "a7e635789726f574b2fd99046c8f68674747e8d6d212a910074129f074217c6d"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e6_Prandtl_1.hdf5",
+      "bytes": 8405385216,
+      "sha256": "aed88ff277381e54c2bc00dba7956f6da581cdfae68826916b5f3d34cf28f316"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_1e5_Schmidt_1e-1.hdf5",
+      "bytes": 13438550016,
+      "sha256": "33caf02ed1f583987735808946f5d2e51a323c804c377415638345cab9b80c6c"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_13.hdf5",
+      "bytes": 8111783936,
+      "sha256": "5cafb15d2cc661bc10736d75952d9b771f1687eec89c0481e4497d08f3222436"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_15.hdf5",
+      "bytes": 8111783936,
+      "sha256": "f0c8ca1059c1ffcb8fd963cca05a6784e2c42aeaab90923ddedac9d549a8a0c0"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC02_s2.hdf5",
+      "bytes": 1602224128,
+      "sha256": "cb5738de007b833982943b9c69939f7123d26bef7bd9ce7c6875c68cd4ba3dc9"
+    },
+    {
+      "dataset": "turbulent_radiative_layer_2D",
+      "file": "turbulent_radiative_layer_tcool_1.78.hdf5",
+      "bytes": 654311424,
+      "sha256": "8b9e27c459451608176a705cb6ba624ec1906b3b9e7ab73ca0852316da4e715c"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_17.0_alpha_-4.0.hdf5",
+      "bytes": 738197504,
+      "sha256": "a44db56ab2d5ae7d35a7e8a96fb86ddfc6db8feff856f2ba7c5b1e0c2a73d468"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e6_Prandtl_10.hdf5",
+      "bytes": 8405385216,
+      "sha256": "0ac99bf7a4da66caec44c6fdc32da4a46a94bbcebb354885d0b93128d33799e8"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_1e5_Schmidt_1e0.hdf5",
+      "bytes": 13438550016,
+      "sha256": "2d2f7f9f015c0840169001f99ce6a8904c68ea094aace0d34414fc1eb28e27fc"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_14.hdf5",
+      "bytes": 8111783936,
+      "sha256": "60ff223d1cf5c90f0ef38f75cd357d45849fcf40e2f7bcac02fccef42f13c4af"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_2.hdf5",
+      "bytes": 8111783936,
+      "sha256": "cd7f73617207688a39cdf40853a12e4c0a57a9f2c198168add324933f318b723"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC02_s3.hdf5",
+      "bytes": 1602224128,
+      "sha256": "0df85dca90041feb2b2eaf222456141714dbe5197b3a458d9862ac82acb91e3f"
+    },
+    {
+      "dataset": "turbulent_radiative_layer_2D",
+      "file": "turbulent_radiative_layer_tcool_3.16.hdf5",
+      "bytes": 654311424,
+      "sha256": "b48663418fe3523f9d56c800ef86775a8c360142a4f66f2075cd00c707217eb8"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_3.0_alpha_-3.0.hdf5",
+      "bytes": 738197504,
+      "sha256": "f23be9bcee50f00aa22ff06b01422c676c467dceb1c886be2c248facadd75404"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e6_Prandtl_1e-1.hdf5",
+      "bytes": 8405385216,
+      "sha256": "9fd528841e8449564a837d6f96ebd9abd3f23f1c9c20d81d3669209e05f49f46"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_1e5_Schmidt_1e1.hdf5",
+      "bytes": 13438550016,
+      "sha256": "a30867d27dee322be03637db795134a3699b593ea881cc1d4271cefc6bd95b4e"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_15.hdf5",
+      "bytes": 8111783936,
+      "sha256": "13f84fbb5941469faa42b50562e7d9d83eebe25ca3474d810b02e3093a03e009"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_3.hdf5",
+      "bytes": 8111783936,
+      "sha256": "74b98083be84d82fa1976eb1f17fbb09b3eb4ac3bc36b7549a189a0436a3b56f"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC03_s1.hdf5",
+      "bytes": 1602224128,
+      "sha256": "e8811f3ef1187333ae61b91da95602d54d173957c16ceb095d15a1a45dfd1d61"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_5.0_alpha_-1.0.hdf5",
+      "bytes": 738197504,
+      "sha256": "3e1a526d68d42ae02f90d94bf2ead11109a69ea92423c266ffa1b9b12ccedce0"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e6_Prandtl_2.hdf5",
+      "bytes": 8405385216,
+      "sha256": "cc284472d7a9ed102ba5eb7381765d2e72085b45da7c2e8b17e73274f433e207"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_1e5_Schmidt_2e-1.hdf5",
+      "bytes": 13438550016,
+      "sha256": "a3cb66ee62706f6e6436850eda54c31a73c9485a55a747c431cbe762a8604fb3"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_16.hdf5",
+      "bytes": 8111783936,
+      "sha256": "d44b01728a067ce770ef7697e4f317df4aefcd00b7b6590a70151b07e4559531"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_4.hdf5",
+      "bytes": 8111783936,
+      "sha256": "7cd0dba38b52e3cd97c3543cab994c1c3b2f09e4287ede8eef916201e4256502"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC03_s2.hdf5",
+      "bytes": 1602224128,
+      "sha256": "0275bc30ce24521b18eeb7fa7b62a63e7f7696bbcd048a102078179bf4e9edc8"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_5.0_alpha_-3.0.hdf5",
+      "bytes": 738197504,
+      "sha256": "3ad1c3e69558f0faf226228f7ef5b6463e866e490af4f7266a9df78b4a05296b"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e6_Prandtl_2e-1.hdf5",
+      "bytes": 8405385216,
+      "sha256": "32e871cbb696fc2b134bea54cae76cd8ab3cead896a59698a77b72c0ab34a268"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_1e5_Schmidt_2e0.hdf5",
+      "bytes": 13438550016,
+      "sha256": "a03c4750fa0cbf47ae9aea7fdd78ef484318c94a4e51bc95ef1a8a53f92ee4b8"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_17.hdf5",
+      "bytes": 8111783936,
+      "sha256": "ad912239d7ac30a6f8959c9f423b5369cadab43866df5faa4e4536add825a200"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_5.hdf5",
+      "bytes": 8111783936,
+      "sha256": "706b56b1ddd4c6a00b6721f8f882489ba80058b077c2ea5a9024d457fd7dacdf"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC03_s3.hdf5",
+      "bytes": 1602224128,
+      "sha256": "3899f4c8f77909489c044016bc069d311c50b4267084929397809f43b6675e5e"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_7.0_alpha_-2.0.hdf5",
+      "bytes": 738197504,
+      "sha256": "55000fcb6f9cb46a22666b353dbb59364b07f2159270b7645b3c43ce81e88997"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e6_Prandtl_5.hdf5",
+      "bytes": 8405385216,
+      "sha256": "b17cb3d3ffeaf2932777c52828d625adfbc4c3cb01bf9bc24aae0e53c368c1ac"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_1e5_Schmidt_5e-1.hdf5",
+      "bytes": 13438550016,
+      "sha256": "7739468da431bf9bdc1363f8a3aac03592d154a983ba31b998234eaf1ad72ccb"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_18.hdf5",
+      "bytes": 8111783936,
+      "sha256": "4bda8555ca58ecec0ade0b496115d576bbca65eb337cf36af17b26e30fe5cd56"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_6.hdf5",
+      "bytes": 8111783936,
+      "sha256": "99ef738dde15999c4f1c0c736d1a0b76d7e32199e091fb1e0839b1b055e062c1"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC04_s1.hdf5",
+      "bytes": 1602224128,
+      "sha256": "0ef6683a4dac5bfb3fc49202ecb9d52295196ad30418da4fcff69aa7d4ccef15"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_7.0_alpha_-3.0.hdf5",
+      "bytes": 738197504,
+      "sha256": "3c342f8d8f963b674be3baaeae927762d7123829f79eab5266804d759580fa2b"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e6_Prandtl_5e-1.hdf5",
+      "bytes": 8405385216,
+      "sha256": "46a194ca4cff4ba251bc32702d0cc79b77b7cac5c18d4ba56776dc678a89cf74"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_1e5_Schmidt_5e0.hdf5",
+      "bytes": 13438550016,
+      "sha256": "cc3fa1829c6edd69b2a067921f445bc72dde99a9bfc78ff3d1299e175783825e"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_19.hdf5",
+      "bytes": 8111783936,
+      "sha256": "e53637ba7d85ddab67d62fd478f1e3539fa78b777c7d747aa142f2612af49027"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_7.hdf5",
+      "bytes": 8111783936,
+      "sha256": "f1af11966317488ab67f700c80594722c3f7037678c6b88f32aedd6b4a11ebf6"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC04_s2.hdf5",
+      "bytes": 1602224128,
+      "sha256": "b8e96b80e8d1328d26eddfba93784fda19aa3a9677534d82800b812e5cab1279"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_9.0_alpha_-1.0.hdf5",
+      "bytes": 738197504,
+      "sha256": "d5d010cbd9ac9a75a0a331680f3900e75e6b1a6ac60ea4f463d7dbaf01951deb"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e7_Prandtl_1.hdf5",
+      "bytes": 8405385216,
+      "sha256": "e836c3959f038fc1a3e8a8520cb47f19b748aab8b6fe5d72307c8d78e0782596"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_5e4_Schmidt_1e-1.hdf5",
+      "bytes": 13438550016,
+      "sha256": "85815aed0b2c7ae2c97e6ab6c0831728858e8f688f61fab516ee6123d0224563"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_2.hdf5",
+      "bytes": 8111783936,
+      "sha256": "169cc05e0169b495e9eff4b55bd8a805ec771af8abf66e6a33a30f14e1719ff0"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_8.hdf5",
+      "bytes": 8111783936,
+      "sha256": "1c0d74f83562a3446156741165f7d4b01f602c053f5116dc59938eaaabee7a26"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC04_s3.hdf5",
+      "bytes": 1602224128,
+      "sha256": "ffb741ab6354ee1a07005fec313824f8cd0515c3d42e512d47467fe4b9b3f02d"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_1.0_alpha_-2.0.hdf5",
+      "bytes": 973078528,
+      "sha256": "812bda50ed84b982fa7d29bab9c45bc7544b49d53642fb8108b85d67d1ce55ce"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e7_Prandtl_10.hdf5",
+      "bytes": 8405385216,
+      "sha256": "c45bc6da41f0604efe64b40155892eb6192b0900016c58fea2b98c04055788ee"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_5e4_Schmidt_1e0.hdf5",
+      "bytes": 13438550016,
+      "sha256": "4529e0ddf7cfe46c39104ff38dd285442b906573f958e3a1cce8a48738ba0579"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_20.hdf5",
+      "bytes": 8111783936,
+      "sha256": "b289c5a0b74b7f016868dfe8c05d2fd6470c418565f9df74e94f50aa80d7d709"
+    },
+    {
+      "dataset": "acoustic_scattering_discontinuous",
+      "file": "acoustic_scattering_discontinuous_chunk_9.hdf5",
+      "bytes": 8111783936,
+      "sha256": "a08863920567dc8b233ee5eba0c16f974ebf165ea031082d3c46ecfc78dbeb10"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC05_s1.hdf5",
+      "bytes": 1602224128,
+      "sha256": "caf9debc6360df154746baeba9e48d44d01e8eb3527cc18127a255f685511333"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_1.0_alpha_-4.0.hdf5",
+      "bytes": 973078528,
+      "sha256": "77dcf028b4f1757ad30d2e9e4e4c1a1415efe17189c799af6b5c7b7ca763aa68"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e7_Prandtl_1e-1.hdf5",
+      "bytes": 8405385216,
+      "sha256": "61108f31d620d1886d9d11abec9f9342ced8573112ef4e754a21c8fe055aea53"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_5e4_Schmidt_1e1.hdf5",
+      "bytes": 13438550016,
+      "sha256": "6ee750a30363ce7ef48b06dc7a8a831266a2642bac256eb4471175b8a036d29d"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_21.hdf5",
+      "bytes": 8111783936,
+      "sha256": "4c858db5c4debf2570c817e430714fb5d0b7835084fdf1981409324b069fc942"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC05_s2.hdf5",
+      "bytes": 1602224128,
+      "sha256": "b3ae9b6931a24e3c999a817398d7a66a72af6eac0cc638a4f8571a3c77c5a008"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_11.0_alpha_-1.0.hdf5",
+      "bytes": 973078528,
+      "sha256": "e64bf07f1c0cbbf54041e0204ddc3de2c0eb55156f879f06d101f117a142594a"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e7_Prandtl_2.hdf5",
+      "bytes": 8405385216,
+      "sha256": "e3f1b391d2648953ec08f959611561d050dd640b37073f7382f19fd4f990e053"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_5e4_Schmidt_2e-1.hdf5",
+      "bytes": 13438550016,
+      "sha256": "c218257cecbac2b69ba8f3f31c18ae816ec7543fb99c9d222bcc4812dd8d1751"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_22.hdf5",
+      "bytes": 8111783936,
+      "sha256": "a83059d0ca764b6087a6d759e28513adad89f7f6f247a6d5a5d26c47dec9ed35"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC05_s3.hdf5",
+      "bytes": 1602224128,
+      "sha256": "867498d9e1a4e9b9cc84e29ad0207020cbdc9ec8b18db32d039b851f56202388"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_13.0_alpha_-1.0.hdf5",
+      "bytes": 973078528,
+      "sha256": "5b81806e67669cc72c442e728e56cc2578fa646fbe7728f5d25e43d84623d060"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e7_Prandtl_2e-1.hdf5",
+      "bytes": 8405385216,
+      "sha256": "46bd313ad3aa8366c910e49ef8cf6073f63a2fe7e0a53001ce5e4ba5acc44c66"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_5e4_Schmidt_2e0.hdf5",
+      "bytes": 13438550016,
+      "sha256": "589b7bbc27936a25b7073a85337f23441485ff257a4279ce422fcacf8e180abc"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_23.hdf5",
+      "bytes": 8111783936,
+      "sha256": "5c27416ac16c69473ffad43aec245123f3439b8e9a2a2b1dcc5f6fad1d0523df"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC06_s1.hdf5",
+      "bytes": 1602224128,
+      "sha256": "ac397c9c25816580d07282cca6fee12bf6dc92d062f1fb11e894d6d6e94ee032"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_13.0_alpha_-2.0.hdf5",
+      "bytes": 973078528,
+      "sha256": "999db528327db1529c6afd4602a04b3f3418446439b43287092cb8f27226496b"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e7_Prandtl_5.hdf5",
+      "bytes": 8405385216,
+      "sha256": "b9e3263712749b19d6c43bed61d92a7a4727be825122001f1c775078b3d0f6f1"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_5e4_Schmidt_5e-1.hdf5",
+      "bytes": 13438550016,
+      "sha256": "cb6d2f195e2fe0180b3d862ac0f35db27980bbd18066828659d7a4af7c93bcb3"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_24.hdf5",
+      "bytes": 8111783936,
+      "sha256": "35b7c4ee489b0d8fb84ecd766bab38eb653f5372ecb37889b515620a285335e7"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC06_s2.hdf5",
+      "bytes": 1602224128,
+      "sha256": "dbfd48b9918adec833d6b3e55f6fc3c07a3ef5349647b6f1d9ff59ab8ac961fd"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_13.0_alpha_-5.0.hdf5",
+      "bytes": 973078528,
+      "sha256": "54b7148a1e3d2b63ece6da73e4ff334c83d1017860bf053a3444e1a952d8a4d6"
+    },
+    {
+      "dataset": "rayleigh_benard",
+      "file": "rayleigh_benard_Rayleigh_1e7_Prandtl_5e-1.hdf5",
+      "bytes": 8405385216,
+      "sha256": "0f58a1a9de66a272ac5ec5fbbc32e6423e07843e938285c47ec7ce63050535e2"
+    },
+    {
+      "dataset": "shear_flow",
+      "file": "shear_flow_Reynolds_5e4_Schmidt_5e0.hdf5",
+      "bytes": 13438550016,
+      "sha256": "31ffd5244e473f09a1d81fe19558925df310f785169b15f225e09c80f84153a8"
+    },
+    {
+      "dataset": "acoustic_scattering_inclusions",
+      "file": "acoustic_scattering_inclusions_chunk_25.hdf5",
+      "bytes": 8111783936,
+      "sha256": "2f4d8176861b7d966d3edae6b33b1e0173d3f6514ec3b5e6b81c9844c3660efb"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC06_s3.hdf5",
+      "bytes": 1602224128,
+      "sha256": "677e284ebf9f28f7c38d1c675e38b54da1342171c138e17eaa95ec498da51fdc"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_15.0_alpha_-1.0.hdf5",
+      "bytes": 973078528,
+      "sha256": "c3a821ad1e7e509238b4bf4f2cf97c6f60a3bc021a32f85ef32f6806fdf32a27"
+    },
+    {
+      "dataset": "planetswe",
+      "file": "planetswe_IC07_s1.hdf5",
+      "bytes": 1602224128,
+      "sha256": "77b1717b32b709a31dc67bae1e4a6e0e5e2504c177a79408990e932bea8a75ba"
+    },
+    {
+      "dataset": "active_matter",
+      "file": "active_matter_L_10.0_zeta_15.0_alpha_-2.0.hdf5",
+      "bytes": 973078528,
+      "sha256": "efc2c6fc31c830bcea708f392f006954acb9c2d2d3bf20a9efc89549653bf485"
+    }
+  ]
+}

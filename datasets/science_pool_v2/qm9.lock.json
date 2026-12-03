@@ -1,0 +1,56 @@
+[
+  {
+    "path": "chemistry/qm9/dsgdb9nsd.xyz.tar.bz2",
+    "bytes": 86144227,
+    "sha256": "3a63848ac80691bdb8d41834b575afad345b9300d7a2db0c38adb7f6eaa8360c",
+    "upstream_md5": "ad1ebd51ee7f5b3a6e32e974e5d54012",
+    "url": "https://ndownloader.figshare.com/files/3195389",
+    "source": "https://springernature.figshare.com/articles/dataset/Data_for_6095_constitutional_isomers_of_C7H10O2/1057646",
+    "doi": "10.6084/m9.figshare.978904_D12",
+    "revision": 2,
+    "license": "CC0-1.0",
+    "split": "unassigned",
+    "authors": [
+      "Raghunathan Ramakrishnan",
+      "Pavlo Dral",
+      "Matthias Rupp",
+      "O. Anatole von Lilienfeld"
+    ]
+  },
+  {
+    "path": "chemistry/qm9/uncharacterized.txt",
+    "bytes": 486752,
+    "sha256": "3aa5115d540b356de94791d4a74c3bf1ed91c469ecf52a4f5d7cc0506fe02e24",
+    "upstream_md5": "a361887bacb427b8a0ce7903d92a53b4",
+    "url": "https://ndownloader.figshare.com/files/3195404",
+    "source": "https://springernature.figshare.com/articles/dataset/Uncharacterized_List_of_3054_molecules_which_failed_the_geometry_consistency_check/1057644",
+    "doi": "10.6084/m9.figshare.978904_D10",
+    "revision": 1,
+    "license": "CC0-1.0",
+    "split": "unassigned",
+    "authors": [
+      "Raghunathan Ramakrishnan",
+      "Pavlo Dral",
+      "Matthias Rupp",
+      "O. Anatole von Lilienfeld"
+    ]
+  },
+  {
+    "path": "chemistry/qm9/readme.txt",
+    "bytes": 5198,
+    "sha256": "0ee83fc21faa9527ebe89fad0ce8f2bd2da1cbd35a3c7edc199f4ad21d31d97a",
+    "upstream_md5": "c6581a03f673746528c57acfc6b79679",
+    "url": "https://ndownloader.figshare.com/files/3195392",
+    "source": "https://springernature.figshare.com/articles/dataset/Readme_file_Data_description_for_Quantum_chemistry_structures_and_properties_of_134_kilo_molecules_/1057641",
+    "doi": "10.6084/m9.figshare.978904_D7",
+    "revision": 1,
+    "license": "CC0-1.0",
+    "split": "unassigned",
+    "authors": [
+      "Raghunathan Ramakrishnan",
+      "Pavlo Dral",
+      "Matthias Rupp",
+      "O. Anatole von Lilienfeld"
+    ]
+  }
+]
