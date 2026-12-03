@@ -43,3 +43,9 @@ Only a direct “remember that …” request or the memory manager creates a lo
 ## 3 December 2026 — Run the release capability checks in the existing offline workers
 
 The Linux release job failed all ten JavaScript reference answers. Its host process applied a 256 MiB virtual address-space limit to Node startup. The launch harness now uses the Python and Node workers from main revision `7c670fd`. Docker bounds actual memory plus swap and disables network and host mounts. The evaluator keeps expected answers in the parent process. CI prepares both pinned images and requires the worker tests on every run.
+
+## 3 December 2026 — Distinguish page footnotes from Medha's sources
+
+A live Wikipedia answer on reaction wheels included the publisher's own footnote beside Medha's answer citations. The HTML reader omits marked bibliography superscripts and retains scientific exponents. For plain text, the extractive composer selects intact sentences without embedded numeric reference markers. Synthesis may cite only source numbers whose passages were included in its model input. The manual search command emits UTF-8 so Windows users can redirect multilingual answers and source records.
+
+The reader now prefers an identified article body over surrounding menus. On 3 December the extractive path on this workstation handled five live Wikipedia queries. Reaction wheel took 3.55 s, Raman spectroscopy 5.86 s, finite element method 4.55 s, heat exchanger 4.19 s, and gravitational wave 3.84 s. Each returned eight sources and five citation markers. All 25 markers referred to returned sources. The nearest-rank p95 was 5.86 s. Checking marker IDs measures citation integrity. It does not establish scientific correctness or the staging latency of the production model.

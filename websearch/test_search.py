@@ -4,11 +4,12 @@ import io
 import json
 import threading
 import unittest
+from unittest.mock import patch
 import urllib.parse
 import urllib.request
 from email.message import Message
 
-from websearch.answer import citations_are_valid, extractive_answer, should_search, synthesize_or_extract
+from websearch.answer import SearchAnswer, citations_are_valid, extractive_answer, should_search, synthesize_or_extract
 from websearch.fetcher import PageFetchError, PublicPageFetcher, _SafeRedirectHandler, validate_public_url
 from websearch.providers import (
     BraveSearchProvider, SearchProviderChain, SearchProviderError, SearchResult,
@@ -45,6 +46,64 @@ class FakeResponse(io.BytesIO):
 
 
 class SearchTests(unittest.TestCase):
+    def test_article_text_excludes_site_menus_and_keeps_nested_article_sections(self):
+        text, title = extract_html(
+            '<title>Reaction wheel</title><div>Jump to content</div><main>Language menu'
+            '<div id="mw-content-text"><div><p>A reaction wheel stores angular momentum.</p></div>'
+            '<p>Changing wheel speed applies a torque.</p></div>Site links</main>Account menu'
+        )
+        self.assertEqual(title, "Reaction wheel")
+        self.assertEqual(text.splitlines(), [
+            "A reaction wheel stores angular momentum.", "Changing wheel speed applies a torque."
+        ])
+        self.assertEqual(extract_html("<p>A standalone search snippet.</p>")[0],
+                         "A standalone search snippet.")
+
+    def test_publisher_footnotes_do_not_become_medha_sources(self):
+        html = (
+            '<p>A reaction wheel changes spacecraft orientation.'
+            '<sup class="x reference"><a href="#ref">[2]</a></sup> '
+            'The kinetic energy varies with v<sup>2</sup>.'
+            '<sup typeof="mw:Extension/ref">[71]</sup></p>'
+        )
+        text, _ = extract_html(html)
+        self.assertEqual(text, "A reaction wheel changes spacecraft orientation. The kinetic energy varies with v2.")
+        passages = [Passage(1, "Wheel", "https://example.org/wheel", text)]
+        answer = extractive_answer("reaction wheel energy", passages)
+        self.assertIn("A reaction wheel changes spacecraft orientation. [1]", answer)
+        self.assertTrue(citations_are_valid(answer, [1]))
+
+    def test_plain_text_quotes_keep_only_their_own_source_number(self):
+        source = ("This sentence has an external footnote [2]. "
+                  "This separate observation is usable verbatim. "
+                  "Here is a third sentence with a missing reference [99].")
+        passages = [Passage(1, "Note", "https://example.org/note", source)]
+        self.assertEqual(extractive_answer("observation", passages),
+                         "This separate observation is usable verbatim. [1]")
+
+    def test_synthesis_cannot_cite_a_result_excluded_from_its_context(self):
+        passages = [Passage(3, "Note", "https://example.org/note",
+                            "A sensor measured the temperature every second.")]
+        result = synthesize_or_extract("How often?", passages, [2, 3],
+                                       lambda _: "The interval was seven seconds [2].", True)
+        self.assertEqual(result, "A sensor measured the temperature every second. [3]")
+
+    def test_cli_writes_utf8_answers_and_sources_to_a_legacy_pipe(self):
+        from websearch.__main__ import main
+
+        raw = io.BytesIO()
+        result = SearchAnswer("月球 [1]", [{"n": 1, "title": "चंद्रमा"}], True)
+        with io.TextIOWrapper(raw, encoding="cp1252") as legacy:
+            with patch("sys.argv", ["websearch", "lunar science"]), patch("sys.stdout", legacy), patch(
+                "websearch.__main__.SearchService"
+            ) as service:
+                service.return_value.search.return_value = result
+                self.assertEqual(main(), 0)
+            legacy.flush()
+            output = raw.getvalue().decode("utf-8")
+        self.assertIn("月球 [1]", output)
+        self.assertEqual(json.loads(output.splitlines()[-1])["title"], "चंद्रमा")
+
     def test_router_auto_skips_small_talk_and_assistant_identity(self):
         self.assertFalse(should_search("Hi there"))
         self.assertFalse(should_search("How are you?"))
