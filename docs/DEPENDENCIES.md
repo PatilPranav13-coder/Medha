@@ -12,4 +12,6 @@ The web server uses the repository's existing FastAPI/Uvicorn dependencies. Sear
 
 Container image tags are pinned in the build files: Python `3.11.18-slim-bookworm`, Caddy `2.11.9`, and optional Ollama `0.40.18`. Review and update these tags deliberately when applying security updates.
 
+The capability evaluator uses the same Python base image and the repository's Node worker image `node:24.22.3-bookworm-slim` to test generated programs. CI prepares both images before running offline tests. Operators should update and retest the worker pins together with the harness.
+
 Existing `requirements.txt` entries predate this launch work and are not newly introduced dependencies. CI tooling is pinned in the workflow: Ruff `0.17.6` and pip-audit `2.10.1`. Any future added package must be pinned to an exact version here and in the relevant requirements file, with its purpose and maintenance trade-off documented.

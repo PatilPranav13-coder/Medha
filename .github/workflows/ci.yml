@@ -22,7 +22,13 @@ jobs:
           python -m pip install -r backend/requirements.txt
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install ruff==0.17.6 pip-audit==2.10.1
+      - name: Prepare offline capability workers
+        run: |
+          docker pull python:3.11.18-slim-bookworm
+          docker pull node:24.22.3-bookworm-slim
       - name: Run complete test suites
+        env:
+          MEDHA_SKIP_DOCKER_TESTS: "0"
         run: |
           python -m unittest discover -s backend -p "test_*.py" -v
           python -m unittest discover -s medha_local_llm/tests -v

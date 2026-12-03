@@ -1,21 +1,24 @@
-"""Run model-produced code in short-lived, memory-bounded, network-restricted subprocesses."""
+"""Evaluate code in offline containers; parse SQL and markup in bounded helpers."""
 from __future__ import annotations
 
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import uuid
 from pathlib import Path
 from typing import Any
 
 MEMORY_LIMIT_BYTES = 256 * 1024 * 1024
 TIME_LIMIT_SECONDS = 3.0
 _FENCE = re.compile(r"^\s*```[\w+-]*\s*\n([\s\S]*?)\n```\s*$")
-_PY_RUNNER = r'''import builtins, json, pathlib, sys
+_PY_RUNNER = r'''import builtins, json, sys
 payload = json.loads(sys.stdin.read())
-source = pathlib.Path("submission.py").read_text(encoding="utf-8")
+source = payload["source"]
 allowed = {"math", "re", "collections", "itertools", "functools", "statistics", "datetime", "json", "decimal", "fractions", "string"}
 blocked = {"socket", "subprocess", "multiprocessing", "ctypes", "os", "sys", "importlib", "urllib", "http", "ssl", "ftplib", "pathlib", "shutil", "tempfile", "resource"}
 real_import = builtins.__import__
@@ -31,11 +34,98 @@ safe_builtins["__import__"] = safe_import
 namespace = {"__builtins__": safe_builtins, "__name__": "submission"}
 exec(compile(source, "submission.py", "exec"), namespace, namespace)
 function = namespace[payload["function"]]
-results = [function(*case[:-1]) for case in payload["tests"]]
+results = [function(*arguments) for arguments in payload["args"]]
 output = json.dumps(results, ensure_ascii=False, allow_nan=False)
-if len(output) > 1000000: raise SystemExit(3)
+if len(output.encode("utf-8")) > 65536: raise SystemExit(3)
 sys.stdout.write(output)
 '''
+
+PYTHON_EVAL_IMAGE = "python:3.11.18-slim-bookworm"
+_PY_CONTAINER_TIMEOUT = 8
+_MAX_OUTPUT_BYTES = 65536
+
+
+def _run_bounded_process(command: list[str], payload: str, timeout: float) -> tuple[int, str]:
+    """Bound the Docker client's output as it arrives, including hostile writes.
+
+    A container memory cap does not cap bytes sent to the host stdout pipe. Read
+    a fixed amount and kill the client if exceeded; the caller removes its worker.
+    Only trusted worker launch commands may be passed to this helper.
+    """
+    process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL)
+    chunks: list[bytes] = []
+    overflow = threading.Event()
+
+    def read_output() -> None:
+        assert process.stdout is not None
+        size = 0
+        while True:
+            chunk = process.stdout.read(8192)
+            if not chunk:
+                return
+            size += len(chunk)
+            if size > _MAX_OUTPUT_BYTES:
+                overflow.set()
+                process.kill()
+                return
+            chunks.append(chunk)
+
+    def write_input() -> None:
+        assert process.stdin is not None
+        try:
+            process.stdin.write(payload.encode("utf-8"))
+            process.stdin.close()
+        except (BrokenPipeError, OSError):
+            pass
+
+    reader = threading.Thread(target=read_output, daemon=True)
+    writer = threading.Thread(target=write_input, daemon=True)
+    reader.start()
+    writer.start()
+    try:
+        code = process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=3)
+        code = 124
+    reader.join(timeout=1)
+    writer.join(timeout=1)
+    if not reader.is_alive() and process.stdout is not None:
+        process.stdout.close()
+    if overflow.is_set():
+        return 126, ""
+    if reader.is_alive() or writer.is_alive():
+        return 124, ""
+    return code, b"".join(chunks).decode("utf-8", errors="replace")
+
+
+def _run_python_container(payload: str) -> tuple[int, str]:
+    docker = shutil.which("docker")
+    if docker is None:
+        return 125, ""
+    name = f"medha-py-{uuid.uuid4().hex}"
+    command = [
+        docker, "run", "--rm", "--interactive", "--name", name, "--pull=never",
+        "--network=none", "--read-only", "--user=65534:65534", "--cap-drop=ALL",
+        "--security-opt=no-new-privileges", "--pids-limit=24", "--memory=256m",
+        "--memory-swap=256m", "--cpus=1", "--ulimit", "cpu=4:4",
+        "--ulimit", "core=0:0", "--entrypoint=python", PYTHON_EVAL_IMAGE,
+        "-I", "-S", "-B", "-c", _PY_RUNNER,
+    ]
+    try:
+        result = _run_bounded_process(command, payload, _PY_CONTAINER_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        result = (125, "")
+    if result[0] != 0:
+        # Client termination alone need not terminate the container. Clean up on
+        # every unsuccessful exit, including timeout, unavailable daemon, or cap.
+        try:
+            subprocess.run([docker, "rm", "-f", name], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=3, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return result
 
 
 def strip_code_fence(text: str) -> str:
@@ -128,14 +218,23 @@ def _assign_windows_job(process: subprocess.Popen) -> int:
 
 
 def run_python_tests(source: str, function: str, tests: list[list[Any]]) -> tuple[bool, str]:
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", function):
+        return False, "invalid Python function name"
     try:
-        with tempfile.TemporaryDirectory(prefix="medha-eval-") as directory:
-            Path(directory, "submission.py").write_text(strip_code_fence(source), encoding="utf-8")
-            payload = json.dumps({"function": function, "tests": tests}, ensure_ascii=False)
-            Path(directory, "runner.py").write_text(_PY_RUNNER, encoding="utf-8")
-            code, output = _run_process([sys.executable, "-I", "-S", "runner.py"], directory, payload)
+        if not tests or any(not isinstance(case, (list, tuple)) or not case for case in tests):
+            return False, "invalid Python task cases"
+        # Expected answers stay in the parent, inaccessible to candidate code.
+        payload = json.dumps({"source": strip_code_fence(source), "function": function,
+                              "args": [case[:-1] for case in tests]}, ensure_ascii=False, allow_nan=False)
+        if len(payload.encode("utf-8")) > 512 * 1024:
+            return False, "Python fixture exceeds the input limit"
+        code, output = _run_python_container(payload)
+        if code == 125:
+            return False, "Python worker unavailable: Docker and the local pinned Python image are required"
         if code != 0:
-            return False, "python process failed, timed out, or requested a blocked capability"
+            return False, f"Python worker failed with status {code} (timeout, resource limit, or blocked capability)"
+        if len(output.encode("utf-8")) > _MAX_OUTPUT_BYTES:
+            return False, "Python worker output exceeds the limit"
         actual = json.loads(output)
         expected = [case[-1] for case in tests]
         return (actual == expected, "" if actual == expected else "hidden Python cases did not match")
@@ -143,24 +242,73 @@ def run_python_tests(source: str, function: str, tests: list[list[Any]]) -> tupl
         return False, "invalid Python task or output"
 
 
-def run_javascript_tests(source: str, function: str, tests: list[list[Any]]) -> tuple[bool, str]:
-    payload = json.dumps(tests, ensure_ascii=False).replace("\\u2028", "\\\\u2028").replace("\\u2029", "\\\\u2029")
-    runner = f'''const vm=require("vm"), fs=require("fs");
-const testData={payload};
-try {{ const code=fs.readFileSync("submission.js", "utf8") + "\\nconst cases=JSON.parse(" + JSON.stringify(JSON.stringify(testData)) + "); JSON.stringify(cases.map(c=>{function}(...c.slice(0,-1))))";
-const result=String(vm.runInNewContext(code, Object.create(null), {{timeout: 700, codeGeneration: {{strings: false, wasm: false}}}})); if(result.length>1000000) process.exit(3); process.stdout.write(result); }} catch (e) {{ process.exit(2); }}
+JS_EVAL_IMAGE = "node:24.22.3-bookworm-slim"
+_JS_CONTAINER_TIMEOUT = 8
+_JS_RUNNER = r'''const vm = require("node:vm"), fs = require("node:fs");
+const { source, name, args } = JSON.parse(fs.readFileSync(0, "utf8"));
+try {
+  const data = JSON.stringify(JSON.stringify(args));
+  const code = source + "\n;JSON.stringify(JSON.parse(" + data + ").map(c => " + name + "(...c)))";
+  const result = vm.runInNewContext(code, Object.create(null), {
+    timeout: 700, microtaskMode: "afterEvaluate", codeGeneration: {strings: false, wasm: false}
+  });
+  if (typeof result !== "string" || Buffer.byteLength(result) > 65536) process.exit(3);
+  process.stdout.write(result);
+} catch { process.exit(2); }
 '''
+
+
+def _run_javascript_container(payload: str) -> tuple[int, str]:
+    docker = shutil.which("docker")
+    if docker is None:
+        return 125, ""
+    name = f"medha-js-{uuid.uuid4().hex}"
+    # Apply the same memory budget to committed RAM + swap instead of applying
+    # a virtual-address limit to V8's startup reservations.
+    command = [
+        docker, "run", "--rm", "--interactive", "--name", name, "--pull=never",
+        "--network=none", "--read-only", "--user=65534:65534", "--cap-drop=ALL",
+        "--security-opt=no-new-privileges", "--pids-limit=24", "--memory=256m",
+        "--memory-swap=256m", "--cpus=1", "--ulimit", "cpu=4:4",
+        "--ulimit", "core=0:0", "--entrypoint=node", JS_EVAL_IMAGE,
+        "--jitless", "--max-old-space-size=64", "--v8-pool-size=1", "-e", _JS_RUNNER,
+    ]
     try:
-        with tempfile.TemporaryDirectory(prefix="medha-eval-js-") as directory:
-            Path(directory, "submission.js").write_text(strip_code_fence(source), encoding="utf-8")
-            Path(directory, "runner.js").write_text(runner, encoding="utf-8")
-            code, output = _run_process(["node", "runner.js"], directory, "", timeout=TIME_LIMIT_SECONDS)
+        done = subprocess.run(
+            command, input=payload, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            encoding="utf-8", errors="replace", timeout=_JS_CONTAINER_TIMEOUT, check=False,
+        )
+        return done.returncode, done.stdout
+    except subprocess.TimeoutExpired:
+        # Killing the Docker client alone does not guarantee that the worker stops.
+        try:
+            subprocess.run([docker, "rm", "-f", name], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=3, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        return 124, ""
+    except OSError:
+        return 125, ""
+
+
+def run_javascript_tests(source: str, function: str, tests: list[list[Any]]) -> tuple[bool, str]:
+    if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", function):
+        return False, "invalid JavaScript function name"
+    try:
+        # The child never receives the expected answers.
+        payload = json.dumps({"source": strip_code_fence(source), "name": function,
+                              "args": [case[:-1] for case in tests]}, allow_nan=False)
+        if len(payload) > 512 * 1024:
+            return False, "JavaScript fixture exceeds the input limit"
+        code, output = _run_javascript_container(payload)
+        if code == 125:
+            return False, "JavaScript worker unavailable: Docker and the local pinned Node image are required"
         if code != 0:
             return False, f"JavaScript subprocess failed with status {code} (timeout, resource limit, or blocked capability)"
-        actual = json.loads(output.strip())
+        actual = json.loads(output)
         expected = [case[-1] for case in tests]
         return (actual == expected, "" if actual == expected else "hidden JavaScript cases did not match")
-    except (OSError, json.JSONDecodeError, TypeError):
+    except (ValueError, TypeError):
         return False, "invalid JavaScript task or output"
 
 

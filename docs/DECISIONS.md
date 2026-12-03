@@ -39,3 +39,7 @@ Signup requires the current plain-language notice version and stores it in the s
 ## 2026-11-27 — Keep memory explicit and uploaded files bounded
 
 Only a direct “remember that …” request or the memory manager creates a long-term memory; normal chat is not mined for personal facts. Memory and file chunks use the shared local BM25 ranker. Uploaded files are stored under `MEDHA_UPLOAD_DIR` outside the static web root, with a 5 MiB per-file limit, 25 MiB per-user quota, 200-page PDF cap, and no OCR. Extracted file text is always wrapped as untrusted data, and extractive answers cite the matching file chunk.
+
+## 3 December 2026 — Run the release capability checks in the existing offline workers
+
+The Linux release job failed all ten JavaScript reference answers. Its host process applied a 256 MiB virtual address-space limit to Node startup. The launch harness now uses the Python and Node workers from main revision `7c670fd`. Docker bounds actual memory plus swap and disables network and host mounts. The evaluator keeps expected answers in the parent process. CI prepares both pinned images and requires the worker tests on every run.
