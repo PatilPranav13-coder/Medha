@@ -30,6 +30,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
+    pool = commands.add_parser("review-chat-pool", help="Browse the live private chat review queue.")
+    pool.add_argument("--after", default="", help="List candidates after this message ID.")
+    pool.add_argument("--limit", type=int, default=25)
+    pool.add_argument("--read", metavar="MESSAGE_ID", help="Read one pending prompt in a private terminal.")
+
     inspect = commands.add_parser("inspect", help="Inspect a local repository without ingesting it.")
     inspect.add_argument("--repo", required=True, type=Path)
 
@@ -111,7 +116,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        if args.command == "inspect":
+        if args.command == "review-chat-pool":
+            from .chat_intake import review_queue
+            result = review_queue(args.after, args.limit, args.read)
+        elif args.command == "inspect":
             result = inspect_repository(args.repo)
         elif args.command == "discover":
             result = discover_repositories(args.query, args.limit, set(args.allowed_license) if args.allowed_license else None)
@@ -192,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_files=args.max_files, max_file_bytes=args.max_file_bytes,
                 max_total_bytes=args.max_total_bytes,
             )
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        print(json.dumps(result, indent=2, ensure_ascii=args.command == "review-chat-pool"))
         return 0
     except (OSError, ValueError, KeyError, PermissionError, RuntimeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

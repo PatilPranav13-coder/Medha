@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api import auth, conversations, memories, papers, platform, projects, reports, research
+from app.api import account, auth, billing, conversations, memories, papers, platform, projects, reports, research
 from app.api.dependencies import get_current_user
 from app.core.config import settings
 from app.core.middleware import RequestSizeLimitMiddleware
@@ -44,6 +44,8 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 app.include_router(auth.router)
+app.include_router(account.router)
+app.include_router(billing.router)
 app.include_router(conversations.router)
 app.include_router(projects.router)
 app.include_router(memories.router)
@@ -107,7 +109,7 @@ async def request_guards(request: Request, call_next):
     logging.getLogger("medha.requests").info("request=%s method=%s route=%s status=%s duration_ms=%s",
         request_id, request.method, route_name, response.status_code, int((time.monotonic() - started) * 1000))
     user_id = getattr(request.state, "user_id", None)
-    if user_id and request.method in {"POST", "PATCH", "PUT", "DELETE"}:
+    if user_id and path != "/api/conversations/search" and request.method in {"POST", "PATCH", "PUT", "DELETE"}:
         params = request.path_params
         try:
             with SessionLocal() as audit_db:

@@ -22,6 +22,8 @@ The canonical product is now the **Next.js frontend in `frontend/` and modular F
 
 Research files, scholarly collections, source-linked extractive reports, approved deterministic calculations, and the Studio template workflow work without a language model. Chat requires an explicitly configured native checkpoint, Ollama service, or compatible baseline endpoint. No trained native weights are included, and no physical experiments or production deployments are implied.
 
+Open **Account settings** from the workspace sidebar to set response preferences, view your subscription, export saved chats, or opt in to contributing your own future personal messages to the private data pool. Sidebar search covers saved conversation titles and message contents. Hosted billing configuration is documented in [.env.example](.env.example).
+
 The original vision below remains the destination. The implementation status document distinguishes tested software from unperformed training, scientific validation, and infrastructure work.
 
 ---
