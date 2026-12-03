@@ -2,20 +2,6 @@
   "version": 3,
   "papers": [
     {
-      "accession": "PMC12451661.1",
-      "doi": "10.1021/acs.jpca.5c03750",
-      "title": "Uncovering Relationships between the Electronic Self-Energy and Coupled-Cluster Doubles Theory",
-      "discipline": "chemistry",
-      "split": "train",
-      "metadata_sha256": "0102ba3d60d571d04427ed038a301fb23820e315389384c3230a3b34df4371cb",
-      "xml_sha256": "b42497ce92baa4206f7d3d78ada5ee0f3f59caa1ad3d16f763c85620bd2a13a6",
-      "sha256": "b0e44ed97de3612d6902bdc2f6cd33fda7eb0ba2144cf06093ac8f5903382d75",
-      "equation_count": 52,
-      "math_span_count": 69,
-      "derivation_count": 1,
-      "derivation_sha256": "67f9b1504a85f00280102be85b32a9c605f5d6a380048dcfad81e447843e81be"
-    },
-    {
       "accession": "PMC12529899.1",
       "doi": "10.1021/acs.jctc.5c00680",
       "title": "Cavity Field-Driven Symmetry Breaking and Modulation of Vibrational Properties: Insights from the Analytical QED-HF Hessian",
@@ -28,6 +14,20 @@
       "math_span_count": 14,
       "derivation_count": 1,
       "derivation_sha256": "08557c6e278d6f533c442fb158827bc576dc2b6e6cac686b95ac2cd3528356af"
+    },
+    {
+      "accession": "PMC12641474.1",
+      "doi": "10.1021/acs.jpclett.5c02496",
+      "title": "Multi-Dimensional Spectroscopy with Intense Entangled Beams: Entanglement-Enabled Phase Matching in a Collinear Beam Geometry",
+      "discipline": "chemistry",
+      "split": "train",
+      "metadata_sha256": "6b4642a4097742404970a31237c5df2e09e142ab7c2d606a2d4c1a015ddefd9b",
+      "xml_sha256": "bc1a6a2cadc7f748c5bb48273f46c743162e6cbb0ff524bee3a8bc5cf3efae4d",
+      "sha256": "ebc348a879de26cdc18fd23e2e47e68fb62c956bd14cfa43b97f6291bfe2384d",
+      "equation_count": 11,
+      "math_span_count": 43,
+      "derivation_count": 1,
+      "derivation_sha256": "97f271e1e138d56489bfef9a33b21ec60b4c834a710180b1de8384b03f10bc32"
     },
     {
       "accession": "PMC12981021.1",

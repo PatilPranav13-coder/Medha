@@ -47,12 +47,14 @@ class ChemistryDeltaTests(unittest.TestCase):
         older = [*LOCKS.parent.glob("multidisciplinary_papers/*.lock.json"),
                  LOCKS.parent/"scientific_papers/sources.lock.json"]
         known = set()
+        titles = set()
         for lock in older:
             for paper in json.loads(lock.read_bytes())["papers"]:
                 known.add(paper.get("doi") or "10.5194/"+paper.get("id",""))
                 known.add(paper.get("accession","").split(".")[0])
                 known.add(paper["sha256"])
-        titles = set()
+                if paper.get("title"):
+                    titles.add(" ".join(paper["title"].casefold().split()))
         for lock in [LOCKS/"arxiv.lock.json", LOCKS/"pmc.lock.json"]:
             for paper in json.loads(lock.read_bytes())["papers"]:
                 identity = paper.get("arxiv_id") or paper["accession"].split(".")[0]

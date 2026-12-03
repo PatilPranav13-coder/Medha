@@ -1,4 +1,4 @@
-"""Generate private physical-chemistry cases for the paired research protocol."""
+"""Chemical mechanism discrimination from calibrated models and an independent measurement."""
 from __future__ import annotations
 
 import argparse
@@ -9,226 +9,235 @@ from pathlib import Path
 
 from .cases import write_private_bank
 from .derivation_problems import problem
+from .protocol import write_rows
 
-R = 8.314462618  # J/(mol K)
-
-
-def log_equilibrium(t: float, t0: float, h: float, c: float, k0: float) -> float:
-    """Numerically integrate van 't Hoff for a reference independent of the submitted law."""
-    n = 128
-    step = (t - t0) / n
-
-    def slope(temp: float) -> float:
-        return (h + c * (temp - t0)) / (R * temp**2)
-
-    weighted = sum((4 if i % 2 else 2) * slope(t0 + i * step) for i in range(1, n))
-    return math.log(k0) + step * (slope(t0) + weighted + slope(t)) / 3
+Rng = random.Random
+DECIDE = ("Derive the requested LAW and compute both candidates' control predictions. "
+          "Use only the stated measurement uncertainty; take calibration values as exact to the shown precision. "
+          "Accept a control prediction within two standard uncertainties of the observation. "
+          "Give A or B if only that candidate qualifies, BOTH if both qualify, or NEITHER if both fail. "
+          "Before the final RESULT lines write one separate DECISION: line with exactly one of these four choices. "
+          "Name a follow-up experiment that could distinguish the explanations.")
 
 
-def equilibrium(r: random.Random) -> dict:
-    t0 = r.randint(288, 307)
-    h, c = 100 * r.randint(-140, -65), r.choice([-1, 1]) * r.randint(35, 95)
-    k0 = r.randint(12, 37) / 10
-    cold, hot, check = t0 - 28, t0 + 32, t0 + 52
-    predictions = [math.exp(log_equilibrium(t, t0, h, c, k0)) for t in (cold, hot, check)]
-    probes = [[r.uniform(265, 355), r.uniform(285, 310), r.uniform(-15000, 18000),
-               r.uniform(-100, 110), r.uniform(.6, 4)] for _ in range(8)]
-    return problem(
-        "chemistry", "chem-vanthoff-curvature",
-        "Derive ln K(t) using t,t0,h,c,k0, where h is the enthalpy at t0, c is the constant "
-        "heat-capacity change and k0=K(t0). Infer h and c from the observations, then predict K at the "
-        "reserved temperature. Explain how residual curvature can distinguish this law from constant enthalpy.",
-        (f"An ideal solution at t0={t0} K has dimensionless K={k0}. At {cold} and {hot} K, "
-         f"K is {predictions[0]:.10f} and {predictions[1]:.10f}, respectively.",
-         f"At fixed pressure d(ln K)/dT=H(T)/(R T^2), dH/dT=c, and R={R} J/(mol K). "
-         "Treat the stated observations as exact to their shown precision.",
-         f"The reserved temperature is {check} K. A competing fit assumes constant enthalpy. "
-         "Explain why two temperatures alone cannot establish whether c differs from zero."),
-        [(h, "J/mol", .5), (c, "J/(mol*K)", .05), (predictions[2], "1", .0005)],
-        "Integrate H(T)=h+c(T−t0) divided by R*T². Subtract ln k0 from each measured log K "
-        "and solve the two linear equations for h and c. In 1/T a constant enthalpy gives a straight "
-        "line, and two points always define one. Test a third temperature with uncertainty bounds.",
-        ("Integrate both thermodynamic identities with a dimensionless logarithm.",
-         "Solve the two-parameter inverse problem and predict the reserved equilibrium.",
-         "Describe temperature coverage and uncertainty needed to reject constant enthalpy."),
-        "t t0 h c k0", f"log(k0)+((h-c*t0)*(1/t0-1/t)+c*log(t/t0))/{R}", probes, log_equilibrium)
+def control(row: dict, rng: Rng, mode: str, first: tuple[str,float], second: tuple[str,float], unit: str) -> dict:
+    # Randomize the labels independently of family and of which outcome will be resolvable.
+    candidates = [first,second]
+    rng.shuffle(candidates)
+    (model_a,a),(model_b,b) = candidates
+    gap = abs(a-b)
+    if gap < 1e-6 or mode not in {"A","B","both","neither"}:
+        raise ValueError("Control models must be distinguishable at sufficiently high precision")
+    center = (a+b)/2
+    if mode in ("A","B"):
+        center = a+.08*(b-a) if mode=="A" else b+.08*(a-b)
+    sigma = gap*(.36 if mode=="both" else .085)
+    # Round-trip the displayed observations before deriving the answer key.
+    center, sigma = float(f"{center:.10g}"), float(f"{sigma:.10g}")
+    fits = [letter for letter,v in zip("AB",(a,b),strict=True) if abs(v-center)<=2*sigma]
+    decision = fits[0] if len(fits)==1 else "BOTH" if fits else "NEITHER"
+    row["evidence"][2]["text"] += (f" A: {model_a}. B: {model_b}. Control reading = {center:.10g} {unit}, "
+                                   f"standard uncertainty = {sigma:.10g} {unit}.")
+    row["checks"]["decision"] = decision
+    row["reference_answer"] += (f"\nControl predictions A={a:.10g}, B={b:.10g} {unit}; "
+                                f"accepted candidates: {','.join(fits) or 'neither'}.\nDECISION: {decision}")
+    return row
 
 
-def vapour(x: float, a: float, p: float, q: float) -> float:
-    # The vapour odds equal the ratio of the partial pressures.
-    return 1 / (1 + (1-x)*q/(x*p)*math.exp(a*(2*x-1)))
+def quenching(r: Rng, mode: str) -> dict:
+    low,high = r.randint(1,5)/5,r.randint(8,16)/5
+    q, qc = r.randint(2,6)/4,r.randint(4,10)/5
+
+    def intensity(k: float, h: float, q: float) -> float:
+        free_fraction = 1/(1+h*q)
+        emitting_lifetime = 1/(1+k*q)
+        return free_fraction*emitting_lifetime
+
+    row = problem("chemistry","chem-fluorescence-identifiability",
+        "Derive I/I0 for independent static and dynamic quenching in k,h,q. Infer the smaller and larger Stern–Volmer constants in order, then predict I/I0 at the control concentration. Explain the symmetry of the intensity data. "+DECIDE,
+        (f"At quencher q={q} and {2*q} mM, the measured I/I0 values are {intensity(low,high,q):.12g} and {intensity(low,high,2*q):.12g}. Free quencher stays at the stated concentration.",
+         "Dynamic quenching shortens excited-state lifetime by the factor 1/(1+k*q); static 1:1 complex formation leaves only the fraction 1/(1+h*q) fluorescent. Emission from the remaining molecules is proportional to lifetime.",
+         f"At q={qc} mM an independent pulsed experiment reads lifetime relative to the unquenched lifetime."),
+        [(low,"mM^-1",.002),(high,"mM^-1",.002),(intensity(low,high,qc),"ratio",.001)],
+        "From the intercept-normalized inverse intensity subtract one. The linear and quadratic coefficients give the sum and product of the two constants. Their assignment requires lifetime or independent speciation.",
+        ("Recover both roots and explain their permutation symmetry.","Derive both control predictions and apply the stated resolution rule.","Specify an independent concentration-resolved lifetime or complexation test."),
+        "k h q","1/((1+k*q)*(1+h*q))",[[r.uniform(.1,2),r.uniform(.1,4),r.uniform(.2,3)] for _ in range(8)],intensity)
+    return control(row,r,mode,("the smaller constant is dynamic",1/(1+low*qc)),("the larger constant is dynamic",1/(1+high*qc)),"ratio")
 
 
-def azeotrope(r: random.Random) -> dict:
-    a, q = r.randint(11, 18)/10, r.randint(38, 65)
-    p, x = q * r.uniform(1.22, 1.58), r.randint(18, 38)/100
-    p = round(p, 4)
-    target = r.randint(60, 85)/100
-    azeo = (1 + math.log(p/q)/a)/2
-    pressure = p * math.exp(a*(1-azeo)**2)
-    probes = [[r.uniform(.04, .96), r.uniform(.1, 1.9), r.uniform(38, 90), r.uniform(30, 85)]
-              for _ in range(8)]
-    return problem(
-        "chemistry", "chem-vapour-equilibrium",
-        "Derive the general vapour mole fraction of component 1 using x,a,p,q. "
-        "Recover a, find the interior azeotropic liquid mole fraction and pressure, then predict the "
-        "vapour mole fraction in the reserved vial. Give the condition for an interior azeotrope.",
-        (f"Isothermal pure-component saturation pressures p={p} and q={q} kPa. At liquid mole "
-         f"fraction x={x}, vapour mole fraction y1={vapour(x,a,p,q):.10f}.",
-         "Assume one homogeneous liquid and an ideal vapour. The molar excess Gibbs energy divided by RT "
-         "is a*x*(1-x). The log activity coefficient of each component is the corresponding partial "
-         "molar excess Gibbs energy divided by RT. Partial pressure equals x_i*gamma_i*p_i^sat.",
-         f"The reserved vial has x={target}. Derive both activity coefficients by differentiating the "
-         "total excess Gibbs energy. State a composition measurement that would challenge this model."),
-        [(a, "1", .002), (azeo, "1", .001), (pressure, "kPa", .03), (vapour(target,a,p,q), "1", .001)],
-        "Differentiating nG^E/(RT) gives ln gamma1=a(1−x)² and ln gamma2=ax². "
-        "Subtract the ideal log odds from the measured vapour log odds and divide by 1−2x. "
-        "At an interior azeotrope gamma1*p=gamma2*q. For positive a this requires |ln(p/q)|<a. "
-        "Test the vapour composition at another liquid composition or measure the bubble pressure.",
-        ("Derive both partial molar properties and connect them to the vapour odds.",
-         "Find the physical azeotrope, its pressure and the reserved composition.",
-         "Give the existence condition and a measurement that could falsify the one-parameter model."),
-        "x a p q", "x*p*exp(a*(1-x)**2)/(x*p*exp(a*(1-x)**2)+(1-x)*q*exp(a*x**2))", probes, vapour)
+def distribution(p: float, h: float, t: float, u: float) -> float:
+    neutral=t/(1+u)
+    organic=p*neutral
+    return (organic+2*h*organic**2)/t
 
 
-def line(w: float, a: float, s: float, n: float, b: float) -> float:
-    def term(level: float) -> float:
-        return w*s*(level+.5) - a*s*s*(level+.5)**2
-    return term(n+1) - term(n) + b
+def extraction(r: Rng, mode: str) -> dict:
+    p,h,u = r.randint(3,12)/2,r.randint(2,8)/10,r.randint(1,5)
+    t,q = r.randint(2,6)/2,r.randint(4,9)/2
+    monomer=p*q/(1+u)
+    row=problem("chemistry","chem-partition-association",
+        "Derive the apparent organic/aqueous analytical concentration ratio in p,h,t,u. Infer p and apparent h; predict the ratio at the control concentration. Explain why the optical calibration cannot distinguish true association from a detector artifact. "+DECIDE,
+        (f"At fixed ionized/neutral aqueous ratio u={u}, t={t} and {2*t} mM total aqueous dye give apparent distribution ratios {distribution(p,h,t,u):.12g} and {distribution(p,h,2*t,u):.12g}. Phase concentrations are equilibrium values.",
+         "Only neutral monomer partitions, with p=[monomer]org/[neutral]aq. For organic monomer m, both proposed optical models read m+2*h*m^2 in monomer equivalents; h has units mM^-1.",
+         f"At aqueous total t={q} mM, same u, a calibrated orthogonal measurement estimates the fraction of true organic solute units present as monomers. It preserves equilibrium and is linear in species concentration."),
+        [(p,"ratio",.002),(h,"mM^-1",.002),(distribution(p,h,q,u),"ratio",.002)],
+        "Divide the apparent organic concentration by the measured aqueous total. The intercept of distribution versus t gives p/(1+u); the slope gives 2h times the square of that intercept. Optical response alone cannot identify association.",
+        ("Use the aqueous and organic mass balances including two units per dimer.","Infer parameters and compare independent true-monomer fractions.","Give an orthogonal concentration or dilution series and account for re-equilibration."),
+        "p h t u","p/(1+u)+2*h*t*(p/(1+u))**2",[[r.uniform(.4,6),r.uniform(.1,.8),r.uniform(.2,5),r.uniform(.1,8)] for _ in range(8)],distribution)
+    return control(row,r,mode,("organic dimers at concentration h*m^2 generate the excess response",1/(1+2*h*monomer)),
+                   ("all organic dye is monomer and the excess comes from a quadratic optical response",1.),"fraction")
 
 
-def isotope(r: random.Random) -> dict:
-    w, a, b = r.randint(1300, 2300), r.randint(10, 27), r.randint(-18, 24)
-    s, target = r.choice([.72, .76, .80, .84]), r.choice([.87, .91, .95])
-    probes = [[r.uniform(1100, 3000), r.uniform(6, 35), r.uniform(.65, 1.05), r.randrange(5),
-               r.uniform(-25, 30)] for _ in range(8)]
-    return problem(
-        "chemistry", "chem-isotope-spectrum",
-        "Derive the measured n to n+1 transition in w,a,s,n,b. Infer the reference harmonic "
-        "wavenumber w, anharmonicity a and detector offset b. Predict the reserved isotopologue line. "
-        "Explain what remains unidentified with any number of adjacent lines from the reference alone.",
-        (f"For the reference s=1, the 0→1 and 1→2 lines read {line(w,a,1,0,b):.5f} and "
-         f"{line(w,a,1,1,b):.5f} cm^-1. A second isotopologue with s={s} reads {line(w,a,s,0,b):.6f} cm^-1 for 0→1.",
-         "The level term values in cm^-1 are w*s*(n+1/2) minus a*s²*(n+1/2)². Here s is the "
-         "square root of reference reduced mass divided by isotopologue reduced mass. The instrument adds "
-         "the same unknown offset b to every measured transition.",
-         f"The reserved spectrum has s={target}. Predict its 2→3 line including detector offset. "
-         "Describe a calibration that would test the assumption that b is common across all spectra."),
-        [(w, "cm^-1", .05), (a, "cm^-1", .02), (b, "cm^-1", .05), (line(w,a,target,2,b), "cm^-1", .05)],
-        "Subtract adjacent term values. Reference line spacing gives 2a. All reference lines constrain "
-        "w+b. After removing the anharmonic shift, differencing the two isotopologues isolates w via "
-        "the change in s. Monitor an independent standard in both scans to check offset drift.",
-        ("Difference the level energies and apply the detector shift once.",
-         "Separate all three parameters using isotope substitution and predict the held-out transition.",
-         "Identify the w+b degeneracy and propose a common calibration check."),
-        "w a s n b", "w*s-2*a*s**2*(n+1)+b", probes, line)
+def osmotic(x: float, k: float, s: float) -> float:
+    coion = 2*(k*s)**2/(math.hypot(x,2*k*s)+x)
+    return (coion+x) + coion - 2*s
 
 
-def moments(r: random.Random) -> tuple[float, float, float]:
-    # Per-step attenuations give distinct positive diffusivities in the sampled range.
-    return r.uniform(.20,.48), r.uniform(.65,.88), r.uniform(.25,.72)
+def membrane(r: Rng, mode: str) -> dict:
+    x,k,s = r.randint(4,12),r.randint(2,6)/5,r.randint(3,8)
+    salt=s*r.choice([1.5,2,2.5])
+    co=(math.hypot(x,2*k*s)-x)/2
+    row=problem("chemistry","chem-donnan-partition",
+        "Derive the osmotic-pressure difference divided by RT in x,k,s for the fixed-charge model. Infer x and k from both ion readings and predict that pressure difference at the new bath concentration. Compare the two charge models using the independent control. "+DECIDE,
+        (f"In a synthetic negatively charged gel at bath monovalent salt s={s} mM, cations measure {co+x:.12g} and anions {co:.12g} mM internally. Both candidates agree at this calibration.",
+         "The mobile ions obey c_plus*c_minus=(k*s)^2 and c_plus-c_minus=x, where x is the magnitude of the fixed negative charge concentration. The outside bath contains two mobile species at s. Consider mobile-ion osmotic terms only and neglect swelling.",
+         f"At the new bath concentration s={salt} mM, fixed gel volume is independently verified. A charge titration measures the magnitude of fixed negative charge per gel volume."),
+        [(x,"mM",.002),(k,"ratio",.002),(osmotic(x,k,salt),"mM",.002)],
+        "Subtract the calibration concentrations to get x and take the square root of their product divided by s for k. The sum of the physical roots is sqrt(x²+4k²s²). Subtract the two bath species. The titration independently tests the fixed-charge assumption.",
+        ("Use electroneutrality and ion-product equilibrium with physical roots.","Distinguish mobile osmoles from fixed polymer charge.","Test charge regulation independently at constant gel volume and pH."),
+        "x k s","sqrt(x**2+4*k**2*s**2)-2*s",[[r.uniform(1,15),r.uniform(.2,1.5),r.uniform(.5,15)] for _ in range(8)],osmotic)
+    return control(row,r,mode,("charge magnitude stays at its calibrated value",x),
+                   ("charge magnitude scales as the square root of bath salt relative to the calibration",x*math.sqrt(salt/s)),"mM")
 
 
-def signal(fast: float, slow: float, weight: float, k: int) -> float:
-    return weight*fast**k + (1-weight)*slow**k
+def product(a: float, b: float, t: float) -> float:
+    remaining = math.exp(-a*t)
+    intermediate = a*t*remaining if a==b else a*remaining*(-math.expm1(-(b-a)*t))/(b-a)
+    return 1-remaining-intermediate
 
 
-def diffusion(r: random.Random) -> dict:
-    fast, slow, weight = moments(r)
-    interval = r.choice([.4, .5, .65, .8])
-    measured = [signal(fast,slow,weight,k) for k in range(1,5)]
-    # Fourth moments come from fresh physical mixtures. Each law input consists only of the first three.
-    mixtures = [moments(r) for _ in range(8)]
-    probes = [[signal(*mix,k) for k in (1,2,3)] for mix in mixtures]
-    fourth = {tuple(point): signal(*mix,4) for point,mix in zip(probes,mixtures,strict=True)}
-    return problem(
-        "chemistry", "chem-diffusion-mixture",
-        "Derive a law for the fourth normalized echo from u,v,w (the first three echoes) by eliminating "
-        "the two attenuation factors and mixture weight. Recover both diffusivities (fast first), "
-        "the fast fraction, and predict the fourth echo. Identify an experimental regime where this inversion fails.",
-        (f"Diffusion NMR gives normalized echoes S0=1, S1={measured[0]:.11f}, S2={measured[1]:.11f}, "
-         f"S3={measured[2]:.11f}. The k-th diffusion weighting is k times {interval} ms/um^2.",
-         "Each non-exchanging population contributes its initial signal fraction times exp(−weighting*D). "
-         "All echoes have the same relaxation weighting. Diffusivities in um^2/ms are distinct and positive.",
-         "The two single-step attenuation factors are roots of one quadratic. Use the corresponding "
-         "two-term recurrence on successive echoes. Explain how a near-zero moment determinant "
-         "affects inference and propose an independent check on the two-population interpretation."),
-        [(-math.log(fast)/interval, "um^2/ms", .004), (-math.log(slow)/interval, "um^2/ms", .004),
-         (weight, "1", .001), (measured[3], "1", .0002)],
-        "For roots f,s the recurrence has coefficients A=f+s and B=f*s with S(k+2)=A*S(k+1)−B*S(k). "
-        "A=(w−u*v)/(v−u²), B=A*u−v. Solve the quadratic and use u to recover the fast weight. "
-        "The determinant vanishes for equal rates or a single population. Test the inferred mixture "
-        "at independent weightings and vary diffusion time to probe exchange.",
-        ("Eliminate latent rates without assuming a single exponential.",
-         "Choose and label physical roots, transform units, recover the fraction and forecast the next echo.",
-         "Explain the degeneracy and distinguish a predictive check from calibration."),
-        "u v w", "v**2+(w-u*v)**2/(v-u**2)", probes, lambda u,v,w: fourth[u,v,w])
+def sequence(r: Rng, mode: str) -> dict:
+    a,b,t=r.randint(1,5)/5,r.randint(8,16)/5,r.randint(2,8)/4
+    row=problem("chemistry","chem-sequential-rate-order",
+        "Derive the terminal fraction C(t) in a,b,t for distinct first-order rates and give the equal-rate limit in words. Infer the slower and faster rates from early derivatives. Predict C at the control time and use the separate B reading to test rate order. "+DECIDE,
+        (f"For the irreversible ideal sequence A→B→C starting with pure A of unit concentration, C''(0)={a*b:.12g} min^-2 and C'''(0)={-a*b*(a+b):.12g} min^-3 from a fitted early-time series.",
+         "Rates are a for A→B and b for B→C. Total normalized concentration is one; only the terminal signal was monitored during calibration.",
+         f"At t={t} min, a second method resolves the intermediate B and measures its fraction of the initial concentration."),
+        [(a,"min^-1",.002),(b,"min^-1",.002),(product(a,b,t),"fraction",.001)],
+        "Solve A first, use an integrating factor for B, then apply conservation for C. The derivative pair determines the rate sum and product. C is invariant to exchange; at equality it is 1−(1+at)exp(−at).",
+        ("Derive C and its repeated-rate limit.","Recover both rates and explain terminal-signal nonidentifiability.","Compute intermediate fractions for each assignment and propose a second-time control."),
+        "a b t","1-(b*exp(-a*t)-a*exp(-b*t))/(b-a)",
+        [[r.uniform(.1,.9),r.uniform(1.2,3.5),r.uniform(.15,3)] for _ in range(4)]+
+        [[r.uniform(1.2,3.5),r.uniform(.1,.9),r.uniform(.15,3)] for _ in range(4)],product)
+    return control(row,r,mode,("the first reaction is slower",1-math.exp(-a*t)-product(a,b,t)),
+                   ("the first reaction is faster",1-math.exp(-b*t)-product(b,a,t)),"fraction")
 
 
-def residual_sd(t: float, sigma: float) -> float:
-    # Contrast variances come from independent reading errors. The shared offset cancels.
-    coeffs = [(t-1)*(t-2)/2, -t*(t-2), t*(t-1)/2]
-    return sigma * math.sqrt(1 + sum(weight**2 for weight in coeffs))
+def bubble(a: float, x: float, p: float, q: float) -> float:
+    # Numerically differentiate extensive excess free energy with respect to each amount.
+    def excess(n: float,m: float) -> float:
+        return a*n*m/(n+m)
+    delta=1e-5
+    first=(excess(x+delta,1-x)-excess(x-delta,1-x))/(2*delta)
+    second=(excess(x,1-x+delta)-excess(x,1-x-delta))/(2*delta)
+    return x*p*math.exp(first)+(1-x)*q*math.exp(second)
 
 
-def osmometry(r: random.Random) -> dict:
-    h = r.choice([1.5, 2, 2.5])
-    mass, virial, offset = r.randint(3500, 9200), r.uniform(.015,.048), r.uniform(-.06,.09)
-    sigma = r.choice([.002, .003, .004])
-    z = r.choice([-3.4,-1.2,1.5,3.1])
-    def reading(c: float) -> float:
-        return offset + 1000*c/mass + virial*c*c
-    observed = reading(3*h) + z*residual_sd(3,sigma)
-    probes = [[r.uniform(.2,3.8), r.uniform(.001,.03)] for _ in range(8)]
-    return problem(
-        "chemistry", "chem-osmometry-covariance",
-        "Derive the standard deviation of a new observation minus a quadratic prediction, using "
-        "t (new concentration divided by h) and sigma (independent reading SD). From the calibration "
-        "report molar mass, second coefficient, held-out residual SD and signed standardized residual. "
-        "Apply the preregistered decision rule.",
-        (f"Polymer concentrations 0, h={h} and 2h g/L give respective reduced osmotic pressures "
-         f"{reading(0):.9f}, {reading(h):.9f}, {reading(2*h):.9f} mmol/L. "
-         "The mean is offset + 1000*c/M + B*c², where M is in g/mol.",
-         f"All four readings contain a common random zero shift of SD 0.05 mmol/L plus independent "
-         f"errors of SD sigma={sigma} mmol/L. Concentrations are exact. Estimate the quadratic "
-         "by interpolation through the three calibration readings.",
-         f"A fourth reading at 3h is {observed:.9f} mmol/L. Flag |z|>2. Explain what would change "
-         "in the residual variance if the fourth reading used an independently re-zeroed instrument."),
-        [(mass,"g/mol",2), (virial,"mmol*L/g^2",.0001), (residual_sd(3,sigma),"mmol/L",.0001), (z,"1",.01)],
-        "Recover B by the second finite difference divided by 2h² and subtract the quadratic term "
-        "to recover the linear slope 1000/M. Quadratic interpolation weights sum to one at every t. "
-        "The shared zero therefore cancels. At 3h the weights are 1,−3,3, giving residual variance "
-        "20*sigma². Independent zeros of the same SD add two zero-shift variances to the contrast. "
-        f"The signed z is {z:g}, which {'triggers' if abs(z)>2 else 'passes'} the threshold.",
-        ("Fit both physical coefficients with unit conversions and extrapolate the withheld reading.",
-         "Derive interpolation weights and propagate the full covariance of the signed residual.",
-         "Apply the two-sided decision threshold and handle independently re-zeroed instruments."),
-        "t sigma", "sigma*sqrt(1+((t-1)*(t-2)/2)**2+(t*(t-2))**2+(t*(t-1)/2)**2)", probes, residual_sd)
+def vapor(r: Rng, mode: str) -> dict:
+    a,x,p,q=r.randint(5,14)/10,r.randint(2,5)/10-0.10,r.randint(9,18)*5,r.randint(4,7)*5
+    mid=(p+q)*math.exp(a/4)/2
+    genuine=bubble(a,x,p,q)
+    artifact=(x*p+(1-x)*q)*math.exp(a*x*(1-x))
+    row=problem("chemistry","chem-gibbs-duhem-control",
+        "Using partial molar derivatives, derive the thermodynamic model's bubble pressure in a,x,p,q. Infer a from calibration, predict total pressure at the new x, and predict the vapor mole fraction of species 1 there. Assess a rival pressure readout with the control. "+DECIDE,
+        (f"At fixed temperature pure saturation pressures are p={p} and q={q} kPa. At liquid x=0.5, the bubble pressure is {mid:.12g} kPa. Vapor is ideal; pressure corrections to liquid chemical potentials are negligible.",
+         "Per mole, excess Gibbs energy divided by RT equals a*x*(1-x), x the fraction of species 1. Obtain ln(gamma_i) by differentiating total excess G/RT with respect to n_i at fixed other amount. Partial pressures obey modified Raoult's law.",
+         f"A repeat pressure reading is taken at x={x:.6g}. Both candidate readings reproduce the equimolar calibration and pure endpoints."),
+        [(a,"dimensionless",.002),(genuine,"kPa",.02),(x*p*math.exp(a*(1-x)**2)/genuine,"fraction",.002)],
+        "Differentiate a*n1*n2/(n1+n2) to obtain the two partial molar excess terms. The common optical or pressure gain can mimic the symmetric calibration. Treat such a gain as an instrument hypothesis; interpreting it as two equal activity coefficients generally violates Gibbs–Duhem.",
+        ("Derive both distinct partial molar coefficients.","Calibrate a, predict total pressure and vapor composition.","Evaluate a composition-dependent instrument bias and distinguish it with a vapor composition measurement."),
+        "a x p q","x*p*exp(a*(1-x)**2)+(1-x)*q*exp(a*x**2)",[[r.uniform(.1,1.5),r.uniform(.05,.95),r.uniform(30,110),r.uniform(12,50)] for _ in range(8)],bubble)
+    return control(row,r,mode,("the pressure sensor reports the thermodynamic bubble pressure",genuine),
+                   ("the mixture is ideal and the sensor multiplies its ideal total pressure by exp(a*x*(1-x))",artifact),"kPa")
 
 
-FAMILIES = (equilibrium, azeotrope, isotope, diffusion, osmometry)
+def pulse(a: float, b: float, c: float, u: float, length: float, v: float) -> float:
+    if length == 0:
+        return v  # The bypass contains no plates and contributes only external broadening.
+    plates=length/(a+b/u+c*u)
+    return (length/u)**2/plates+v
 
 
-def bank(seed: int, variants: int = 6) -> list[dict]:
-    if not 1 <= variants <= 20:
-        raise ValueError("Choose 1 to 20 instances per family")
-    rng = random.Random(seed)
-    cases = []
-    for make in FAMILIES:
-        seen = set()
-        while len(seen) < variants:
-            row = make(rng)
-            key = tuple(e["text"] for e in row["evidence"])
-            if key not in seen:
-                seen.add(key)
-                cases.append(row)
-    rng.shuffle(cases)
-    return [dict(row, id=f"chem{i:03d}") for i, row in enumerate(cases, 1)]
+def column(r: Rng, mode: str) -> dict:
+    a,b,c,v=r.randint(1,5)/10,r.randint(3,10)/4,r.randint(2,8)/10,r.randint(2,9)/10
+    first,second=r.randint(4,9),r.randint(15,25)
+    # Report only differences. A second-speed intercept would give away the independent control.
+    calibration = "; ".join(f"u={u}: {pulse(a,b,c,u,second,v)-pulse(a,b,c,u,first,v):.10g} s^2" for u in (1,2))
+    row=problem("chemistry","chem-chromatographic-dispersion",
+        "Derive measured temporal variance in a,b,c,u,l,v for a constant detector time variance. Infer b and c, then give the velocity minimizing the column plate height. Use the bypass experiment to distinguish broadening sources. "+DECIDE,
+        (f"An inert tracer traverses matched columns l={first} and {second} cm. Measured variance increases from the shorter to the longer column are {calibration}. Certified eddy term a={a} cm.",
+         "Column plate height is H=a+b/u+c*u; plate count is l/H. The column's temporal variance is the squared mean residence time divided by plate count. Independent external variance adds. Internal speed u is in cm/s. At each speed external variance is common to the two lengths.",
+         f"A zero-column bypass at u=1 cm/s has temporal variance {v} s^2. In a separate bypass run u=2 cm/s. Use the two-length slopes to infer the column terms, regardless of the source of bypass broadening."),
+        [(b,"cm^2/s",.002),(c,"s",.002),(math.sqrt(b/c),"cm/s",.002)],
+        "Subtract variance readings at the two lengths to cancel external broadening. Multiply each slope by u² to get H. Solve the two equations for b,c and differentiate H. A constant spatial variance maps into time variance proportional to 1/u².",
+        ("Convert between spatial and temporal variances with correct units.","Remove common broadening before solving the two measured slopes.","Propose bypass measurements at multiple velocities and distinguish the two variance scalings."),
+        "a b c u l v","l*(a+b/u+c*u)/u**2+v",[[r.uniform(.1,1),r.uniform(.3,4),r.uniform(.1,.9),r.uniform(.4,3),r.uniform(3,25),r.uniform(.1,1)] for _ in range(8)],pulse)
+    return control(row,r,mode,("the isolated bypass contribution has fixed time variance",v),
+                   ("the isolated bypass contribution has fixed spatial variance",v/4),"s^2")
+
+
+def calibration() -> list[dict]:
+    rng=Rng(56425)
+    isotope=problem("chemistry","chem-isotope-pairing",
+        "Derive the mixed-isotope fraction in p for two independent equivalent sites. Use the mean observed number of heavy atoms to infer p and predict the mixed fraction in the independent model. "+DECIDE,
+        ("A stable-isotope tracer has two equivalent sites. Independent calibration of the mean heavy-atom count gives 0.6 per molecule.",
+         "In the independent model each site draws from a reservoir with heavy fraction p. A competing model pairs identical isotope labels perfectly while preserving the same marginal p.",
+         "A mass measurement resolves the fraction of molecules containing exactly one heavy atom."),
+        [(.3,"fraction",.001),(.42,"fraction",.001)],"There are two arrangements with exactly one heavy atom. Both models have mean heavy count 2p; their mixed-isotope yields differ.",
+        ("Recover the marginal from the mean.","Count both distinguishable placements.","Design a second enrichment or coincidence measurement."),
+        "p","2*p*(1-p)",[[x/16] for x in range(1,9)],lambda p:1-p*p-(1-p)**2)
+    calorimetry=problem("chemistry","chem-extensive-mixing-heat",
+        "Derive the signed integrated mixing heat in h,n,m for a closed binary liquid. Infer h and predict heat on scaling the batch. Check whether a second calorimeter output supports an extensive chemical contribution. "+DECIDE,
+        ("At constant pressure, 2 mol and 6 mol of the pure liquids mixed at the same temperature give 12 kJ excess mixing enthalpy. Ideal mixing enthalpy is zero.",
+         "The regular-solution model has molar excess enthalpy h*x*(1-x), where x=n/(n+m). The alternative is a fixed integrated instrument pulse independent of amount.",
+         "A second run doubles both quantities, preserving composition, temperature and cell calibration. The reported observable is total integrated heat in the sample-positive sign convention."),
+        [(8,"kJ/mol",.001),(24,"kJ",.001)],"Use total moles to convert molar to total enthalpy. The fitted h is 8 and an extensive signal doubles; a fixed blank stays at 12.",
+        ("Convert excess molar enthalpy to an extensive observation.","Infer the parameter and scaled heat.","Identify a mass-series or blank control."),
+        "h n m","h*n*m/(n+m)",[[2+i,.8+i,5+i/3] for i in range(8)],lambda h,n,m:(n+m)*h*(n/(n+m))*(m/(n+m)))
+    return [control(isotope,rng,"A",("the two sites incorporate independently",.42),("all label pairs are identical",0.),"fraction"),
+            control(calorimetry,rng,"both",("the signal is extensive",24.),("the pulse is independent of sample size",12.),"kJ")]
+
+
+def bank(seed: int | None = None) -> list[dict]:
+    if seed is None:
+        return [dict(row,id=f"cc{i:02d}") for i,row in enumerate(calibration(),1)]
+    rng=Rng(seed)
+    rows=[]
+    for i,make in enumerate((quenching,extraction,membrane,sequence,vapor,column)):
+        modes=["A","B","both","neither","AB"[i%2]]
+        rng.shuffle(modes)
+        used=set()
+        for mode in modes:
+            while True:
+                row=make(rng,mode)
+                # Ensure five different calibrations even if two draws share a physical parameter set.
+                signature=row["evidence"][0]["text"]
+                if signature not in used:
+                    used.add(signature)
+                    rows.append(row)
+                    break
+    rng.shuffle(rows)
+    return [dict(row,id=f"ch{i:03d}") for i,row in enumerate(rows,1)]
 
 
 if __name__ == "__main__":
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--out", type=Path, required=True)
-    cli.add_argument("--variants", type=int, default=6)
-    args = cli.parse_args()
-    write_private_bank(args.out, bank(secrets.randbits(256), args.variants))
+    parser=argparse.ArgumentParser(description=__doc__)
+    mode=parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--public",action="store_true")
+    mode.add_argument("--private",action="store_true")
+    parser.add_argument("--out",required=True,type=Path)
+    args=parser.parse_args()
+    if args.private:
+        write_private_bank(args.out,bank(secrets.randbits(256)))
+    else:
+        write_rows(args.out,bank())
