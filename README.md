@@ -24,6 +24,8 @@ Research files, scholarly collections, source-linked extractive reports, approve
 
 Open **Account settings** from the workspace sidebar to set response preferences, view your subscription, export saved chats, or opt in to contributing your own future personal messages to the private data pool. Sidebar search covers saved conversation titles and message contents. Hosted billing configuration is documented in [.env.example](.env.example).
 
+Open **Project library** in the sidebar to upload images and documents, preview or download originals, and find generated documents, charts and reports. Use **Plugins** inside a project to enable Chart maker, Document writer or Image generator. A chat reply can be saved as Markdown with **Save to library**. To enable prompt-based images, configure `MEDHA_IMAGE_GENERATION_URL` for a self-hosted image service with the AUTOMATIC1111 API enabled.
+
 The original vision below remains the destination. The implementation status document distinguishes tested software from unperformed training, scientific validation, and infrastructure work.
 
 ---

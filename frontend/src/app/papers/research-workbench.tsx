@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { supportedFiles } from "../library/types";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, apiBase, DocumentFile } from "@/lib/api";
 import styles from "./papers.module.css";
@@ -117,8 +118,8 @@ export function ResearchWorkbench({ projectId, onDocumentsChanged }: {
         <h3 id="original-documents">01 / Source library</h3>
         <p className={styles.meta}>Keep original files, page references and provenance together. Uploaded research is excluded from model training.</p>
         <form ref={form} onSubmit={upload} className={styles.uploadForm}>
-          <label htmlFor="original-file">PDF, text, code or CSV</label>
-          <input id="original-file" type="file" name="file" accept=".pdf,.txt,.md,.py,.js,.ts,.tsx,.jsx,.html,.css,.json,.csv" required disabled={uploading} />
+          <label htmlFor="original-file">Image, Word, PDF, text, code or CSV</label>
+          <input id="original-file" type="file" name="file" accept={supportedFiles} required disabled={uploading} />
           <div className={styles.metadataGrid}>
             <label>Source URL <span className={styles.meta}>(optional)</span>
               <input name="source_url" type="url" placeholder="https://…" value={source} maxLength={2000} onChange={(event) => setSource(event.target.value)} />
@@ -132,7 +133,7 @@ export function ResearchWorkbench({ projectId, onDocumentsChanged }: {
             Send extracted text to the configured embedding provider for semantic search
           </label>
           <button disabled={uploading}>{uploading ? "Preserving and indexing…" : "Add source to project"}</button>
-          <p className={styles.meta}>Uploads use local keyword indexing by default. Semantic indexing requires a configured embedding model and uses up to the first 200 passages. Digital PDFs preserve page positions; scans need OCR before upload.</p>
+          <p className={styles.meta}>Uploads use local keyword indexing by default. Semantic indexing requires a configured embedding model and uses up to the first 200 passages. Digital PDFs preserve page positions; scans and images keep their original files.</p>
         </form>
         {uploadError && <p role="alert" className={styles.error}>{uploadError}</p>}
         <div className={styles.documentCards} aria-live="polite">

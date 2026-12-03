@@ -42,6 +42,8 @@ class Settings:
     max_request_bytes: int = int(os.getenv("MEDHA_MAX_REQUEST_BYTES", str(11 * 1024 * 1024)))
     max_response_chars: int = int(os.getenv("MEDHA_MAX_RESPONSE_CHARS", "80000"))
 
+    image_generation_url: str = os.getenv("MEDHA_IMAGE_GENERATION_URL", "").rstrip("/")
+
     stripe_secret: str = os.getenv("MEDHA_STRIPE_SECRET_KEY", "")
     stripe_price: str = os.getenv("MEDHA_STRIPE_PRICE_ID", "")
     billing_origin: str = os.getenv("MEDHA_BILLING_ORIGIN", "").rstrip("/")

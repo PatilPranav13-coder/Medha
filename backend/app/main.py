@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api import account, auth, billing, conversations, memories, papers, platform, projects, reports, research
+from app.api import account, auth, billing, conversations, library, memories, papers, platform, projects, reports, research
 from app.api.dependencies import get_current_user
 from app.core.config import settings
 from app.core.middleware import RequestSizeLimitMiddleware
@@ -48,6 +48,7 @@ app.include_router(account.router)
 app.include_router(billing.router)
 app.include_router(conversations.router)
 app.include_router(projects.router)
+app.include_router(library.router)
 app.include_router(memories.router)
 app.include_router(papers.router)
 app.include_router(research.router)
@@ -75,6 +76,7 @@ async def request_guards(request: Request, call_next):
     path = request.url.path
     scope = (
         "auth" if path in {"/api/auth/login", "/api/auth/register"}
+        else "generation" if path.startswith("/api/projects/") and path.endswith("/library/generate")
         else "papers" if path == "/api/papers/search"
         else "chat" if "/messages" in path and path.startswith("/api/conversations/")
         else None
