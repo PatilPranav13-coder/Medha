@@ -50,3 +50,9 @@ Only a direct “remember that …” request or the memory manager creates a lo
 - Expose a versioned, fixed Studio template rather than claim that a deterministic scaffold can implement arbitrary requests. No user-edited source is executed in the main application.
 - Model inference records exact native checkpoint identity from the generation result. A loaded checkpoint is not promoted to scientifically evaluated status.
 - Do not automatically convert the incompatible old launch database. Require a separate backup/export/import process if real deployment data needs migration.
+
+## Personal settings and subscriptions
+
+- Medha already persists conversations per account. Search now covers entire saved message bodies and titles, and the JSON Lines export includes all of the signed-in user's saved conversations and messages. Account preferences enter inference at user-message priority.
+- Personal chat contributions are opt-in and prospective. The private data pool holds a message reference and consent version. Its live review query excludes projects, assistant replies and withdrawn messages. Editing a contributed message withdraws it. Signing out does not change consent. This release stops at intake and review.
+- An optional recurring Supporter subscription funds the workspace. Existing tools stay available on the free plan. Operators set currency, price, interval and renewal terms on their own Stripe account. The server reads current subscription status directly from Stripe, reuses open checkout sessions and sends customers to the hosted portal for changes. No live service is provisioned by installing Medha.

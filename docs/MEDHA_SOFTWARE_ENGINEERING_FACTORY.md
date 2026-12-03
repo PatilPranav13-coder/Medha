@@ -103,3 +103,16 @@ python -m backend.medha_data_factory --help
 ```
 
 GitHub Actions runs these checks on factory-related pushes and pull requests.
+
+### Private personal-chat review
+
+Users can enable contributions in **Account settings → Data and privacy**. Only new, user-authored messages in personal chats enter this separate review queue. The composer can exclude an individual message. Turning sharing off withdraws all pending contributions. Deleting a chat or editing a message withdraws its affected entries.
+
+With the backend dependencies and the deployment's database connection configured, operators can list candidate IDs and consent versions. Read an individual candidate in a private terminal. Both operations recheck current consent. Keep this database private.
+
+```bash
+PYTHONPATH=backend python -m backend.medha_data_factory review-chat-pool --limit 25
+PYTHONPATH=backend python -m backend.medha_data_factory review-chat-pool --read MESSAGE_ID
+```
+
+The public source manifests and training shards do not ingest the private queue.

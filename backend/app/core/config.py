@@ -42,6 +42,10 @@ class Settings:
     max_request_bytes: int = int(os.getenv("MEDHA_MAX_REQUEST_BYTES", str(11 * 1024 * 1024)))
     max_response_chars: int = int(os.getenv("MEDHA_MAX_RESPONSE_CHARS", "80000"))
 
+    stripe_secret: str = os.getenv("MEDHA_STRIPE_SECRET_KEY", "")
+    stripe_price: str = os.getenv("MEDHA_STRIPE_PRICE_ID", "")
+    billing_origin: str = os.getenv("MEDHA_BILLING_ORIGIN", "").rstrip("/")
+
     @property
     def configured_models(self) -> tuple[str, ...]:
         names = self.ai_models or ((self.ai_model,) if self.ai_model else ())

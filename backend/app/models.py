@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from app.core.config import settings
@@ -28,11 +28,17 @@ embedding_column_type = Vector(settings.embedding_dimension).with_variant(JSON()
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (Index("ux_users_billing_customer", "billing_customer_id", unique=True),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(512))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    display_name: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    response_preferences: Mapped[str] = mapped_column(Text, default="", server_default="")
+    share_new_messages: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    billing_customer_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    billing_checkout_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     projects: Mapped[list[Project]] = relationship(back_populates="user", cascade="all, delete-orphan")
     conversations: Mapped[list[Conversation]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
@@ -85,6 +91,16 @@ class Message(Base):
     sources: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, index=True)
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
+
+
+class ChatPoolCandidate(Base):
+    """A revocable reference to an authored message in the private intake pool."""
+
+    __tablename__ = "chat_pool_candidates"
+
+    message_id: Mapped[str] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"), primary_key=True)
+    consent_version: Mapped[str] = mapped_column(String(40))
+    contributed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
 class Document(Base):

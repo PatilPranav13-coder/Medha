@@ -24,6 +24,8 @@ class UserView(BaseModel):
     id: str
     email: EmailStr
     created_at: datetime
+    display_name: str
+    share_new_messages: bool
 
 
 class ProjectCreate(BaseModel):
@@ -46,6 +48,13 @@ class ProjectView(BaseModel):
     instructions: str
     created_at: datetime
     updated_at: datetime
+
+
+class ConversationSearch(BaseModel):
+    q: str = Field(default="", max_length=160)
+    project_id: str | None = None
+    limit: int = Field(default=60, ge=1, le=100)
+    offset: int = Field(default=0, ge=0)
 
 
 class ConversationCreate(BaseModel):
@@ -71,6 +80,7 @@ class ConversationView(BaseModel):
 
 
 class MessageCreate(BaseModel):
+    contribute_to_pool: bool = Field(default=True, strict=True)
     content: str = Field(min_length=1, max_length=20000)
     mode: Mode | None = None
     model_name: str | None = None
