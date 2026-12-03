@@ -1,0 +1,61 @@
+{
+  "version": 3,
+  "papers": [
+    {
+      "accession": "PMC12529899.1",
+      "doi": "10.1021/acs.jctc.5c00680",
+      "title": "Cavity Field-Driven Symmetry Breaking and Modulation of Vibrational Properties: Insights from the Analytical QED-HF Hessian",
+      "discipline": "chemistry",
+      "split": "validation",
+      "metadata_sha256": "9f51f4c1c0d8f87d313f2853c32425d6e01ee2f48aa1b4e5c79e6c3bccde6530",
+      "xml_sha256": "871b50c86fcf7ca5c6aec1bd5f10b455af0ab9e665886d9a2cff15e32b417e76",
+      "sha256": "33a60856406c3d565ce26d2f4965042a5efa0e8be1919017ee72762e647860e5",
+      "equation_count": 13,
+      "math_span_count": 14,
+      "derivation_count": 1,
+      "derivation_sha256": "08557c6e278d6f533c442fb158827bc576dc2b6e6cac686b95ac2cd3528356af"
+    },
+    {
+      "accession": "PMC12641474.1",
+      "doi": "10.1021/acs.jpclett.5c02496",
+      "title": "Multi-Dimensional Spectroscopy with Intense Entangled Beams: Entanglement-Enabled Phase Matching in a Collinear Beam Geometry",
+      "discipline": "chemistry",
+      "split": "train",
+      "metadata_sha256": "6b4642a4097742404970a31237c5df2e09e142ab7c2d606a2d4c1a015ddefd9b",
+      "xml_sha256": "bc1a6a2cadc7f748c5bb48273f46c743162e6cbb0ff524bee3a8bc5cf3efae4d",
+      "sha256": "ebc348a879de26cdc18fd23e2e47e68fb62c956bd14cfa43b97f6291bfe2384d",
+      "equation_count": 11,
+      "math_span_count": 43,
+      "derivation_count": 1,
+      "derivation_sha256": "97f271e1e138d56489bfef9a33b21ec60b4c834a710180b1de8384b03f10bc32"
+    },
+    {
+      "accession": "PMC12981021.1",
+      "doi": "10.1021/acs.langmuir.5c06528",
+      "title": "Isobaric Molecular Dynamics Study of Liquid Film Boiling",
+      "discipline": "chemistry",
+      "split": "train",
+      "metadata_sha256": "cab2af21a434d480af3a4a256b18c503a94f645d6a744941279bb46469bfd14b",
+      "xml_sha256": "21702de095f1008fccc75a99b5719a7c50fbbf3b7f86507df53fbdf5f7a128c2",
+      "sha256": "f227454743020eff96fa0b144f362ceee0b2247f1a9b74eccf34ff4835a40e16",
+      "equation_count": 16,
+      "math_span_count": 23,
+      "derivation_count": 1,
+      "derivation_sha256": "fdb1384727cd7bb758ceb35820c5c340c5ace88811bcc23eb9c495b0fe0c200c"
+    },
+    {
+      "accession": "PMC13034418.1",
+      "doi": "10.1021/acs.jpcb.6c00492",
+      "title": "Thermodynamically Consistent Enthalpies of Adsorption of Mixtures from Classical Density Functional Theory",
+      "discipline": "chemistry",
+      "split": "train",
+      "metadata_sha256": "d8c330760f1693a6248256300eecc3da300d63013c68f757da2b54ad3d2d57e6",
+      "xml_sha256": "04264f17c81dc6bc4703b4b6b02a2912c115843f07f7ebf1a07830c2de2fbbf1",
+      "sha256": "67a1007c7464a374a34ed0f3b4acd5d3fee7dd75b9691477f954670f60531a7e",
+      "equation_count": 26,
+      "math_span_count": 31,
+      "derivation_count": 1,
+      "derivation_sha256": "599f6942b896165636c96a5b05dbc3c9ce0d85c30f4e0c3eb708c658694fe285"
+    }
+  ]
+}
