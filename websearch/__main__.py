@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sys
 
@@ -12,6 +13,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Search the web and print a cited extractive answer.")
     parser.add_argument("query", nargs="+", help="Question to search for")
     args = parser.parse_args()
+    # Redirected Windows output can default to a legacy code page. Web text
+    # and the JSON source records both need to survive a pipe or file redirect.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     result = SearchService().search(" ".join(args.query), "always")
     print(result.answer)
     if result.sources:
