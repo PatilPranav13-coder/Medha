@@ -42,7 +42,9 @@ Workspace mutations require the `X-CSRF-Token` header. A pending invitation rese
 | DELETE | `/api/projects/{id}/documents/{document_id}` | Delete an owned project file and its chunks. |
 | GET/POST | `/api/memories` | List or create user/project memory. |
 | DELETE | `/api/memories/{id}` | Delete an owned memory. |
-| GET | `/health/live`, `/health/ready` | Liveness and database readiness checks. |
+| GET | `/health/live`, `/healthz` | Process liveness. |
+| GET | `/health/ready` | Database readiness for the model-free workspace. |
+| GET | `/readyz` | Chat readiness. Returns 200 when the database is reachable and the default model is registered upstream or loaded natively, otherwise 503. The public response contains only status labels. |
 
 ## Streaming
 

@@ -19,8 +19,13 @@ def native_status() -> dict:
     present = bool(path and path.is_file())
     available = importlib.util.find_spec("torch") is not None
     status = "checkpoint_missing" if not present else "runtime_missing" if not available else "not_loaded"
-    if _loaded is not None and path and _identity == _file_identity(path):
-        status = "loaded"
+    if _loaded is not None and present and path:
+        try:
+            if _identity == _file_identity(path):
+                status = "loaded"
+        except OSError:
+            # A deployment can rotate the checkpoint between the presence and identity checks.
+            present, status = False, "checkpoint_missing"
     return {
         "status": status,
         "configured": present and available,

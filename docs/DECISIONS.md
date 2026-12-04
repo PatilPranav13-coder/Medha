@@ -54,3 +54,7 @@ Only a direct “remember that …” request or the memory manager creates a lo
 - Expose a versioned, fixed Studio template rather than claim that a deterministic scaffold can implement arbitrary requests. No user-edited source is executed in the main application.
 - Model inference records exact native checkpoint identity from the generation result. A loaded checkpoint is not promoted to scientifically evaluated status.
 - Do not automatically convert the incompatible old launch database. Require a separate backup/export/import process if real deployment data needs migration.
+
+## Model readiness for the unified workspace
+
+Use `MEDHA_REQUIRE_CHAT=true` for a deployment serving model-backed chat. Warm the default model at startup and direct its health check to `/readyz`. The public probe reads bounded registry metadata or the native checkpoint's loaded identity. This prevents repeated public requests from consuming generation capacity. Keep the database-only check for deployments serving the paper library and deterministic research tools. A compatible server controls whether it requires a bearer token. The release operator selects the tag from evaluated models.

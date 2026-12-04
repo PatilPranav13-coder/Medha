@@ -1,6 +1,14 @@
 # Unified workspace validation
 
-Validation recorded on 29 November 2026. Scope is the consolidated source tree, not a trained research model or production deployment.
+## Chat gateway on 4 December 2026
+
+A local Uvicorn process started with `MEDHA_REQUIRE_CHAT=true`, a temporary SQLite database and the existing 337,632-parameter native science checkpoint. A fresh Free account created a conversation, submitted an Ohm's law question over loopback HTTP and retrieved both persisted messages. The assistant message recorded the same checkpoint SHA-256 as the loaded model (`cd9429ab64271dc8aeb90575d3090d730f1a61772e0b7adfc405aed6c4d066ab`), 64 generated tokens and 311 ms of application-reported latency for that turn.
+
+The question supplied 12 Ω and 2 A. The expected result is 24 V. A literal check for `24 V` or `24 volts` in the generated answer failed. This single sample measures the serving path and one answer check. The production model's research quality and throughput remain **PENDING OWNER RUN**. The local Ollama port refused the connection; the HTTP adapters were exercised with offline provider fixtures.
+
+## Baseline on 29 November 2026
+
+The following measurements cover the consolidated source tree at that date.
 
 ## Local results
 

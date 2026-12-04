@@ -8,6 +8,8 @@ The consolidation preserves `main`'s data factory and rights-aware acquisition k
 
 ## Master-checklist status
 
+The [v1 integration map](V1_INTEGRATION.md) traces each of the 15 release requirements to the running app, the remaining changes and the evidence needed for acceptance.
+
 | Checklist phase | Implemented scope | Remaining acceptance gates |
 |---|---|---|
 | 0 — Foundation | Consolidated application/model/data/evaluation code; pinned Python dependencies; frontend lockfile; local initialization; Docker configuration; backend/frontend/migration/evaluation CI | Branch protection and release policy; separately operated dev/staging/production; deliberate legacy data migration |
