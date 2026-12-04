@@ -43,3 +43,7 @@ Only a direct “remember that …” request or the memory manager creates a lo
 ## 2026-11-29 — Keep beta operations local and analytics aggregate-only
 
 The owner-facing admin tool is a local `python -m medha_admin` CLI backed by the same SQLite database. It is not exposed as a public admin API beyond the aggregate counters endpoint. Feedback comments are visible only through the owner CLI; public analytics return integer counts and use no third-party trackers. The About page and model card describe beta capabilities and leave production-model scores pending until measured.
+
+## 2026-11-29 — Measure load with isolated beta test accounts
+
+The 50-client runner requires one throwaway account per client so the test exercises independent sessions and does not accidentally turn the per-user rate limiter into the main load constraint. Credentials stay in a private file outside Git, response bodies and account identifiers never enter the report, and the staging gate remains pending until the owner runs it against the deployed app.
