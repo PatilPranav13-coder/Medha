@@ -33,14 +33,21 @@ def wait(check: Callable, description: str):
 def command(method: str, path: str, data: dict | None = None):
     body = json.dumps(data).encode() if data is not None else None
     request = Request(DRIVER + path, data=body, method=method, headers={"Content-Type": "application/json"})
-    with urlopen(request, timeout=15) as response:
+    with urlopen(request, timeout=90 if path == "/session" else 20) as response:
         return json.load(response)["value"]
 
 
 class Browser:
+    def __init__(self, mobile: bool = False):
+        self.mobile = mobile
+
     def __enter__(self):
-        caps = {"browserName": "chrome", "goog:chromeOptions": {"args": [
-            "--headless=new", "--disable-dev-shm-usage", "--disable-background-networking"]}}
+        size = "560,850" if self.mobile else "1366,900"
+        options = {"args": ["--headless=new", "--disable-dev-shm-usage", "--disable-background-networking",
+                            f"--window-size={size}"]}
+        if os.environ.get("CHROME_BIN"):
+            options["binary"] = os.environ["CHROME_BIN"]
+        caps = {"browserName": "chrome", "goog:chromeOptions": options}
         session = command("POST", "/session", {"capabilities": {"alwaysMatch": caps}})
         self.path = "/session/" + session["sessionId"]
         return self
@@ -71,6 +78,8 @@ class Browser:
         self.contains(".signup-consent", "Medha stores")
         self.click("input[type=checkbox]")
         self.click(".auth-submit")
+        if self.mobile:
+            self.click("button[aria-label='Open navigation']")
         self.contains("a.profile-row", "Free")
         self.click("a.profile-row")
         self.contains("main", "haven’t joined")
@@ -85,17 +94,14 @@ def main() -> None:
             with urlopen(url, timeout=2) as response:
                 return response.status == 200
         wait(ready, url)
-    with Browser() as owner, Browser() as member:
+    invitations = {}
+    with Browser() as owner:
         owner.signup("owner@example.org")
-        member.signup("member@example.org")
         workspaces = {}
         with SessionLocal() as db:
             for kind, name, seats in (("laboratory", "Optics Lab", 10), ("enterprise", "Design Group", 5)):
                 workspaces[name] = provision(db, kind, name, "owner@example.org", seats).id
         command("POST", owner.path + "/refresh", {})
-        member.type("input[name=invitation]", "invalid-workspace-code")
-        member.click("form button")
-        member.contains("[role=status]", "invalid")
         for name, workspace_id in workspaces.items():
             # The options are rendered from this owner's memberships.
             owner.click(f"select option[value='{workspace_id}']")
@@ -105,6 +111,13 @@ def main() -> None:
             owner.click("form:nth-of-type(2) button.primary-button")
             secret = command("GET", owner.element("input[readonly]") + "/property/value")
             assert secret
+            invitations[name] = secret
+    with Browser(mobile=True) as member:
+        member.signup("member@example.org")
+        member.type("input[name=invitation]", "invalid-workspace-code")
+        member.click("form button")
+        member.contains("[role=status]", "invalid")
+        for name, secret in invitations.items():
             command("POST", member.element("input[name=invitation]") + "/clear", {})
             member.type("input[name=invitation]", secret)
             member.click("form button")
