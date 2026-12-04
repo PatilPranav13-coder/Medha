@@ -86,8 +86,8 @@ def test_fresh_migration_round_trip(tmp_path):
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT version_num FROM alembic_version").fetchone()[0] == HEAD
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        assert {"research_runs", "account_sessions", "audit_events", "saved_papers", "saved_searches"} <= tables
-        assert {"storage_key", "sha256", "source_url", "license_label", "retrieved_at"} <= columns(connection, "documents")
+        assert {"project_plugins", "research_runs", "account_sessions", "audit_events", "saved_papers", "saved_searches"} <= tables
+        assert {"producer", "library_key", "storage_key", "sha256", "source_url", "license_label", "retrieved_at"} <= columns(connection, "documents")
         assert {"model_provider", "model_version", "latency_ms"} <= columns(connection, "messages")
         assert "active_generation_id" in columns(connection, "conversations")
     migrate(database, "downgrade", "0001_initial")
@@ -123,6 +123,8 @@ def test_upgrade_existing_medha_2_database_preserves_evidence_and_messages(tmp_p
     migrate(database, "upgrade", "head")
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT version_num FROM alembic_version").fetchone()[0] == HEAD
+        assert connection.execute("SELECT display_name,response_preferences,share_new_messages,billing_customer_id,billing_checkout_id FROM users").fetchone() == ("", "", 0, None, None)
+        assert connection.execute("SELECT count(*) FROM chat_pool_candidates").fetchone() == (0,)
         assert connection.execute("SELECT filename,extracted_text,storage_key,sha256,source_url,license_label FROM documents").fetchone() == (
             "prior.txt", "Preserve this.", None, None, "", "")
         assert connection.execute("SELECT content,page_number,embedding_model FROM document_chunks").fetchone() == (

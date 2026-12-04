@@ -87,3 +87,15 @@ Only a direct “remember that …” request or the memory manager creates a lo
 - Require exact reviewed plan/action approval in the real evaluation driver. Fixed hidden tests are kept out of model context, but their presence inside a container is not a claim of protection against hostile runtime tampering. Unsupported fault injections remain pending.
 - Provide a bounded no-op safety-hook interface for goals and validated actions. Policy denial occurs before effects; exceptions and late/invalid decisions fail closed. This does not replace the existing classifier or add a streaming-output safety claim.
 - Distinguish ordinary worker completion from actual claim interruption when the task and watcher finish together. A normal plan completion must not request cancellation; a lost lease still cleans up its exact claim. Keep deterministic regressions for both outcomes rather than weakening the cancellation assertion.
+
+## Personal settings and subscriptions
+
+- Medha already persists conversations per account. Search now covers entire saved message bodies and titles, and the JSON Lines export includes all of the signed-in user's saved conversations and messages. Account preferences enter inference at user-message priority.
+- Personal chat contributions are opt-in and prospective. The private data pool holds a message reference and consent version. Its live review query excludes projects, assistant replies and withdrawn messages. Editing a contributed message withdraws it. Signing out does not change consent. This release stops at intake and review.
+- An optional recurring Supporter subscription funds the workspace. Existing tools stay available on the free plan. Operators set currency, price, interval and renewal terms on their own Stripe account. The server reads current subscription status directly from Stripe, reuses open checkout sessions and sends customers to the hosted portal for changes. No live service is provisioned by installing Medha.
+
+## Project library and plugins
+
+- The authenticated project library combines the existing private originals, evidence reports and completed lab reports. Earlier text-only uploads keep their stored previews. Generated documents use the same original-file storage and are excluded from automatic evidence indexing and training intake.
+- Project owners enable individual built-in plugins. Chart maker produces SVG directly from numeric coordinates. Document writer uses the configured Medha model. Image generator sends only the entered prompt and fixed rendering parameters to the operator-configured AUTOMATIC1111-compatible endpoint. The service must produce PNG. No external image service is provisioned when the app starts.
+- Enabling a plugin grants the named action within one project. Disabling it preserves previously saved files. A plugin request ID prevents repeat submissions from saving the same output twice. Saved chat replies are independent snapshots.

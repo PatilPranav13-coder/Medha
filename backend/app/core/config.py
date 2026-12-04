@@ -52,6 +52,12 @@ class Settings:
     sandbox_docker_host: str = os.getenv("MEDHA_SANDBOX_DOCKER_HOST", "unix:///var/run/docker.sock")
     agent_prompt_cache_hints: bool = os.getenv("MEDHA_AGENT_PROMPT_CACHE_HINTS", "false").lower() == "true"
 
+    image_generation_url: str = os.getenv("MEDHA_IMAGE_GENERATION_URL", "").rstrip("/")
+
+    stripe_secret: str = os.getenv("MEDHA_STRIPE_SECRET_KEY", "")
+    stripe_price: str = os.getenv("MEDHA_STRIPE_PRICE_ID", "")
+    billing_origin: str = os.getenv("MEDHA_BILLING_ORIGIN", "").rstrip("/")
+
     @property
     def configured_models(self) -> tuple[str, ...]:
         names = self.ai_models or ((self.ai_model,) if self.ai_model else ())
