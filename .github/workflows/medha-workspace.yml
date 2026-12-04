@@ -85,7 +85,14 @@ jobs:
       - name: Run real container isolation gates
         env:
           MEDHA_REQUIRE_AGENT_DOCKER_TESTS: "1"
-        run: python -m pytest backend/tests/test_sandbox_docker.py -v -rs
+          MEDHA_FACTORY_DEMO_OUT: ${{ runner.temp }}/medha-factory-demo
+        run: python -m pytest backend/tests/test_sandbox_docker.py backend/tests/test_factory_builds.py backend/tests/test_factory_demo.py -v -rs
+      - name: Publish verified App Factory examples
+        uses: actions/upload-artifact@v4
+        with:
+          name: medha-app-factory-demos
+          path: ${{ runner.temp }}/medha-factory-demo
+          if-no-files-found: error
       - name: Validate optional worker service configuration
         env:
           POSTGRES_DB: medha_ci
@@ -93,6 +100,6 @@ jobs:
           POSTGRES_PASSWORD: local-ci-only
         run: |
           cp .env.example .env
-          docker compose --profile agent config --quiet
+          docker compose --profile agent --profile factory config --quiet
       - name: Build the separate Docker-capable worker
         run: docker build -f backend/sandbox.Dockerfile -t medha-sandbox-worker:ci .

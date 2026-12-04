@@ -22,6 +22,8 @@ from app.models import AuditEvent, User
 from app.services.ai import model_catalog
 from app.workflows.router import catalog_router, router as runs_router
 from app.studio.router import router as studio_router
+from app.factory.events import router as factory_events_router
+from app.factory.router import router as factory_router
 from app.gateway.profiles import profile_view, profiles_for
 from app.agent.router import router as agent_router
 from app.agent.tools.router import router as agent_tools_router
@@ -63,6 +65,8 @@ app.include_router(platform.router)
 app.include_router(catalog_router)
 app.include_router(runs_router)
 app.include_router(studio_router)
+app.include_router(factory_router)
+app.include_router(factory_events_router)
 app.include_router(agent_router)
 app.include_router(agent_tools_router)
 

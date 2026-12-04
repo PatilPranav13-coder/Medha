@@ -279,10 +279,25 @@ async def serve(once: bool = False):
             await asyncio.sleep(0.5)
 
 
+async def serve_queues(queues: str, once: bool = False):
+    if queues == "sandbox":
+        await serve(once)
+        return
+    from app.factory.worker import serve as factory_worker
+    if queues == "factory":
+        await factory_worker("builder", once)
+        return
+    async with asyncio.TaskGroup() as tasks:
+        tasks.create_task(serve(once))
+        tasks.create_task(factory_worker("builder", once))
+
+
 def main():
     parser = argparse.ArgumentParser(description="Separate Docker-capable Medha sandbox worker.")
     parser.add_argument("--once", action="store_true")
-    asyncio.run(serve(parser.parse_args().once))
+    parser.add_argument("--queues", choices=("sandbox", "factory", "both"), default="sandbox")
+    args = parser.parse_args()
+    asyncio.run(serve_queues(args.queues, args.once))
 
 
 if __name__ == "__main__":

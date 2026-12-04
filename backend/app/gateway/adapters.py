@@ -10,6 +10,7 @@ import codecs
 import json
 import os
 import re
+from threading import Event
 from collections.abc import AsyncIterator
 from urllib.parse import urlsplit
 
@@ -669,6 +670,10 @@ class ProviderAdapter:
         self.transport = transport
 
     async def stream(self, profile: ProviderProfile, request: GatewayRequest) -> AsyncIterator[GatewayEvent]:
+        if profile.provider == "medha_native":
+            async for event in self._native(profile, request):
+                yield event
+            return
         secret = ""
         redactor = _TextRedactor(secret)
         text_count = 0
@@ -739,6 +744,40 @@ class ProviderAdapter:
         if safe:
             yield GatewayEvent("text_delta", {"text": safe})
         yield error.event()
+
+    async def _native(self, profile: ProviderProfile, request: GatewayRequest) -> AsyncIterator[GatewayEvent]:
+        from app.services.native_model import generate_native, native_status
+
+        if profile.base_url or profile.api_key_env or profile.supports_tools or profile.supports_streaming:
+            yield ProviderError("invalid_provider_profile").event()
+            return
+        if request.tools:
+            yield ProviderError("tools_not_supported").event()
+            return
+        if (not 1 <= request.max_output_tokens <= profile.max_output_tokens or not request.messages
+                or any(not isinstance(m, dict) or m.get("role") not in {"user", "system", "assistant"}
+                       or not isinstance(m.get("content"), str) or set(m) - {"role", "content"}
+                       for m in request.messages)):
+            yield ProviderError("invalid_gateway_request").event()
+            return
+        if not native_status()["configured"]:
+            yield ProviderError("provider_unavailable").event()
+            return
+        stopped = Event()
+        try:
+            answer, inputs, outputs, _ = await asyncio.to_thread(
+                generate_native, request.messages, max_new_tokens=request.max_output_tokens, cancelled=stopped.is_set)
+            if len(answer) > MAX_TEXT_CHARS:
+                raise ProviderError("output_limit_exceeded")
+            yield GatewayEvent("text_delta", {"text": redact_configured(answer)})
+            yield GatewayEvent("usage", {"input_tokens": inputs, "output_tokens": outputs})
+            yield GatewayEvent("stop", {"reason": "stop"})
+        except ProviderError as exc:
+            yield exc.event()
+        except (OSError, ValueError, RuntimeError):
+            yield ProviderError("provider_unavailable").event()
+        finally:
+            stopped.set()
 
     async def _events(self, profile: ProviderProfile, response: httpx.Response) -> AsyncIterator[GatewayEvent]:
         content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()

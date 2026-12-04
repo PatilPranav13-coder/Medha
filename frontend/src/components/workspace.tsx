@@ -15,6 +15,7 @@ import {
   FilePlus2,
   FileText,
   FolderKanban,
+  GitBranch,
   Layers3,
   Library,
   LoaderCircle,
@@ -488,6 +489,7 @@ export function Workspace() {
         <Link href="/papers" className="mode-nav-item"><BookOpenText size={16} /><span>Paper Finder</span></Link>
         <Link href="/lab" className="mode-nav-item"><Atom size={16} /><span>Computational Lab</span></Link>
         <Link href={activeProjectId ? `/library?project=${activeProjectId}` : "/library"} className="mode-nav-item"><Library size={16} /><span>Project library</span></Link>
+        <Link href={activeProjectId ? `/factory?project=${encodeURIComponent(activeProjectId)}` : "/factory"} className="mode-nav-item"><GitBranch size={16} /><span>App Factory</span></Link>
         <Link href="/studio" className="mode-nav-item"><Code2 size={16} /><span>Studio</span></Link>
         <Link href="/models" className="mode-nav-item"><Activity size={16} /><span>Model Lab & activity</span></Link>
         {catalog.gateway?.enabled && <Link href="/agent" className="mode-nav-item"><Activity size={16} /><span>Agent runs</span></Link>}

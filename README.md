@@ -34,6 +34,8 @@ Open **Account settings** from the workspace sidebar to set response preferences
 
 Open **Project library** in the sidebar to upload images and documents, preview or download originals, and find generated documents, charts and reports. Use **Plugins** inside a project to enable Chart maker, Document writer or Image generator. A chat reply can be saved as Markdown with **Save to library**. To enable prompt-based images, configure `MEDHA_IMAGE_GENERATION_URL` for a self-hosted image service with the AUTOMATIC1111 API enabled.
 
+Open **App Factory** to describe an application, select platforms, and review the CTO's plan. After approval, specialists develop the project concurrently. The workspace shows their assignments, private source patches, test results and verified builds. Model profiles, budgets and worker setup are described in [App Factory operations](docs/APP_FACTORY.md).
+
 The original vision below remains the destination. The implementation status document distinguishes tested software from unperformed training, scientific validation, and infrastructure work.
 
 ---

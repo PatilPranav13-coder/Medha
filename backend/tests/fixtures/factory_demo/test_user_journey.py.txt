@@ -1,0 +1,81 @@
+import http.client
+import json
+from pathlib import Path
+import tempfile
+from threading import Thread
+import unittest
+
+from server import app
+
+
+class DashboardTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.server = app(Path(tmp.name) / "tasks.sqlite", 0)
+        worker = Thread(target=self.server.serve_forever, kwargs={"poll_interval": .025}, daemon=True)
+        worker.start()
+        self.addCleanup(worker.join, 3)
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.cookie = ""
+
+    def call(self, method, path, body=None):
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=3)
+        try:
+            connection.request(method, path, json.dumps(body) if body is not None else None,
+                               {"Content-Type": "application/json", "Cookie": self.cookie})
+            response = connection.getresponse()
+            data = response.read()
+            if response.getheader("Set-Cookie"):
+                self.cookie = response.getheader("Set-Cookie").split(";", 1)[0]
+            content = json.loads(data) if response.getheader("Content-Type") == "application/json" else data.decode()
+            return response.status, content
+        finally:
+            connection.close()
+
+    def login(self, name):
+        account = {"name": name, "password": "a local testing passphrase"}
+        self.assertEqual(self.call("POST", "/register", account)[0], 201)
+        self.assertEqual(self.call("POST", "/login", account)[0], 200)
+
+    def test_dashboard_and_registration(self):
+        status, page = self.call("GET", "/")
+        self.assertEqual(status, 200)
+        for text in ("<title>Task dashboard", "Register", "Sign in", "Due date", "Priority"):
+            self.assertIn(text, page)
+        self.assertEqual(self.call("GET", "/tasks")[0], 401)
+        self.login("alpha")
+        self.assertEqual(self.call("GET", "/tasks"), (200, []))
+
+    def test_task_create_edit_delete_and_logout(self):
+        self.login("alpha")
+        initial = {"title": "First task", "due": "2030-12-12", "priority": "low"}
+        status, new = self.call("POST", "/tasks", initial)
+        self.assertEqual(status, 201)
+        item = "/tasks/" + str(new["id"])
+        self.assertEqual(self.call("GET", "/tasks"), (200, [dict(initial, id=new["id"])]))
+        changed = {"title": "Updated", "due": "2030-12-10", "priority": "high"}
+        self.assertEqual(self.call("PUT", item, changed)[0], 200)
+        self.assertEqual(self.call("GET", "/tasks"), (200, [dict(changed, id=new["id"])]))
+        self.assertEqual(self.call("DELETE", item, {})[0], 200)
+        self.assertEqual(self.call("GET", "/tasks"), (200, []))
+        cookie = self.cookie
+        self.assertEqual(self.call("POST", "/logout", {})[0], 200)
+        self.cookie = cookie
+        self.assertEqual(self.call("GET", "/tasks")[0], 401)
+
+    def test_task_ownership(self):
+        self.login("alpha")
+        task = {"title": "My task", "due": "2030-06-10", "priority": "normal"}
+        item = "/tasks/" + str(self.call("POST", "/tasks", task)[1]["id"])
+        self.login("bravo")
+        self.assertEqual(self.call("GET", "/tasks"), (200, []))
+        self.assertEqual(self.call("PUT", item, task)[0], 404)
+        self.assertEqual(self.call("DELETE", item, {})[0], 404)
+
+    def test_field_validation(self):
+        self.login("alpha")
+        for due, priority in (("2030-02-30", "normal"), ("2030-12-10", "unknown")):
+            self.assertEqual(self.call("POST", "/tasks", {"title": "Check", "due": due, "priority": priority})[0], 400)
+        self.assertEqual(self.call("GET", "/tasks"), (200, []))

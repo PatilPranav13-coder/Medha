@@ -82,6 +82,7 @@ services:
     build:
       context: .
       dockerfile: backend/sandbox.Dockerfile
+    command: ["python", "-m", "app.sandbox.worker", "--queues", "${MEDHA_SANDBOX_QUEUES:-both}"]
     restart: unless-stopped
     # Do not pass the web .env file: provider keys/auth secrets are unnecessary here.
     environment:
@@ -100,6 +101,25 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+  factory-coordinator:
+    profiles: ["factory"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MEDHA_DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    command: ["python", "-m", "app.factory.worker", "--role", "coordinator"]
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
 
 volumes:
   medha_db:

@@ -72,7 +72,8 @@ class SandboxResult:
 class SandboxRunner(Protocol):
     async def run(self, language: str, files: dict[str, str], command: list[str], limits: SandboxLimits,
                   *, workspace: Path | None = None, job_id: str | None = None,
-                  cancel_event: asyncio.Event | None = None, check_mode: str | None = None) -> SandboxResult: ...
+                  cancel_event: asyncio.Event | None = None, check_mode: str | None = None,
+                  discard_changes: bool = False) -> SandboxResult: ...
 
     async def cancel(self, job_id: str) -> None: ...
 
@@ -382,7 +383,8 @@ class DockerRunner:
 
     async def run(self, language: str, files: dict[str, str], command: list[str], limits: SandboxLimits,
                   *, workspace: Path | None = None, job_id: str | None = None,
-                  cancel_event: asyncio.Event | None = None, check_mode: str | None = None) -> SandboxResult:
+                  cancel_event: asyncio.Event | None = None, check_mode: str | None = None,
+                  discard_changes: bool = False) -> SandboxResult:
         started = time.monotonic()
         initial: dict[str, str]
         try:
@@ -460,7 +462,9 @@ class DockerRunner:
                             sampler.cancel()
                             await asyncio.gather(sampler, return_exceptions=True)
                             sampler = None
-                        if not output.error:
+                        # An integration check is disposable. Its runtime files (for
+                        # example SQLite databases) must never be imported as source.
+                        if not output.error and not discard_changes:
                             collect = await self._call(["exec", name, *helper, "read", str(limits.workspace_bytes),
                                 str(limits.max_files), str(limits.max_file_bytes)], environment,
                                 max_bytes=limits.workspace_bytes * 2 + limits.max_files * 2048 + 8192, cancel_event=cancel_event)

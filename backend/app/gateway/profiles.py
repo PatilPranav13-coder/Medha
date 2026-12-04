@@ -16,7 +16,7 @@ from app.gateway.models import ModelProfile, UserModelAllowance
 from app.gateway.security import redact_data, validate_endpoint, validate_env_name
 
 TIERS = {"cheap": 0, "standard": 1, "frontier": 2}
-PROVIDERS = {"openai_compat", "openai_responses", "anthropic_messages"}
+PROVIDERS = {"openai_compat", "openai_responses", "anthropic_messages", "medha_native"}
 
 
 @dataclass(frozen=True)
@@ -57,7 +57,7 @@ def profile_view(profile: ModelProfile) -> dict:
             "output_price_per_million": str(profile.output_price_per_million),
             "supports_tools": profile.supports_tools, "supports_streaming": profile.supports_streaming,
             "tier": profile.tier, "enabled": profile.enabled,
-            "credential_configured": (profile.provider == "openai_compat" and not profile.api_key_env)
+            "credential_configured": (profile.provider in {"openai_compat", "medha_native"} and not profile.api_key_env)
                 or bool(profile.api_key_env and os.getenv(profile.api_key_env)),
             "live_verified": False}
     return redact_data(value, (profile.api_key_env,))
@@ -72,7 +72,12 @@ def validate_profile(data: dict) -> dict:
     if not isinstance(data.get("model"), str) or not 1 <= len(data["model"]) <= 160:
         raise ValueError("An operator-selected model identifier is required.")
     result = dict(data)
-    result["base_url"] = validate_endpoint(data.get("base_url", ""))
+    if data["provider"] == "medha_native":
+        if data.get("base_url") or data.get("api_key_env") or data.get("supports_tools") or data.get("supports_streaming"):
+            raise ValueError("A native checkpoint profile uses local text generation without HTTP, tools or streaming.")
+        result["base_url"] = ""
+    else:
+        result["base_url"] = validate_endpoint(data.get("base_url", ""))
     result["api_key_env"] = validate_env_name(data.get("api_key_env", ""))
     for key in ("context_window", "max_output_tokens"):
         if type(data.get(key)) is not int or not 1 <= data[key] <= 2_000_000:

@@ -89,7 +89,7 @@ class Gateway:
     async def stream(self, user_id: str, run_id: str | None, request: GatewayRequest, *,
                      task_type: str = "chat", profile_id: str | None = None,
                      tier: str | None = None, run_token_limit: int = 20_000,
-                     run_cost_limit: Decimal = Decimal("1")) -> AsyncIterator[GatewayEvent]:
+                     run_cost_limit: Decimal = Decimal("1"), allow_fallback: bool = True) -> AsyncIterator[GatewayEvent]:
         if not settings.agent_enabled:
             yield GatewayEvent("error", {"code": "agent_disabled"})
             return
@@ -136,6 +136,8 @@ class Gateway:
             ceiling = TIERS[selected.tier]
         candidates = [p for p in eligible if TIERS[p.tier] <= ceiling]
         candidates.sort(key=lambda p: (p.id != selected_id, -TIERS[p.tier], p.id))
+        if not allow_fallback:
+            candidates = candidates[:1]
         if not candidates:
             yield GatewayEvent("error", {"code": "no_eligible_profile"})
             return
