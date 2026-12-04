@@ -25,7 +25,7 @@ You can export your data as JSON, delete all conversations, manage saved memorie
 
 ## Security and incidents
 
-Medha uses invite-only signup, password hashing, secure session cookies, request limits, and access controls. No internet-connected service can promise perfect security. The operator follows `docs/INCIDENT_RESPONSE.md` and will confirm any legally required notice and deadlines with counsel before launch.
+Medha uses password hashing, secure session cookies, request limits, and access controls for public accounts. A lab or enterprise workspace stores the recipient email to match its invitation to the account that accepts it. Medha records workspace membership when the recipient joins. The operator follows `docs/INCIDENT_RESPONSE.md` and will confirm any legally required notice and deadlines with counsel before launch.
 
 ## Children and sensitive uses
 

@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0c0e14">
   <title>Medha — AI Assistant</title>
   <style>
+    [hidden]{display:none!important}
     :root{font-family:Inter,"Segoe UI",system-ui,sans-serif;color-scheme:dark;--bg:#0c0e14;--bg2:#13161f;--bg3:#1c2030;--bg4:#232840;--border:#ffffff12;--border2:#ffffff20;--text:#eef0f8;--muted:#9299b4;--quiet:#626a88;--accent:#7895ff;--accent2:#3a5ad6;--green:#4ec994;--red:#e86d6d;--panel-shadow:0 20px 60px #0008;--sidebar:268px}
     [data-theme="light"]{color-scheme:light;--bg:#f5f4f0;--bg2:#fff;--bg3:#eeeceb;--bg4:#e4e2df;--border:#00000012;--border2:#00000020;--text:#1a1a2e;--muted:#5a5f7a;--quiet:#858aa1;--accent:#3a5ad6;--accent2:#2244b8;--green:#2a9e6a;--red:#c44444;--panel-shadow:0 20px 60px #0002}
     *{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-size:14px}button,input,textarea{font:inherit}button{color:inherit}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.app{height:100vh;min-height:560px;display:grid;grid-template-columns:var(--sidebar) minmax(0,1fr)}
@@ -32,6 +33,7 @@
         <button class="nav-item active" type="button" aria-current="page">◌ <span>Chat</span></button>
         <button class="nav-item" id="web-search-button" type="button" aria-label="Set web search to always">⌕ <span>Web search</span><span class="soon">Available</span></button>
         <button class="nav-item" id="memory-files-button" type="button">▧ <span>Memory &amp; files</span></button>
+        <button class="nav-item" id="workspace-button" type="button">◇ <span>Workspaces</span></button>
       </nav>
       <div class="account"><span class="status-dot" aria-hidden="true"></span><span id="brain-label">Connecting to Medha…</span></div>
       <div class="account-actions">
@@ -84,11 +86,10 @@
   <dialog id="auth-dialog" aria-labelledby="auth-title">
     <div class="auth-box">
       <h2 id="auth-title">Welcome to Medha</h2>
-      <p id="auth-description">Sign in to continue. Beta accounts require an invitation code.</p>
+      <p id="auth-description">Sign in or create a Free account.</p>
       <form id="auth-form">
         <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
         <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128"></div>
-        <div class="field" id="invite-field" hidden><label for="invite-code">Invite code</label><input id="invite-code" name="invite_code" autocomplete="off" maxlength="256"></div>
         <fieldset class="consent-panel" id="consent-panel" hidden>
           <legend>Consent for the Medha beta</legend>
           <p>Review this notice before creating an account.</p>
@@ -98,8 +99,26 @@
         <div class="auth-error" id="auth-error" role="alert"></div>
         <button class="primary-btn auth-submit" type="submit" id="auth-submit">Sign in</button>
       </form>
-      <button class="auth-switch" type="button" id="auth-switch">Need an invite? Create an account</button>
+      <button class="auth-switch" type="button" id="auth-switch">Create a Free account</button>
     </div>
+  </dialog>
+  <dialog id="workspace-dialog" aria-labelledby="workspace-title">
+    <section class="data-manager">
+      <header class="data-manager-head"><h2 id="workspace-title">Workspaces</h2><button class="icon-btn" id="workspace-close" type="button" aria-label="Close workspaces">×</button></header>
+      <ul id="workspace-list"></ul>
+      <form id="workspace-join">
+        <div class="field"><label for="workspace-token">Lab or enterprise invitation</label><input id="workspace-token" maxlength="128" required autocomplete="off"></div>
+        <button class="small-btn" type="submit">Join workspace</button>
+      </form>
+      <form id="workspace-invite" hidden>
+        <div class="field"><label for="workspace-select">Workspace you manage</label><select id="workspace-select"></select></div>
+        <div class="field"><label for="workspace-email">Teammate’s email</label><input id="workspace-email" type="email" maxlength="254" required></div>
+        <button class="small-btn" type="submit">Create invitation</button>
+        <button class="small-btn" type="submit" value="revoke">Revoke invitation</button>
+      </form>
+      <p id="workspace-status" role="status"></p>
+      <div id="workspace-share" class="field" hidden><label for="workspace-code">Share privately with your teammate</label><input id="workspace-code" readonly></div>
+    </section>
   </dialog>
   <dialog id="memory-dialog" aria-labelledby="memory-title">
     <section class="data-manager">
@@ -127,24 +146,31 @@
 
     function storedTheme() { try { return localStorage.getItem("medha_theme") || "dark"; } catch { return "dark"; } }
 
+    let noticeRequest = 0;
     function showAuth(signup = false) {
-      $("invite-field").hidden = !signup;
-      $("invite-code").required = signup;
+      const currentRequest = ++noticeRequest;
+      state.signingUp = signup;
       $("consent-panel").hidden = !signup;
       $("consent-checkbox").required = signup;
       $("consent-checkbox").checked = false;
       state.consentVersion = "";
+      $("consent-notice-list").replaceChildren();
+      $("auth-submit").disabled = signup;
       if (signup) {
         request("/api/auth/consent-notice").then(notice => {
+          if (currentRequest !== noticeRequest) return;
           state.consentVersion = notice.version;
           $("consent-notice-list").replaceChildren(...notice.notice.map(line => makeElement("li", "", line)));
-        }).catch(error => { $("auth-error").textContent = error.message; });
+          $("auth-submit").disabled = false;
+        }).catch(error => {
+          if (currentRequest === noticeRequest) $("auth-error").textContent = error.message;
+        });
       }
       $("password").autocomplete = signup ? "new-password" : "current-password";
-      $("auth-title").textContent = signup ? "Create your beta account" : "Welcome to Medha";
-      $("auth-description").textContent = signup ? "Enter your email, choose a strong password, and use your invitation code." : "Sign in to continue. Beta accounts require an invitation code.";
-      $("auth-submit").textContent = signup ? "Create account" : "Sign in";
-      $("auth-switch").textContent = signup ? "Already have an account? Sign in" : "Need an invite? Create an account";
+      $("auth-title").textContent = signup ? "Create your Free account" : "Welcome to Medha";
+      $("auth-description").textContent = signup ? "Enter your email and choose a password to get started." : "Sign in or create a Free account.";
+      $("auth-submit").textContent = signup ? "Start on Free" : "Sign in";
+      $("auth-switch").textContent = signup ? "Already have an account? Sign in" : "Create a Free account";
       $("auth-error").textContent = "";
       if (!$("auth-dialog").open) $("auth-dialog").showModal();
       $("email").focus();
@@ -394,14 +420,13 @@
 
     async function authenticate(event) {
       event.preventDefault();
-      const signup = !$("invite-field").hidden;
+      const signup = state.signingUp;
       const body = { email: $("email").value.trim(), password: $("password").value };
       if (signup) {
         if (!$("consent-checkbox").checked || !state.consentVersion) {
           $("auth-error").textContent = "Read and accept the current consent notice before signing up.";
           return;
         }
-        body.invite_code = $("invite-code").value.trim();
         body.consent = true; body.consent_version = state.consentVersion;
       }
       $("auth-submit").disabled = true; $("auth-error").textContent = "";
@@ -409,12 +434,18 @@
         await refreshCsrf();
         const data = await request(signup ? "/api/auth/signup" : "/api/auth/login", { method: "POST", body: JSON.stringify(body) });
         state.user = data.user; state.csrf = data.csrf_token; $("auth-dialog").close();
-        $("user-email").textContent = data.user.email; $("auth-button").textContent = "Sign out";
+        showSignedInAccount(data.user);
         $("delete-conversations").hidden = false; $("delete-account").hidden = false;
         $("brain-label").textContent = "Connected · AI-generated answers";
         await refreshConversations(); setStatus("");
       } catch (error) { $("auth-error").textContent = error.message; }
       finally { $("auth-submit").disabled = false; }
+    }
+
+    function showSignedInAccount(user) {
+      const plan = user.plan === "free" ? "Free" : user.plan;
+      $("user-email").textContent = user.email + " · " + plan;
+      $("auth-button").textContent = "Sign out";
     }
 
     async function signOut() {
@@ -430,7 +461,7 @@
       try {
         await refreshCsrf();
         const data = await request("/api/me"); state.user = data.user; state.csrf = data.csrf_token || state.csrf;
-        $("user-email").textContent = state.user.email; $("auth-button").textContent = "Sign out";
+        showSignedInAccount(state.user);
         $("delete-conversations").hidden = false; $("delete-account").hidden = false;
         $("brain-label").textContent = "Connected · AI-generated answers"; await refreshConversations();
       } catch { $("brain-label").textContent = "Sign in to start a chat"; showAuth(false); }
@@ -482,7 +513,50 @@
     $("stop-button").addEventListener("click", () => state.controller?.abort());
     $("auth-button").addEventListener("click", () => state.user ? signOut() : showAuth(false));
     $("auth-form").addEventListener("submit", authenticate);
-    $("auth-switch").addEventListener("click", () => showAuth($("invite-field").hidden));
+    $("auth-switch").addEventListener("click", () => showAuth(!state.signingUp));
+    async function refreshWorkspaces() {
+      const rows = await request("/api/workspaces");
+      $("workspace-list").replaceChildren(...rows.map(w => makeElement("li", "", w.name + " · " + w.kind + " · " + w.role)));
+      if (!rows.length) $("workspace-list").append(makeElement("li", "", "You haven’t joined a workspace yet."));
+      const owners = rows.filter(w => w.role === "owner");
+      $("workspace-select").replaceChildren(...owners.map(w => new Option(w.name, w.id)));
+      $("workspace-invite").hidden = owners.length === 0;
+    }
+    $("workspace-button").addEventListener("click", async () => {
+      if (!state.user) return showAuth(false);
+      $("workspace-status").textContent = "Loading workspaces…";
+      $("workspace-invite").hidden = true;
+      $("workspace-list").replaceChildren();
+      $("workspace-dialog").showModal();
+      try { await refreshWorkspaces(); $("workspace-status").textContent = ""; }
+      catch (error) { $("workspace-status").textContent = error.message; }
+    });
+    $("workspace-close").addEventListener("click", () => $("workspace-dialog").close());
+    $("workspace-dialog").addEventListener("close", () => {
+      $("workspace-join").reset(); $("workspace-invite").reset();
+      $("workspace-code").value = ""; $("workspace-share").hidden = true;
+    });
+    $("workspace-join").addEventListener("submit", async event => {
+      event.preventDefault();
+      try {
+        const workspace = await request("/api/workspaces/join", {method: "POST", body: JSON.stringify({token: $("workspace-token").value.trim()})});
+        $("workspace-join").reset();
+        await refreshWorkspaces();
+        $("workspace-status").textContent = "Joined " + workspace.name;
+      } catch (error) { $("workspace-status").textContent = error.message; }
+    });
+    $("workspace-invite").addEventListener("submit", async event => {
+      event.preventDefault();
+      const revoke = event.submitter?.value === "revoke";
+      $("workspace-share").hidden = true; $("workspace-code").value = "";
+      try {
+        const result = await request("/api/workspaces/" + encodeURIComponent($("workspace-select").value) + "/invitations", {
+          method: revoke ? "DELETE" : "POST", body: JSON.stringify({email: $("workspace-email").value.trim()})
+        });
+        if (!revoke) { $("workspace-code").value = result.token; $("workspace-share").hidden = false; }
+        $("workspace-status").textContent = revoke ? "Invitation revoked." : "Invitation valid for seven days.";
+      } catch (error) { $("workspace-status").textContent = error.message; }
+    });
     $("theme-button").addEventListener("click", () => setTheme(state.theme === "dark" ? "light" : "dark"));
     $("menu-button").addEventListener("click", () => { sidebar.classList.add("mobile-open"); overlay.classList.add("visible"); });
     $("close-menu").addEventListener("click", closeMenu); overlay.addEventListener("click", closeMenu);

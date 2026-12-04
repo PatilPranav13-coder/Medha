@@ -14,18 +14,18 @@ class AccountRepositoryTests(unittest.TestCase):
         self.path = Path(self.temp.name) / "medha.sqlite3"
         self.database = Database(self.path)
         self.repository = AuthRepository(self.database, max_users=2, session_ttl_seconds=3600)
-        self.repository.initialize("invite-one")
+        self.repository.initialize()
 
     def tearDown(self):
         self.temp.cleanup()
 
     def test_migrations_are_numbered_idempotent_and_enable_wal(self):
-        self.repository.initialize("invite-one")
+        self.repository.initialize()
         with self.database.connection() as connection:
             versions = [row[0] for row in connection.execute("SELECT version FROM schema_migrations")]
             journal = connection.execute("PRAGMA journal_mode").fetchone()[0]
             tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        self.assertEqual(versions, [1, 2, 3, 4])
+        self.assertEqual(versions, [1, 2, 3, 4, 5])
         self.assertEqual(journal.lower(), "wal")
         self.assertTrue({"users", "sessions", "conversations", "messages", "memories", "uploads", "feedback", "consents", "invite_codes", "events"} <= tables)
 
@@ -37,9 +37,9 @@ class AccountRepositoryTests(unittest.TestCase):
         self.assertTrue(verify_password("correct horse battery", salt_a, digest_a))
         self.assertFalse(verify_password("wrong password", salt_a, digest_a))
 
-    def test_signup_requires_a_valid_single_use_invite_and_hashes_session(self):
+    def test_public_signup_starts_on_free_and_hashes_session(self):
         user, session_token, csrf_token = self.repository.signup(
-            "Student@Example.edu", "this is a long password", "invite-one", "2026-11-27-v1", now=1000
+            "Student@Example.edu", "this is a long password", "2026-11-27-v1", now=1000
         )
         self.assertEqual(user["email"], "student@example.edu")
         self.assertEqual(len(session_token.encode("ascii")), 43)
@@ -49,35 +49,28 @@ class AccountRepositoryTests(unittest.TestCase):
         self.assertEqual(session["csrf_hash"], token_digest(csrf_token))
         with self.database.connection() as connection:
             stored = connection.execute("SELECT session_hash FROM sessions").fetchone()[0]
-            invite = connection.execute("SELECT used_count FROM invite_codes").fetchone()[0]
         self.assertEqual(stored, token_digest(session_token))
-        self.assertEqual(invite, 1)
+        self.assertEqual(user["plan"], "free")
+        self.assertEqual(session["user"]["plan"], "free")
         with self.database.connection() as connection:
             consent = connection.execute(
                 "SELECT notice_version FROM consents WHERE user_id=?", (user["id"],)
             ).fetchone()
         self.assertEqual(consent["notice_version"], "2026-11-27-v1")
         with self.assertRaises(AuthError):
-            self.repository.signup("second@example.edu", "this is a long password", "invite-one", "2026-11-27-v1")
+            self.repository.signup("STUDENT@example.edu", "this is a long password", "2026-11-27-v1")
 
     def test_signup_enforces_password_minimum_and_total_user_cap(self):
         with self.assertRaisesRegex(ValueError, "10 characters"):
-            self.repository.signup("a@example.edu", "short", "invite-one", "2026-11-27-v1")
-        user, _, _ = self.repository.signup("a@example.edu", "this is a long password", "invite-one", "2026-11-27-v1")
-        self.database.create_invite_code("invite-two")
-        self.repository.signup("b@example.edu", "another long password", "invite-two", "2026-11-27-v1")
-        self.database.create_invite_code("invite-three")
+            self.repository.signup("a@example.edu", "short", "2026-11-27-v1")
+        user, _, _ = self.repository.signup("a@example.edu", "this is a long password", "2026-11-27-v1")
+        self.repository.signup("b@example.edu", "another long password", "2026-11-27-v1")
         with self.assertRaisesRegex(AuthError, "unavailable"):
-            self.repository.signup("c@example.edu", "third long password", "invite-three", "2026-11-27-v1")
-        with self.database.connection() as connection:
-            used = connection.execute(
-                "SELECT used_count FROM invite_codes WHERE code_hash=?", (token_digest("invite-three"),)
-            ).fetchone()[0]
-        self.assertEqual(used, 0)
+            self.repository.signup("c@example.edu", "third long password", "2026-11-27-v1")
         self.assertTrue(user["id"])
 
     def test_repeated_failures_lock_account_and_login_errors_are_generic(self):
-        self.repository.signup("locked@example.edu", "long enough password", "invite-one", "2026-11-27-v1", now=1000)
+        self.repository.signup("locked@example.edu", "long enough password", "2026-11-27-v1", now=1000)
         messages = []
         for index in range(5):
             with self.assertRaises(AuthError) as raised:
@@ -96,7 +89,7 @@ class AccountRepositoryTests(unittest.TestCase):
             self.repository.login("locked@example.edu", "long enough password", now=2030)
 
     def test_logout_revokes_session(self):
-        _, token, _ = self.repository.signup("logout@example.edu", "long enough password", "invite-one", "2026-11-27-v1", now=1000)
+        _, token, _ = self.repository.signup("logout@example.edu", "long enough password", "2026-11-27-v1", now=1000)
         self.assertIsNotNone(self.repository.find_session(token, now=1001))
         self.repository.revoke_session(token, now=1002)
         self.assertIsNone(self.repository.find_session(token, now=1003))

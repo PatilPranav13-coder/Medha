@@ -51,6 +51,11 @@ def extractive_answer(query: str, passages: Sequence[Passage], limit: int = 5) -
     candidates: list[tuple[float, int, str]] = []
     for score, passage in selected:
         for sentence in sentence_candidates(passage):
+            # Plain-text sources can carry their own numbered references too.
+            # Choose an intact sentence so a copied marker cannot become a
+            # spurious link to an unrelated item in Medha's source list.
+            if _CITATION.search(sentence):
+                continue
             candidates.append((score, passage.source_number, sentence))
     candidates.sort(key=lambda row: (-row[0], row[1], row[2]))
     answer: list[str] = []
@@ -122,4 +127,5 @@ def synthesize_or_extract(
         return fallback
     except Exception:
         return fallback
-    return candidate if citations_are_valid(candidate, source_numbers) else fallback
+    shown = {item.source_number for item in passages}
+    return candidate if citations_are_valid(candidate, shown.intersection(source_numbers)) else fallback

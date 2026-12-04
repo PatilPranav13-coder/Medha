@@ -21,10 +21,11 @@ from pydantic import BaseModel, Field
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from backend.auth import AuthRepository
-from backend.auth_routes import CSRF_COOKIE, SESSION_COOKIE, _check_csrf, create_auth_router
+from backend.auth_routes import CSRF_COOKIE, EMAIL_PATTERN, SESSION_COOKIE, _check_csrf, create_auth_router
 from backend.chat_repository import ChatRepository
 from backend.config import Settings
 from backend.database import Database
+from backend.workspaces import WorkspaceAccessError, WorkspaceRepository
 from backend.user_data import MemoryRepository, UploadError, UploadStore, rank_memories
 from backend.medha_brain import (
     Brain,
@@ -41,6 +42,7 @@ from websearch.service import SearchService
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = PROJECT_ROOT / "index.html"
+ABOUT_PAGE = PROJECT_ROOT / "about.html"
 
 
 def make_project_plan(brief: str) -> dict:
@@ -85,6 +87,14 @@ class FeedbackBody(BaseModel):
 
 class MemoryBody(BaseModel):
     content: str = Field(min_length=1, max_length=1000)
+
+
+class WorkspaceRecipient(BaseModel):
+    email: str = Field(min_length=3, max_length=254, pattern=EMAIL_PATTERN)
+
+
+class WorkspaceJoin(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
 
 
 class ChatBody(BaseModel):
@@ -323,7 +333,7 @@ def create_app(
     async def lifespan(_: FastAPI):
         # Initialize the DB and warm the operator-selected brain before accepting traffic.
         configured.validate()
-        auth.initialize(configured.bootstrap_invite_code)
+        auth.initialize()
         db.prune_events(configured.log_retention_days)
         configure_error_reporting(configured.sentry_dsn)
         selected_brain.warmup()
@@ -347,9 +357,52 @@ def create_app(
     app.state.search_service = search
     app.include_router(create_auth_router(configured, auth))
 
+    workspaces = WorkspaceRepository(db)
+
+    def workspace_actor(request: Request) -> str:
+        _, session = _current_session(request, auth)
+        if request.method != "GET":
+            _require_csrf(request, session)
+            _require_writable(configured, db)
+        return session["user"]["id"]
+
+    @app.get("/api/workspaces")
+    def list_workspaces(request: Request) -> list[dict]:
+        return workspaces.memberships(workspace_actor(request))
+
+    @app.post("/api/workspaces/{workspace_id}/invitations", status_code=201)
+    def invite_member(workspace_id: str, body: WorkspaceRecipient, request: Request) -> JSONResponse:
+        user_id = workspace_actor(request)
+        try:
+            token = workspaces.invite(workspace_id, user_id, body.email)
+        except WorkspaceAccessError as exc:
+            raise HTTPException(403, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return JSONResponse({"token": token}, status_code=201, headers={"Cache-Control": "no-store"})
+
+    @app.delete("/api/workspaces/{workspace_id}/invitations")
+    def revoke_invitation(workspace_id: str, body: WorkspaceRecipient, request: Request) -> dict:
+        try:
+            workspaces.revoke(workspace_id, workspace_actor(request), body.email)
+        except WorkspaceAccessError as exc:
+            raise HTTPException(403, str(exc)) from exc
+        return {"ok": True}
+
+    @app.post("/api/workspaces/join")
+    def join_workspace(body: WorkspaceJoin, request: Request) -> dict:
+        try:
+            return workspaces.join(workspace_actor(request), body.token)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
     @app.get("/", include_in_schema=False)
     def home() -> FileResponse:
         return FileResponse(FRONTEND)
+
+    @app.get("/about.html", include_in_schema=False)
+    def about() -> FileResponse:
+        return FileResponse(ABOUT_PAGE)
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
@@ -743,6 +796,7 @@ def create_app(
         export = chats.export_user(user_id)
         if export is None:
             raise HTTPException(status_code=404, detail="Account not found.")
+        export["workspaces"] = workspaces.memberships(user_id)
         for upload in export["uploads"]:
             try:
                 upload["content_base64"] = base64.b64encode(

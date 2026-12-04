@@ -8,14 +8,16 @@ import tempfile
 import threading
 import time
 import unittest
+from dataclasses import replace
 from http.cookies import SimpleCookie
 from pathlib import Path
 
 from backend.auth_routes import CSRF_COOKIE, SESSION_COOKIE
 from backend.config import Settings
-from backend.database import Database, token_digest
+from backend.database import Database
 from backend.main import create_app
 from backend.medha_brain import StubBrain
+from backend.workspaces import WorkspaceRepository
 from websearch.answer import SearchAnswer
 
 
@@ -149,7 +151,6 @@ class ChatApiTests(unittest.TestCase):
             upload_storage_dir=str(Path(self.temp.name) / "uploads"),
             max_upload_bytes=2048,
             user_upload_quota_bytes=4096,
-            bootstrap_invite_code="invite-one",
             cookie_secure=True,
             max_concurrent_generations=1,
             max_queued_generations=1,
@@ -157,7 +158,7 @@ class ChatApiTests(unittest.TestCase):
         self.brain = StubBrain("A fixed answer with **formatting**.")
         self.app = create_app(self.settings, self.brain, self.database, OfflineSearch())
         self.auth = self.app.state.auth_repository
-        self.auth.initialize("invite-one")
+        self.auth.initialize()
         self.client = ASGIClient(self.app)
         csrf = self.client.sync_request("GET", "/api/auth/csrf")
         self.csrf = csrf["json"]["csrf_token"]
@@ -167,7 +168,6 @@ class ChatApiTests(unittest.TestCase):
             {
                 "email": "student@example.edu",
                 "password": "a sufficiently long password",
-                "invite_code": "invite-one",
                 "consent": True,
                 "consent_version": "2026-11-27-v1",
             },
@@ -182,24 +182,25 @@ class ChatApiTests(unittest.TestCase):
     def _mutation(self, method: str, path: str, body: object | None = None):
         return self.client.sync_request(method, path, body, {"X-CSRF-Token": self.csrf})
 
-    def test_invite_signup_me_and_secure_session_cookie(self):
+    def test_public_signup_me_and_secure_session_cookie(self):
         self.assertIn(SESSION_COOKIE, self.client.cookies)
         self.assertIn(CSRF_COOKIE, self.client.cookies)
         me = self.client.sync_request("GET", "/api/me")
         self.assertEqual(me["status"], 200)
         self.assertEqual(me["json"]["user"]["email"], "student@example.edu")
+        self.assertEqual(me["json"]["user"]["plan"], "free")
 
     def test_signup_requires_explicit_current_consent_and_records_it(self):
         notice = self.client.sync_request("GET", "/api/auth/consent-notice")["json"]
         self.assertEqual(notice["version"], "2026-11-27-v1")
         self.assertTrue(notice["notice"])
-        self.database.create_invite_code("invite-consent")
         applicant = ASGIClient(self.app)
         csrf = applicant.sync_request("GET", "/api/auth/csrf")["json"]["csrf_token"]
         base = {
             "email": "consent@example.edu",
             "password": "a sufficiently long password",
-            "invite_code": "invite-consent",
+            "plan": "divya",
+            "role": "admin",
         }
         missing = applicant.sync_request(
             "POST",
@@ -216,14 +217,9 @@ class ChatApiTests(unittest.TestCase):
         self.assertEqual(missing["status"], 400)
         self.assertEqual(stale["status"], 400)
         with self.database.connection() as connection:
-            used = connection.execute(
-                "SELECT used_count FROM invite_codes WHERE code_hash=?",
-                (token_digest("invite-consent"),),
-            ).fetchone()[0]
             count = connection.execute(
                 "SELECT COUNT(*) FROM users WHERE email='consent@example.edu'"
             ).fetchone()[0]
-        self.assertEqual(used, 0)
         self.assertEqual(count, 0)
         accepted = applicant.sync_request(
             "POST",
@@ -232,12 +228,75 @@ class ChatApiTests(unittest.TestCase):
             {"X-CSRF-Token": csrf},
         )
         self.assertEqual(accepted["status"], 200)
+        self.assertEqual(accepted["json"]["user"]["role"], "user")
+        self.assertEqual(accepted["json"]["user"]["plan"], "free")
         with self.database.connection() as connection:
             stored = connection.execute(
                 "SELECT notice_version FROM consents WHERE user_id=?",
                 (accepted["json"]["user"]["id"],),
             ).fetchone()[0]
         self.assertEqual(stored, notice["version"])
+
+    def test_public_signup_is_rate_limited_even_with_spoofed_forwarded_headers(self):
+        app = create_app(replace(self.settings, signup_ip_rate_per_minute=1),
+                         self.brain, self.database, OfflineSearch())
+        visitor = ASGIClient(app)
+        csrf = visitor.sync_request("GET", "/api/auth/csrf")["json"]["csrf_token"]
+        body = {"email": "first@example.org", "password": "sufficiently long password",
+                "consent": True, "consent_version": self.settings.consent_notice_version}
+        first = visitor.sync_request("POST", "/api/auth/signup", body, {"X-CSRF-Token": csrf})
+        self.assertEqual(first["status"], 200)
+        second = visitor.sync_request("POST", "/api/auth/signup", {**body, "email": "second@example.org"},
+                                      {"X-CSRF-Token": first["json"]["csrf_token"], "X-Forwarded-For": "192.0.2.19"})
+        self.assertEqual(second["status"], 429)
+        self.assertGreater(int(dict(second["headers"])[b"retry-after"]), 0)
+
+    def test_signup_and_join_are_separate_and_membership_is_workspace_scoped(self):
+        repo = WorkspaceRepository(self.database)
+        owner = self.client.sync_request("GET", "/api/me")["json"]["user"]
+        lab = repo.provision("laboratory", "Optics lab", owner["id"], 10)
+        enterprise = repo.provision("enterprise", "Design group", owner["id"], 5)
+        recipient = {"email": "Researcher@example.org"}
+        invitations = f"/api/workspaces/{lab}/invitations"
+        self.assertEqual(self.client.sync_request("POST", invitations, recipient)["status"], 403)
+        with self.assertLogs("medha.request", level="INFO") as output:
+            issued = self._mutation("POST", invitations, recipient)
+        self.assertEqual(issued["status"], 201)
+        self.assertEqual(dict(issued["headers"])[b"cache-control"], b"no-store")
+        token = issued["json"]["token"]
+        self.assertNotIn(token, "\n".join(output.output))
+        self.assertNotIn(recipient["email"], "\n".join(output.output))
+        join = "/api/workspaces/join"
+        self.assertEqual(self._mutation("POST", join, {"token": token})["status"], 400)
+        visitor = ASGIClient(self.app)
+        self.assertEqual(visitor.sync_request("GET", "/api/workspaces")["status"], 401)
+        self.assertEqual(visitor.sync_request("POST", join, {"token": token})["status"], 401)
+        csrf = visitor.sync_request("GET", "/api/auth/csrf")["json"]["csrf_token"]
+        account = visitor.sync_request(
+            "POST", "/api/auth/signup",
+            {**recipient, "password": "a sufficiently long password", "consent": True,
+             "consent_version": self.settings.consent_notice_version, "invite_code": token,
+             "workspace_id": enterprise, "role": "owner", "plan": "enterprise"},
+            {"X-CSRF-Token": csrf})
+        self.assertEqual(account["status"], 200)
+        self.assertEqual(account["json"]["user"]["plan"], "free")
+        headers = {"X-CSRF-Token": account["json"]["csrf_token"]}
+        self.assertEqual(visitor.sync_request("GET", "/api/workspaces")["json"], [])
+        self.assertEqual(visitor.sync_request("POST", join, {"token": token})["status"], 403)
+        self.database.set_runtime_flag("read_only", True)
+        self.assertEqual(visitor.sync_request("POST", join, {"token": token}, headers)["status"], 503)
+        self.database.set_runtime_flag("read_only", False)
+        joined = visitor.sync_request("POST", join, {"token": token}, headers)
+        self.assertEqual(joined["status"], 200)
+        self.assertEqual(joined["json"], {"id": lab, "name": "Optics lab", "kind": "laboratory", "role": "member"})
+        self.assertEqual(visitor.sync_request("GET", "/api/workspaces")["json"], [joined["json"]])
+        self.assertEqual(visitor.sync_request("POST", join, {"token": token}, headers)["status"], 400)
+        for workspace_id in (lab, enterprise):
+            for method in ("POST", "DELETE"):
+                path = f"/api/workspaces/{workspace_id}/invitations"
+                self.assertEqual(visitor.sync_request(method, path, recipient, headers)["status"], 403)
+        self.assertEqual(visitor.sync_request("GET", "/api/me")["json"]["user"]["role"], "user")
+        self.assertEqual(visitor.sync_request("GET", "/api/me")["json"]["user"]["plan"], "free")
 
     def test_admin_metrics_are_admin_only_and_return_counts_not_content(self):
         denied = self.client.sync_request("GET", "/api/admin/metrics")
@@ -260,7 +319,6 @@ class ChatApiTests(unittest.TestCase):
         self.assertEqual(blocked["status"], 503)
         self.database.set_runtime_flag("maintenance", False)
         self.database.set_runtime_flag("max_users", 1)
-        self.database.create_invite_code("invite-at-cap")
         other = ASGIClient(self.app)
         csrf = other.sync_request("GET", "/api/auth/csrf")["json"]["csrf_token"]
         signup = other.sync_request(
@@ -269,7 +327,6 @@ class ChatApiTests(unittest.TestCase):
             {
                 "email": "second@example.edu",
                 "password": "another sufficiently long password",
-                "invite_code": "invite-at-cap",
                 "consent": True,
                 "consent_version": "2026-11-27-v1",
             },
@@ -308,9 +365,22 @@ class ChatApiTests(unittest.TestCase):
         self.assertIn("Memory &amp; files", page)
         self.assertIn("consent-panel", page)
         self.assertIn("/api/auth/consent-notice", page)
+        auth_form = page.split('id="auth-form"', 1)[1].split("</form>", 1)[0]
+        self.assertNotIn("invit", auth_form.lower())
+        self.assertIn("Create a Free account", page)
+        self.assertIn("/api/workspaces/join", page)
         self.assertIn("Delete all my conversations", page)
         self.assertNotIn("innerHTML", page)
         self.assertIn("noopener noreferrer", page)
+
+    def test_about_page_is_served_with_measured_capability_claims(self):
+        response = self.client.sync_request("GET", "/about.html")
+        page = response["body"].decode("utf-8")
+        self.assertEqual(response["status"], 200)
+        self.assertIn("has not yet been selected or evaluated", page)
+        self.assertIn("AI-generated and may be wrong", page)
+        self.assertIn('rel="noopener noreferrer"', page)
+        self.assertNotIn("fonts.googleapis.com", page)
 
     def test_chat_stream_persists_messages_and_supports_regenerate_and_edit(self):
         response = self._mutation("POST", "/api/chat", {"message": "Explain this idea"})
@@ -399,7 +469,6 @@ class ChatApiTests(unittest.TestCase):
             base64.b64encode(b"Private account file contents for deletion verification.").decode("ascii"),
         )
 
-        self.database.create_invite_code("invite-two")
         other = ASGIClient(self.app)
         csrf = other.sync_request("GET", "/api/auth/csrf")["json"]["csrf_token"]
         other_signup = other.sync_request(
@@ -408,7 +477,6 @@ class ChatApiTests(unittest.TestCase):
             {
                 "email": "other@example.edu",
                 "password": "another sufficiently long password",
-                "invite_code": "invite-two",
                 "consent": True,
                 "consent_version": "2026-11-27-v1",
             },
@@ -608,7 +676,6 @@ class ChatApiTests(unittest.TestCase):
     def test_oversized_request_and_per_ip_rate_limit_are_enforced(self):
         limited_settings = Settings(
             database_path=str(self.database.path),
-            bootstrap_invite_code="invite-one",
             cookie_secure=True,
             max_request_bytes=250,
             chat_ip_rate_per_minute=1,
@@ -761,12 +828,11 @@ class ChatApiTests(unittest.TestCase):
             {"Content-Type": f"multipart/form-data; boundary={boundary}", "X-CSRF-Token": self.csrf},
         )
         self.assertEqual(upload["status"], 200)
-        self.database.create_invite_code("invite-other-account")
         other = ASGIClient(self.app)
         csrf = other.sync_request("GET", "/api/auth/csrf")["json"]["csrf_token"]
         signup = other.sync_request("POST", "/api/auth/signup", {
             "email": "other@example.edu", "password": "a sufficiently long password",
-            "invite_code": "invite-other-account", "consent": True,
+            "consent": True,
             "consent_version": "2026-11-27-v1",
         }, {"X-CSRF-Token": csrf})
         self.assertEqual(signup["status"], 200)

@@ -52,12 +52,12 @@ class Settings:
     experimental_checkpoint: str = "medha_local_llm/checkpoints/medha.pt"
     database_path: str = "instance/medha.sqlite3"
     max_users: int = 100
+    signup_ip_rate_per_minute: int = 10
     signups_enabled: bool = True
     maintenance: bool = False
     read_only: bool = False
     cookie_secure: bool = True
     session_ttl_seconds: int = 604800
-    bootstrap_invite_code: str | None = None
     max_request_bytes: int = 65536
     max_conversation_messages: int = 200
     chat_ip_rate_per_minute: int = 120
@@ -94,12 +94,12 @@ class Settings:
             ),
             database_path=os.getenv("MEDHA_DATABASE_PATH", "instance/medha.sqlite3"),
             max_users=_integer("MEDHA_MAX_USERS", 100),
+            signup_ip_rate_per_minute=_integer("MEDHA_SIGNUP_IP_RATE_PER_MINUTE", 10),
             signups_enabled=_boolean("MEDHA_SIGNUPS_ENABLED", True),
             maintenance=_boolean("MEDHA_MAINTENANCE", False),
             read_only=_boolean("MEDHA_READ_ONLY", False),
             cookie_secure=_boolean("MEDHA_COOKIE_SECURE", True),
             session_ttl_seconds=_integer("MEDHA_SESSION_TTL_SECONDS", 604800),
-            bootstrap_invite_code=os.getenv("MEDHA_BOOTSTRAP_INVITE_CODE") or None,
             max_request_bytes=_integer("MEDHA_MAX_REQUEST_BYTES", 65536),
             max_conversation_messages=_integer("MEDHA_MAX_CONVERSATION_MESSAGES", 200),
             chat_ip_rate_per_minute=_integer("MEDHA_CHAT_IP_RATE_PER_MINUTE", 120),
@@ -130,7 +130,7 @@ class Settings:
             raise ValueError("Sampling values must be positive and top_p cannot exceed one.")
         if self.max_users < 1 or self.session_ttl_seconds < 60:
             raise ValueError("User capacity must be positive and sessions must last at least one minute.")
-        if min(self.max_request_bytes, self.chat_ip_rate_per_minute, self.chat_user_rate_per_minute) < 1:
+        if min(self.max_request_bytes, self.signup_ip_rate_per_minute, self.chat_ip_rate_per_minute, self.chat_user_rate_per_minute) < 1:
             raise ValueError("Request and rate limits must be positive.")
         if self.max_conversation_messages < 2:
             raise ValueError("Conversation limit must allow at least one user and assistant message.")

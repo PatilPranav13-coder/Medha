@@ -181,7 +181,7 @@ class ChatRepository:
     def export_user(self, user_id: str) -> dict[str, Any] | None:
         with self.database.connection() as connection:
             user = connection.execute(
-                "SELECT id, email, role, created_at FROM users WHERE id=?", (user_id,)
+                "SELECT id, email, role, plan, created_at FROM users WHERE id=?", (user_id,)
             ).fetchone()
             if user is None:
                 return None
