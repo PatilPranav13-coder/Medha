@@ -41,9 +41,9 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3)"]
+      test: ["CMD", "python", "-c", "import os, urllib.request; path = '/readyz' if os.getenv('MEDHA_REQUIRE_CHAT', '').lower() == 'true' else '/health/ready'; urllib.request.urlopen('http://localhost:8000' + path, timeout=5)"]
       interval: 10s
-      timeout: 4s
+      timeout: 7s
       retries: 12
 
   frontend:

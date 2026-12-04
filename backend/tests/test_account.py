@@ -5,6 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from . import signup_details
+
 from app.api import billing, conversations
 from app.db import SessionLocal
 from app.models import ChatPoolCandidate, Conversation, Message
@@ -39,7 +41,7 @@ def test_private_settings_history_export_and_sessions(signed_in, prompts):
     assert outsider.get("/api/account").status_code == 401
     for path in ("/api/account/chats/export", "/api/account/subscription"):
         assert outsider.get(path).status_code == 401
-    assert outsider.post("/api/auth/register", json={"email": "another@example.com", "password": "another-test-password"}).status_code == 201
+    assert outsider.post("/api/auth/register", json=signup_details("another@example.com", "another-test-password")).status_code == 201
     settings = owner.get("/api/account").json()
     assert not settings["share_new_messages"] and not settings["display_name"]
     assert owner.patch("/api/account/profile", json={"display_name": "M", "response_preferences": "", "plan": "supporter"}).status_code == 422
@@ -94,7 +96,7 @@ def test_private_pool_lifecycle(signed_in, prompts, monkeypatch):
     assert not review_queue("", 25, None)["candidates"]
 
     outsider = TestClient(client.app)
-    outsider.post("/api/auth/register", json={"email": "independent@example.com", "password": "separate-password"})
+    assert outsider.post("/api/auth/register", json=signup_details("independent@example.com", "separate-password")).status_code == 201
     outsider.patch(path, json={"enabled": True})
     other_id = send(outsider, thread(outsider), "their own prompt")[0]["id"]
     messages = send(client, own, "my contribution")

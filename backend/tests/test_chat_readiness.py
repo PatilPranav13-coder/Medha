@@ -1,0 +1,170 @@
+"""The public probe uses configured destinations and synthetic metadata only."""
+from __future__ import annotations
+
+import asyncio
+import json
+from dataclasses import replace
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main
+from app.services import ai, native_model
+from . import signup_details
+
+
+def mock_provider(monkeypatch, handler) -> None:
+    constructor = httpx.AsyncClient
+    transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(ai.httpx, "AsyncClient", lambda **kwargs: constructor(transport=transport, **kwargs))
+
+
+@pytest.mark.parametrize(("provider", "base", "body", "key", "path"), [
+    ("ollama", "http://models.test/api/chat", {"models": [{"name": "lab/model:latest"}]}, "", "/api/tags"),
+    ("openai-compatible", "http://models.test/v1", {"data": [{"id": "lab/model"}]}, "", "/v1/models"),
+    ("openai-compatible", "http://models.test/prefix/v1/chat/completions",
+     {"data": [{"id": "lab/model"}]}, "private-test-value", "/prefix/v1/models"),
+])
+def test_default_registered_model_is_ready(client, monkeypatch, provider, base, body, key, path):
+    monkeypatch.setattr(ai, "settings", replace(ai.settings, ai_provider=provider, ai_base_url=base,
+                        ai_models=("lab/model", "another"), ai_api_key=key))
+    requests = []
+
+    def registry(request):
+        requests.append(request)
+        assert request.method == "GET" and request.url.path == path and request.url.host == "models.test"
+        assert request.headers.get("authorization") == (f"Bearer {key}" if key else None)
+        assert not request.content
+        return httpx.Response(200, json=body)
+
+    mock_provider(monkeypatch, registry)
+    assert ai.model_catalog()["configured"] and ai.require_model() == "lab/model"
+    result = client.get("/readyz", params={"url": "https://untrusted.test", "model": "another"})
+    assert result.status_code == 200 and result.headers["cache-control"] == "no-store"
+    assert result.json() == {"status": "ready", "chat": "registered", "database": "ready"}
+    assert client.get("/readyz").json() == result.json() and len(requests) == 1
+
+
+@pytest.mark.parametrize(("status", "body", "expected"), [
+    (200, b'{"data":[{"id":"other"}]}', "model_missing"),
+    (200, b'{"data":[{"id":"test-model:latest"}]}', "model_missing"),
+    (200, b'{"unexpected":[]}', "provider_unavailable"), (200, b"invalid", "provider_unavailable"),
+    (200, b'{"data":[{"id":"test-model"}]}' + b' ' * 262144, "provider_unavailable"),
+    (401, b"upstream-private-error", "provider_unavailable"), (503, b"", "provider_unavailable"),
+    (307, b"", "provider_unavailable"),
+], ids=["other-model", "exact-compatible-id", "wrong-schema", "invalid-json", "oversize",
+        "unauthorized", "upstream-down", "redirect"])
+def test_gateway_failure_keeps_workspace_available(client, monkeypatch, status, body, expected):
+    monkeypatch.setattr(ai, "settings", replace(ai.settings, ai_provider="openai-compatible",
+                        ai_models=("test-model",), ai_api_key="private-test-value"))
+    calls = []
+
+    def registry(request):
+        calls.append(request.url.host)
+        return httpx.Response(status, content=body, headers={"Location": "https://other.test"})
+
+    mock_provider(monkeypatch, registry)
+    result = client.get("/readyz")
+    assert result.status_code == 503 and result.json() == {"status": "unavailable", "chat": expected, "database": "ready"}
+    assert calls == ["ollama.invalid"]
+    assert client.get("/health/ready").json() == {"status": "ready"} and client.get("/healthz").is_success
+
+
+def test_unconfigured_or_failed_database_skips_provider(client, monkeypatch):
+    mock_provider(monkeypatch, lambda _: pytest.fail("An unavailable dependency must not trigger HTTP."))
+    monkeypatch.setattr(ai, "settings", replace(ai.settings, ai_model="", ai_models=()))
+    result = client.get("/readyz")
+    assert result.status_code == 503 and result.json()["chat"] == "unconfigured"
+    main.app.dependency_overrides[main.database_ready] = lambda: False
+    try:
+        result = client.get("/readyz")
+        assert result.status_code == 503 and result.json()["chat"] == "unchecked"
+        assert client.get("/health/ready").status_code == 503
+    finally:
+        main.app.dependency_overrides.pop(main.database_ready)
+
+
+def test_probe_deadline_and_recovery_under_concurrent_requests(monkeypatch):
+    clock = [100.0]
+    calls = []
+    monkeypatch.setattr(ai, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(ai, "_REGISTRY_TIMEOUT", 0.05)
+
+    async def registry(request):
+        calls.append(request.url)
+        if len(calls) == 1:
+            await asyncio.sleep(5)
+        return httpx.Response(200, json={"models": [{"model": "test-model:latest"}]})
+
+    mock_provider(monkeypatch, registry)
+
+    async def check():
+        readiness = ai.ChatReadiness()
+        first = await asyncio.wait_for(asyncio.gather(*(readiness.check() for _ in range(12))), timeout=2)
+        assert first == ["provider_unavailable"] * 12 and len(calls) == 1
+        clock[0] += 6
+        assert await readiness.check() == "registered" and len(calls) == 2
+
+    asyncio.run(check())
+
+
+def test_public_native_probe_does_not_load_checkpoint(client, monkeypatch, tmp_path):
+    checkpoint = tmp_path / "example.pt"
+    checkpoint.write_bytes(b"unverified")
+    settings = replace(ai.settings, ai_provider="native", native_checkpoint=str(checkpoint))
+    monkeypatch.setattr(ai, "settings", settings)
+    monkeypatch.setattr(native_model, "settings", settings)
+    monkeypatch.setattr(native_model, "_loaded", None)
+    monkeypatch.setattr(native_model, "verify_native", lambda: pytest.fail("Public probes must not load model weights."))
+    result = client.get("/readyz")
+    assert result.status_code == 503 and result.json()["chat"] in {"not_loaded", "runtime_missing"}
+    monkeypatch.setattr(native_model, "_loaded", ())
+    monkeypatch.setattr(native_model, "_identity", native_model._file_identity(checkpoint))
+    checkpoint.unlink()
+    assert native_model.native_status()["status"] == "checkpoint_missing"
+
+
+@pytest.mark.parametrize("provider", ["ollama", "openai-compatible"])
+def test_chat_required_starts_with_bounded_warmup_and_serves_a_persisted_turn(monkeypatch, client, provider):
+    settings = replace(ai.settings, ai_provider=provider, require_chat=True, ai_api_key="")
+    monkeypatch.setattr(ai, "settings", settings)
+    monkeypatch.setattr(main, "settings", settings)
+    prompts = []
+
+    def model(request):
+        if request.method == "GET":
+            data = {"models": [{"name": "test-model"}]} if provider == "ollama" else {"data": [{"id": "test-model"}]}
+            return httpx.Response(200, json=data)
+        body = json.loads(request.content)
+        prompts.append(body)
+        assert "authorization" not in request.headers and body["model"] == "test-model"
+        if provider == "ollama":
+            return httpx.Response(200, text='{"message":{"content":"OK"},"done":true}\n')
+        return httpx.Response(200, text='data: {"choices":[{"delta":{"content":"OK"}}]}\n\ndata: [DONE]\n\n')
+
+    mock_provider(monkeypatch, model)
+    with TestClient(main.app) as browser:
+        assert len(prompts) == 1 and prompts[0]["messages"] == [{"role": "user", "content": "Reply OK."}]
+        budget = prompts[0]["options"]["num_predict"] if provider == "ollama" else prompts[0]["max_tokens"]
+        assert budget == 4
+        assert browser.get("/readyz").status_code == 200 and len(prompts) == 1
+        assert browser.post("/api/auth/register", json=signup_details("reader@example.org", "long-test-password")).is_success
+        conversation = browser.post("/api/conversations", json={"title": "Gateway check"}).json()["id"]
+        path = f"/api/conversations/{conversation}/messages"
+        response = browser.post(path, json={"content": "A synthetic question", "web_search": False})
+        assert '"done": true' in response.text and browser.get(path).json()[-1]["content"] == "OK"
+        assert len(prompts) == 2
+
+
+def test_required_chat_fails_startup_with_no_model_or_empty_generation(monkeypatch):
+    settings = replace(ai.settings, ai_model="", ai_models=(), require_chat=True)
+    monkeypatch.setattr(main, "settings", settings)
+    monkeypatch.setattr(ai, "settings", settings)
+    mock_provider(monkeypatch, lambda _: httpx.Response(200, text='{"done":true}\n'))
+    with pytest.raises(ai.AIConfigurationError), TestClient(main.app):
+        pass
+    monkeypatch.setattr(ai, "settings", replace(settings, ai_model="present"))
+    with pytest.raises(ai.AIProviderError, match="no tokens"), TestClient(main.app):
+        pass

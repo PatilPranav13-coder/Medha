@@ -6,10 +6,22 @@ FastAPI serves interactive OpenAPI docs at `/docs`. Authentication is cookie bas
 
 | Method | Path | Description |
 | --- | --- | --- |
-| POST | `/api/auth/register` | Create account (`email`, `password`, minimum 10 characters) and set session cookie. |
+| GET | `/api/auth/consent-notice` | Get the current plain-language signup notice and version. |
+| POST | `/api/auth/register` | Create a personal Free account and set its session cookie. Send `email`, a password of at least 10 characters, `consent: true` and the displayed `consent_version`. |
 | POST | `/api/auth/login` | Verify credentials and set session cookie. |
 | POST | `/api/auth/logout` | Clear session cookie. |
 | GET | `/api/auth/me` | Return current account. |
+
+## Lab and enterprise membership
+
+| Method | Path | Access |
+| --- | --- | --- |
+| GET | `/api/workspaces` | Returns the signed-in account’s memberships and its session-bound CSRF token. |
+| POST | `/api/workspaces/{id}/invitations` | Owner supplies the recipient’s email. Returns a single-use secret for private delivery. Reissuing rotates the secret. |
+| DELETE | `/api/workspaces/{id}/invitations` | Owner supplies the recipient’s email to revoke a pending invitation. |
+| POST | `/api/workspaces/join` | The recipient supplies the secret in the JSON `token` field after signing in. |
+
+Workspace mutations require the `X-CSRF-Token` header. A pending invitation reserves a seat for seven days. Personal project files, memories and conversations stay scoped to their creator.
 
 ## Workspace
 
@@ -30,7 +42,9 @@ FastAPI serves interactive OpenAPI docs at `/docs`. Authentication is cookie bas
 | DELETE | `/api/projects/{id}/documents/{document_id}` | Delete an owned project file and its chunks. |
 | GET/POST | `/api/memories` | List or create user/project memory. |
 | DELETE | `/api/memories/{id}` | Delete an owned memory. |
-| GET | `/health/live`, `/health/ready` | Liveness and database readiness checks. |
+| GET | `/health/live`, `/healthz` | Process liveness. |
+| GET | `/health/ready` | Database readiness for the model-free workspace. |
+| GET | `/readyz` | Chat readiness. Returns 200 when the database is reachable and the default model is registered upstream or loaded natively, otherwise 503. The public response contains only status labels. |
 
 ## Streaming
 

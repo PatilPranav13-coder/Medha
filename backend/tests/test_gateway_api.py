@@ -8,6 +8,8 @@ from decimal import Decimal
 
 import pytest
 
+from . import signup_details
+
 from app.db import SessionLocal
 from app.gateway.models import ModelProfile, UserModelAllowance
 from app.gateway.profiles import seed_profiles, validate_profile
@@ -109,9 +111,7 @@ def test_profile_allowance_is_resolved_from_current_owner(signed_in, monkeypatch
     _allow(first, ids=("owner-a",))
     assert [row["id"] for row in signed_in.get("/api/models").json()["gateway"]["profiles"]] == ["owner-a"]
     signed_in.post("/api/auth/logout")
-    response = signed_in.post("/api/auth/register", json={
-        "email": "other-gateway@example.com", "password": "another-local-test-password",
-    })
+    response = signed_in.post("/api/auth/register", json=signup_details("other-gateway@example.com", "another-local-test-password"))
     assert response.status_code == 201
     second = signed_in.get("/api/auth/me").json()["id"]
     _allow(second, ids=("owner-b",))

@@ -6,6 +6,7 @@ export interface User {
   email: string;
   display_name: string;
   share_new_messages: boolean;
+  plan: string;
   created_at: string;
 }
 

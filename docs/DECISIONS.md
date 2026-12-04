@@ -1,5 +1,9 @@
 # Launch decisions
 
+## 4 December 2026 — Personal accounts and workspace seats on main
+
+The Next.js client at `frontend/src` and the FastAPI app at `backend/app` share one Free registration flow. PostgreSQL migration 0008 assigns Free to existing accounts and leaves their historical consent fields empty. New accounts record the version and time of explicit consent. An operator provisions an organization and its owner privately delivers invitations. Account creation, membership and billing are separate operations. Precise seat reservation, expiry and one-time redemption use database transactions in both supported database dialects.
+
 ## 2026-11-27 — Rebuild the missing model refactor foundation locally
 
 The connected GitHub default branch returned 404 for `medha_local_llm/tokenizer.py`; the local checkout also lacked that file and the model test directory. The user explicitly directed that missing pieces be built. A dependency-free byte-level BPE tokenizer, version-2 checkpoint support, and tests are being reconstructed locally. This is an experimental research path only; it is not a production brain and its weights are not retrained here.
@@ -103,3 +107,7 @@ Only a direct “remember that …” request or the memory manager creates a lo
 ## App Factory
 
 App Factory reuses the model gateway, account budgets and existing candidate isolation. SQL-backed leases coordinate specialist waves across processes. Private revisioned file snapshots and exact path ownership support concurrent coding and reproducible source archives. The API, model coordinator and build worker have separate responsibilities. The default web build contract uses Python's standard library so isolated verification works without fetching packages. Native builders supply checked receipts and artifact bytes from separately provisioned platform hosts.
+
+## Model readiness for the unified workspace
+
+Use `MEDHA_REQUIRE_CHAT=true` for a deployment serving model-backed chat. Warm the default model at startup and direct its health check to `/readyz`. The public probe reads bounded registry metadata or the native checkpoint's loaded identity. This prevents repeated public requests from consuming generation capacity. Keep the database-only check for deployments serving the paper library and deterministic research tools. A compatible server controls whether it requires a bearer token. The release operator selects the tag from evaluated models.

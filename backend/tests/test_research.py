@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from . import signup_details
 
 from tests.test_evidence import sample_pdf
 
@@ -12,7 +13,7 @@ def test_saved_search_deduplication_and_access(signed_in: TestClient) -> None:
     assert c.post(path, json={"query": "battery interfaces"}).json()["id"] == row["id"]
     assert c.get(path).json() == [row]
     with TestClient(c.app) as other:
-        assert other.post("/api/auth/register", json={"email": "other-search@example.org", "password": "test-password-123"}).status_code == 201
+        assert other.post("/api/auth/register", json=signup_details("other-search@example.org", "test-password-123")).status_code == 201
         assert other.get(path).status_code == 404
         assert other.post(path, json={"query": "battery interfaces"}).status_code == 404
         assert other.delete(f"{path}/{row['id']}").status_code == 404
@@ -51,7 +52,7 @@ def test_comparison_links_stored_passage_and_preserves_missing_evidence(signed_i
     assert c.post(path + "/compare", json={**body, "document_ids": [a, a]}).status_code == 422
 
     with TestClient(c.app) as other:
-        assert other.post("/api/auth/register", json={"email": "other-compare@example.org", "password": "test-password-123"}).status_code == 201
+        assert other.post("/api/auth/register", json=signup_details("other-compare@example.org", "test-password-123")).status_code == 201
         assert other.get(citation).status_code == 404
         assert other.post(path + "/compare", json=body).status_code == 404
 

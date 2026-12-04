@@ -9,6 +9,8 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
+from . import signup_details
+
 from app.agent import router as agent_api
 from app.agent.models import AgentEvent, AgentRun, AgentStep
 from app.agent.service import content_hash
@@ -80,9 +82,7 @@ def _frames(response):
 
 def _other_owner(client):
     assert client.post("/api/auth/logout").status_code == 204
-    response = client.post("/api/auth/register", json={
-        "email": "other-agent@example.com", "password": "another-local-test-password",
-    })
+    response = client.post("/api/auth/register", json=signup_details("other-agent@example.com", "another-local-test-password"))
     assert response.status_code == 201
     return response.json()["id"]
 

@@ -127,9 +127,42 @@ def test_upgrade_existing_medha_2_database_preserves_evidence_and_messages(tmp_p
         assert connection.execute("SELECT count(*) FROM chat_pool_candidates").fetchone() == (0,)
         assert connection.execute("SELECT filename,extracted_text,storage_key,sha256,source_url,license_label FROM documents").fetchone() == (
             "prior.txt", "Preserve this.", None, None, "", "")
+        assert connection.execute("SELECT plan,consent_version,consent_at FROM users WHERE id='user'").fetchone() == ("free", None, None)
+        assert connection.execute("SELECT COUNT(*) FROM workspace_members").fetchone() == (0,)
         assert connection.execute("SELECT content,page_number,embedding_model FROM document_chunks").fetchone() == (
             "Preserve this.", 7, None)
         assert connection.execute("SELECT active_generation_id FROM conversations").fetchone() == (None,)
         assert connection.execute("SELECT content,input_tokens,output_tokens,model_provider,model_version,latency_ms FROM messages").fetchone() == (
             "Existing answer", 10, 4, "", "", None)
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_factory_and_public_workspace_upgrade_paths_converge(tmp_path):
+    schemas = []
+    for previous in ("0008_public_workspaces", "0016_factory_workers"):
+        database = tmp_path / f"{previous}.db"
+        migrate(database, "upgrade", previous)
+        with sqlite3.connect(database) as connection:
+            assert connection.execute("SELECT version_num FROM alembic_version").fetchall() == [(previous,)]
+            connection.execute("INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)",
+                               ("owner", "existing@example.test", "fixture", "2026-12-01"))
+            if previous == "0008_public_workspaces":
+                connection.execute("INSERT INTO workspaces VALUES (?,?,?,?)", ("lab", "Existing lab", "laboratory", 3))
+                connection.execute("INSERT INTO workspace_members VALUES (?,?,?)", ("lab", "owner", "owner"))
+            else:
+                connection.execute("UPDATE users SET display_name='Prior profile' WHERE id='owner'")
+                connection.execute("INSERT INTO factory_worker_heartbeats(id,role,last_seen) VALUES (?,?,?)",
+                                   ("worker", "builder", "2026-12-01"))
+        migrate(database, "upgrade", "head")
+        with sqlite3.connect(database) as connection:
+            assert connection.execute("SELECT version_num FROM alembic_version").fetchall() == [(HEAD,)]
+            assert connection.execute("SELECT plan,share_new_messages FROM users WHERE id='owner'").fetchone() == ("free", 0)
+            if previous == "0008_public_workspaces":
+                assert connection.execute("SELECT role FROM workspace_members WHERE user_id='owner'").fetchone() == ("owner",)
+            else:
+                assert connection.execute("SELECT display_name FROM users WHERE id='owner'").fetchone() == ("Prior profile",)
+                assert connection.execute("SELECT role FROM factory_worker_heartbeats WHERE id='worker'").fetchone() == ("builder",)
+            tables = [row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+            schemas.append({table: columns(connection, table) for table in tables})
+            assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert schemas[0] == schemas[1]

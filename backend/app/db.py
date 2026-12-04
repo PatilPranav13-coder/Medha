@@ -40,7 +40,10 @@ def init_db() -> None:
                 from pgvector.psycopg2 import register_vector
 
                 register_vector(connection.connection.driver_connection)
-        Base.metadata.create_all(bind=engine)
+        # Only bootstrap empty development databases. Creating new tables in an older
+        # schema here would leave a partially applied upgrade for Alembic.
+        if not inspect(engine).has_table("users"):
+            Base.metadata.create_all(bind=engine)
     inspector = inspect(engine)
     tables = set(inspector.get_table_names())
     for table in Base.metadata.sorted_tables:
@@ -53,8 +56,8 @@ def init_db() -> None:
         if "alembic_version" not in inspector.get_table_names():
             raise RuntimeError("Apply the Alembic migrations before starting a production workspace.")
         with engine.connect() as connection:
-            revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-        if revision != "0016_factory_workers":
+            revisions = set(connection.execute(text("SELECT version_num FROM alembic_version")).scalars())
+        if revisions != {"0017_unify_public_workspaces"}:
             raise RuntimeError("Apply all database migrations before starting the production workspace.")
 
 

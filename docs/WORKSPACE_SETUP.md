@@ -59,7 +59,19 @@ Use a version-compatible checkpoint exported by the native training pipeline. Th
 
 Ollama: set `MEDHA_AI_PROVIDER=ollama`, `MEDHA_AI_BASE_URL=http://localhost:11434`, and a model you have already installed in `MEDHA_MODEL_NAME`/`MEDHA_MODELS`.
 
-For a compatible HTTP provider, set `MEDHA_AI_PROVIDER=openai-compatible`, an operator-chosen `MEDHA_AI_BASE_URL`, `MEDHA_AI_API_KEY`, and supported model IDs. This sends the conversation and selected project context to that provider. Provider errors never echo their raw response bodies to the user. Public scholarly lookup and optional embedding requests are separately explicit actions. The native model remains the long-term direction.
+For a compatible HTTP provider, set `MEDHA_AI_PROVIDER=openai-compatible`, an operator-chosen `MEDHA_AI_BASE_URL` and the installed model ID. Supply `MEDHA_AI_API_KEY` when the server requires bearer authentication. Chat sends the conversation and selected project context to that server.
+
+### Chat readiness
+
+For a chat deployment set `MEDHA_REQUIRE_CHAT=true` and `MEDHA_MODEL_NAME` to the installed model. If you set the `MEDHA_MODELS` allowlist, its first entry is the default. At startup the API warms that model with one fixed four-token-budget request. Native deployments load and validate the configured checkpoint. Startup fails if the required model cannot warm. The default model-free deployment can start with empty model settings.
+
+```sh
+curl --fail-with-body http://127.0.0.1:8000/readyz
+```
+
+For example, `{"status":"ready","database":"ready","chat":"registered"}` means the database responded and the configured default model appears in the provider registry. The native equivalent reports `loaded`. On a dependency failure the endpoint returns 503. A missing model reports `model_missing`; an unreachable or unauthorized registry reports `provider_unavailable`. A database failure skips the model check. The API shares one registry lookup across probes for five seconds and sets a three-second total deadline. Probes use the configured server and send no conversation data. Ollama exposes its registry at `/api/tags` and compatible servers at `/v1/models`. [Ollama model registry](https://docs.ollama.com/api/tags)
+
+Compose uses this probe when chat is required. For model-free research it uses `/health/ready`, which checks the database. Use `/healthz` for process liveness. Run the signed-in chat and performance gates separately to verify generation under load and model quality. [Acceptance and operator measurements](V1_INTEGRATION.md)
 
 ## Docker with PostgreSQL/pgvector
 

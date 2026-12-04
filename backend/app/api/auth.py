@@ -2,17 +2,30 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import select
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.core.config import settings
 from app.core.security import TOKEN_TTL, create_session_token, hash_password, session_digest, verify_password
 from app.db import get_db
-from app.models import AccountSession, User, utc_now
+from app.models import AccountSession, User, WorkspaceInvitation, utc_now
 from app.schemas import UserCreate, UserLogin, UserView
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
+
+NOTICE_VERSION = "workspace-2026-12-04-v1"
+NOTICE = (
+    "Medha stores your email, password hash and session records to operate your account. "
+    "It stores the conversations, project files and memories you choose to add, and sends relevant context "
+    "to the model configured by the operator. Enabling web search sends your query to search providers. "
+    "If you accept a lab or enterprise invitation, Medha records your membership in that workspace."
+)
+
+
+@router.get("/consent-notice")
+def consent_notice() -> dict[str, str]:
+    return {"version": NOTICE_VERSION, "notice": NOTICE}
 
 
 def _set_session(response: Response, user: User, db: Session) -> None:
@@ -34,18 +47,29 @@ def _set_session(response: Response, user: User, db: Session) -> None:
 def register(body: UserCreate, response: Response, db: Session = Depends(get_db)) -> User:
     if not settings.registration_enabled:
         raise HTTPException(403, "New account registration is disabled on this deployment.")
+    if not body.consent or body.consent_version != NOTICE_VERSION:
+        raise HTTPException(400, "Review and accept the current signup notice.")
     normalized_email = str(body.email).lower()
+    password_hash = hash_password(body.password)
+    # Serialize the count and insert across processes. Keep password hashing outside the lock.
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"))
+    else:
+        db.execute(text("BEGIN IMMEDIATE"))
     if db.scalar(select(User.id).where(User.email == normalized_email)):
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
-    user = User(email=normalized_email, password_hash=hash_password(body.password))
+    if db.scalar(select(func.count()).select_from(User)) >= settings.max_users:
+        raise HTTPException(503, "Registration capacity has been reached.")
+    user = User(email=normalized_email, password_hash=password_hash, consent_version=NOTICE_VERSION, consent_at=utc_now())
     db.add(user)
     try:
-        db.commit()
+        db.flush()
+        db.execute(update(WorkspaceInvitation).where(WorkspaceInvitation.email == normalized_email,
+                   WorkspaceInvitation.recipient_id.is_(None)).values(recipient_id=user.id))
+        _set_session(response, user, db)
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(status_code=409, detail="An account with this email already exists.") from exc
-    db.refresh(user)
-    _set_session(response, user, db)
     return user
 
 

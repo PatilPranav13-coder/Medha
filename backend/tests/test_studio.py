@@ -10,6 +10,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from . import signup_details
 from fastapi.testclient import TestClient
 
 from app.studio.service import (MAX_FILE_BYTES, MAX_FILES, MAX_REVISIONS, MAX_STORED_BYTES,
@@ -37,8 +38,12 @@ def test_complete_template_has_real_runnable_tests_and_escapes_configuration(tmp
         target = tmp_path / validate_path(name)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
+    child_env = {"PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"}
+    if os.name == "nt":
+        # Python's asyncio loads Winsock through SystemRoot on Windows.
+        child_env["SystemRoot"] = os.environ["SystemRoot"]
     result = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
-                            cwd=tmp_path, env={"PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"},
+                            cwd=tmp_path, env=child_env,
                             capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Ran 3 tests" in result.stderr
@@ -81,7 +86,7 @@ def test_studio_access_is_private_for_every_read_and_mutation(signed_in: TestCli
     base = f"/api/studio/apps/{app['id']}"
     other = TestClient(signed_in.app)
     assert other.get(base).status_code == 401
-    assert other.post("/api/auth/register", json={"email": "studio-other@example.com", "password": "another-secure-pass"}).status_code == 201
+    assert other.post("/api/auth/register", json=signup_details("studio-other@example.com", "another-secure-pass")).status_code == 201
     for path in (base, base + "/preview", base + "/export", f"/api/studio/projects/{app['project_id']}/apps"):
         assert other.get(path).status_code == 404
     assert other.patch(base + "/files", json={"path": "app.py", "content": "bad", "expected_revision": 1}).status_code == 404

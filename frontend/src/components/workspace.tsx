@@ -6,7 +6,6 @@ import {
   Atom,
   BookOpenText,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Code2,
@@ -86,6 +85,8 @@ export function Workspace() {
   const [user, setUser] = useState<User | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [notice, setNotice] = useState<{ version: string; notice: string } | null>(null);
+  const [consent, setConsent] = useState(false);
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authError, setAuthError] = useState("");
@@ -423,6 +424,22 @@ export function Workspace() {
     }
   };
 
+  useEffect(() => {
+    if (authMode !== "register") return;
+    let active = true;
+    api<{ version: string; notice: string }>("/api/auth/consent-notice").then(result => {
+      if (active) setNotice(result);
+    }).catch(() => {
+      if (active) setAuthError("Could not load the signup notice. Return to sign in and try again.");
+    });
+    return () => { active = false; };
+  }, [authMode]);
+
+  const switchAuth = () => {
+    setAuthMode(authMode === "login" ? "register" : "login");
+    setAuthError(""); setConsent(false); setNotice(null);
+  };
+
   const submitAuth = async (event: FormEvent) => {
     event.preventDefault();
     setAuthBusy(true);
@@ -430,10 +447,12 @@ export function Workspace() {
     try {
       const currentUser = await api<User>(`/api/auth/${authMode === "register" ? "register" : "login"}`, {
         method: "POST",
-        body: JSON.stringify({ email: authEmail, password: authPassword }),
+        body: JSON.stringify({ email: authEmail, password: authPassword,
+          ...(authMode === "register" ? { consent, consent_version: notice?.version } : {}) }),
       });
       setUser(currentUser);
       setAuthPassword("");
+      setAuthMode("login"); setNotice(null); setConsent(false);
       await refreshWorkspace();
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : "Sign-in failed.");
@@ -450,16 +469,21 @@ export function Workspace() {
         <section className="auth-card">
           <div className="auth-brand"><span className="brand-mark">M</span><span>medha<span className="brand-period">.</span></span></div>
           <div className="auth-kicker"><Activity size={14} /> TECHNICAL INTELLIGENCE WORKSPACE</div>
-          <h1>{authMode === "register" ? "Create your workspace" : "Welcome back"}</h1>
+          <h1>{authMode === "register" ? "Create your Free account" : "Welcome back"}</h1>
           <p className="auth-copy">Think through code, research and systems in one focused place.</p>
           <form className="auth-form" onSubmit={submitAuth}>
-            <label>Email address<input type="email" autoComplete="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} required /></label>
+            <label>Email address<input name="email" type="email" autoComplete="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} required /></label>
             <label>Password<input type="password" minLength={authMode === "register" ? 10 : 1} autoComplete={authMode === "register" ? "new-password" : "current-password"} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} required /></label>
             {authMode === "register" && <span className="field-hint">Use at least 10 characters.</span>}
+            {authMode === "register" && <fieldset className="signup-consent">
+              <legend>How Medha uses your data</legend>
+              <p>{notice?.notice ?? "Loading signup notice…"}</p>
+              <label><input type="checkbox" checked={consent} disabled={!notice} required onChange={event => setConsent(event.target.checked)} />I agree to this use of my data.</label>
+            </fieldset>}
             {authError && <div className="inline-error" role="alert">{authError}</div>}
-            <button className="primary-button auth-submit" disabled={authBusy}>{authBusy ? <LoaderCircle size={16} className="spin" /> : null}{authMode === "register" ? "Create account" : "Sign in"}<ArrowUp size={15} /></button>
+            <button className="primary-button auth-submit" disabled={authBusy || (authMode === "register" && (!notice || !consent))}>{authBusy ? <LoaderCircle size={16} className="spin" /> : null}{authMode === "register" ? "Start on Free" : "Sign in"}<ArrowUp size={15} /></button>
           </form>
-          <p className="auth-switch">{authMode === "register" ? "Already have a workspace?" : "New to Medha?"} <button onClick={() => { setAuthMode(authMode === "register" ? "login" : "register"); setAuthError(""); }}>{authMode === "register" ? "Sign in" : "Create an account"}</button></p>
+          <p className="auth-switch">{authMode === "register" ? "Already have an account?" : "New to Medha?"} <button disabled={authBusy} onClick={() => void switchAuth()}>{authMode === "register" ? "Sign in" : "Create a Free account"}</button></p>
           <div className="auth-security"><span className="security-dot" /> Personal projects are private to your account.</div>
         </section>
       </main>
@@ -514,8 +538,13 @@ export function Workspace() {
         </div>
         {sidebarError && <p className="sidebar-error" role="status">{sidebarError}</p>}
         <div className="sidebar-footer">
-          <Link className="profile-row" href="/settings" aria-label="Account settings"><span className="profile-avatar">{(user.display_name || user.email).slice(0, 1).toUpperCase()}</span><span className="profile-details"><strong>{user.display_name || user.email.split("@")[0]}</strong><small>{user.email}</small></span><ChevronDown size={14} /></Link>
-          <div className="footer-tools"><Link className="icon-button" title="Account settings" aria-label="Open settings" href="/settings"><Settings2 size={16} /></Link><button className="icon-button" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button><button className="icon-button" title="Sign out" onClick={() => void logout()}><LogOut size={16} /></button></div>
+          <Link className="account-identity" href="/settings" aria-label="Account settings"><span className="profile-avatar">{(user.display_name || user.email).slice(0, 1).toUpperCase()}</span><span className="profile-details"><strong>{user.display_name || user.email.split("@")[0]}</strong><small>{user.email}</small></span><ChevronRight size={14} /></Link>
+          <div className="footer-tools">
+            <Link className="profile-row" href="/workspaces" aria-label="Manage workspace memberships"><span>{user.plan === "free" ? "Free" : user.plan} · Workspaces</span><ChevronRight size={13} /></Link>
+            <Link className="icon-button" title="Account settings" aria-label="Open settings" href="/settings"><Settings2 size={16} /></Link>
+            <button className="icon-button" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
+            <button className="icon-button" title="Sign out" onClick={() => void logout()}><LogOut size={16} /></button>
+          </div>
         </div>
       </aside>
 

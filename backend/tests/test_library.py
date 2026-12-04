@@ -13,6 +13,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import httpx
 from sqlalchemy import select
 
+from . import signup_details
+
 from app.db import SessionLocal
 from app.models import Conversation, Document, Message
 from app.services import library_plugins
@@ -126,7 +128,7 @@ def test_plugin_scope_retry_chart_and_private_access(signed_in):
 
     client.post("/api/auth/logout")
     assert client.get(library).status_code == 401
-    assert client.post("/api/auth/register", json={"email": "second@example.com", "password": "second-test-password"}).status_code == 201
+    assert client.post("/api/auth/register", json=signup_details("second@example.com", "second-test-password")).status_code == 201
     for method, endpoint, kwargs in [
         ("GET", library, {}), ("GET", library + "/plugins", {}), ("POST", library + "/plugins/chart", {}),
         ("DELETE", library + "/plugins/chart", {}), ("POST", library + "/generate", {"json": chart}),
@@ -202,7 +204,7 @@ def test_only_owned_replies_can_be_saved_and_survive_chat_deletion(signed_in):
     assert result.status_code == 201, result.text
     assert save(project, reply_id).json()["id"] == result.json()["id"]
     client.post("/api/auth/logout")
-    client.post("/api/auth/register", json={"email": "unauthorized@example.com", "password": "second-test-password"})
+    assert client.post("/api/auth/register", json=signup_details("unauthorized@example.com", "second-test-password")).status_code == 201
     outsider = project_path(client, "Outsider project")
     assert save(outsider, reply_id).status_code == 404
     assert save(project, reply_id).status_code == 404

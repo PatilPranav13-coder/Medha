@@ -3,6 +3,8 @@ from dataclasses import replace
 
 from fastapi.testclient import TestClient
 
+from . import signup_details
+
 from app.db import SessionLocal
 from app.factory import router
 from app.factory.models import FactoryAttempt, FactoryRun
@@ -38,7 +40,7 @@ def test_factory_endpoints_enforce_owner_and_project_identity(signed_in, monkeyp
     assert client.get(second_path + "/attempts/" + attempt + "/patch").status_code == 404
     anonymous = TestClient(client.app)
     assert anonymous.get(path).status_code == 401
-    anonymous.post("/api/auth/register", json={"email": "outsider@example.org", "password": "local-fixture-password"})
+    assert anonymous.post("/api/auth/register", json=signup_details("outsider@example.org", "local-fixture-password")).status_code == 201
     assert anonymous.get(prefix).status_code == 404
     for suffix in ["", "/source", "/events", "/builds/web", "/attempts/" + attempt + "/patch"]:
         assert anonymous.get(path + suffix).status_code == 404

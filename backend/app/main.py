@@ -13,13 +13,13 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api import account, auth, billing, conversations, library, memories, papers, platform, projects, reports, research
+from app.api import account, auth, billing, conversations, library, memories, papers, platform, projects, reports, research, workspaces
 from app.api.dependencies import get_current_user
 from app.core.config import settings
 from app.core.middleware import RequestSizeLimitMiddleware
 from app.db import SessionLocal, get_db, init_db
 from app.models import AuditEvent, User
-from app.services.ai import model_catalog
+from app.services.ai import ChatReadiness, model_catalog, warm_default_model
 from app.workflows.router import catalog_router, router as runs_router
 from app.studio.router import router as studio_router
 from app.factory.events import router as factory_events_router
@@ -33,12 +33,15 @@ from app.sandbox import models as sandbox_models  # noqa: F401 - metadata only, 
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
+async def lifespan(application: FastAPI):
     if len(settings.auth_secret.encode("utf-8")) < 32 or settings.auth_secret.startswith("replace-with-"):
         raise RuntimeError("Set MEDHA_AUTH_SECRET to a unique secret of at least 32 bytes before starting Medha.")
     if settings.environment == "production" and not settings.cookie_secure:
         raise RuntimeError("Set MEDHA_COOKIE_SECURE=true when MEDHA_ENV=production.")
     init_db()
+    application.state.chat_readiness = ChatReadiness()
+    if settings.require_chat:
+        await warm_default_model()
     yield
 
 
@@ -49,11 +52,12 @@ app.add_middleware(
     allow_origins=list(settings.cors_origins),
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-CSRF-Token"],
 )
 app.include_router(auth.router)
 app.include_router(account.router)
 app.include_router(billing.router)
+app.include_router(workspaces.router)
 app.include_router(conversations.router)
 app.include_router(projects.router)
 app.include_router(library.router)
@@ -137,18 +141,37 @@ async def request_guards(request: Request, call_next):
     return response
 
 
+@app.get("/healthz")
 @app.get("/health/live")
 def live() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/health/ready")
-def ready(db: Session = Depends(get_db)) -> dict[str, str]:
+def database_ready() -> bool:
     try:
-        db.execute(text("SELECT 1"))
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail="Database is not ready.") from exc
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+        return True
+    except Exception:
+        return False
+
+
+@app.get("/health/ready")
+def ready(database: bool = Depends(database_ready)) -> dict[str, str]:
+    if not database:
+        raise HTTPException(status_code=503, detail="Database is not ready.")
     return {"status": "ready"}
+
+
+@app.get("/readyz")
+async def chat_ready(request: Request, database: bool = Depends(database_ready)) -> JSONResponse:
+    chat = await request.app.state.chat_readiness.check() if database else "unchecked"
+    available = database and chat in {"registered", "loaded"}
+    return JSONResponse(
+        {"status": "ready" if available else "unavailable", "database": "ready" if database else "unavailable",
+         "chat": chat},
+        status_code=200 if available else 503, headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/api/models")

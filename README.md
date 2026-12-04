@@ -22,6 +22,16 @@ The canonical product is now the **Next.js frontend in `frontend/` and modular F
 - [Optional agent harness: setup, approvals and worker operation](docs/AGENT_OPERATIONS.md)
 - [Agent evaluation tasks and measurement boundaries](evals/agent/README.md)
 
+Select **Create a Free account** on the sign-in screen and review the signup notice. No invitation is required. Lab and enterprise owners can issue invitations from **Free · Workspaces**. Sign in with the recipient email and enter the code on that page to join.
+
+Operators can provision a workspace for an existing owner after applying migrations:
+
+```sh
+docker compose exec backend python -m scripts.provision_workspace laboratory --name "Optics lab" --owner-email owner@example.org --seats 10
+```
+
+Laboratories start at ten seats and enterprises at five. The operator sets public registration capacity with `MEDHA_MAX_USERS` (default 100) and can stop new signups with `MEDHA_REGISTRATION_ENABLED=false`.
+
 Research files, scholarly collections, source-linked extractive reports, approved deterministic calculations, and the Studio template workflow work without a language model. Chat requires an explicitly configured native checkpoint, Ollama service, or compatible baseline endpoint. No trained native weights are included, and no physical experiments or production deployments are implied.
 
 The optional agent harness adds budgeted model routing, durable background runs,
