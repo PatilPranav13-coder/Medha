@@ -20,6 +20,7 @@ RUN groupadd --system --gid 10001 medha \
 WORKDIR /app
 COPY --from=dependencies /opt/venv /opt/venv
 COPY backend ./backend
+COPY medha_admin ./medha_admin
 COPY medha_local_llm ./medha_local_llm
 COPY prompts ./prompts
 COPY safety ./safety
