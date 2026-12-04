@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import argparse
 from pathlib import Path
 
 PATTERNS = (
@@ -31,14 +32,38 @@ def scan_tracked_files() -> list[str]:
     return findings
 
 
+def scan_history() -> int:
+    """Scan patch text for credential formats without printing matched values."""
+    process = subprocess.Popen(
+        ["git", "log", "--all", "--format=", "--patch", "--no-ext-diff", "--no-color"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    assert process.stdout is not None
+    matches = 0
+    for line in process.stdout:
+        matches += sum(pattern.search(line) is not None for pattern in PATTERNS)
+    status = process.wait()
+    if status:
+        raise RuntimeError("Could not scan Git history.")
+    return matches
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Scan tracked files and optionally reachable Git history.")
+    parser.add_argument("--history", action="store_true", help="Scan patch content for every local ref")
+    args = parser.parse_args()
     findings = scan_tracked_files()
-    if findings:
+    history_matches = scan_history() if args.history else 0
+    if findings or history_matches:
         print("Possible credentials found (matched values were withheld):", file=sys.stderr)
         for finding in findings:
             print(finding, file=sys.stderr)
+        if history_matches:
+            print(f"Git history: {history_matches} pattern match(es)", file=sys.stderr)
         return 1
-    print("No common credential formats found in tracked files.")
+    scope = "tracked files and Git history" if args.history else "tracked files"
+    print(f"No common credential formats found in {scope}.")
     return 0
 
 

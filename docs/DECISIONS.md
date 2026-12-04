@@ -40,6 +40,14 @@ Signup requires the current plain-language notice version and stores it in the s
 
 Only a direct “remember that …” request or the memory manager creates a long-term memory; normal chat is not mined for personal facts. Memory and file chunks use the shared local BM25 ranker. Uploaded files are stored under `MEDHA_UPLOAD_DIR` outside the static web root, with a 5 MiB per-file limit, 25 MiB per-user quota, 200-page PDF cap, and no OCR. Extracted file text is always wrapped as untrusted data, and extractive answers cite the matching file chunk.
 
+## 2026-11-29 — Keep beta operations local and analytics aggregate-only
+
+The owner-facing admin tool is a local `python -m medha_admin` CLI backed by the same SQLite database. It is not exposed as a public admin API beyond the aggregate counters endpoint. Feedback comments are visible only through the owner CLI; public analytics return integer counts and use no third-party trackers. The About page and model card describe beta capabilities and leave production-model scores pending until measured.
+
+## 2026-11-29 — Measure load with isolated beta test accounts
+
+The 50-client runner requires one throwaway account per client so the test exercises independent sessions and does not accidentally turn the per-user rate limiter into the main load constraint. Credentials stay in a private file outside Git, response bodies and account identifiers never enter the report, and the staging gate remains pending until the owner runs it against the deployed app.
+
 ## 3 December 2026 — Run the release capability checks in the existing offline workers
 
 The Linux release job failed all ten JavaScript reference answers. Its host process applied a 256 MiB virtual address-space limit to Node startup. The launch harness now uses the Python and Node workers from main revision `7c670fd`. Docker bounds actual memory plus swap and disables network and host mounts. The evaluator keeps expected answers in the parent process. CI prepares both pinned images and requires the worker tests on every run.

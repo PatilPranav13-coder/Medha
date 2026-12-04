@@ -41,6 +41,7 @@ from websearch.service import SearchService
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = PROJECT_ROOT / "index.html"
+ABOUT_PAGE = PROJECT_ROOT / "about.html"
 
 
 def make_project_plan(brief: str) -> dict:
@@ -350,6 +351,10 @@ def create_app(
     @app.get("/", include_in_schema=False)
     def home() -> FileResponse:
         return FileResponse(FRONTEND)
+
+    @app.get("/about.html", include_in_schema=False)
+    def about() -> FileResponse:
+        return FileResponse(ABOUT_PAGE)
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:

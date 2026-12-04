@@ -312,6 +312,15 @@ class ChatApiTests(unittest.TestCase):
         self.assertNotIn("innerHTML", page)
         self.assertIn("noopener noreferrer", page)
 
+    def test_about_page_is_served_with_measured_capability_claims(self):
+        response = self.client.sync_request("GET", "/about.html")
+        page = response["body"].decode("utf-8")
+        self.assertEqual(response["status"], 200)
+        self.assertIn("has not yet been selected or evaluated", page)
+        self.assertIn("AI-generated and may be wrong", page)
+        self.assertIn('rel="noopener noreferrer"', page)
+        self.assertNotIn("fonts.googleapis.com", page)
+
     def test_chat_stream_persists_messages_and_supports_regenerate_and_edit(self):
         response = self._mutation("POST", "/api/chat", {"message": "Explain this idea"})
         self.assertEqual(response["status"], 200)

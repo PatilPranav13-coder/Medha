@@ -20,12 +20,14 @@ RUN groupadd --system --gid 10001 medha \
 WORKDIR /app
 COPY --from=dependencies /opt/venv /opt/venv
 COPY backend ./backend
+COPY medha_admin ./medha_admin
 COPY medha_local_llm ./medha_local_llm
 COPY prompts ./prompts
 COPY safety ./safety
 COPY websearch ./websearch
 COPY scripts ./scripts
 COPY index.html ./index.html
+COPY about.html ./about.html
 USER 10001:10001
 EXPOSE 8000
 CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
