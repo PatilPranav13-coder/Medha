@@ -4,10 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>About — Medha</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
-
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -373,7 +369,7 @@
     <div class="hero-label">About the project</div>
     <h1>Intelligence built<br>for <em>deep work</em>.</h1>
     <p class="hero-sub">
-      Medha is an AI system designed from the ground up for technical and creative professionals — the people who need more than a chatbot.
+      Medha is a public-beta research and coding assistant for students and engineers. Answers use an operator-selected local model, and may be wrong. Verify important claims against the cited sources.
     </p>
   </div>
 
@@ -382,10 +378,10 @@
     <div class="section-tag">01 / What is Medha?</div>
     <h2>An AI built for substance</h2>
     <p>
-      Medha is a domain-focused AI assistant engineered for precision, depth, and utility across technical disciplines. Unlike general-purpose tools, Medha is tuned to reason rigorously — across research literature, codebases, engineering constraints, and design tradeoffs.
+      Medha supports multi-turn chat, web search with source citations, and questions about files you choose to upload. Saved memories are user-controlled. Web results and files are treated as untrusted reference material.
     </p>
     <p>
-      The name <em>Medha</em> (मेधा) comes from Sanskrit, meaning intellect, cognitive power, and the capacity for deep understanding. That ethos is baked into how the system is built: not surface-level answers, but structured reasoning grounded in domain knowledge.
+      The name <em>Medha</em> (मेधा) comes from Sanskrit, meaning intellect. The shipped from-scratch model is experimental and is not the production brain. A production model has not yet been selected or evaluated against the capability thresholds, so Medha makes no ChatGPT-parity claim.
     </p>
   </section>
 
@@ -394,39 +390,39 @@
     <div class="section-tag">02 / Why was it built?</div>
     <h2>Domains that demand more</h2>
     <p>
-      Most AI tools optimise for breadth. Medha optimises for depth. It was built because professionals in technical fields — researchers, engineers, chip designers, educators — consistently hit the ceiling of general-purpose assistants.
+      The beta focuses on research and coding workflows for students and engineers, especially AI, space and engineering. Search results can be incomplete or out of date; check the linked sources before relying on an answer.
     </p>
 
     <div class="domain-grid">
       <div class="domain-card">
         <div class="domain-icon">🔬</div>
-        <div class="domain-title">Research</div>
-        <div class="domain-desc">Literature synthesis, hypothesis framing, methodology critique, citation analysis.</div>
+        <div class="domain-title">AI &amp; computing</div>
+        <div class="domain-desc">Explore AI concepts, computing systems, and technical questions.</div>
       </div>
       <div class="domain-card">
         <div class="domain-icon">🎓</div>
-        <div class="domain-title">Education</div>
-        <div class="domain-desc">Curriculum design, concept explanation, adaptive problem sets, Socratic tutoring.</div>
+        <div class="domain-title">Space &amp; ISRO</div>
+        <div class="domain-desc">Research space topics with web sources when available.</div>
       </div>
       <div class="domain-card">
         <div class="domain-icon">💻</div>
-        <div class="domain-title">Code</div>
-        <div class="domain-desc">System design, debugging, architecture review, test generation, code explanation.</div>
+        <div class="domain-title">Engineering</div>
+        <div class="domain-desc">Discuss common engineering concepts and trade-offs.</div>
       </div>
       <div class="domain-card">
         <div class="domain-icon">⚙️</div>
-        <div class="domain-title">Engineering</div>
-        <div class="domain-desc">Spec analysis, constraint modelling, failure analysis, cross-discipline tradeoffs.</div>
+        <div class="domain-title">Coding</div>
+        <div class="domain-desc">Ask about common code, debugging, and software trade-offs.</div>
       </div>
       <div class="domain-card">
         <div class="domain-icon">🎨</div>
-        <div class="domain-title">Design</div>
-        <div class="domain-desc">System thinking, design critique, UX reasoning, component architecture.</div>
+        <div class="domain-title">Memory</div>
+        <div class="domain-desc">Save, edit, and delete facts that you explicitly choose to remember.</div>
       </div>
       <div class="domain-card">
         <div class="domain-icon">⚡</div>
-        <div class="domain-title">Semiconductors</div>
-        <div class="domain-desc">RTL, verification, EDA workflows, timing analysis, process node knowledge.</div>
+        <div class="domain-title">Beta limits</div>
+        <div class="domain-desc">No model parity claim, code execution sandbox, OCR, or guaranteed search coverage.</div>
       </div>
     </div>
   </section>
@@ -435,7 +431,7 @@
   <section id="roadmap">
     <div class="section-tag">03 / Roadmap</div>
     <h2>Where we're going</h2>
-    <p>Medha is under active development. Here's the planned trajectory — from a focused MVP to a full collaborative intelligence layer.</p>
+    <p>This beta includes streaming chat, accounts, search citations, user-controlled memory, and selected-file Q&amp;A. Capability scores on the production model are pending owner hardware evaluation.</p>
 
     <div class="roadmap">
 
@@ -443,14 +439,14 @@
         <div class="phase-dot"></div>
         <div class="phase-body">
           <div class="phase-meta">
-            <span class="phase-label">Phase 1 — Foundation</span>
-            <span class="phase-status status-live">Live</span>
+            <span class="phase-label">Public beta — Current</span>
+            <span class="phase-status status-live">Beta</span>
           </div>
           <ul class="phase-items">
-            <li>Core assistant with domain awareness</li>
-            <li>Code understanding &amp; generation</li>
-            <li>Research Q&amp;A and summarisation</li>
-            <li>Public web interface</li>
+            <li>Streaming chat using the operator-selected model</li>
+            <li>Web search with citations where sources are available</li>
+            <li>User-controlled memory and selected-file questions</li>
+            <li>Invite-only accounts; responses may be wrong</li>
           </ul>
         </div>
       </div>
@@ -459,14 +455,14 @@
         <div class="phase-dot"></div>
         <div class="phase-body">
           <div class="phase-meta">
-            <span class="phase-label">Phase 2 — Depth Layer</span>
+            <span class="phase-label">Next — Capability evaluation</span>
             <span class="phase-status status-next">Next</span>
           </div>
           <ul class="phase-items">
-            <li>Domain-specific fine-tuned modules</li>
-            <li>Document ingestion (PDFs, datasheets, specs)</li>
-            <li>Semiconductor EDA tool integrations</li>
-            <li>Multi-turn reasoning &amp; memory</li>
+            <li>Measure the selected model against the published capability bar</li>
+            <li>Improve grounded answers based on reviewed evaluations</li>
+            <li>Expand supported research and engineering workflows carefully</li>
+            <li>Publish results and known limitations after owner runs</li>
           </ul>
         </div>
       </div>
@@ -508,11 +504,11 @@
 
   <!-- ── CTA ── -->
   <div class="cta-block">
-    <h3>Start using Medha today.</h3>
-    <p>Whether you're debugging a hardware design, writing a research paper, or building something new — Medha is ready to work alongside you.</p>
+    <h3>Join the Medha beta.</h3>
+    <p>Signup requires an invitation code. All answers are AI-generated and may be wrong. The beta is under active development.</p>
     <div class="cta-row">
-      <a href="#" class="btn btn-primary">Try Medha →</a>
-      <a href="#" class="btn btn-ghost">View on GitHub</a>
+      <a href="/" class="btn btn-primary">Open Medha →</a>
+      <a href="https://github.com/PatilPranav13-coder/Medha" class="btn btn-ghost" target="_blank" rel="noopener noreferrer">View on GitHub</a>
     </div>
   </div>
 

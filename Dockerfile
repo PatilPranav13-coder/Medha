@@ -27,6 +27,7 @@ COPY safety ./safety
 COPY websearch ./websearch
 COPY scripts ./scripts
 COPY index.html ./index.html
+COPY about.html ./about.html
 USER 10001:10001
 EXPOSE 8000
 CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

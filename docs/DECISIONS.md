@@ -39,3 +39,7 @@ Signup requires the current plain-language notice version and stores it in the s
 ## 2026-11-27 — Keep memory explicit and uploaded files bounded
 
 Only a direct “remember that …” request or the memory manager creates a long-term memory; normal chat is not mined for personal facts. Memory and file chunks use the shared local BM25 ranker. Uploaded files are stored under `MEDHA_UPLOAD_DIR` outside the static web root, with a 5 MiB per-file limit, 25 MiB per-user quota, 200-page PDF cap, and no OCR. Extracted file text is always wrapped as untrusted data, and extractive answers cite the matching file chunk.
+
+## 2026-11-29 — Keep beta operations local and analytics aggregate-only
+
+The owner-facing admin tool is a local `python -m medha_admin` CLI backed by the same SQLite database. It is not exposed as a public admin API beyond the aggregate counters endpoint. Feedback comments are visible only through the owner CLI; public analytics return integer counts and use no third-party trackers. The About page and model card describe beta capabilities and leave production-model scores pending until measured.

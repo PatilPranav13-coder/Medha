@@ -13,7 +13,7 @@ Target date: 1 January 2027. The launch is a public beta for students and engine
 7. **WP7 — Safety:** implement abuse controls, crisis and severe-harm behavior, and red-team tests.
 8. **WP8 — Privacy and legal drafts:** implement consent, export, deletion, retention, and draft policy documents for owner/legal review.
 9. **WP9 — Operations:** add deploy packaging, health checks, backups, flags, CI and operations documentation.
-10. **P1 — Memory/files, admin/feedback, and user docs** after the P0 work is stable. P2 features are cut first if the schedule slips.
+10. **P1 — Memory/files, admin/feedback, and user docs:** explicit memory with BM25 retrieval; bounded, private file uploads with cited Q&A; local admin CLI; quickstart, runbook, and launch checklist.
 
 ## Milestone stops
 
@@ -23,4 +23,11 @@ Target date: 1 January 2027. The launch is a public beta for students and engine
 - 25 Dec: run and report gates, docs, and staging verification. Stop for owner review.
 - 26–31 Dec: fixes only, then waitlist soft launch and owner go/no-go.
 
-Milestone 1 (WP1–WP4) is complete in commit `87bcc62`. The current work session is implementing milestone 2 (WP5–WP7); stop for owner review after that package. No capability-parity or production-readiness claim is made until the later gates have actually run on the selected model and target host.
+## Current implementation status (29 November 2026)
+
+- WP1–WP9 are implemented in the local `launch/2027-01` history. WP5 live behavior has not been verified from this environment.
+- WP6 capability harness exists, but model scores remain **PENDING OWNER RUN** on the selected production model and target hardware.
+- P1 memory/files is committed as `48a3be5`; admin/feedback is committed locally as `e7bec14`; documentation is being finalized in its own package.
+- Milestone 3 stops after these P1 packages. Staging and production gates remain pending; do not infer public-launch readiness from local test passes.
+
+No capability-parity or production-readiness claim is made until the launch gates have actually run on the selected model and target host.
