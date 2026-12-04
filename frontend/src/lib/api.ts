@@ -4,6 +4,7 @@ export type BuildTarget = "auto" | "apple" | "android" | "windows" | "cross_plat
 export interface User {
   id: string;
   email: string;
+  plan: string;
   created_at: string;
 }
 

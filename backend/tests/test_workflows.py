@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 
 import pytest
+from . import signup_details
 
 from app.db import SessionLocal
 from app.workflows import tools
@@ -100,7 +101,7 @@ def test_project_and_run_isolation_and_authenticated_reports(signed_in):
     signed_in.post("/api/auth/logout")
     assert signed_in.get(path).status_code == 401
     assert signed_in.get(f"{path}/report").status_code == 401
-    assert signed_in.post("/api/auth/register", json={"email": "other@example.com", "password": "unrelated-user-password"}).status_code == 201
+    assert signed_in.post("/api/auth/register", json=signup_details("other@example.com", "unrelated-user-password")).status_code == 201
     for endpoint in (path, f"{path}/report", f"/api/projects/{first}/runs"):
         assert signed_in.get(endpoint).status_code == 404
     assert signed_in.post(f"{path}/approve", json={"input_hash": run["input_hash"]}).status_code == 404

@@ -4,6 +4,7 @@ import hashlib
 from dataclasses import replace
 
 import pytest
+from . import signup_details
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -41,7 +42,7 @@ def test_original_is_private_hashed_and_safe_to_preview(signed_in: TestClient):
     assert preview["retrieved_at"]
     with TestClient(signed_in.app) as other:
         assert other.get(f"{path}/documents/{doc['id']}/original").status_code == 401
-        other.post("/api/auth/register", json={"email": "private-original@example.org", "password": "other-test-password"})
+        other.post("/api/auth/register", json=signup_details("private-original@example.org", "other-test-password"))
         for suffix in ("original", "preview"):
             assert other.get(f"{path}/documents/{doc['id']}/{suffix}").status_code == 404
         assert other.delete(f"{path}/documents/{doc['id']}").status_code == 404
@@ -94,20 +95,28 @@ def test_original_integrity_and_cleanup(signed_in: TestClient):
     assert not (storage.storage_root() / key2).exists()
 
 
-def test_storage_rejects_traversal_symlinks_and_oversize(tmp_path, monkeypatch):
+def test_storage_rejects_traversal_and_oversize(monkeypatch):
     with pytest.raises(ValueError):
         storage.read_original("../../secret.txt", None)
+    monkeypatch.setattr(storage, "settings", replace(storage.settings, max_upload_bytes=3))
+    with pytest.raises(ValueError):
+        storage.save_original(b"four")
+
+
+def test_storage_rejects_symlinks(tmp_path):
     outside = tmp_path / "secret"
     outside.write_text("outside")
     key = "a" * 32 + ".bin"
-    (storage.storage_root() / key).symlink_to(outside)
+    try:
+        (storage.storage_root() / key).symlink_to(outside)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows did not grant this process permission to create the symlink fixture")
+        raise
     with pytest.raises(ValueError):
         storage.read_original(key, hashlib.sha256(b"outside").hexdigest())
     storage.delete_original(key)
     assert outside.read_text() == "outside"
-    monkeypatch.setattr(storage, "settings", replace(storage.settings, max_upload_bytes=3))
-    with pytest.raises(ValueError):
-        storage.save_original(b"four")
 
 
 def test_metadata_rejects_active_url_schemes_and_preserves_hash(signed_in: TestClient):

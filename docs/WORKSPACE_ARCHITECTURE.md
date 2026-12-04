@@ -12,6 +12,8 @@ flowchart LR
 
 ## Boundaries
 
+Public registration records a personal Free plan and versioned consent on the user. Lab and enterprise membership lives in `workspace_members`. The Next.js account menu opens `/workspaces`, where owners reserve seats and recipients redeem one-time invitations. On PostgreSQL the service serializes seat changes on the affected workspace row. Personal projects, messages, files and memories continue to authorize against their creator.
+
 - The browser handles workspace state and renders Markdown; secrets and provider credentials remain on the backend.
 - FastAPI owns authorization, validation, project/document access, and model routing.
 - SQLAlchemy uses a portable SQLite dialect for tests and PostgreSQL/pgvector for deployment.

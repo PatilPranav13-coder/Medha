@@ -12,6 +12,8 @@ BuildTarget = Literal["auto", "apple", "android", "windows", "cross_platform"]
 class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(min_length=10, max_length=200)
+    consent: bool = False
+    consent_version: str = Field(default="", max_length=64)
 
 
 class UserLogin(BaseModel):
@@ -23,6 +25,7 @@ class UserView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
     email: EmailStr
+    plan: str
     created_at: datetime
 
 

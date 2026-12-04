@@ -4,6 +4,7 @@ import asyncio
 
 import httpx
 from fastapi.testclient import TestClient
+from . import signup_details
 
 from app.api import papers as endpoints
 from app.services.papers import Paper, SearchResult, discover, merge_papers, normalize_doi
@@ -83,7 +84,7 @@ def test_search_requires_session_and_surfaces_normalized_results(client: TestCli
 
     monkeypatch.setattr(endpoints, "discover", fake)
     assert client.post("/api/papers/search", json={"query": "battery electrolyte"}).status_code == 401
-    assert client.post("/api/auth/register", json={"email": "paper@example.org", "password": "long-local-password"}).status_code == 201
+    assert client.post("/api/auth/register", json=signup_details("paper@example.org", "long-local-password")).status_code == 201
     assert client.post("/api/papers/search", json={"query": " "}).status_code == 422
     response = client.post("/api/papers/search", json={"query": " battery electrolyte "})
     assert response.status_code == 200
@@ -106,7 +107,7 @@ def test_collection_save_export_and_user_isolation(signed_in: TestClient):
     assert "DO  - 10.1234/battery" in ris.text
     assert ris.headers["cache-control"] == "no-store"
     with TestClient(client.app) as other:
-        assert other.post("/api/auth/register", json={"email": "other@example.org", "password": "other-long-password"}).status_code == 201
+        assert other.post("/api/auth/register", json=signup_details("other@example.org", "other-long-password")).status_code == 201
         assert other.get(path).status_code == 404
         assert other.get(path + "/export").status_code == 404
         assert other.post(path, json=paper_payload()).status_code == 404
