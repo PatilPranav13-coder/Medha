@@ -1,5 +1,11 @@
 # Launch decisions
 
+## 4 December 2026 — Public Free registration and private workspaces
+
+Signup creates a personal Free account. The service still checks consent, the signup switch, and account capacity. Migration 005 assigns Free to existing accounts and preserves their sign-in and data. Earlier signup codes carried neither a workspace nor a recipient, so they grant no workspace access.
+
+An operator provisions a lab or enterprise for an existing owner. The owner privately shares a single-use invitation with the intended recipient, who signs in with the matching email to accept. Issuing an invitation reserves one seat for seven days. Rotation, revocation and acceptance run in SQLite write transactions so concurrent requests respect the seat limit. Membership and personal subscription are stored separately.
+
 ## 2026-11-27 — Rebuild the missing model refactor foundation locally
 
 The connected GitHub default branch returned 404 for `medha_local_llm/tokenizer.py`; the local checkout also lacked that file and the model test directory. The user explicitly directed that missing pieces be built. A dependency-free byte-level BPE tokenizer, version-2 checkpoint support, and tests are being reconstructed locally. This is an experimental research path only; it is not a production brain and its weights are not retrained here.

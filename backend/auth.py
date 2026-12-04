@@ -1,4 +1,4 @@
-"""Password, invite, and opaque-session operations for the accounts repository."""
+"""Public Free registration, password verification and opaque sessions."""
 from __future__ import annotations
 
 import base64
@@ -48,7 +48,7 @@ def _new_token() -> str:
 
 
 def _public_user(row: sqlite3.Row) -> dict[str, str]:
-    return {"id": row["id"], "email": row["email"], "role": row["role"]}
+    return {key: row[key] for key in ("id", "email", "role", "plan")}
 
 
 class AuthRepository:
@@ -57,48 +57,26 @@ class AuthRepository:
         self.max_users = max_users
         self.session_ttl_seconds = session_ttl_seconds
 
-    def initialize(self, bootstrap_invite_code: str | None = None) -> None:
+    def initialize(self) -> None:
         self.database.initialize()
-        if bootstrap_invite_code:
-            digest = token_digest(bootstrap_invite_code.strip())
-            with self.database.transaction() as connection:
-                exists = connection.execute(
-                    "SELECT 1 FROM invite_codes WHERE code_hash=?", (digest,)
-                ).fetchone()
-                if not exists:
-                    connection.execute(
-                        "INSERT INTO invite_codes(code_hash, max_uses) VALUES (?, 1)", (digest,)
-                    )
 
     def signup(
         self,
         email: str,
         password: str,
-        invite_code: str,
         consent_version: str,
         now: float | None = None,
     ) -> tuple[dict[str, str], str, str]:
         normalized_email = email.strip().lower()
         if len(password) < MIN_PASSWORD_LENGTH:
             raise ValueError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters.")
-        if not normalized_email or not invite_code.strip() or not consent_version.strip():
+        if not normalized_email or not consent_version.strip():
             raise AuthError("Signup details are invalid.")
         salt, password_hash = hash_password(password)
         current = time.time() if now is None else now
         user_id = str(uuid.uuid4())
         session_token, csrf_token = _new_token(), _new_token()
         with self.database.transaction() as connection:
-            invite_hash = token_digest(invite_code.strip())
-            invite = connection.execute(
-                "SELECT max_uses, used_count, expires_at FROM invite_codes WHERE code_hash=?",
-                (invite_hash,),
-            ).fetchone()
-            if (
-                invite is None
-                or invite["used_count"] >= invite["max_uses"]
-                or (invite["expires_at"] is not None and invite["expires_at"] <= current)
-            ):
-                raise AuthError("Signup details are invalid.")
             runtime_cap = self.database.get_runtime_flag("max_users", self.max_users)
             max_users = min(self.max_users, runtime_cap)
             user_count = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
@@ -111,9 +89,6 @@ class AuthRepository:
                 )
             except sqlite3.IntegrityError as exc:
                 raise AuthError("Signup details are invalid.") from exc
-            connection.execute(
-                "UPDATE invite_codes SET used_count=used_count+1 WHERE code_hash=?", (invite_hash,)
-            )
             # Consent and account creation share a transaction so no account can exist without its notice record.
             connection.execute(
                 "INSERT INTO consents(id, user_id, notice_version) VALUES (?, ?, ?)",
@@ -129,7 +104,7 @@ class AuthRepository:
                 "INSERT INTO events(id, user_id, event_type, metadata_json, created_at) VALUES (?, ?, ?, '{}', ?)",
                 (str(uuid.uuid4()), user_id, "signup", current),
             )
-            user = connection.execute("SELECT id, email, role FROM users WHERE id=?", (user_id,)).fetchone()
+            user = connection.execute("SELECT id, email, role, plan FROM users WHERE id=?", (user_id,)).fetchone()
         assert user is not None
         return _public_user(user), session_token, csrf_token
 
@@ -181,7 +156,7 @@ class AuthRepository:
         current = time.time() if now is None else now
         with self.database.connection() as connection:
             row = connection.execute(
-                "SELECT s.session_hash, s.csrf_hash, s.expires_at, u.id, u.email, u.role "
+                "SELECT s.session_hash, s.csrf_hash, s.expires_at, u.id, u.email, u.role, u.plan "
                 "FROM sessions s JOIN users u ON u.id=s.user_id "
                 "WHERE s.session_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.disabled=0",
                 (token_digest(token), current),
@@ -192,7 +167,7 @@ class AuthRepository:
             "session_hash": row["session_hash"],
             "csrf_hash": row["csrf_hash"],
             "expires_at": row["expires_at"],
-            "user": {"id": row["id"], "email": row["email"], "role": row["role"]},
+            "user": _public_user(row),
         }
 
     def revoke_session(self, token: str, now: float | None = None) -> None:

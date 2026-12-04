@@ -37,7 +37,7 @@ Target launch date: 1 January 2027. Last updated 3 December 2026.
 - [ ] Perform and record one restore test against the staging deployment and verify uploaded-file backup/restore policy.
 - [x] Signup stores consent with notice version; JSON export includes uploaded file bytes; account deletion removes uploaded files in local integration tests.
 - [ ] Verify export and deletion end-to-end on staging.
-- [ ] Set the invite-only signup policy and `MEDHA_MAX_USERS`; create and privately distribute a small waitlist batch of invite codes.
+- [ ] Set `MEDHA_MAX_USERS`, confirm public Free signup, and test a recipient-bound lab or enterprise workspace invitation.
 - [ ] Owner/legal reviews the draft privacy policy, terms, consent notice, grievance contact, DPDP commencement dates, and notification deadlines.
 - [ ] Owner provisions the domain/server, DNS/TLS, support address, offsite backups, and monitoring alerts.
 - [ ] Owner performs the final go/no-go.

@@ -5,7 +5,7 @@
 
 ## Beta service
 
-Medha is an invite-only experimental research and coding assistant. Features, models, search providers, availability, and limits may change during the beta. The service may be paused using its maintenance control.
+Medha is a research and coding assistant. Individuals can create a Free account. Joining a private laboratory or enterprise workspace requires an invitation from its owner. Features, models, search providers, availability, and limits may change during the beta. The service may be paused using its maintenance control.
 
 ## AI-generated responses
 

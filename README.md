@@ -18,23 +18,21 @@ For local development, set environment variables in the current PowerShell sessi
 ```powershell
 $env:MEDHA_BRAIN_PROVIDER = "stub"
 $env:MEDHA_COOKIE_SECURE = "false"
-$env:MEDHA_BOOTSTRAP_INVITE_CODE = "local-invite"
 .venv\Scripts\python.exe -m uvicorn backend.main:app --reload
 ```
 
-Open `http://127.0.0.1:8000` and create an account with invite code `local-invite`. Use `MEDHA_COOKIE_SECURE=false` only for local HTTP development. The defaults use `instance/medha.sqlite3` and `instance/uploads/` outside the web root. For a real model, set `MEDHA_BRAIN_PROVIDER=openai_compat`, `MEDHA_BRAIN_BASE_URL`, and `MEDHA_BRAIN_MODEL`; no model weights are bundled or fetched by Medha.
+Open `http://127.0.0.1:8000`, select **Create a Free account**, and accept the signup notice. Use `MEDHA_COOKIE_SECURE=false` only for local HTTP development. The defaults use `instance/medha.sqlite3` and `instance/uploads/` outside the web root. For a real model, set `MEDHA_BRAIN_PROVIDER=openai_compat`, `MEDHA_BRAIN_BASE_URL`, and `MEDHA_BRAIN_MODEL`.
 
-## First operator and beta invites
+## Private lab and enterprise workspaces
 
-For a fresh local database, create a bootstrap invite in `.env`, sign up, then promote the first account with its ID from `users list`:
+Account signup gives each user a personal Free plan. To provision a workspace for an existing account, the operator selects its ID and seat count:
 
 ```powershell
 .venv\Scripts\python.exe -m medha_admin users list
-.venv\Scripts\python.exe -m medha_admin users role <user-id> admin
-.venv\Scripts\python.exe -m medha_admin invite --max-uses 1 --expires-in-days 7
+.venv\Scripts\python.exe -m medha_admin workspace laboratory --name "Research lab" --owner-id <user-id> --seats 10
 ```
 
-The generated invite code is shown once in terminal output. Treat it as a credential and share it through a private channel. The database stores only its hash. Use `python -m medha_admin --help` for account management, feedback review, runtime flags, invites, and aggregate metrics. In Docker, prefix commands with `docker compose exec app`.
+An enterprise workspace starts at five seats and a laboratory at ten. The owner uses **Workspaces** to issue or revoke an invitation for a specific email address. The recipient signs up or signs in with that address and enters the private code under **Workspaces → Join workspace**. An invitation reserves a seat for seven days. Provisioning records workspace access only. In Docker, prefix operator commands with `docker compose exec app`.
 
 ## Run checks
 

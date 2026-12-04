@@ -88,22 +88,6 @@ class Database:
                     connection.rollback()
                     raise
 
-    def create_invite_code(
-        self,
-        code: str,
-        max_uses: int = 1,
-        expires_at: float | None = None,
-        created_by: str | None = None,
-    ) -> None:
-        if max_uses < 1:
-            raise ValueError("An invite code must allow at least one use.")
-        code_hash = hashlib.sha256(code.encode("utf-8")).hexdigest()
-        with self.transaction() as connection:
-            connection.execute(
-                "INSERT INTO invite_codes(code_hash, max_uses, expires_at, created_by) VALUES (?, ?, ?, ?)",
-                (code_hash, max_uses, expires_at, created_by),
-            )
-
     def prune_events(self, retention_days: int, now: float | None = None) -> int:
         """Delete only metadata events older than the configured retention period."""
         if retention_days < 1:

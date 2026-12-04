@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import secrets
 import sys
 import time
 from pathlib import Path
@@ -12,6 +11,7 @@ from typing import TextIO
 from backend.config import Settings
 from backend.database import BOOLEAN_RUNTIME_FLAGS, RUNTIME_FLAGS, Database
 from backend.user_data import UploadStore
+from backend.workspaces import WorkspaceRepository
 
 
 def _positive_int(value: str) -> int:
@@ -47,9 +47,11 @@ def _parser(settings: Settings) -> argparse.ArgumentParser:
     set_flag.add_argument("name", choices=sorted(RUNTIME_FLAGS))
     set_flag.add_argument("value")
 
-    invite = groups.add_parser("invite", help="create an invitation code")
-    invite.add_argument("--max-uses", type=_positive_int, default=1)
-    invite.add_argument("--expires-in-days", type=_positive_int)
+    workspace = groups.add_parser("workspace", help="provision a private workspace for an existing owner")
+    workspace.add_argument("kind", choices=("laboratory", "enterprise"))
+    workspace.add_argument("--name", required=True)
+    workspace.add_argument("--owner-id", required=True)
+    workspace.add_argument("--seats", type=_positive_int, required=True)
 
     groups.add_parser("metrics", help="show aggregate counts only")
     return parser
@@ -130,11 +132,9 @@ def _run(args: argparse.Namespace, settings: Settings, database: Database, uploa
         _json({"ok": True, "name": args.name, "value": value}, output)
         return
 
-    if args.group == "invite":
-        code = secrets.token_urlsafe(24)
-        expires_at = time.time() + args.expires_in_days * 86400 if args.expires_in_days else None
-        database.create_invite_code(code, max_uses=args.max_uses, expires_at=expires_at)
-        _json({"invite_code": code, "max_uses": args.max_uses, "expires_at": expires_at}, output)
+    if args.group == "workspace":
+        workspace_id = WorkspaceRepository(database).provision(args.kind, args.name, args.owner_id, args.seats)
+        _json({"workspace_id": workspace_id}, output)
         return
 
     if args.group == "metrics":

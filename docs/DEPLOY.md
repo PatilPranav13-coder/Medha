@@ -12,7 +12,8 @@ This is an operator procedure for a single-host beta. It uses one Uvicorn worker
 ## Configure the host
 
 1. Clone the reviewed `launch/2027-01` revision on the host and copy `.env.example` to `.env`.
-2. Set `MEDHA_DOMAIN`, `MEDHA_BRAIN_PROVIDER`, `MEDHA_BRAIN_BASE_URL`, and `MEDHA_BRAIN_MODEL`. Keep `MEDHA_COOKIE_SECURE=true`. Set a monitored `GRIEVANCE_EMAIL`, a strong one-use `MEDHA_BOOTSTRAP_INVITE_CODE`, and the initial user cap. Keep `.env` readable only by the operator.
+2. Set `MEDHA_DOMAIN`, `MEDHA_BRAIN_PROVIDER`, `MEDHA_BRAIN_BASE_URL`, and `MEDHA_BRAIN_MODEL`. Keep `MEDHA_COOKIE_SECURE=true`. Set a monitored `GRIEVANCE_EMAIL` and the initial user cap. Keep `.env` readable only by the operator.
+   For per-IP signup limits behind Caddy, set `FORWARDED_ALLOW_IPS` to Caddy's private address as seen by the app and keep that address stable. With the loopback default, requests from Caddy share its signup allowance. Keep port 8000 private.
 3. Choose one brain route:
    - **Ollama profile:** set a model tag; start Ollama first with `docker compose --profile local-brain up -d ollama`, pull the owner-selected tag with `docker compose exec ollama ollama pull <model-tag>`, then start the app and Caddy with `docker compose up -d --build`.
    - **Another OpenAI-compatible server:** point `MEDHA_BRAIN_BASE_URL` at its private HTTPS or loopback-reachable endpoint, set its exact model tag, and omit the Ollama profile.
@@ -31,12 +32,11 @@ This is an operator procedure for a single-host beta. It uses one Uvicorn worker
 
 ## Staging first
 
-Create a private staging environment file, set its hostname, and use the stub brain for the 50-user load gate. Choose a distinct staging invite. Use a shell without exported production settings because shell variables take precedence over the environment file.
+Create a private staging environment file, set its hostname, and use the stub brain for the 50-user load gate. Use a shell without exported production settings because shell variables take precedence over the environment file.
 
 ```sh
 install -m 600 .env.example .env.staging
-# Edit .env.staging before starting. Set MEDHA_DOMAIN, MEDHA_BRAIN_PROVIDER=stub
-# and a staging-only MEDHA_BOOTSTRAP_INVITE_CODE.
+# Edit .env.staging before starting. Set MEDHA_DOMAIN and MEDHA_BRAIN_PROVIDER=stub.
 docker compose -p medha-staging --env-file .env.staging config --quiet
 docker compose -p medha-staging --env-file .env.staging up -d --build
 docker compose -p medha-staging --env-file .env.staging ps

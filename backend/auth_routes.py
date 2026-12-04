@@ -1,4 +1,4 @@
-"""Invite-only signup and cookie-session API routes."""
+"""Public signup and cookie-session API routes."""
 from __future__ import annotations
 
 import secrets
@@ -10,6 +10,7 @@ from backend.auth import AuthError, AuthRepository
 from backend.config import Settings
 from backend.database import compare_digest, token_digest
 from backend.privacy import CONSENT_NOTICE
+from safety import RateLimitExceeded, TokenBucketLimiter
 
 SESSION_COOKIE = "medha_session"
 CSRF_COOKIE = "medha_csrf"
@@ -19,7 +20,6 @@ EMAIL_PATTERN = r"^[^\s@]+@[^\s@]+\.[^\s@]+$"
 class SignupBody(BaseModel):
     email: str = Field(min_length=3, max_length=254, pattern=EMAIL_PATTERN)
     password: str = Field(min_length=10, max_length=128)
-    invite_code: str = Field(min_length=1, max_length=256)
     consent: bool = False
     consent_version: str = Field(min_length=1, max_length=64)
 
@@ -68,6 +68,7 @@ def _set_session_cookies(response: Response, token: str, csrf: str, settings: Se
 
 def create_auth_router(settings: Settings, repository: AuthRepository) -> APIRouter:
     router = APIRouter(prefix="/api/auth", tags=["auth"])
+    signup_limiter = TokenBucketLimiter(settings.signup_ip_rate_per_minute, settings.signup_ip_rate_per_minute / 60)
 
     @router.get("/consent-notice")
     def consent_notice() -> dict[str, object]:
@@ -110,8 +111,13 @@ def create_auth_router(settings: Settings, repository: AuthRepository) -> APIRou
         if not body.consent or body.consent_version != settings.consent_notice_version:
             raise HTTPException(status_code=400, detail="Review and accept the current consent notice to create an account.")
         try:
+            signup_limiter.consume(request.client.host if request.client else "unknown")
+        except RateLimitExceeded as exc:
+            raise HTTPException(429, "Too many signup attempts. Try again later.",
+                                headers={"Retry-After": str(exc.retry_after)}) from exc
+        try:
             user, token, csrf = repository.signup(
-                body.email, body.password, body.invite_code, body.consent_version,
+                body.email, body.password, body.consent_version,
             )
         except AuthError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

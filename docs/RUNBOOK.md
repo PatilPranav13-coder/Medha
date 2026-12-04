@@ -43,7 +43,7 @@ docker compose exec app python -m medha_admin feedback --limit 100
 docker compose exec app python -m medha_admin metrics
 ```
 
-Disabling revokes current sessions; enabling does not revive them. Deletion permanently removes the selected account's database rows and uploaded files, so verify the user ID before running it. Invite codes are one-time secrets printed by the CLI; pass them to users privately.
+Disabling an account revokes its current sessions. Deletion permanently removes the selected account's database rows and uploaded files, so verify the user ID before running it. Individuals can sign up for Free. To set up a lab or enterprise, use the workspace provisioning command in the README. Its owner can then issue and revoke email-addressed invitations from **Workspaces**.
 
 ## Backup, restore, and rollback
 

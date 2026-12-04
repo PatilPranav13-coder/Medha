@@ -58,7 +58,7 @@ jobs:
           cat > .env.staging <<'EOF'
           MEDHA_DOMAIN=staging.example.test
           MEDHA_BRAIN_PROVIDER=stub
-          MEDHA_BOOTSTRAP_INVITE_CODE=staging-fixture
+          MEDHA_MAX_USERS=37
           EOF
           docker tag medha-ci medha-ci-staging-app:local
           staging=(docker compose -p medha-ci-staging --env-file .env.staging)
@@ -70,7 +70,7 @@ jobs:
           import urllib.request
 
           assert os.geteuid() != 0
-          assert os.environ.get("MEDHA_BOOTSTRAP_INVITE_CODE") == "staging-fixture"
+          assert os.environ["MEDHA_MAX_USERS"] == "37"
           assert not os.environ.get("BRAVE_API_KEY")
           with urllib.request.urlopen("http://127.0.0.1:8000/readyz", timeout=3) as response:
               assert json.load(response) == {"status": "ready", "brain": "stub"}

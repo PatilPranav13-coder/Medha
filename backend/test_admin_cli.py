@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from backend.auth import AuthError, AuthRepository
-from backend.database import Database, token_digest
+from backend.database import Database
 from backend.user_data import UploadStore
 from medha_admin.cli import main
 
@@ -20,9 +20,9 @@ class AdminCliTests(unittest.TestCase):
         self.database = Database(root / "medha.sqlite3")
         self.database.initialize()
         self.auth = AuthRepository(self.database, max_users=10, session_ttl_seconds=3600)
-        self.auth.initialize("first-invite")
+        self.auth.initialize()
         self.user, self.session_token, _ = self.auth.signup(
-            "learner@example.edu", "a sufficiently long password", "first-invite", "consent-v1"
+            "learner@example.edu", "a sufficiently long password", "consent-v1"
         )
         self.store = UploadStore(self.database, root / "uploads", max_file_bytes=2048, quota_bytes=4096)
 
@@ -69,18 +69,15 @@ class AdminCliTests(unittest.TestCase):
         self.assertEqual(status, 2)
         self.assertIn("true or false", stderr.getvalue())
 
-    def test_invites_are_random_stored_as_hashes_and_can_expire(self) -> None:
-        status, payload = self.run_cli("invite", "--max-uses", "2", "--expires-in-days", "3")
+    def test_workspace_provisioning_grants_owner_membership(self) -> None:
+        status, payload = self.run_cli("workspace", "enterprise", "--seats", "5", "--name", "Team",
+                                       "--owner-id", self.user["id"])
         self.assertEqual(status, 0)
-        invitation = json.loads(payload)
-        self.assertEqual(invitation["max_uses"], 2)
-        self.assertEqual(len(invitation["invite_code"]), 32)
+        workspace_id = json.loads(payload)["workspace_id"]
         with self.database.connection() as connection:
-            row = connection.execute("SELECT code_hash, max_uses, expires_at FROM invite_codes WHERE code_hash=?", (token_digest(invitation["invite_code"]),)).fetchone()
-        self.assertIsNotNone(row)
-        self.assertNotEqual(row["code_hash"], invitation["invite_code"])
-        self.assertEqual(row["max_uses"], 2)
-        self.assertGreater(row["expires_at"], 0)
+            row = connection.execute("SELECT user_id, role FROM workspace_members WHERE workspace_id=?",
+                                     (workspace_id,)).fetchone()
+        self.assertEqual(tuple(row), (self.user["id"], "owner"))
 
     def test_feedback_command_shows_feedback_and_metrics_stay_counts_only(self) -> None:
         with self.database.transaction() as connection:

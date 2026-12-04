@@ -20,7 +20,7 @@ class ComposeEnvironmentTests(unittest.TestCase):
             self.assertIn(pattern, rules)
 
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose is required to render the two stacks")
-    def test_selected_environment_isolates_invites_keys_ports_images_and_data(self):
+    def test_selected_environment_isolates_keys_ports_images_and_data(self):
         # Render two fresh fixture files. Never read or print an operator's actual environment file.
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -30,7 +30,7 @@ class ComposeEnvironmentTests(unittest.TestCase):
             )}
             specs = [("release-a", ".env", "192.0.2.1"), ("release-b", ".env.staging", "192.0.2.2")]
             for project, filename, address in specs:
-                lines = [f"MEDHA_DOMAIN={project}.example.test", f"MEDHA_BOOTSTRAP_INVITE_CODE=fixture-{project}",
+                lines = [f"MEDHA_DOMAIN={project}.example.test", f"GRIEVANCE_EMAIL=help@{project}.example.test",
                          f"MEDHA_HTTP_BIND={address}:80", f"MEDHA_HTTPS_BIND={address}:443"]
                 if filename == ".env":
                     lines.append("BRAVE_API_KEY=production-fixture")
@@ -45,7 +45,7 @@ class ComposeEnvironmentTests(unittest.TestCase):
                     config = json.loads(result.stdout)
                     app = config["services"]["app"]
                     settings = app["environment"]
-                    self.assertEqual(settings["MEDHA_BOOTSTRAP_INVITE_CODE"], f"fixture-{project}")
+                    self.assertEqual(settings["GRIEVANCE_EMAIL"], f"help@{project}.example.test")
                     expected_key = "production-fixture" if filename == ".env" else None
                     self.assertEqual(settings.get("BRAVE_API_KEY"), expected_key)
                     self.assertEqual(app["image"], f"{project}-app:local")
