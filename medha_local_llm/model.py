@@ -7,6 +7,7 @@ locally served open-weights instruct model.
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TypeAlias
@@ -257,6 +258,7 @@ class MedhaTransformer(nn.Module):
         top_p: float = 0.95,
         eos_token_id: int | None = None,
         use_cache: bool = True,
+        cancelled: Callable[[], bool] | None = None,
     ) -> Tensor:
         if tokens.ndim != 2 or tokens.shape[1] == 0:
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
@@ -283,6 +285,8 @@ class MedhaTransformer(nn.Module):
             finished = torch.zeros(tokens.shape[0], dtype=torch.bool, device=tokens.device)
 
             for step in range(max_new_tokens):
+                if cancelled and cancelled():
+                    break
                 next_logits = logits[:, -1, :] / temperature
                 next_logits = self._filter_logits(next_logits, top_k, top_p)
                 next_token = torch.multinomial(F.softmax(next_logits, dim=-1), num_samples=1)

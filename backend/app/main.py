@@ -11,16 +11,25 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
-from app.api import auth, conversations, memories, papers, platform, projects, reports, research, workspaces
+from app.api import account, auth, billing, conversations, library, memories, papers, platform, projects, reports, research, workspaces
 from app.api.dependencies import get_current_user
 from app.core.config import settings
 from app.core.middleware import RequestSizeLimitMiddleware
-from app.db import SessionLocal, init_db
+from app.db import SessionLocal, get_db, init_db
 from app.models import AuditEvent, User
 from app.services.ai import ChatReadiness, model_catalog, warm_default_model
 from app.workflows.router import catalog_router, router as runs_router
 from app.studio.router import router as studio_router
+from app.factory.events import router as factory_events_router
+from app.factory.router import router as factory_router
+from app.gateway.profiles import profile_view, profiles_for
+from app.agent.router import router as agent_router
+from app.agent.tools.router import router as agent_tools_router
+from app.agent.tools import models as agent_tool_models  # noqa: F401
+from app.agent.verify import models as verification_models  # noqa: F401
+from app.sandbox import models as sandbox_models  # noqa: F401 - metadata only, no execution in the API
 
 
 @asynccontextmanager
@@ -46,9 +55,12 @@ app.add_middleware(
     allow_headers=["Content-Type", "X-CSRF-Token"],
 )
 app.include_router(auth.router)
+app.include_router(account.router)
+app.include_router(billing.router)
 app.include_router(workspaces.router)
 app.include_router(conversations.router)
 app.include_router(projects.router)
+app.include_router(library.router)
 app.include_router(memories.router)
 app.include_router(papers.router)
 app.include_router(research.router)
@@ -57,6 +69,10 @@ app.include_router(platform.router)
 app.include_router(catalog_router)
 app.include_router(runs_router)
 app.include_router(studio_router)
+app.include_router(factory_router)
+app.include_router(factory_events_router)
+app.include_router(agent_router)
+app.include_router(agent_tools_router)
 
 _rate_windows: dict[str, deque[float]] = {}
 _rate_lock = Lock()
@@ -76,6 +92,7 @@ async def request_guards(request: Request, call_next):
     path = request.url.path
     scope = (
         "auth" if path in {"/api/auth/login", "/api/auth/register"}
+        else "generation" if path.startswith("/api/projects/") and path.endswith("/library/generate")
         else "papers" if path == "/api/papers/search"
         else "chat" if "/messages" in path and path.startswith("/api/conversations/")
         else None
@@ -110,7 +127,7 @@ async def request_guards(request: Request, call_next):
     logging.getLogger("medha.requests").info("request=%s method=%s route=%s status=%s duration_ms=%s",
         request_id, request.method, route_name, response.status_code, int((time.monotonic() - started) * 1000))
     user_id = getattr(request.state, "user_id", None)
-    if user_id and request.method in {"POST", "PATCH", "PUT", "DELETE"}:
+    if user_id and path != "/api/conversations/search" and request.method in {"POST", "PATCH", "PUT", "DELETE"}:
         params = request.path_params
         try:
             with SessionLocal() as audit_db:
@@ -158,5 +175,9 @@ async def chat_ready(request: Request, database: bool = Depends(database_ready))
 
 
 @app.get("/api/models")
-def models(_user: User = Depends(get_current_user)) -> dict:
-    return model_catalog()
+def models(_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    catalog = model_catalog()
+    if settings.agent_enabled:
+        catalog["gateway"] = {"enabled": True, "frontier_enabled": settings.frontier_enabled,
+                              "profiles": [profile_view(row) for row in profiles_for(db, _user.id)]}
+    return catalog

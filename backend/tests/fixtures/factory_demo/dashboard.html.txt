@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task dashboard</title>
+<style>
+body { max-width: 52rem; margin: 3rem auto; padding: 0 1rem; font: 1rem/1.6 system-ui; color: #183330; }
+header, form, li { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem; margin-block: .8rem; }
+label { display: grid; } input, select, button { padding: .45rem .65rem; font: inherit; }
+li { border-block-end: 1px solid #ccdcd9; padding: .6rem 0; } li span { flex: 1; } h1 { margin: 0; }
+</style>
+</head>
+<body>
+<header><h1>Task dashboard</h1></header>
+<section id="account"><h2>Account</h2><form id="credentials">
+<label>Username<input id="username" required autocomplete="username"></label>
+<label>Password<input id="password" required type="password" autocomplete="current-password"></label>
+<button value="login">Sign in</button><button value="register">Register</button>
+</form></section>
+<section id="dashboard" hidden><header><h2>My tasks</h2><button id="logout">Sign out</button></header>
+<form id="editor"><label>Task title<input id="title" maxlength="150" required></label>
+<label>Due date<input id="due" type="date" required></label>
+<label>Priority<select id="priority"><option>normal</option><option>low</option><option>high</option></select></label>
+<button id="save">Add task</button><button id="cancel" type="button" hidden>Cancel edit</button></form>
+<ul id="tasks"></ul></section><p id="message" role="status"></p>
+<script>
+const byId = id => document.getElementById(id);
+let editing = null;
+async function request(path, method = "GET", body) {
+  const response = await fetch(path, {method, headers: {"Content-Type": "application/json"},
+    body: body === undefined ? undefined : JSON.stringify(body)});
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || "Request failed.");
+  return data;
+}
+function action(fn) { return async event => {
+  event.preventDefault(); byId("message").textContent = "";
+  try { await fn(event); } catch(error) { byId("message").textContent = error.message; }
+}; }
+function resetForm() {
+  editing = null; byId("editor").reset(); byId("save").textContent = "Add task"; byId("cancel").hidden = true;
+}
+async function refresh() {
+  const items = await request("/tasks");
+  byId("account").hidden = true; byId("dashboard").hidden = false;
+  byId("tasks").replaceChildren();
+  for (const item of items) {
+    const row = document.createElement("li"), text = document.createElement("span");
+    text.textContent = item.title + " · " + item.due + " · " + item.priority;
+    const edit = document.createElement("button"), remove = document.createElement("button");
+    edit.textContent = "Edit"; edit.onclick = () => {
+      editing = item.id; for (const key of ["title", "due", "priority"]) byId(key).value = item[key];
+      byId("save").textContent = "Save changes"; byId("cancel").hidden = false;
+    };
+    remove.textContent = "Delete"; remove.onclick = action(async () => {
+      await request("/tasks/" + item.id, "DELETE", {}); if (editing === item.id) resetForm(); await refresh();
+    });
+    row.append(text, edit, remove); byId("tasks").append(row);
+  }
+}
+byId("credentials").onsubmit = action(async event => {
+  const mode = event.submitter.value;
+  const credentials = {name: byId("username").value, password: byId("password").value};
+  if (mode === "register") await request("/register", "POST", credentials);
+  await request("/login", "POST", credentials); byId("password").value = ""; await refresh();
+});
+byId("editor").onsubmit = action(async () => {
+  const values = Object.fromEntries(["title", "due", "priority"].map(key => [key, byId(key).value]));
+  await request(editing ? "/tasks/" + editing : "/tasks", editing ? "PUT" : "POST", values);
+  resetForm(); await refresh();
+});
+byId("cancel").onclick = resetForm;
+byId("logout").onclick = action(async () => {
+  await request("/logout", "POST", {}); resetForm(); byId("tasks").replaceChildren();
+  byId("dashboard").hidden = true; byId("account").hidden = false;
+});
+refresh().catch(() => {});
+</script>
+</body></html>

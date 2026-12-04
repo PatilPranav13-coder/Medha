@@ -7,7 +7,7 @@ The web server uses the repository's existing FastAPI/Uvicorn dependencies. Sear
 | `sentry-sdk` | `2.77.0` | Optional exception reporting when `SENTRY_DSN` is set. PII capture, request bodies and local variables are disabled, and a scrubber removes credentials and query strings. | The owner must operate a Sentry project and review its retention/access settings. It is absent from the data path when the DSN is unset. The owner authorized this addition. |
 | `python-multipart` | `0.0.34` | Parse bounded browser file uploads in FastAPI. | Multipart bodies are separately size-limited; keep the parser patched with deliberate pin updates. |
 | `pypdf` | `7.2.0` | Extract text from user-uploaded PDFs without external executables. | PDF page and extracted-text limits bound input; scanned image-only PDFs have no OCR. |
-| Ruff | `0.17.6` | CI static lint check for Python code. | Adds a pinned CI-only binary tool. |
+| Ruff | `0.17.6` | CI static lint and reviewed Python checks in the isolated sandbox image. | Existing pinned binary, reused at image build time in WP6; no runtime installation. |
 | pip-audit | `2.10.1` | CI check for known vulnerabilities in the resolved Python requirements. | Requires a vulnerability database lookup during CI. |
 
 Container image tags are pinned in the build files: Python `3.11.18-slim-bookworm`, Caddy `2.11.9`, and optional Ollama `0.40.18`. Review and update these tags deliberately when applying security updates.
@@ -32,3 +32,51 @@ The canonical API and frontend containers use the inherited pinned Python 3.11.1
 ## Math renderer security update
 
 The existing KaTeX dependency is pinned to **0.18.2**, including the copies used by `rehype-katex` and `micromark-extension-math` through an npm override. This is the first patched release for [GHSA-238p-pmpm-9mq7](https://github.com/KaTeX/KaTeX/security/advisories/GHSA-238p-pmpm-9mq7), where previously polluted prototype properties could enable trusted rendering. No new library is introduced. Node's built-in test runner checks ordinary inline/block rendering and that each consumer rejects inherited permission to load an external image. The override crosses the plugins' declared pre-1.0 range, so retain those compatibility tests when updating it. CI also audits production npm dependencies.
+
+## Agent gateway
+
+WP1 uses existing `httpx==0.29.0`, `sqlalchemy==2.1.9`, `alembic==1.20.1`,
+`jsonschema==4.26.0`, and Python standard-library modules. No provider SDK or
+tokenizer dependency is added. Provider transport tests use `httpx.MockTransport`;
+live smoke checks are explicit owner operations. Token accounting falls back to a
+documented conservative UTF-8 estimate when a tokenizer is not supplied.
+
+WP4 reuses these dependencies for bounded context, owner-scoped content storage
+and retrieval. No tokenizer package or external vector service is installed.
+Optional provider prompt-cache hints use plain HTTP fields and conservative
+accounting, with their official contract references in `PROVIDER_CONTRACTS.md`.
+
+WP5 uses the existing pinned `jsonschema` validator and `httpx` for fixed scholarly
+provider requests. No new package is introduced. MCP remains a documented adapter
+seam, with no installed SDK or live transport. Tool JSON Schemas cannot resolve
+remote references.
+
+## Agent sandbox runtime
+
+No new package family is added. Candidate images retain the existing
+version pins `python:3.11.18-slim-bookworm` and `node:24.22.3-bookworm-slim`. The local
+built image names are `medha-sandbox-python:3.11.18-v2` and
+`medha-sandbox-node:24.22.3-v2`. Approved computational packages in these images
+are Python's standard-library `math`, `statistics`, `decimal`, `fractions`, `csv`
+and `unittest`; Node uses its built-in APIs and test runner. NumPy/SciPy/Pandas and
+specialist solvers are not silently added. Their future addition needs the owner's
+dependency approval and a rebuilt reviewed image. Runtime installers are removed.
+
+WP6 reuses the already approved `ruff==0.17.6` binary inside the Python image,
+installed only at image build time before pip/ensurepip removal. Its fixed review
+invocation ignores candidate configuration and noqa suppressions, selects
+`E4,E7,E9,F`, and never applies fixes. This extends the existing CI dependency's
+execution location; it adds no new dependency or runtime installation path.
+The Node image adds only a read-only helper using built-in `node:test` structured
+events and `node --check`; syntax checking remains **inconclusive for full lint**.
+
+The repository already requires Docker for isolated candidate evaluation. The
+new separate sandbox-worker image pins that existing runtime's CLI to
+`docker:29.10.1-cli`, a tag checked against the
+[official image catalogue](https://hub.docker.com/_/docker) and
+[Docker 29 release notes](https://docs.docker.com/engine/release-notes/29/)
+on 29 November 2026. The API image does not contain that client or receive its
+socket. Tags are version-pinned but remain registry-mutable; production operators
+should resolve and review digests before building. No image pull or package
+installation happens during a job. Builds and actual Docker gates remain separate
+CI/owner operations when Docker is absent locally.

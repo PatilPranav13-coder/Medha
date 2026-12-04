@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 import importlib.util
 from pathlib import Path
 from threading import Lock
@@ -90,12 +91,17 @@ def verify_native() -> dict:
         return native_status()
 
 
-def generate_native(messages: list[dict[str, str]]) -> tuple[str, int, int, str]:
+def generate_native(messages: list[dict[str, str]], *, max_new_tokens: int | None = None,
+                    cancelled: Callable[[], bool] | None = None) -> tuple[str, int, int, str]:
     with _lock:
+        if cancelled and cancelled():
+            raise RuntimeError("Native request cancelled.")
         net, tokenizer, device = _load()
         import torch
 
         limit = max(1, min(settings.native_max_tokens, 512, net.config.block_size // 2))
+        if max_new_tokens is not None:
+            limit = min(limit, max_new_tokens)
         ids = tokenizer.encode_chat(messages, add_assistant_prompt=True)
         ids = ids[-(net.config.block_size - limit):]
         if not ids:
@@ -103,7 +109,7 @@ def generate_native(messages: list[dict[str, str]]) -> tuple[str, int, int, str]
         tokens = torch.tensor([ids], dtype=torch.long, device=device)
         with torch.inference_mode():
             output = net.generate(tokens, max_new_tokens=limit, temperature=0.7, top_p=0.9,
-                                  eos_token_id=tokenizer.eos_token_id)
+                                  eos_token_id=tokenizer.eos_token_id, cancelled=cancelled)
         generated = output[0, len(ids):].tolist()
         answer = tokenizer.decode(generated, skip_special_tokens=True).strip()
         return answer, len(ids), len(generated), _metadata["checkpoint_sha256"]

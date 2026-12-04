@@ -142,13 +142,14 @@ a { color: var(--accent); }
 .sidebar-empty { margin: 7px 8px; color: var(--faint); font-size: 10px; line-height: 1.45; }
 .sidebar-error { margin: 8px 5px; color: var(--red); font-size: 10px; }
 .sidebar-footer { margin-top: auto; border-top: 1px solid var(--border); padding-top: 9px; }
-.profile-row { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; border-radius: 8px; background: transparent; padding: 6px 5px; text-align: left; }
-.profile-row:hover { background: var(--panel-raised); }
+.profile-row, .account-identity { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; border-radius: 8px; background: transparent; padding: 6px 5px; text-align: left; }
+.profile-row:hover, .account-identity:hover { background: var(--panel-raised); }
 .profile-avatar { width: 27px; height: 27px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #a7bcff36; border-radius: 9px; background: #849dff18; color: var(--accent); font-size: 10px; font-weight: 700; }
 .profile-details { min-width: 0; display: grid; flex: 1; gap: 1px; }
 .profile-details strong { overflow: hidden; color: var(--text-soft); font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .profile-details small { overflow: hidden; color: var(--muted); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
-.profile-row > svg { color: var(--muted); }
+.profile-row > svg, .account-identity > svg { color: var(--muted); }
+.footer-tools .profile-row { flex: 1; width: auto; color: var(--text-soft); font-size: 11px; }
 .footer-tools { display: flex; justify-content: flex-end; gap: 3px; margin-top: 3px; }
 
 .center-column { position: relative; min-width: 0; display: flex; flex: 1; flex-direction: column; }
@@ -362,3 +363,13 @@ a { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.profile-row, .account-identity { text-decoration: none; color: var(--text); }
+.history-pager { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 8px 0; color: var(--text-soft); font-size: 11px; }
+.history-pager button { border: 1px solid var(--border-strong); border-radius: 6px; background: var(--panel); padding: 3px 8px; }
+.history-pager button:disabled { opacity: .45; }
+
+.message-pool-choice { display: flex; align-items: center; gap: 8px; width: fit-content; padding: 4px 0; margin-bottom: 6px; font-size: 12px; color: var(--text-soft); cursor: pointer; }
+.message-pool-choice input { accent-color: var(--accent-strong); }
+.message-actions .save-reply { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; color: var(--text-soft); font-size: 11px; text-decoration: none; }
+.message-actions .save-reply:hover { color: var(--accent); }

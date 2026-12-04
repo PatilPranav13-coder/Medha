@@ -19,6 +19,8 @@ The canonical product is now the **Next.js frontend in `frontend/` and modular F
 - [Workspace architecture](docs/WORKSPACE_ARCHITECTURE.md)
 - [Validation evidence and limits](docs/VALIDATION.md)
 - [API reference](docs/api.md)
+- [Optional agent harness: setup, approvals and worker operation](docs/AGENT_OPERATIONS.md)
+- [Agent evaluation tasks and measurement boundaries](evals/agent/README.md)
 
 Select **Create a Free account** on the sign-in screen and review the signup notice. No invitation is required. Lab and enterprise owners can issue invitations from **Free · Workspaces**. Sign in with the recipient email and enter the code on that page to join.
 
@@ -31,6 +33,18 @@ docker compose exec backend python -m scripts.provision_workspace laboratory --n
 Laboratories start at ten seats and enterprises at five. The operator sets public registration capacity with `MEDHA_MAX_USERS` (default 100) and can stop new signups with `MEDHA_REGISTRATION_ENABLED=false`.
 
 Research files, scholarly collections, source-linked extractive reports, approved deterministic calculations, and the Studio template workflow work without a language model. Chat requires an explicitly configured native checkpoint, Ollama service, or compatible baseline endpoint. No trained native weights are included, and no physical experiments or production deployments are implied.
+
+The optional agent harness adds budgeted model routing, durable background runs,
+owner-approved tools, isolated execution, context management and version-bound
+verification. Its flags default off. Enable it only after configuring model/tool
+allowances and running the relevant worker-host gates. Deterministic fixture
+evaluations measure the harness; real-model capability remains a separate result.
+
+Open **Account settings** from the workspace sidebar to set response preferences, view your subscription, export saved chats, or opt in to contributing your own future personal messages to the private data pool. Sidebar search covers saved conversation titles and message contents. Hosted billing configuration is documented in [.env.example](.env.example).
+
+Open **Project library** in the sidebar to upload images and documents, preview or download originals, and find generated documents, charts and reports. Use **Plugins** inside a project to enable Chart maker, Document writer or Image generator. A chat reply can be saved as Markdown with **Save to library**. To enable prompt-based images, configure `MEDHA_IMAGE_GENERATION_URL` for a self-hosted image service with the AUTOMATIC1111 API enabled.
+
+Open **App Factory** to describe an application, select platforms, and review the CTO's plan. After approval, specialists develop the project concurrently. The workspace shows their assignments, private source patches, test results and verified builds. Model profiles, budgets and worker setup are described in [App Factory operations](docs/APP_FACTORY.md).
 
 The original vision below remains the destination. The implementation status document distinguishes tested software from unperformed training, scientific validation, and infrastructure work.
 
