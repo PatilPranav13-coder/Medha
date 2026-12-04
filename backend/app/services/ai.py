@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import math
+import time
 from collections.abc import AsyncIterator
 from typing import Any, Protocol
 
@@ -36,7 +38,8 @@ def model_catalog() -> dict[str, Any]:
         }
     return {
         "provider": settings.ai_provider,
-        "configured": bool(settings.ai_base_url and settings.configured_models and (settings.ai_provider != "openai-compatible" or settings.ai_api_key)),
+        "configured": bool(settings.ai_base_url and settings.configured_models and
+                           settings.ai_provider in {"ollama", "openai-compatible"}),
         "models": [{"id": model, "name": model} for model in settings.configured_models],
         "embeddings": {"configured": bool(settings.embedding_model and settings.ai_base_url), "model": settings.embedding_model},
     }
@@ -56,8 +59,6 @@ def require_model(model_name: str | None = None) -> str:
     catalog = settings.configured_models
     if not settings.ai_base_url or not catalog:
         raise AIConfigurationError("Configure MEDHA_AI_BASE_URL and MEDHA_MODEL_NAME in the environment to enable AI responses.")
-    if settings.ai_provider == "openai-compatible" and not settings.ai_api_key:
-        raise AIConfigurationError("Configure MEDHA_AI_API_KEY for the OpenAI-compatible provider.")
     if settings.ai_provider not in {"ollama", "openai-compatible"}:
         raise AIConfigurationError("MEDHA_AI_PROVIDER must be native, ollama or openai-compatible.")
     selected = model_name or catalog[0]
@@ -71,7 +72,8 @@ def _endpoint(suffix: str) -> str:
     if base.endswith(suffix):
         return base
     if settings.ai_provider == "ollama":
-        return f"{base}{suffix}"
+        return base.removesuffix("/api/chat") + suffix
+    base = base.removesuffix("/v1/chat/completions")
     if base.endswith("/v1"):
         return f"{base}{suffix.replace('/v1', '', 1)}"
     return f"{base}/v1{suffix.replace('/v1', '', 1)}"
@@ -79,15 +81,80 @@ def _endpoint(suffix: str) -> str:
 
 def _headers() -> dict[str, str]:
     headers = {"Accept": "application/json"}
-    if settings.ai_provider == "openai-compatible":
+    if settings.ai_provider == "openai-compatible" and settings.ai_api_key:
         headers["Authorization"] = f"Bearer {settings.ai_api_key}"
     return headers
+
+
+def _ollama_tag(name: str) -> str:
+    # A registry port may contain a colon before the final model path component.
+    return name if ":" in name.rsplit("/", 1)[-1] else f"{name}:latest"
+
+
+_REGISTRY_TIMEOUT = 3.0
+
+
+async def _registered_model() -> str:
+    """Probe the gateway's default model without sending a prompt or loading weights."""
+    if settings.ai_provider == "native":
+        from app.services.native_model import native_status
+        return native_status()["status"]
+    try:
+        model = require_model()
+    except AIConfigurationError:
+        return "unconfigured"
+    ollama = settings.ai_provider == "ollama"
+    url = _endpoint("/api/tags" if ollama else "/v1/models")
+    try:
+        # Bound total wall time as well as bytes. Never follow a redirect with operator credentials.
+        async with asyncio.timeout(_REGISTRY_TIMEOUT), httpx.AsyncClient(timeout=_REGISTRY_TIMEOUT, follow_redirects=False) as client:
+            async with client.stream("GET", url, headers={**_headers(), "Accept-Encoding": "identity"}) as response:
+                if response.status_code != 200 or response.headers.get("Content-Encoding", "identity").lower() != "identity":
+                    return "provider_unavailable"
+                body = bytearray()
+                async for chunk in response.aiter_bytes(chunk_size=16384):
+                    if len(body) + len(chunk) > 256 * 1024:
+                        return "provider_unavailable"
+                    body.extend(chunk)
+        payload = json.loads(body)
+        rows = payload.get("models" if ollama else "data") if isinstance(payload, dict) else None
+        if not isinstance(rows, list):
+            return "provider_unavailable"
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            name = (row.get("name") or row.get("model")) if ollama else row.get("id")
+            if not isinstance(name, str):
+                continue
+            if name == model or (ollama and _ollama_tag(name) == _ollama_tag(model)):
+                return "registered"
+        return "model_missing"
+    except (TimeoutError, httpx.HTTPError, httpx.InvalidURL, ValueError, RecursionError):
+        return "provider_unavailable"
+
+
+class ChatReadiness:
+    """Concurrent health checks share a single bounded registry request per process."""
+
+    def __init__(self) -> None:
+        self._lock = asyncio.Lock()
+        self._expires = 0.0
+        self._status = "unconfigured"
+
+    async def check(self) -> str:
+        async with self._lock:
+            if time.monotonic() >= self._expires:
+                self._status = await _registered_model()
+                self._expires = time.monotonic() + 5
+            return self._status
 
 
 async def stream_chat(
     messages: list[dict[str, str]],
     model_name: str,
     on_usage: UsageCallback | None = None,
+    *,
+    max_tokens: int | None = None,
 ) -> AsyncIterator[str]:
     model = require_model(model_name)
     if settings.ai_provider == "native":
@@ -104,16 +171,19 @@ async def stream_chat(
     if settings.ai_provider == "ollama":
         url = _endpoint("/api/chat")
         body = {"model": model, "messages": messages, "stream": True, "options": {"temperature": 0.25}}
+        if max_tokens is not None:
+            body["options"]["num_predict"] = max_tokens
     else:
         url = _endpoint("/v1/chat/completions")
         body = {"model": model, "messages": messages, "stream": True, "stream_options": {"include_usage": True}, "temperature": 0.25}
+        if max_tokens is not None:
+            body["max_tokens"] = max_tokens
 
     timeout = httpx.Timeout(connect=10.0, read=180.0, write=30.0, pool=10.0)
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
             async with client.stream("POST", url, headers=_headers(), json=body) as response:
-                if response.is_error:
-                    await response.aread()
+                if not response.is_success:
                     raise AIProviderError(f"The configured model provider returned HTTP {response.status_code}.")
                 async for line in response.aiter_lines():
                     line = line.strip()
@@ -155,6 +225,31 @@ async def stream_chat(
         raise AIProviderError("Medha could not reach the configured model provider. Check its URL and service status.") from exc
     except httpx.HTTPError as exc:
         raise AIProviderError("The model provider request failed. Check the provider configuration and logs.") from exc
+
+
+async def warm_default_model() -> None:
+    """Exercise the selected gateway once when the operator requires chat at startup."""
+    model = require_model()
+    if settings.ai_provider == "native":
+        from app.services.native_model import verify_native
+        await run_in_threadpool(verify_native)
+        return
+    # The warm-up is a fixed synthetic turn. No user context reaches the server.
+    produced = False
+
+    def usage(_inputs: int | None, outputs: int | None, model_version: str | None = None) -> None:
+        nonlocal produced
+        if isinstance(outputs, int) and outputs > 0:
+            produced = True
+
+    try:
+        async with asyncio.timeout(120):
+            async for token in stream_chat([{"role": "user", "content": "Reply OK."}], model, usage, max_tokens=4):
+                produced = produced or bool(token.strip())
+    except TimeoutError as exc:
+        raise AIProviderError("The configured chat model timed out during startup.") from exc
+    if not produced:
+        raise AIProviderError("The configured chat model produced no tokens during startup.")
 
 
 async def embed_texts(texts: list[str]) -> list[list[float]]:

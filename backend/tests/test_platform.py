@@ -68,9 +68,11 @@ def test_model_output_has_latency_and_provider(signed_in, monkeypatch):
     assert message["model_version"] == "test-model"
 
 
-def test_native_inference_and_corrupt_checkpoint(tmp_path, monkeypatch):
+def test_native_inference_and_corrupt_checkpoint(tmp_path, monkeypatch, client):
     pytest.importorskip("torch")
-    from app.services import native_model
+    from app import main
+    from app.services import ai, native_model
+    from fastapi.testclient import TestClient
     from medha_local_llm.model import MedhaTransformer, ModelConfig, save_checkpoint
     from medha_local_llm.tokenizer import ByteBPETokenizer
 
@@ -79,11 +81,16 @@ def test_native_inference_and_corrupt_checkpoint(tmp_path, monkeypatch):
                                         n_embed=32, n_heads=4, n_layers=1, dropout=0.0))
     checkpoint = tmp_path / "tiny.pt"
     save_checkpoint(checkpoint, model, tokenizer)
-    monkeypatch.setattr(native_model, "settings", replace(native_model.settings,
-        native_checkpoint=str(checkpoint), native_device="cpu", native_max_tokens=4))
+    config = replace(native_model.settings, ai_provider="native", require_chat=True,
+                     native_checkpoint=str(checkpoint), native_device="cpu", native_max_tokens=4)
+    for module in (main, ai, native_model):
+        monkeypatch.setattr(module, "settings", config)
     monkeypatch.setattr(native_model, "_loaded", None)
     monkeypatch.setattr(native_model, "_identity", None)
-    status = native_model.verify_native()
+    with TestClient(main.app) as running:
+        probe = running.get("/readyz")
+        assert probe.status_code == 200 and probe.json() == {"status": "ready", "database": "ready", "chat": "loaded"}
+    status = native_model.native_status()
     assert status["status"] == "loaded" and status["capability_evaluated"] is False
     assert len(status["checkpoint_sha256"]) == 64
     text, inputs, outputs, version = native_model.generate_native([{"role": "user", "content": "Hello"}])
@@ -91,7 +98,8 @@ def test_native_inference_and_corrupt_checkpoint(tmp_path, monkeypatch):
     assert version == status["checkpoint_sha256"]
     checkpoint.write_bytes(b"corrupt checkpoint with private data")
     with pytest.raises(ValueError, match="corrupt or incompatible"):
-        native_model.verify_native()
+        with TestClient(main.app):
+            pass
 
 
 def test_embedding_batch_cannot_shift_passage_identity(monkeypatch):
