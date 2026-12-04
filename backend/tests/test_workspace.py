@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 
 import pytest
+from . import signup_details
 from fastapi.testclient import TestClient
 
 
@@ -16,7 +17,7 @@ def test_browser_mutation_rejects_untrusted_origin(client: TestClient) -> None:
 
 
 def test_authentication_and_private_project_boundary(client: TestClient) -> None:
-    first = client.post("/api/auth/register", json={"email": "one@example.com", "password": "first-secure-pass"})
+    first = client.post("/api/auth/register", json=signup_details("one@example.com", "first-secure-pass"))
     assert first.status_code == 201
     assert first.cookies.get("medha_session")
     assert first.headers.get("set-cookie", "").lower().find("httponly") >= 0
@@ -27,7 +28,7 @@ def test_authentication_and_private_project_boundary(client: TestClient) -> None
     client.post("/api/auth/logout")
 
     second = TestClient(client.app)
-    signup = second.post("/api/auth/register", json={"email": "two@example.com", "password": "second-secure-pass"})
+    signup = second.post("/api/auth/register", json=signup_details("two@example.com", "second-secure-pass"))
     assert signup.status_code == 201
     assert second.get(f"/api/projects/{project_id}/documents").status_code == 404
 
@@ -87,7 +88,7 @@ def test_edit_and_regenerate_message(client: TestClient, monkeypatch: pytest.Mon
     monkeypatch.setattr(conversations, "stream_chat", fake_stream)
     monkeypatch.setattr(conversations, "search_public_docs", no_public_lookup)
     monkeypatch.setattr(conversations, "search_academic", no_public_lookup)
-    client.post("/api/auth/register", json={"email": "edit@example.com", "password": "edit-test-password"})
+    client.post("/api/auth/register", json=signup_details("edit@example.com", "edit-test-password"))
     conversation = client.post("/api/conversations", json={"title": "Test"}).json()
     client.post(f"/api/conversations/{conversation['id']}/messages", json={"content": "old question", "web_search": False})
     original = client.get(f"/api/conversations/{conversation['id']}/messages").json()
@@ -114,7 +115,7 @@ def test_public_lookup_context_is_cited_and_persisted(client: TestClient, monkey
 
     monkeypatch.setattr(conversations, "search_public_docs", fake_search)
     monkeypatch.setattr(conversations, "stream_chat", fake_stream)
-    client.post("/api/auth/register", json={"email": "sources@example.com", "password": "source-test-password"})
+    client.post("/api/auth/register", json=signup_details("sources@example.com", "source-test-password"))
     conversation = client.post("/api/conversations", json={"title": "New conversation"}).json()
     response = client.post(
         f"/api/conversations/{conversation['id']}/messages",

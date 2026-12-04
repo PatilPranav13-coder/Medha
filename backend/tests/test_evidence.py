@@ -3,6 +3,7 @@ from __future__ import annotations
 from io import BytesIO
 
 from fastapi.testclient import TestClient
+from . import signup_details
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
@@ -45,5 +46,5 @@ def test_pdf_evidence_keeps_original_page_number_and_never_crosses_users(signed_
     assert client.post(prefix + "/evidence", json={"query": "What was the yield strength?"}).json() == []
 
     with TestClient(client.app) as other:
-        assert other.post("/api/auth/register", json={"email": "different@example.org", "password": "other-local-password"}).status_code == 201
+        assert other.post("/api/auth/register", json=signup_details("different@example.org", "other-local-password")).status_code == 201
         assert other.post(prefix + "/evidence", json={"query": "impedance"}).status_code == 404

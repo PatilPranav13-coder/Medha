@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 import pytest
+from . import signup_details
 
 
 def test_logout_revokes_copied_cookie(signed_in):
@@ -19,7 +20,7 @@ def test_oversize_and_cross_site_requests_are_rejected(signed_in):
 def test_registration_can_be_closed(client, monkeypatch):
     from app.api import auth
     monkeypatch.setattr(auth, "settings", replace(auth.settings, registration_enabled=False))
-    assert client.post("/api/auth/register", json={"email": "new@example.org", "password": "secret-password-long"}).status_code == 403
+    assert client.post("/api/auth/register", json=signup_details("new@example.org", "secret-password-long")).status_code == 403
 
 
 def test_activity_is_private_and_contains_no_content(signed_in):
@@ -32,7 +33,7 @@ def test_activity_is_private_and_contains_no_content(signed_in):
     assert "Highly private" not in log.text
     assert "secret input" not in log.text
     signed_in.post("/api/auth/logout")
-    signed_in.post("/api/auth/register", json={"email": "other@lab.example", "password": "another-test-password"})
+    signed_in.post("/api/auth/register", json=signup_details("other@lab.example", "another-test-password"))
     assert signed_in.get("/api/activity").json() == []
 
 

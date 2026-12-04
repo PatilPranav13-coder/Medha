@@ -5,6 +5,7 @@ import json
 from dataclasses import replace
 
 from fastapi.testclient import TestClient
+from . import signup_details
 from sqlalchemy import select
 
 from app.db import SessionLocal
@@ -48,7 +49,7 @@ def test_report_keeps_verifiable_snapshots_and_abstains(signed_in: TestClient):
     assert signed_in.get(endpoint).json()["evidence"] == report["evidence"]
 
     with TestClient(signed_in.app) as other:
-        other.post("/api/auth/register", json={"email": "private-report@example.org", "password": "other-test-password"})
+        other.post("/api/auth/register", json=signup_details("private-report@example.org", "other-test-password"))
         for suffix in ("", "/export"):
             assert other.get(endpoint + suffix).status_code == 404
         assert other.post(path + "/research/reports", json={"query": "battery"}).status_code == 404

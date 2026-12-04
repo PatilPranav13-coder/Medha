@@ -43,6 +43,14 @@ jobs:
           python -m alembic -c backend/alembic.ini downgrade 0001_initial
           python -m alembic -c backend/alembic.ini upgrade head
           python -m alembic -c backend/alembic.ini current --check-head
+      - name: Exercise Free signup and private workspace joins on PostgreSQL
+        env:
+          PGPASSWORD: local-ci-only
+          MEDHA_CI_WORKSPACE_POSTGRES: "1"
+        run: |
+          createdb -h 127.0.0.1 -U medha_ci medha_accounts_ci
+          psql -h 127.0.0.1 -U medha_ci -d medha_accounts_ci -c 'CREATE EXTENSION vector'
+          python -m pytest backend/tests/test_workspace_membership.py
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -61,4 +69,26 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Open two Free accounts and join private workspaces through Chrome
+        working-directory: .
+        env:
+          PYTHONPATH: backend
+          MEDHA_COOKIE_SECURE: "false"
+          MEDHA_CORS_ORIGINS: http://localhost:3000
+        run: |
+          python -m pip install -r backend/requirements.txt
+          export MEDHA_E2E_DIR="$(mktemp -d)" MEDHA_AUTH_SECRET="$(openssl rand -hex 32)"
+          export MEDHA_DATABASE_URL="sqlite:///$MEDHA_E2E_DIR/accounts.db"
+          python -m alembic -c backend/alembic.ini upgrade head
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 >"$MEDHA_E2E_DIR/api.log" 2>&1 &
+          api_pid=$!
+          (cd frontend && exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000) >"$MEDHA_E2E_DIR/web.log" 2>&1 &
+          web_pid=$!
+          chromedriver --port=9515 >"$MEDHA_E2E_DIR/driver.log" 2>&1 &
+          driver_pid=$!
+          trap 'kill "$api_pid" "$web_pid" "$driver_pid" 2>/dev/null || true' EXIT
+          python scripts/browser_signup.py
       - run: npm audit --omit=dev --audit-level=low

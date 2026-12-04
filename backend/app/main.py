@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api import auth, conversations, memories, papers, platform, projects, reports, research
+from app.api import auth, conversations, memories, papers, platform, projects, reports, research, workspaces
 from app.api.dependencies import get_current_user
 from app.core.config import settings
 from app.core.middleware import RequestSizeLimitMiddleware
@@ -41,9 +41,10 @@ app.add_middleware(
     allow_origins=list(settings.cors_origins),
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-CSRF-Token"],
 )
 app.include_router(auth.router)
+app.include_router(workspaces.router)
 app.include_router(conversations.router)
 app.include_router(projects.router)
 app.include_router(memories.router)

@@ -125,6 +125,8 @@ def test_upgrade_existing_medha_2_database_preserves_evidence_and_messages(tmp_p
         assert connection.execute("SELECT version_num FROM alembic_version").fetchone()[0] == HEAD
         assert connection.execute("SELECT filename,extracted_text,storage_key,sha256,source_url,license_label FROM documents").fetchone() == (
             "prior.txt", "Preserve this.", None, None, "", "")
+        assert connection.execute("SELECT plan,consent_version,consent_at FROM users WHERE id='user'").fetchone() == ("free", None, None)
+        assert connection.execute("SELECT COUNT(*) FROM workspace_members").fetchone() == (0,)
         assert connection.execute("SELECT content,page_number,embedding_model FROM document_chunks").fetchone() == (
             "Preserve this.", 7, None)
         assert connection.execute("SELECT active_generation_id FROM conversations").fetchone() == (None,)
