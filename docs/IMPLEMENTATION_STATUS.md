@@ -45,7 +45,7 @@ Semantic embeddings are optional and their provider is contacted only on explici
 ## Next work in dependency order
 
 1. Maintain the consolidated CI gates; establish a deliberate release policy and branch protection.
-2. Complete a human-reviewed literature demonstration with reference answers and citation-quality measurements.
+2. Independently review the [two-paper literature demonstration](../evals/literature/README.md). It now exercises authenticated report creation, persisted citations and export against seven documented questions. The local run found all six reference spans, with six supporting citations among ten returned. The per-citation review worksheet is ready for subject-matter review.
 3. Add an isolated queued scientific worker with approved dependencies, cancellation and recovery; preserve the existing fail-closed rule.
 4. Build an approved scientific corpus and measure actual 1B CUDA training/recovery on budgeted hardware.
 5. Evaluate native capability against held-out science/coding/tool benchmarks before promoting it in the model gateway.

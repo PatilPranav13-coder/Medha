@@ -1,0 +1,24 @@
+[
+  {
+    "id": "GW150914",
+    "title": "Observation of Gravitational Waves from a Binary Black Hole Merger",
+    "authors": "B. P. Abbott et al. (LIGO Scientific Collaboration and Virgo Collaboration)",
+    "doi": "10.1103/PhysRevLett.116.061102",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "section": "Abstract",
+    "file": "GW150914.txt",
+    "sha256": "dcf2e4de4349238abb2460a8c6fe4dffc027d1afca51b0e17bdb2dd143b9dbf3"
+  },
+  {
+    "id": "GW151226",
+    "title": "GW151226: Observation of Gravitational Waves from a 22-Solar-Mass Binary Black Hole Coalescence",
+    "authors": "B. P. Abbott et al. (LIGO Scientific Collaboration and Virgo Collaboration)",
+    "doi": "10.1103/PhysRevLett.116.241103",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "section": "Abstract",
+    "file": "GW151226.txt",
+    "sha256": "c0824c76df39926389078945431279650b3431252ce906741ecd6a1f100fab0c"
+  }
+]

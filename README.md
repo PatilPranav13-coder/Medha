@@ -18,6 +18,7 @@ The canonical product is now the **Next.js frontend in `frontend/` and modular F
 - [Implemented capabilities and remaining work](docs/IMPLEMENTATION_STATUS.md)
 - [Workspace architecture](docs/WORKSPACE_ARCHITECTURE.md)
 - [Validation evidence and limits](docs/VALIDATION.md)
+- [Run the two-paper literature evidence demonstration](evals/literature/README.md)
 - [API reference](docs/api.md)
 
 Select **Create a Free account** on the sign-in screen and review the signup notice. No invitation is required. Lab and enterprise owners can issue invitations from **Free · Workspaces**. Sign in with the recipient email and enter the code on that page to join.
