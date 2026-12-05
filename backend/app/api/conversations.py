@@ -18,7 +18,10 @@ from app.db import SessionLocal, get_db
 from app.models import Conversation, Message, User, new_id, utc_now
 from app.schemas import ConversationCreate, ConversationUpdate, ConversationView, MessageCreate, MessageEdit, MessageView, ResendOptions
 from app.services.ai import AIConfigurationError, AIProviderError, require_model, stream_chat
-from app.services.chat_evidence import Source, cited_sources, extract_answer, number_sources, publication_topic, search_web
+from app.services.chat_evidence import (
+    Source, asks_for_private_record, cited_sources, extract_answer, matching_evidence, number_sources,
+    publication_topic, search_web,
+)
 from app.services.public_search import search_public_docs
 from app.services.research import search_academic, search_preprints
 from app.services.retrieval import retrieve_context, retrieve_memories
@@ -103,10 +106,14 @@ async def _build_turn_context(
         doc_refs = await retrieve_context(db, user.id, project_id, content, limit=5, use_semantic=False)
     memories = retrieve_memories(db, user.id, project_id, content, limit=4)
     documents = [{**ref, "kind": "project file"} for ref in doc_refs]
+    if mode == "research" and asks_for_private_record(content):
+        web_search = False
     external = await _public_sources(content, mode, deadline) if web_search else []
     sources = number_sources(documents, external)
     if mode == "research" and web_search and publication_topic(content) is not None:
         sources = [source for source in sources if source["kind"] in {"academic", "preprint"}]
+    if mode == "research":
+        sources = matching_evidence(content, sources)
     context: dict[str, Any] = {}
     if project:
         context["project"] = {"name": project.name, "description": project.description, "user_preferences": project.instructions}

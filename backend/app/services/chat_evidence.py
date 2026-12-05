@@ -52,7 +52,7 @@ async def search_web(query: str) -> list[Source]:
     future.add_done_callback(lambda _: _SLOTS.release())
     try:
         result = await asyncio.wrap_future(future)
-        return [{**source, "kind": "web"} for source in result.sources]
+        return [{"kind": "web", **source} for source in result.sources]
     finally:
         cancel.set()
 
@@ -93,6 +93,49 @@ def cited_sources(answer: str, sources: list[Source]) -> list[Source]:
     return [source for source in sources if f"[{source['n']}]" in used]
 
 
+_IDENTIFIER = re.compile(r"\b([a-zA-Z][a-zA-Z0-9]{1,30})[-‐‑–](\d[\w-]{0,24})\b")
+_PRIVATE_RECORD = re.compile(
+    r"\b(?:my|our)\s+(?:unpublished|unshared|private|uploaded|attached)\b|"
+    r"\b(?:my|our|the attached|the uploaded)\s+(?:lab(?:oratory)?\s+)?"
+    r"(?:notebook|spreadsheet|measurements?|lab notes|data ?set)\b|"
+    r"\b(?:did\s+(?:I|we)\s+(?:record|measure|observe)|(?:I|we)\s+(?:recorded|measured|observed))\b", re.I)
+_UNAVAILABLE_RECORD = re.compile(
+    r"\b(?:undocumented|unpublished|unshared|unreleased|confidential|private|internal)\s+"
+    r"(?:[\w-]+\s+){0,3}(?:experiment|trial|run|sample|prototype|rig|measurement|dataset|record|log|report|test)\b", re.I)
+
+
+def asks_for_private_record(query: str) -> bool:
+    """Public sources cannot establish what a user actually measured or wrote."""
+    observation = _UNAVAILABLE_RECORD.search(query) and re.search(
+        r"\b(?:what|which|how (?:much|many|long|fast))\b.{0,100}\b(?:did|was|were|had|measured|recorded|observed)\b",
+        query, re.I,
+    )
+    return bool(_PRIVATE_RECORD.search(query) or observation) and not re.search(
+        r"\b(?:find|search|compare|recommend|suggest)\b.{0,90}\b(?:papers?|publications?|literature|public sources)\b",
+        query, re.I,
+    )
+
+
+def matching_evidence(question: str, sources: list[Source]) -> list[Source]:
+    """Respect requested identities before an extract or synthesized draft uses the records."""
+    exact_title = re.search(r'\b(?:exact title|titled|entitled)\s+["“]([^"”]{2,300})["”]', question, re.I)
+    if exact_title and publication_topic(question) is not None:
+        title = " ".join(exact_title[1].casefold().split())
+        sources = [s for s in sources if " ".join(s["title"].casefold().split()) == title]
+    identifiers = set(_IDENTIFIER.findall(question))
+    if not identifiers:
+        return sources
+    matched: set[int] = set()
+    for prefix, suffix in identifiers:
+        # Publishers use different hyphens or a space for the same identifier.
+        pattern = re.compile(r"(?<!\w)" + re.escape(prefix) + r"[-‐‑– ]?" + re.escape(suffix) + r"(?!\w)", re.I)
+        found = {source["n"] for source in sources if pattern.search(source["title"] + " " + source["snippet"])}
+        if not found:
+            return []
+        matched.update(found)
+    return [source for source in sources if source["n"] in matched]
+
+
 def extract_answer(query: str, sources: list[Source]) -> str:
     # Rank individual sentences. A publisher's own reference numbers cannot become Medha citations.
     passages = []
@@ -104,14 +147,37 @@ def extract_answer(query: str, sources: list[Source]) -> str:
         results = [f"{p.title} [{p.source_number}]" for score, p in rank_passages(terms, titles, limit=5) if score > 0]
         return "\n\n".join(results) or "I couldn't verify matching publications in the available catalogues."
     query_terms = " ".join(term for term in re.findall(r"\w+", query.casefold()) if term not in _STOP)
+    introductions: list[Passage] = []
+    subjects: set[int] = set()
     for source in sources:
         passage = Passage(source["n"], source["title"], source["url"], source["snippet"])
         sentences = sentence_candidates(passage) or [passage.text.strip()]
+        if source.get("matched_topic") and source["kind"] == "encyclopedia" and sentences:
+            # An opening definition often names the subject before explaining
+            # the mechanism. Preserve consecutive complete sentences as one quote.
+            lead = ""
+            for sentence in sentences[:5]:
+                joined = (lead + " " + sentence).strip()
+                if _REFERENCE.search(sentence) or joined not in passage.text or (lead and len(joined) > 650):
+                    break
+                lead = joined
+            if lead:
+                introductions.append(Passage(passage.source_number, passage.title, passage.url, lead))
+                topic_pattern = re.escape(source["matched_topic"].casefold())
+                if re.search(r"\b(?:is|are|does|do|did|was|were|role of|purpose of)\s+(?:(?:a|an|the)\s+)?"
+                             + topic_pattern + r"(?!\w)", query.casefold().replace("’", "'")):
+                    subjects.add(passage.source_number)
         for sentence in sentences:
             if not _REFERENCE.search(sentence):
                 passages.append(Passage(passage.source_number, passage.title, passage.url, sentence))
     chosen: list[str] = []
     seen: set[str] = set()
+    if query_terms and introductions and not any(s["kind"] == "project file" for s in sources):
+        named = [p for p in introductions if p.source_number in subjects]
+        best_score, first = rank_passages(query_terms, named or introductions, limit=1)[0]
+        if best_score > 0:
+            chosen.append(f"{first.text} [{first.source_number}]")
+            seen.update(sentence_candidates(first) or [first.text])
     for score, passage in rank_passages(query_terms, passages, limit=len(passages)):
         if score <= 0 or passage.text in seen:
             continue

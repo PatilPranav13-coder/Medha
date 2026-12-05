@@ -66,3 +66,7 @@ Research works from excerpts even without a model. Return only sources used in t
 ## Safety checks before external processing
 
 Each chat mode applies the same local policy when sending or retrying a turn. A matching request bypasses retrieval and model configuration so that an unavailable provider cannot interrupt a support response or receive sensitive text. The user's private history retains the exchange, and the model context builder omits it on later turns. Retries replace saved messages in the transaction that claims the new generation, after request validation and retrieval succeed.
+
+## Research answer relevance
+
+Measure citation existence, exact quotation, expected concepts and abstention independently through the signed-in app. Research can now retrieve an encyclopedia introduction for a named concept alongside ordinary search hits in one request. Keep each quote attached to its source and retain the author's explanation when it spans multiple sentences. Identifier-specific questions require matching evidence. A request for a user's own recorded observation uses project documents. A request for an exact publication title requires the matching catalogue title. [MediaWiki TextExtracts](https://www.mediawiki.org/wiki/Extension:TextExtracts)

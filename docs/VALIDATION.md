@@ -1,5 +1,20 @@
 # Unified workspace validation
 
+## Research search quality on 5 December 2026
+
+The primary panel covered machine learning, electronics, materials, physics, chemistry, space, computing and publication discovery. A disposable Free account submitted each question to a fresh Research conversation with web sources enabled, then reopened the saved answer and resolved every citation. The same questions and concept checks ran on the baseline and the release candidate. The local FastAPI app used SQLite, live public sources and extractive answers. [Question bank and scoring](../evals/research_search/README.md)
+
+| Panel and run | Valid cited answers | Extracts supported by saved text | Expected concepts | Correct abstentions | Nonexistent / total references | Sequential p95 |
+|---|---:|---:|---:|---:|---:|---:|
+| Primary, baseline | 32/32 | 32/32 | 11/32 | 0/4 | 0/120 | 5.158 s |
+| Primary, release candidate | 32/32 | 32/32 | 23/32 | 4/4 | 0/104 | 3.935 s |
+| Separate panel, first exposure | 12/12 | 12/12 | 8/12 | 1/2 | 0/43 | 4.732 s |
+| Separate panel, retest after correction | 12/12 | 12/12 | 7/12 | 2/2 | 0/40 | 3.385 s |
+
+The first separate run produced an answer about an undocumented test rig using unrelated public results. The correction requires personal or unavailable observations to be supported by project evidence. The rerun abstained on that case and on a nonexistent exact publication title. One factual answer that previously passed the concept check missed it on the live rerun. Both separate-panel runs are preserved. [Case-level measurements and tested source versions](../evals/research_search/2026-12-05.json)
+
+All four runs completed with zero request or protocol errors. Nine primary factual answers still missed their concept check, including strain gauges, grain strengthening and stable sorting. Exact source agreement and keyword coverage cannot establish scientific accuracy. Human review, staged concurrency and production-model quality remain open gates.
+
 ## Live Research chat on 4 December 2026
 
 A disposable signed-in account used the canonical API, SQLite, live public providers and extractive Research mode with no model or API keys. Each request used Web sources set to Always. The check read each completed answer back from conversation history, resolved every bracketed citation within that saved turn and matched every returned sentence or publication title against its stored source.

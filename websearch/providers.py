@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import html
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -34,6 +35,7 @@ class SearchResult:
     url: str
     snippet: str
     provider: str
+    matched_topic: str = ""
 
 
 class SearchProvider(Protocol):
@@ -146,6 +148,32 @@ class SearXNGProvider:
         )) is not None]
 
 
+_QUESTION_WORDS = frozenset(
+    "a an the is are was were do does did how why which what where when who in on at to of for from by with "
+    "and or if as during between about its their our my your it i describe describes explain typically "
+    "use uses used using cause causes make makes perform determine physical quantity purpose role function".split()
+)
+
+
+def _title_candidates(query: str) -> list[str]:
+    # Probe short phrases from the question in one MediaWiki request. For instance,
+    # a named instrument can have its own article even when full-text search ranks
+    # pages which merely mention it higher. Keep normal search for unmatched terms.
+    words = re.findall(r"[^\W_]+(?:[-'’][^\W_]+)*", query.replace("’", "'"))
+    candidates: list[str] = []
+    for width in range(min(5, len(words)), 0, -1):
+        for start in range(len(words) - width + 1):
+            phrase = words[start:start + width]
+            if any(word.casefold() in _QUESTION_WORDS for word in phrase):
+                continue
+            term = " ".join(phrase)
+            if len(term) > 2 and term not in candidates:
+                candidates.append(term)
+                if len(candidates) == 20:
+                    return candidates
+    return candidates
+
+
 class WikipediaSearchProvider:
     """Public Wikipedia API is always retained as the final no-key fallback."""
 
@@ -162,21 +190,57 @@ class WikipediaSearchProvider:
             "action": "query", "list": "search", "srsearch": query,
             "format": "json", "utf8": "1", "srlimit": "8",
         }
+        candidates = _title_candidates(query)
+        if candidates:
+            params.update({"titles": "|".join(candidates), "redirects": "1", "prop": "extracts|pageprops",
+                           "ppprop": "disambiguation", "exintro": "1", "explaintext": "1", "exchars": "1100",
+                           "exlimit": "20"})
         url = self.endpoint + "?" + urllib.parse.urlencode(params)
         data = _fetch_json(url, timeout, opener=self.opener)
         query_result = data.get("query", {})
-        rows = query_result.get("search", []) if isinstance(query_result, dict) else []
-        if not isinstance(rows, list):
+        if not isinstance(query_result, dict):
             return []
+        rows = query_result.get("search", [])
+        aliases = query_result.get("redirects")
+        redirects = {r["to"].casefold(): r["from"] for r in (aliases if isinstance(aliases, list) else []) if isinstance(r, dict)
+                     and isinstance(r.get("to"), str) and isinstance(r.get("from"), str)}
+        requested = {c.casefold(): c for c in candidates}
+        pages = query_result.get("pages", {})
         results: list[SearchResult] = []
-        for row in rows:
+        for page in pages.values() if isinstance(pages, dict) else ():
+            if not isinstance(page, dict) or page.get("ns") != 0 or "missing" in page:
+                continue
+            properties = page.get("pageprops", {})
+            if not isinstance(properties, dict) or "disambiguation" in properties:
+                continue
+            title, extract = page.get("title"), page.get("extract")
+            if not isinstance(title, str) or not isinstance(extract, str) or not extract.strip():
+                continue
+            alias = redirects.get(title.casefold(), title)
+            topic = requested.get(alias.casefold()) or requested.get(title.casefold())
+            if topic:
+                path = urllib.parse.quote(title.replace(" ", "_"), safe="()_,-")
+                results.append(SearchResult(title, "https://en.wikipedia.org/wiki/" + path,
+                                            " ".join(extract.split())[:1200], self.name, topic))
+        # Substrings of a longer named subject tend to be incidental matches
+        # (e.g. a person's surname inside the name of a scientific law).
+        topics = {item.matched_topic.casefold() for item in results}
+        complete_topics = {topic for topic in topics if not any(
+            topic != other and f" {topic} " in f" {other} " for other in topics
+        )}
+        results = [item for item in results if item.matched_topic.casefold() in complete_topics]
+        results.sort(key=lambda item: candidates.index(item.matched_topic))
+        results = results[:5]
+        seen = {item.title for item in results}
+        for row in rows if isinstance(rows, list) else ():
             if not isinstance(row, dict):
                 continue
             title = str(row.get("title", ""))
             page = urllib.parse.quote(title.replace(" ", "_"), safe="()_,-")
             result = _clean_result(title, "https://en.wikipedia.org/wiki/" + page, row.get("snippet"), self.name)
-            if result is not None:
+            if result is not None and title not in seen:
                 results.append(result)
+                seen.add(title)
         return results
 
 

@@ -30,6 +30,72 @@ def forbid_model(*args, **kwargs):
     pytest.fail("Extractive research attempted model generation.")
 
 
+def test_private_observation_uses_only_uploaded_evidence_even_with_search_enabled(signed_in, monkeypatch):
+    offline(monkeypatch)
+    monkeypatch.setattr(conversations, "stream_chat", forbid_model)
+    project = signed_in.post("/api/projects", json={"name": "Measurements"}).json()["id"]
+    path = research(signed_in, project)
+    request = {"content": "What capacitor energy did we record in our lab notebook?", "search_mode": "always"}
+    signed_in.post(path, json=request).raise_for_status()
+    assert signed_in.get(path).json()[-1]["content"] == ABSTENTION
+    signed_in.post(f"/api/projects/{project}/documents", files={"file": ("notes.txt", PASSAGE.encode())}).raise_for_status()
+    signed_in.post(path, json=request).raise_for_status()
+    final = signed_in.get(path).json()[-1]
+    assert final["content"] == PASSAGE + " [1]" and final["sources"][0]["kind"] == "project file"
+
+
+def test_named_instrument_requires_matching_evidence_before_synthesis(signed_in, monkeypatch):
+    rows = [{"title": "Instrument SR-240", "snippet": "The SR-240 instrument measured a temperature of 22 degrees.",
+             "kind": "web", "url": "https://fixture.example/old"}]
+
+    async def discover(*_args):
+        return rows
+
+    monkeypatch.setattr(conversations, "_public_sources", discover)
+    monkeypatch.setattr(conversations, "settings", replace(conversations.settings, research_synthesis=True))
+    monkeypatch.setattr(conversations, "stream_chat", forbid_model)
+    path = research(signed_in)
+    question = {"content": "What temperature was measured by SR-24?", "search_mode": "always"}
+    signed_in.post(path, json=question).raise_for_status()
+    assert signed_in.get(path).json()[-1]["content"] == ABSTENTION
+    monkeypatch.setattr(conversations, "settings", replace(conversations.settings, research_synthesis=False))
+    rows.append({"title": "SR 24 calibration", "snippet": "The SR 24 instrument measured a temperature of 19 degrees.",
+                 "kind": "web", "url": "https://fixture.example/new"})
+    signed_in.post(path, json=question).raise_for_status()
+    final = signed_in.get(path).json()[-1]
+    assert "19 degrees" in final["content"] and [s["url"] for s in final["sources"]] == [rows[1]["url"]]
+
+
+def test_explicit_publication_title_requires_the_whole_title():
+    from app.services.chat_evidence import matching_evidence
+    query = 'Find publications with the exact title "Copper spring calibration"'
+    exact = {"n": 3, "title": "Copper Spring Calibration", "snippet": ""}
+    other = {"n": 1, "title": "Notes on copper spring calibration", "snippet": ""}
+    assert matching_evidence(query, [other, exact]) == [exact]
+    assert matching_evidence(query, [other]) == []
+
+
+def test_specific_unreleased_observation_and_general_research_have_different_evidence():
+    from app.services.chat_evidence import asks_for_private_record
+    assert asks_for_private_record("How many cycles were recorded in their confidential fatigue trial?")
+    assert not asks_for_private_record("Why is reproducibility difficult for unpublished experiments?")
+    assert not asks_for_private_record("Find papers on how to compare my private measurements with public sources.")
+
+
+def test_named_subject_lead_retains_the_explanation_and_cites_its_source():
+    from app.services.chat_evidence import extract_answer
+    lead = "A dial indicator measures a small change in position. Its plunger moves a pointer across a graduated scale."
+    sources = [
+        {"n": 1, "kind": "encyclopedia", "matched_topic": "inspection", "title": "Inspection",
+         "url": "https://example.org/inspection", "snippet": "Inspection checks a component by observation or measurement."},
+        {"n": 2, "kind": "encyclopedia", "matched_topic": "dial indicator", "title": "Dial indicator",
+         "url": "https://example.org/indicator", "snippet": lead},
+    ]
+    answer = extract_answer("What does a dial indicator measure during inspection?", sources)
+    assert answer.startswith(lead + " [2]")
+    assert answer.count("Its plunger") == 1
+
+
 def test_private_research_without_brain_returns_exact_owned_passage_on_every_entry(signed_in, monkeypatch):
     offline(monkeypatch)
     monkeypatch.setattr(ai, "settings", replace(ai.settings, ai_models=(), ai_model=""))
