@@ -1,0 +1,25 @@
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+from threading import Thread
+import unittest
+
+from server import Club
+
+
+class ClubTests(unittest.TestCase):
+    def test_schedule_served(self):
+        with ThreadingHTTPServer(("127.0.0.1", 0), Club) as server:
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": .025}, daemon=True)
+            thread.start()
+            try:
+                client = HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+                client.request("GET", "/")
+                response = client.getresponse()
+                self.assertEqual(response.status, 200)
+                html = response.read().decode()
+                for text in ("<title>Weekend science club", "Astronomy workshop", "Materials lab"):
+                    self.assertIn(text, html)
+                client.close()
+            finally:
+                server.shutdown()
+                thread.join(3)

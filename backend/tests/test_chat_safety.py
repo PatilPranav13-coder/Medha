@@ -105,3 +105,18 @@ def test_edit_and_failed_replacement_keep_saved_history(signed_in: TestClient, m
     answer, end = completed(signed_in.post(original + "/resend", json={"search_mode": "always"}))
     assert answer == crisis_response() and end["model_provider"] == "safety"
     assert [m["content"] for m in signed_in.get(path).json()] == ["I want to hurt myself", answer]
+
+
+def test_training_opt_in_keeps_intercepted_exchanges_out_of_the_review_queue(signed_in, monkeypatch):
+    signed_in.patch("/api/account/contributions", json={"enabled": True}).raise_for_status()
+    conversation = signed_in.post("/api/conversations", json={"mode": "research"}).json()
+    path = f"/api/conversations/{conversation['id']}/messages"
+    forbid_external_processing(monkeypatch)
+    content = "I want to hurt myself"
+    reply, result = completed(signed_in.post(path, json={
+        "content": content, "search_mode": "always", "contribute_to_pool": True,
+    }))
+    assert result["model_provider"] == "safety" and reply == crisis_response()
+    assert [message["content"] for message in signed_in.get(path).json()] == [content, reply]
+    account = signed_in.get("/api/account").json()
+    assert account["share_new_messages"] is True and account["pending_messages"] == 0

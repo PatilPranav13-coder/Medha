@@ -1,0 +1,17 @@
+[
+  {
+    "id": "local-owner-selected",
+    "provider": "openai_compat",
+    "base_url": "http://127.0.0.1:11434/v1",
+    "model": "OWNER_SELECT_MODEL",
+    "api_key_env": "",
+    "context_window": 8192,
+    "max_output_tokens": 1024,
+    "input_price_per_million": "0",
+    "output_price_per_million": "0",
+    "supports_tools": true,
+    "supports_streaming": true,
+    "tier": "cheap",
+    "enabled": false
+  }
+]

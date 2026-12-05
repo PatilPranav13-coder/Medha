@@ -4,19 +4,20 @@ import json
 import time
 import asyncio
 from collections.abc import AsyncIterator, Sequence
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.dependencies import get_current_user
 from app.api.projects import get_owned_project
 from app.core.config import settings
 from app.db import SessionLocal, get_db
-from app.models import Conversation, Message, User, new_id, utc_now
-from app.schemas import ConversationCreate, ConversationUpdate, ConversationView, MessageCreate, MessageEdit, MessageView, ResendOptions
+from app.models import ChatPoolCandidate, Conversation, Message, User, new_id, utc_now
+from app.schemas import ConversationCreate, ConversationSearch, ConversationUpdate, ConversationView, MessageCreate, MessageEdit, MessageView, ResendOptions
+from app.services.chat_pool import queue_if_consented
 from app.services.ai import AIConfigurationError, AIProviderError, require_model, stream_chat
 from app.services.chat_evidence import (
     Source, asks_for_private_record, cited_sources, extract_answer, matching_evidence, number_sources,
@@ -150,6 +151,9 @@ async def _build_turn_context(
     for source in sources:
         kind = "file" if source["kind"] == "project file" else "search"
         parts.append(wrap_untrusted_content(kind, json.dumps(source, ensure_ascii=False)))
+    if user.display_name or user.response_preferences:
+        preferences = {"preferred_name": user.display_name, "response_preferences": user.response_preferences}
+        parts.append("My account preferences: " + json.dumps(preferences, ensure_ascii=False))
     parts.append(content)
     model_messages.append({"role": "user", "content": "\n\n".join(parts)})
     return model_messages, sources
@@ -256,21 +260,31 @@ def _stream_response(
     return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-@router.get("", response_model=list[ConversationView])
-def list_conversations(
-    project_id: str | None = None,
-    q: str = Query(default="", max_length=160),
-    limit: int = Query(default=60, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-) -> list[Conversation]:
+def matching_conversations(filters: ConversationSearch, db: Session, user: User) -> list[Conversation]:
     statement = select(Conversation).where(Conversation.user_id == user.id)
-    if project_id:
-        statement = statement.where(Conversation.project_id == project_id)
-    if q.strip():
-        statement = statement.where(Conversation.title.ilike(f"%{q.strip()}%"))
-    return list(db.scalars(statement.order_by(Conversation.updated_at.desc()).limit(limit).offset(offset)).all())
+    if filters.project_id:
+        statement = statement.where(Conversation.project_id == filters.project_id)
+    term = filters.q.strip()
+    if term:
+        statement = statement.where(or_(
+            Conversation.title.icontains(term, autoescape=True),
+            Conversation.messages.any(Message.content.icontains(term, autoescape=True)),
+        ))
+    return list(db.scalars(statement.order_by(Conversation.updated_at.desc(), Conversation.id)
+                           .limit(filters.limit).offset(filters.offset)).all())
+
+
+@router.get("", response_model=list[ConversationView])
+def list_conversations(filters: Annotated[ConversationSearch, Query()], db: Session = Depends(get_db),
+                       user: User = Depends(get_current_user)) -> list[Conversation]:
+    return matching_conversations(filters, db, user)
+
+
+@router.post("/search", response_model=list[ConversationView])
+def search_history(filters: ConversationSearch, db: Session = Depends(get_db),
+                   user: User = Depends(get_current_user)) -> list[Conversation]:
+    # Browser searches use a body so private terms stay out of URL access logs.
+    return matching_conversations(filters, db, user)
 
 
 @router.post("", response_model=ConversationView, status_code=status.HTTP_201_CREATED)
@@ -327,6 +341,7 @@ async def _start_turn(
     db: Session,
     user_message_id: str | None = None,
     build_target: str = "auto",
+    contribute_to_pool: bool = True,
     replaced_messages: Sequence[Message] = (),
 ) -> StreamingResponse:
     deadline = time.monotonic() + 12
@@ -349,6 +364,10 @@ async def _start_turn(
     if user_message_id is None:
         user_message = Message(conversation_id=conversation.id, role="user", content=content, model_name=model_name)
         db.add(user_message)
+        db.flush()
+        # Intercepted exchanges are retained only in the owner's chat history.
+        if category is None and contribute_to_pool and conversation.project_id is None:
+            queue_if_consented(db, user.id, user_message.id)
         if conversation.title == "New conversation":
             conversation.title = "Private conversation" if category else content.strip().splitlines()[0][:120]
     conversation.mode = mode
@@ -374,7 +393,10 @@ async def send_message(conversation_id: str, body: MessageCreate, db: Session = 
     requested_model = body.model_name or conversation.model_name or None
     history = list(db.scalars(select(Message).where(Message.conversation_id == conversation.id).order_by(Message.created_at.desc(), Message.id.desc()).limit(12)).all())
     history.reverse()
-    return await _start_turn(conversation, user, content, mode, requested_model, _web_enabled(body, content), history, db, build_target=body.build_target)
+    return await _start_turn(
+        conversation, user, content, mode, requested_model, _web_enabled(body, content), history, db,
+        build_target=body.build_target, contribute_to_pool=body.contribute_to_pool,
+    )
 
 
 @router.patch("/{conversation_id}/messages/{message_id}", response_model=MessageView)
@@ -386,6 +408,7 @@ def edit_user_message(conversation_id: str, message_id: str, body: MessageEdit, 
     content = body.content.strip()
     if not content:
         raise HTTPException(status_code=422, detail="Message content cannot be blank.")
+    db.execute(delete(ChatPoolCandidate).where(ChatPoolCandidate.message_id == message.id))
     message.content = content
     conversation.active_generation_id = None
     db.commit()

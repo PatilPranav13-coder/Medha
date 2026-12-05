@@ -1,0 +1,24 @@
+event: response.created
+data: {"type":"response.created","sequence_number":0,"response":{"id":"response-fixture","status":"in_progress"}}
+
+event: response.output_text.delta
+data: {"type":"response.output_text.delta","sequence_number":1,"item_id":"message-fixture","output_index":0,"content_index":0,"delta":"Checking the "}
+
+event: response.output_text.delta
+data: {"type":"response.output_text.delta","sequence_number":2,"item_id":"message-fixture","output_index":0,"content_index":0,"delta":"reference."}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","sequence_number":3,"output_index":1,"item":{"type":"function_call","id":"function-fixture","call_id":"call-example","name":"evidence_search","arguments":""}}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","sequence_number":4,"item_id":"function-fixture","output_index":1,"delta":"{\"query\":"}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","sequence_number":5,"item_id":"function-fixture","output_index":1,"delta":"\"heat capacity\"}"}
+
+event: response.function_call_arguments.done
+data: {"type":"response.function_call_arguments.done","sequence_number":6,"item_id":"function-fixture","output_index":1,"arguments":"{\"query\":\"heat capacity\"}"}
+
+event: response.completed
+data: {"type":"response.completed","sequence_number":7,"response":{"id":"response-fixture","status":"completed","error":null,"output":[{"type":"message","id":"message-fixture","role":"assistant","content":[{"type":"output_text","text":"Checking the reference.","annotations":[]}]},{"type":"function_call","id":"function-fixture","call_id":"call-example","name":"evidence_search","arguments":"{\"query\":\"heat capacity\"}"}],"usage":{"input_tokens":40,"output_tokens":12,"total_tokens":52}}}
+

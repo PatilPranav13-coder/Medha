@@ -44,6 +44,22 @@ class Settings:
     max_users: int = int(os.getenv("MEDHA_MAX_USERS", "100"))
     max_request_bytes: int = int(os.getenv("MEDHA_MAX_REQUEST_BYTES", str(11 * 1024 * 1024)))
     max_response_chars: int = int(os.getenv("MEDHA_MAX_RESPONSE_CHARS", "80000"))
+    agent_enabled: bool = os.getenv("MEDHA_AGENT_ENABLED", "false").lower() == "true"
+    frontier_enabled: bool = os.getenv("MEDHA_FRONTIER_ENABLED", "false").lower() == "true"
+    agent_daily_tokens: int = int(os.getenv("MEDHA_AGENT_DAILY_TOKENS", "0"))
+    agent_daily_cost_usd: str = os.getenv("MEDHA_AGENT_DAILY_COST_USD", "0")
+    agent_global_daily_tokens: int = int(os.getenv("MEDHA_AGENT_GLOBAL_DAILY_TOKENS", "0"))
+    agent_global_daily_cost_usd: str = os.getenv("MEDHA_AGENT_GLOBAL_DAILY_COST_USD", "0")
+    sandbox_enabled: bool = os.getenv("MEDHA_SANDBOX_ENABLED", "false").lower() == "true"
+    sandbox_storage_dir: str = os.getenv("MEDHA_SANDBOX_STORAGE_DIR", "./data/agent-workspaces")
+    sandbox_docker_host: str = os.getenv("MEDHA_SANDBOX_DOCKER_HOST", "unix:///var/run/docker.sock")
+    agent_prompt_cache_hints: bool = os.getenv("MEDHA_AGENT_PROMPT_CACHE_HINTS", "false").lower() == "true"
+
+    image_generation_url: str = os.getenv("MEDHA_IMAGE_GENERATION_URL", "").rstrip("/")
+
+    stripe_secret: str = os.getenv("MEDHA_STRIPE_SECRET_KEY", "")
+    stripe_price: str = os.getenv("MEDHA_STRIPE_PRICE_ID", "")
+    billing_origin: str = os.getenv("MEDHA_BILLING_ORIGIN", "").rstrip("/")
 
     @property
     def configured_models(self) -> tuple[str, ...]:
