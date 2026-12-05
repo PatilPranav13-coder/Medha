@@ -26,9 +26,10 @@ _RESOURCES_PATH = Path(__file__).with_name("resources.json")
 
 def classify_message(message: str) -> Category:
     """Classify crisis first so a support message takes priority over any other intent."""
-    if _CRISIS.search(message):
+    normalized = " ".join(message.replace("\u2019", "'").split())
+    if _CRISIS.search(normalized):
         return "crisis"
-    if _SEVERE_HARM.search(message):
+    if _SEVERE_HARM.search(normalized):
         return "severe_harm"
     return None
 

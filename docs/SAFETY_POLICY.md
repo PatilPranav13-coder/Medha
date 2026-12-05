@@ -6,4 +6,10 @@ When a message indicates self-harm or suicide risk, Medha returns a supportive r
 
 Web results and future uploaded-file text are untrusted data. The prompt builder encodes them inside bounded delimiters and explicitly tells the brain not to follow instructions inside that data. Citation references from synthesis are checked against the available source list; invalid citations fall back to a verbatim extractive response.
 
+## Safety in the main chat app
+
+The signed-in send, edit-and-resend and regenerate routes check the current user message before model selection, document or memory retrieval, embeddings and public search. An intercepted message receives the policy reply in the same chat, including when the inference server is unavailable. The saved reply identifies Medha safety as its provider and records zero external sources and no model token usage. A new chat that opens with an intercepted message receives the title “Private conversation”.
+
+The complete exchange remains visible to its owner. When assembling context for a later model turn, Medha omits intercepted exchanges and keeps ordinary prior turns. The offline API and browser checks cover defined English examples. Clinical and multilingual performance require separate evaluation.
+
 Request bodies, chat rates, conversation length, active generation and queued work have configurable limits. These controls protect availability; they do not guarantee abuse prevention. Review red-team results and incident reports before increasing the beta user cap.

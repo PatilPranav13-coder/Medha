@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import time
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -23,7 +23,7 @@ from app.services.public_search import search_public_docs
 from app.services.research import search_academic, search_preprints
 from app.services.retrieval import retrieve_context, retrieve_memories
 from websearch.answer import should_search
-from safety.policy import wrap_untrusted_content
+from safety.policy import classify_message, crisis_response, refusal_response, wrap_untrusted_content
 
 router = APIRouter(prefix="/api/conversations", tags=["conversations"])
 
@@ -129,7 +129,14 @@ async def _build_turn_context(
                    "number in brackets, such as [1]. Say when the evidence does not answer the question.")
 
     model_messages = [{"role": "system", "content": system}]
-    model_messages.extend({"role": item.role, "content": item.content} for item in history if item.role in {"user", "assistant"})
+    # The user keeps their complete history. An intercepted exchange should also stay
+    # out of subsequent prompts, including when resuming an older conversation.
+    skip_exchange = False
+    for item in history:
+        if item.role == "user":
+            skip_exchange = classify_message(item.content) is not None
+        if not skip_exchange and item.role in {"user", "assistant"} and item.model_provider != "safety":
+            model_messages.append({"role": item.role, "content": item.content})
     parts: list[str] = []
     if context:
         parts.append(wrap_untrusted_content("file", json.dumps(context, ensure_ascii=False)))
@@ -156,6 +163,7 @@ def _stream_response(
     generation_id: str,
     evidence_requested: bool,
     deadline: float,
+    policy_reply: str | None,
 ) -> StreamingResponse:
     async def events() -> AsyncIterator[str]:
         started = time.monotonic()
@@ -169,10 +177,12 @@ def _stream_response(
             if model_version:
                 usage["version"] = model_version
 
-        grounded = evidence_requested or bool(sources)
+        grounded = policy_reply is None and (evidence_requested or bool(sources))
         selected_name, provider = model_name, settings.ai_provider
-        use_model = not grounded or (sources and model_name and settings.research_synthesis)
-        if use_model:
+        if policy_reply is not None:
+            selected_name, provider = "Medha safety", "safety"
+            usage["version"] = "safety-policy-v1"
+        elif not grounded or (sources and model_name and settings.research_synthesis):
             try:
                 async with asyncio.timeout(max(0, deadline - time.monotonic()) if evidence_requested else 180):
                     async for token in stream_chat(model_messages, model_name, on_usage=record_usage):
@@ -188,7 +198,7 @@ def _stream_response(
                     yield _sse({"error": detail})
                     return
                 answer.clear()
-        response_text = "".join(answer).strip()
+        response_text = policy_reply or "".join(answer).strip()
         used = cited_sources(response_text, sources) if grounded else []
         if grounded and not used:
             response_text = extract_answer(content, sources)
@@ -232,7 +242,7 @@ def _stream_response(
             yield _sse({"error": "The question or conversation changed during generation. This stale response was not saved."})
             return
         final = {"done": True, "message_id": assistant_id, "model": selected_name, "model_provider": provider, "sources": used}
-        if grounded:
+        if grounded or policy_reply is not None:
             final["delta"] = response_text
         yield _sse(final)
 
@@ -304,20 +314,36 @@ async def _start_turn(
     user: User,
     content: str,
     mode: str,
-    model_name: str,
+    requested_model: str | None,
     web_search: bool,
     history: list[Message],
     db: Session,
     user_message_id: str | None = None,
     build_target: str = "auto",
+    replaced_messages: Sequence[Message] = (),
 ) -> StreamingResponse:
     deadline = time.monotonic() + 12
-    model_messages, sources = await _build_turn_context(db, user, conversation, content, mode, web_search, history[-12:], deadline - 0.3, build_target)
+    category = classify_message(content)
+    policy_reply = None
+    model_messages: list[dict[str, str]] = []
+    sources: list[Source] = []
+    if category:
+        # Crisis guidance and refusals must work even if no model is configured.
+        # The original text never goes to a search, embedding or inference service.
+        model_name = conversation.model_name
+        policy_reply = crisis_response() if category == "crisis" else refusal_response()
+    else:
+        model_name = _turn_model(requested_model, mode)
+        model_messages, sources = await _build_turn_context(db, user, conversation, content, mode, web_search, history[-12:], deadline - 0.3, build_target)
+    # Keep replacements atomic with the generation claim. Retrieval can fail or
+    # take seconds, so defer both deletion and the write lock until it finishes.
+    for old_message in replaced_messages:
+        db.delete(old_message)
     if user_message_id is None:
         user_message = Message(conversation_id=conversation.id, role="user", content=content, model_name=model_name)
         db.add(user_message)
         if conversation.title == "New conversation":
-            conversation.title = content.strip().splitlines()[0][:120] or "New conversation"
+            conversation.title = "Private conversation" if category else content.strip().splitlines()[0][:120]
     conversation.mode = mode
     conversation.model_name = model_name
     generation_id = new_id()
@@ -328,7 +354,7 @@ async def _start_turn(
         db.refresh(user_message)
         user_message_id = user_message.id
     return _stream_response(conversation.id, user.id, user_message_id, content, model_name, model_messages, sources,
-                            generation_id, mode == "research" or web_search, deadline)
+                            generation_id, mode == "research" or web_search, deadline, policy_reply)
 
 
 @router.post("/{conversation_id}/messages")
@@ -338,10 +364,10 @@ async def send_message(conversation_id: str, body: MessageCreate, db: Session = 
     if not content:
         raise HTTPException(status_code=422, detail="Message content cannot be blank.")
     mode = body.mode or conversation.mode
-    selected_model = _turn_model(body.model_name or conversation.model_name or None, mode)
+    requested_model = body.model_name or conversation.model_name or None
     history = list(db.scalars(select(Message).where(Message.conversation_id == conversation.id).order_by(Message.created_at.desc(), Message.id.desc()).limit(12)).all())
     history.reverse()
-    return await _start_turn(conversation, user, content, mode, selected_model, _web_enabled(body, content), history, db, build_target=body.build_target)
+    return await _start_turn(conversation, user, content, mode, requested_model, _web_enabled(body, content), history, db, build_target=body.build_target)
 
 
 @router.patch("/{conversation_id}/messages/{message_id}", response_model=MessageView)
@@ -372,24 +398,22 @@ async def resend_edited_message(
     user_message = db.scalar(select(Message).where(Message.id == message_id, Message.conversation_id == conversation_id, Message.role == "user"))
     if not user_message:
         raise HTTPException(status_code=404, detail="User message not found.")
-    selected_model = _turn_model(body.model_name or conversation.model_name or None, body.mode or conversation.mode)
+    requested_model = body.model_name or conversation.model_name or None
     later_messages = db.scalars(select(Message).where(Message.conversation_id == conversation_id, Message.created_at > user_message.created_at)).all()
-    for later in later_messages:
-        db.delete(later)
     history = list(db.scalars(select(Message).where(Message.conversation_id == conversation_id, Message.created_at < user_message.created_at).order_by(Message.created_at.desc()).limit(12)).all())
     history.reverse()
-    db.commit()
     return await _start_turn(
         conversation,
         user,
         user_message.content,
         body.mode or conversation.mode,
-        selected_model,
+        requested_model,
         _web_enabled(body, user_message.content),
         history,
         db,
         user_message_id=user_message.id,
         build_target=body.build_target,
+        replaced_messages=later_messages,
     )
 
 
@@ -405,15 +429,13 @@ async def regenerate_response(conversation_id: str, message_id: str, db: Session
     )
     if not previous_user:
         raise HTTPException(status_code=409, detail="No user message is available to regenerate.")
-    selected_model = _turn_model(conversation.model_name or None, conversation.mode)
+    requested_model = conversation.model_name or None
     history = list(db.scalars(select(Message).where(Message.conversation_id == conversation_id, Message.created_at < previous_user.created_at).order_by(Message.created_at.desc()).limit(12)).all())
     history.reverse()
     prompt = previous_user.content
     user_message_id = previous_user.id
-    db.delete(assistant)
-    db.commit()
     return await _start_turn(
-        conversation, user, prompt, conversation.mode, selected_model,
+        conversation, user, prompt, conversation.mode, requested_model,
         _web_enabled(body, prompt),
-        history, db, user_message_id=user_message_id,
+        history, db, user_message_id=user_message_id, replaced_messages=(assistant,),
     )
