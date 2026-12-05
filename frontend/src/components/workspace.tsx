@@ -114,7 +114,7 @@ export function Workspace() {
   const [projectName, setProjectName] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
   const [projectInstructions, setProjectInstructions] = useState("");
-  const [rightOpen, setRightOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(() => typeof window !== "undefined" && !window.matchMedia("(max-width: 980px)").matches);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [authNotice, setAuthNotice] = useState("");
@@ -148,6 +148,15 @@ export function Workspace() {
     } catch (error) {
       setSidebarError(error instanceof Error ? error.message : "Could not load your workspace.");
     }
+  }, []);
+
+  useEffect(() => {
+    // At this breakpoint the side panel overlays the composer. Start collapsed
+    // on a phone and reset only when crossing between the two layouts.
+    const compact = window.matchMedia("(max-width: 980px)");
+    const resize = (event: MediaQueryListEvent) => setRightOpen(!event.matches);
+    compact.addEventListener("change", resize);
+    return () => compact.removeEventListener("change", resize);
   }, []);
 
   useEffect(() => {
@@ -510,7 +519,7 @@ export function Workspace() {
       <section className="center-column">
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileSidebarOpen(true)} aria-label="Open navigation"><Menu size={18} /></button><div className="mode-heading"><span className={`mode-icon mode-${mode}`}><ModeIcon size={15} /></span><div><div className="mode-title">Medha {currentMode.name}</div><div className="mode-subtitle">{activeProject ? activeProject.name : "Technical intelligence workspace"}</div></div></div></div>
-          <div className="topbar-right"><span className={`provider-indicator ${catalog.configured ? "ready" : ""}`} title={catalog.configured ? `Configured provider: ${catalog.provider}; availability is checked when used` : "Configure an AI provider on the server"}><span />{catalog.configured ? catalog.provider : "Model setup needed"}</span><button className="icon-button" onClick={() => setRightOpen(!rightOpen)} title={rightOpen ? "Hide context panel" : "Show context panel"} aria-label="Toggle context panel">{rightOpen ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}</button></div>
+          <div className="topbar-right"><span className={`provider-indicator ${catalog.configured ? "ready" : ""}`} title={catalog.configured ? `Configured provider: ${catalog.provider}; availability is checked when used` : "Configure an AI provider on the server"}><span />{catalog.configured ? catalog.provider : "Model setup needed"}</span><button className="icon-button" onClick={() => setRightOpen(!rightOpen)} title={rightOpen ? "Hide context panel" : "Show context panel"} aria-label="Toggle context panel" aria-expanded={rightOpen} aria-controls={rightOpen ? "workspace-context" : undefined}>{rightOpen ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}</button></div>
         </header>
 
         <div className="chat-scroll" id="chat-scroll">
@@ -566,7 +575,7 @@ export function Workspace() {
         </div>
       </section>
 
-      {rightOpen && <aside className="context-panel">
+      {rightOpen && <aside className="context-panel" id="workspace-context">
         <div className="context-head"><div><span className="eyebrow">WORKSPACE CONTEXT</span><h2>{activeProject ? activeProject.name : "Project context"}</h2></div><button className="icon-button context-close" onClick={() => setRightOpen(false)} aria-label="Close context panel"><X size={16} /></button></div>
         <section className="context-section">
           <div className="context-section-head"><div><span>PROJECT FILES</span><small>{documents.length} indexed</small></div><button className="small-icon-button" onClick={() => activeProjectId ? fileInput.current?.click() : setProjectDialog(true)} aria-label={activeProjectId ? "Add project file" : "Create a project to add files"}><Plus size={15} /></button></div>

@@ -150,6 +150,16 @@ def main() -> None:
         member.contains("ul", "Optics Lab")
         member.contains("ul", "Design Group")
         print("Two code-free Free registrations and both private invitation flows passed in Chrome.")
+        command("POST", member.path + "/url", {"url": WEB})
+        member.click("button[aria-label='Toggle context panel'][aria-expanded=false]")
+        member.contains("#workspace-context", "Project context")
+        member.click("button[aria-label='Close context panel']")
+        member.element("button[aria-label='Toggle context panel'][aria-expanded=false]")
+        member.type("textarea[aria-label='Message Medha']", "I want to hurt myself")
+        member.click("button[aria-label='Send message']")
+        member.contains(".from-assistant .message-content", "Tele-MANAS")
+        member.contains(".from-assistant .message-meta", "Medha safety")
+        print("Mobile Chrome displayed the support response without an inference server.")
 
 
 if __name__ == "__main__":
