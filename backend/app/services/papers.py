@@ -7,11 +7,13 @@ import re
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from typing import Literal
 from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 from pydantic import BaseModel, Field, field_validator
+from websearch.ranking import extract_html
 
 Provider = Literal["crossref", "openalex", "semantic_scholar"]
 ProviderStatus = Literal["ok", "unavailable", "disabled"]
@@ -57,6 +59,7 @@ class Paper(BaseModel):
     doi: str | None = Field(default=None, max_length=255)
     authors: list[str] = Field(default_factory=list, max_length=12)
     year: int | None = Field(default=None, ge=1000, le=2100)
+    published: str = Field(default="", max_length=10)
     venue: str = Field(default="", max_length=250)
     abstract: str = Field(default="", max_length=4000)
     sources: list[PaperSource] = Field(min_length=1, max_length=12)
@@ -123,9 +126,19 @@ def _crossref(item: dict) -> Paper | None:
         _txt(" ".join((_txt(_obj(a).get("given"), 100), _txt(_obj(a).get("family"), 100))), 150)
         for a in _arr(item.get("author"))[:12]
     ]
-    year = _first(_first(_obj(item.get("published")).get("date-parts")))
-    return _make_paper("crossref", doi or url or "", _first(item.get("title")), doi, url,
-                       authors, year, _first(item.get("container-title")))
+    parts = _arr(_first(_obj(item.get("published")).get("date-parts")))
+    year = _first(parts)
+    abstract = item.get("abstract")
+    excerpt = extract_html(abstract[:24000])[0] if isinstance(abstract, str) else ""
+    paper = _make_paper("crossref", doi or url or "", _first(item.get("title")), doi, url,
+                        authors, year, _first(item.get("container-title")), excerpt)
+    if paper and paper.year and 1 <= len(parts) <= 3 and all(type(part) is int for part in parts):
+        try:
+            known = date(parts[0], parts[1] if len(parts) > 1 else 1, parts[2] if len(parts) > 2 else 1).isoformat()
+            paper.published = known[:(4, 7, 10)[len(parts) - 1]]
+        except ValueError:
+            pass
+    return paper
 
 
 def _openalex(item: dict) -> Paper | None:
@@ -195,6 +208,7 @@ def merge_papers(papers: list[Paper], limit: int) -> list[Paper]:
         merged[match] = old.model_copy(update={
             "doi": old.doi or paper.doi, "authors": old.authors or paper.authors,
             "year": old.year or paper.year, "venue": old.venue or paper.venue,
+            "published": old.published or paper.published,
             "abstract": max((old.abstract, paper.abstract), key=len),
             "sources": (old.sources + [
                 ref for ref in paper.sources if (ref.provider, ref.external_id)
@@ -235,7 +249,7 @@ async def discover(
     }
     sources = [AcademicSource(
         "crossref", "https://api.crossref.org/works",
-        {"query.bibliographic": query, "rows": limit, "select": "DOI,title,author,published,URL,container-title"},
+        {"query.bibliographic": query, "rows": limit, "select": "DOI,title,author,published,URL,container-title,abstract"},
         lambda body: _obj(body.get("message")).get("items"), _crossref,
     )]
     if openalex:

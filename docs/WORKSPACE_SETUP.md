@@ -87,6 +87,10 @@ Do not reuse a launch-branch SQLite database: that schema is different. The cano
 
 ## Verification
 
+To use Research chat, create a conversation in Research mode. Upload a project document for private Q&A or select Auto or Always under Web sources. Off is the default. New answers have clickable numbered citations. A missing source leads to an abstention. Choosing public search sends the current question or publication topic to configured providers.
+
+The general search chain can use Brave (`BRAVE_API_KEY`) or SearXNG (`MEDHA_SEARXNG_URL`) and falls back to Wikipedia. `MEDHA_SEARCH_PROVIDER` selects the preferred provider. Bibliography requests search the Papers catalogue and arXiv. Enable the optional model synthesis setting only after assessing its cited answers. Check a public search manually with `python -m websearch "What is a thermocouple?"`.
+
 ```sh
 python -m pytest backend/tests
 python -m unittest discover -s backend -p 'test_*.py'
