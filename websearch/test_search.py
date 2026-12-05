@@ -46,6 +46,32 @@ class FakeResponse(io.BytesIO):
 
 
 class SearchTests(unittest.TestCase):
+    def test_wikipedia_returns_named_article_leads_and_keeps_full_text_fallback(self):
+        def opener(request, timeout):
+            params = urllib.parse.parse_qs(urllib.parse.urlsplit(request.full_url).query)
+            self.assertIn("torsion balance", params["titles"][0].split("|"))
+            self.assertLessEqual(len(params["titles"][0].split("|")), 20)
+            self.assertIn("srsearch", params)
+            data = {"query": {"redirects": [{"from": "Torsion balance", "to": "Torsion scale"}],
+                              "pages": {"1": {"ns": 0, "title": "Torsion scale", "extract": "A torsion scale measures force by twisting a wire."},
+                                        "2": {"ns": 0, "title": "Balance", "extract": "Several meanings.", "pageprops": {"disambiguation": ""}},
+                                        "3": {"ns": 0, "title": "Unrequested topic", "extract": "Ignore this unrelated text."}},
+                              "search": [{"title": "Torsion scale", "snippet": "Duplicate"},
+                                         {"title": "Force measurement", "snippet": "Related result"}]}}
+            return FakeResponse(json.dumps(data).encode(), "application/json", request.full_url)
+
+        results = WikipediaSearchProvider(opener).search("What is a torsion balance?", 1)
+        self.assertEqual([r.title for r in results], ["Torsion scale", "Force measurement"])
+        self.assertEqual(results[0].matched_topic, "torsion balance")
+        self.assertFalse(results[1].matched_topic)
+        fetcher = Mock()
+        fetcher.fetch.side_effect = PageFetchError("unavailable")
+        report = SearchService(SearchProviderChain([FakeProvider("fixture", results)]), fetcher).search("torsion scale", "always")
+        self.assertEqual(report.sources[0]["snippet"], results[0].snippet)
+        self.assertEqual(report.sources[0]["kind"], "encyclopedia")
+        self.assertEqual(fetcher.fetch.call_args.args[0], results[1].url)
+        self.assertEqual(fetcher.fetch.call_count, 1)
+
     def test_article_text_excludes_site_menus_and_keeps_nested_article_sections(self):
         text, title = extract_html(
             '<title>Reaction wheel</title><div>Jump to content</div><main>Language menu'

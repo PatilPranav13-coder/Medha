@@ -63,11 +63,15 @@ class SearchService:
         # Search snippets provide partial answers even when a page blocks crawling.
         for source_number, result in enumerate(results, start=1):
             title, url, snippet = result.title[:300], result.url[:2048], result.snippet[:1200]
-            sources.append({"n": source_number, "title": title, "url": url, "snippet": snippet[:500]})
+            source: dict[str, object] = {"n": source_number, "title": title, "url": url, "snippet": snippet[:500]}
+            if result.matched_topic:
+                source.update({"kind": "encyclopedia", "matched_topic": result.matched_topic, "snippet": snippet,
+                               "attribution": "Wikipedia contributors. Article history lists the authors."})
+            sources.append(source)
             passages.extend(Passage(source_number, title, url, chunk) for chunk in split_passages(snippet))
 
         # Fetch only the best few URLs within the same deadline; a blocked page keeps its snippet.
-        for source in sources[:3]:
+        for source in [row for row in sources if not row.get("matched_topic")][:3]:
             if cancel_event is not None and cancel_event.is_set():
                 return SearchAnswer("", [], False)
             remaining = deadline - self.clock()
