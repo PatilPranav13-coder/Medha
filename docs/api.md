@@ -32,7 +32,7 @@ Workspace mutations require the `X-CSRF-Token` header. A pending invitation rese
 | POST | `/api/conversations` | Create a conversation. Accepts `title`, `project_id`, `mode`, `model_name`. |
 | GET/PATCH/DELETE | `/api/conversations/{id}` | Read, rename (`title`), or delete an owned conversation. |
 | GET | `/api/conversations/{id}/messages` | Read persisted messages and source metadata. |
-| POST | `/api/conversations/{id}/messages` | Start a streamed turn. Accepts `content`, optional `mode`, `model_name`, `web_search`, and `build_target` (`auto`, `apple`, `android`, `windows`, or `cross_platform`). |
+| POST | `/api/conversations/{id}/messages` | Start a streamed turn. Accepts `content`, optional `mode`, `model_name`, `search_mode` (`off`, `auto`, `always`), and `build_target`. Existing clients can also pass `web_search` as a boolean. |
 | PATCH | `/api/conversations/{id}/messages/{message_id}` | Edit an owned user message. |
 | POST | `/api/conversations/{id}/messages/{message_id}/resend` | Remove later turns and regenerate from an edited user message. |
 | POST | `/api/conversations/{id}/messages/{message_id}/regenerate` | Regenerate an assistant response to the preceding user message. |
@@ -54,7 +54,11 @@ The message endpoint returns `text/event-stream` frames. Each frame is `data: {j
 - `{"done":true,"message_id":"...","model":"...","sources":[...]}` after the assistant message is persisted.
 - `{"error":"..."}` if the provider fails. The user message remains in history; no fake assistant answer is stored.
 
-Sources include `title`, `url`, `snippet`, `kind`, and optional attribution/academic metadata. Project file citations use `document://` links to the source document/chunk. Public search is opt-in per message and sends that message's prompt to MDN, Microsoft Learn, Stack Exchange, and (in Research mode) Crossref.
+New source-backed answers cite `[n]`. Each used source carries its turn-local `n`, title, URL, text snapshot, source kind and UTC retrieval time. Publications include authors, venue and date where available. A project citation has an owner-checked API URL and a `reader_path` for the exact passage. Source IDs may have gaps. A stored legacy answer keeps its original text and links.
+
+Public search defaults to off for send, resend and regenerate. Explicit `web_search: false` takes precedence. Auto uses the factual/recency router. Always searches on that turn. Public lookups receive only the current question or its publication topic. Research uses the configured Brave/SearXNG/Wikipedia chain, technical references and scholarly discovery. A request to find papers uses scholarly catalogues and arXiv. The server returns an abstention if it cannot verify a matching publication.
+
+Ordinary chat streams deltas immediately. For evidence-backed answers, clients receive a complete verified delta with the final SSE frame, its sources and `model_provider`. Extractive answers record `extractive` and null model-token counts. A deployment can set `MEDHA_RESEARCH_SYNTHESIS=true` after evaluating its model. The server checks references before displaying the draft and falls back to stored excerpts on an invalid or missing citation, provider failure or timeout. A valid identifier establishes where to check a claim; factual entailment requires separate evaluation.
 
 ## Modes
 

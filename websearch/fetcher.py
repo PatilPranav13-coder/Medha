@@ -1,14 +1,18 @@
 """Bounded public-page fetcher with DNS, redirect, MIME, robots, and cache guards."""
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import socket
+import ssl
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import urllib.robotparser
 from collections import OrderedDict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from email.message import Message as EmailMessage
 from threading import Lock
@@ -40,7 +44,7 @@ def resolve_public_addresses(host: str, port: int) -> list[str]:
     return list(dict.fromkeys(row[4][0].split("%", 1)[0] for row in rows))
 
 
-def validate_public_url(url: str, resolver: Callable[[str, int], list[str]] = resolve_public_addresses) -> urllib.parse.SplitResult:
+def _public_target(url: str, resolver: Callable[[str, int], list[str]]) -> tuple[urllib.parse.SplitResult, list[str]]:
     try:
         parsed = urllib.parse.urlsplit(url)
         port = parsed.port
@@ -63,28 +67,44 @@ def validate_public_url(url: str, resolver: Callable[[str, int], list[str]] = re
         addresses = resolver(hostname, chosen_port)
     if not addresses:
         raise PageFetchError("Page host has no public address.")
+    checked = []
     for address in addresses:
         try:
             ip = ipaddress.ip_address(address.split("%", 1)[0])
         except ValueError as exc:
             raise PageFetchError("Page host resolved to an invalid address.") from exc
         mapped = ip.ipv4_mapped if isinstance(ip, ipaddress.IPv6Address) else None
-        if not ip.is_global or (mapped is not None and not mapped.is_global):
+        if not ip.is_global or ip.is_multicast or (mapped is not None and (not mapped.is_global or mapped.is_multicast)):
             raise PageFetchError("Page host resolved to a non-public address.")
-    return parsed
+        checked.append(str(ip))
+    return parsed, checked
 
 
-class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
-    max_redirections = 5
-    max_repeats = 3
+def validate_public_url(url: str, resolver: Callable[[str, int], list[str]] = resolve_public_addresses) -> urllib.parse.SplitResult:
+    return _public_target(url, resolver)[0]
 
-    def __init__(self, fetcher: "PublicPageFetcher") -> None:
-        super().__init__()
-        self.fetcher = fetcher
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        self.fetcher.validate_url(newurl)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+@contextmanager
+def _open_pinned(request: urllib.request.Request, target: urllib.parse.SplitResult, address: str,
+                 timeout: float) -> Iterator[http.client.HTTPResponse]:
+    """Connect to the checked IP while retaining the original HTTP Host and TLS identity."""
+    host = (target.hostname or "").encode("idna").decode("ascii")
+    port = target.port or (443 if target.scheme == "https" else 80)
+    connection = http.client.HTTPConnection(host, port, timeout=timeout)
+    sock = socket.socket(socket.AF_INET6 if ":" in address else socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.settimeout(timeout)
+        sock.connect((address, port))
+        if target.scheme == "https":
+            sock = ssl.create_default_context().wrap_socket(sock, server_hostname=host)
+        connection.sock = sock
+        path = urllib.parse.urlunsplit(("", "", target.path or "/", target.query, ""))
+        connection.request("GET", path, headers=dict(request.header_items()))
+        with connection.getresponse() as response:
+            yield response
+    finally:
+        connection.close()
+        sock.close()
 
 
 class PublicPageFetcher:
@@ -109,23 +129,44 @@ class PublicPageFetcher:
         self._cache: OrderedDict[str, tuple[float, FetchedPage]] = OrderedDict()
         self._robots_cache: dict[str, tuple[float, str | None, bool]] = {}
         self._lock = Lock()
-        if opener is None:
-            handlers = [urllib.request.ProxyHandler({}), _SafeRedirectHandler(self)]
-            self._opener = urllib.request.build_opener(*handlers).open
-        else:
-            self._opener = opener
+        self._opener = opener
 
     def validate_url(self, url: str) -> urllib.parse.SplitResult:
         return validate_public_url(url, self.resolver)
 
-    def _open(self, url: str, timeout: float, byte_limit: int) -> tuple[bytes, str, str, str]:
-        self.validate_url(url)
+    def _open(self, url: str, timeout: float, byte_limit: int, *, robots: bool = False) -> tuple[bytes, str, str, str]:
+        deadline = self.clock() + timeout
+        for _ in range(6):
+            target, addresses = _public_target(url, self.resolver)
+            remaining = deadline - self.clock()
+            if remaining <= 0:
+                raise PageFetchError("Page fetch deadline expired.")
+            result = self._read_hop(url, target, addresses[0], remaining, byte_limit)
+            if not isinstance(result, str):
+                return result
+            url = urllib.parse.urljoin(url, result)
+            self.validate_url(url)
+            if not robots and not self._robots_allowed(url, max(0.01, deadline - self.clock())):
+                raise PageFetchError("Redirect destination disallows fetching.")
+        raise PageFetchError("Too many page redirects.")
+
+    def _read_hop(self, url: str, target: urllib.parse.SplitResult, address: str, timeout: float,
+                  byte_limit: int) -> tuple[bytes, str, str, str] | str:
+        deadline = self.clock() + timeout
         request = urllib.request.Request(url, headers={"User-Agent": self.user_agent, "Accept": "text/html, text/plain, application/xhtml+xml"})
         try:
-            response = self._opener(request, timeout=min(self.timeout, timeout))
-            with response:
+            opened = (self._opener(request, timeout=min(self.timeout, timeout)) if self._opener
+                      else _open_pinned(request, target, address, min(self.timeout, timeout)))
+            with opened as response:
                 headers = getattr(response, "headers", EmailMessage())
+                status = getattr(response, "status", 200)
+                if status in {301, 302, 303, 307, 308} and headers.get("Location"):
+                    return headers["Location"]
+                if status != 200:
+                    raise PageFetchError(f"Page returned HTTP {status}.")
                 content_type = headers.get_content_type() if hasattr(headers, "get_content_type") else ""
+                if content_type not in ALLOWED_CONTENT_TYPES:
+                    raise PageFetchError("Page content type is not supported.")
                 charset = headers.get_content_charset() if hasattr(headers, "get_content_charset") else None
                 length = headers.get("Content-Length") if hasattr(headers, "get") else None
                 if length:
@@ -134,25 +175,32 @@ class PublicPageFetcher:
                             raise PageFetchError("Page exceeded the size limit.")
                     except ValueError:
                         raise PageFetchError("Page returned an invalid content length.")
-                body = response.read(byte_limit + 1)
+                body = bytearray()
+                while len(body) <= byte_limit:
+                    if self.clock() >= deadline:
+                        raise PageFetchError("Page fetch deadline expired.")
+                    chunk = response.read1(min(65536, byte_limit + 1 - len(body)))
+                    if not chunk:
+                        break
+                    body.extend(chunk)
                 final_url = getattr(response, "url", url)
         except urllib.error.HTTPError as exc:
             raise PageFetchError(f"Page returned HTTP {exc.code}.") from exc
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError, http.client.HTTPException) as exc:
             if isinstance(exc, PageFetchError):
                 raise
             raise PageFetchError("Page could not be fetched.") from exc
         if len(body) > byte_limit:
             raise PageFetchError("Page exceeded the size limit.")
-        if content_type not in ALLOWED_CONTENT_TYPES:
-            raise PageFetchError("Page content type is not supported.")
         # Recheck the final address even when an injected transport handled redirects.
-        self.validate_url(final_url)
-        return body, content_type, final_url, charset or "utf-8"
+        if final_url != url:
+            self.validate_url(final_url)
+        return bytes(body), content_type, final_url, charset or "utf-8"
 
     def _robots_allowed(self, url: str, timeout: float) -> bool:
         parsed = self.validate_url(url)
         host = parsed.hostname or ""
+        host = f"[{host}]" if ":" in host else host
         netloc = host if parsed.port is None else f"{host}:{parsed.port}"
         origin = f"{parsed.scheme}://{netloc}"
         with self._lock:
@@ -164,7 +212,7 @@ class PublicPageFetcher:
         if not available:
             robots_url = origin + "/robots.txt"
             try:
-                body, content_type, _, charset = self._open(robots_url, timeout, 100_000)
+                body, content_type, _, charset = self._open(robots_url, timeout, 100_000, robots=True)
                 if content_type not in {"text/plain", "text/html"}:
                     return False
                 rules = body.decode(charset, errors="replace")

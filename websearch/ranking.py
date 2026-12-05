@@ -20,11 +20,20 @@ class _PlainTextParser(HTMLParser):
         self.text_parts: list[str] = []
         self.title_parts: list[str] = []
         self._drop_depth = 0
+        self._reference_depth = 0
         self._in_title = False
+        self._body_rank = 0
+        self._body_tag = ""
+        self._body_depth = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        del attrs
         tag = tag.lower()
+        # Publishers number their own bibliography. Those numbers have a
+        # different meaning from the source list returned by Medha.
+        if self._reference_depth:
+            if tag == "sup":
+                self._reference_depth += 1
+            return
         if self._drop_depth:
             if tag in DROP_TAGS:
                 self._drop_depth += 1
@@ -32,28 +41,58 @@ class _PlainTextParser(HTMLParser):
         if tag in DROP_TAGS:
             self._drop_depth = 1
             return
+        if tag == "sup":
+            attributes = dict(attrs)
+            classes = (attributes.get("class") or "").split()
+            if "reference" in classes or attributes.get("typeof") == "mw:Extension/ref":
+                self._reference_depth = 1
+                return
+        if tag in {"main", "article", "div", "section"}:
+            attributes = dict(attrs)
+            rank = 0
+            if attributes.get("id") == "mw-content-text" or "articleBody" in (attributes.get("itemprop") or "").split():
+                rank = 3
+            elif tag == "article":
+                rank = 2
+            elif tag == "main" or attributes.get("role") == "main":
+                rank = 1
+            # Prefer the most specific article body available. A fragment or
+            # page without semantic markup keeps its original extraction.
+            if rank > self._body_rank:
+                self.text_parts.clear()
+                self._body_rank, self._body_tag, self._body_depth = rank, tag, 1
+            elif self._body_depth and tag == self._body_tag:
+                self._body_depth += 1
+            elif rank and rank == self._body_rank and not self._body_depth:
+                self._body_tag, self._body_depth = tag, 1
         if tag == "title":
             self._in_title = True
-        if tag in BLOCK_TAGS and not self._in_title:
+        if tag in BLOCK_TAGS and not self._in_title and (not self._body_rank or self._body_depth):
             self.text_parts.append("\n")
 
     def handle_endtag(self, tag: str) -> None:
         tag = tag.lower()
+        if self._reference_depth:
+            if tag == "sup":
+                self._reference_depth -= 1
+            return
         if self._drop_depth:
             if tag in DROP_TAGS:
                 self._drop_depth = max(0, self._drop_depth - 1)
             return
         if tag == "title":
             self._in_title = False
-        elif tag in BLOCK_TAGS and not self._in_title:
+        elif tag in BLOCK_TAGS and not self._in_title and (not self._body_rank or self._body_depth):
             self.text_parts.append("\n")
+        if self._body_depth and tag == self._body_tag:
+            self._body_depth -= 1
 
     def handle_data(self, data: str) -> None:
-        if self._drop_depth:
+        if self._drop_depth or self._reference_depth:
             return
         if self._in_title:
             self.title_parts.append(data)
-        else:
+        elif not self._body_rank or self._body_depth:
             self.text_parts.append(data)
 
 
@@ -109,6 +148,7 @@ def rank_passages(query: str, passages: Sequence[Passage], limit: int = 12) -> l
     if not docs or not query_terms:
         return []
     frequencies = [Counter(doc) for doc in docs]
+    document_counts = Counter(term for frequency in frequencies for term in frequency)
     lengths = [len(doc) for doc in docs]
     average_length = sum(lengths) / len(lengths) or 1.0
     scores: list[tuple[float, Passage]] = []
@@ -116,7 +156,7 @@ def rank_passages(query: str, passages: Sequence[Passage], limit: int = 12) -> l
     for index, passage in enumerate(passages):
         score = 0.0
         for term in query_terms:
-            document_frequency = sum(term in freq for freq in frequencies)
+            document_frequency = document_counts[term]
             if document_frequency == 0:
                 continue
             idf = math.log(1 + (len(docs) - document_frequency + 0.5) / (document_frequency + 0.5))

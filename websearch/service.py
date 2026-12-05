@@ -89,7 +89,17 @@ class SearchService:
         if not passages:
             return SearchAnswer("I found search results, but they did not contain enough readable text to answer reliably.", sources, True, "empty_sources")
         ranked = rank_passages(query, passages, limit=16)
-        selected = [item for _, item in ranked]
+        selected = [item for score, item in ranked if score > 0]
+        # Cards must preserve the passage that supports the answer, even when it occurs
+        # near the end of a fetched page. Give each source one stable evidence snapshot.
+        best = {}
+        for passage in selected:
+            best.setdefault(passage.source_number, passage)
+        for source in sources:
+            passage = best.get(source["n"])
+            if passage is not None:
+                source["snippet"] = passage.text
+        selected = list(best.values())
         # Send only relevant, bounded passages to the optional capable brain.
         selected = selected[:10]
         synthesis_time = max(0.0, deadline - self.clock())

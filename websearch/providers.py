@@ -19,6 +19,15 @@ class SearchProviderError(RuntimeError):
     """A provider returned no usable response; the chain may try another provider."""
 
 
+class _NoProviderRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # Provider endpoints are operator configured. Keep both query and credentials on that endpoint.
+        return None
+
+
+_provider_open = urllib.request.build_opener(_NoProviderRedirect()).open
+
+
 @dataclass(frozen=True)
 class SearchResult:
     title: str
@@ -37,7 +46,7 @@ def _fetch_json(
     url: str,
     timeout: float,
     headers: dict[str, str] | None = None,
-    opener: Callable[..., object] = urllib.request.urlopen,
+    opener: Callable[..., object] = _provider_open,
 ) -> dict:
     request_headers = {"Accept": "application/json", "User-Agent": USER_AGENT}
     request_headers.update(headers or {})
@@ -62,8 +71,12 @@ def _fetch_json(
 def _clean_result(title: object, url: object, snippet: object, provider: str) -> SearchResult | None:
     if not isinstance(url, str):
         return None
-    parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        hostname = parsed.hostname
+    except ValueError:
+        return None
+    if parsed.scheme not in {"http", "https"} or not hostname or parsed.username is not None or parsed.password is not None:
         return None
     from websearch.ranking import extract_html
 
@@ -80,7 +93,7 @@ class BraveSearchProvider:
     name = "brave"
     endpoint = "https://api.search.brave.com/res/v1/web/search"
 
-    def __init__(self, api_key: str | None, opener: Callable[..., object] = urllib.request.urlopen) -> None:
+    def __init__(self, api_key: str | None, opener: Callable[..., object] = _provider_open) -> None:
         self.api_key = api_key
         self.opener = opener
 
@@ -107,7 +120,7 @@ class BraveSearchProvider:
 class SearXNGProvider:
     name = "searxng"
 
-    def __init__(self, base_url: str | None, opener: Callable[..., object] = urllib.request.urlopen) -> None:
+    def __init__(self, base_url: str | None, opener: Callable[..., object] = _provider_open) -> None:
         self.base_url = base_url
         self.opener = opener
 
@@ -139,7 +152,7 @@ class WikipediaSearchProvider:
     name = "wikipedia"
     endpoint = "https://en.wikipedia.org/w/api.php"
 
-    def __init__(self, opener: Callable[..., object] = urllib.request.urlopen) -> None:
+    def __init__(self, opener: Callable[..., object] = _provider_open) -> None:
         self.opener = opener
 
     def search(self, query: str, timeout: float) -> list[SearchResult]:
@@ -192,7 +205,7 @@ def build_provider_chain(
     brave_api_key: str | None = None,
     searxng_url: str | None = None,
     override: str | None = None,
-    opener: Callable[..., object] = urllib.request.urlopen,
+    opener: Callable[..., object] = _provider_open,
 ) -> SearchProviderChain:
     """Order configured providers by override and always keep Wikipedia last."""
     providers: dict[str, SearchProvider] = {

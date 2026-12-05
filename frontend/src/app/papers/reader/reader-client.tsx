@@ -18,6 +18,10 @@ export default function Reader() {
   const projectId = params.get("project") || "";
   const documentId = params.get("document") || "";
   const page = Math.max(1, Number(params.get("page")) || 1);
+  const chunk = Number(params.get("chunk"));
+  const citationPath = Number.isSafeInteger(chunk) && chunk > 0
+    ? `/api/projects/${encodeURIComponent(projectId)}/research/citations/${encodeURIComponent(documentId)}/${chunk}` : "";
+  const [citation, setCitation] = useState<{ path: string; passage: string } | null>(null);
   const path = `/api/projects/${encodeURIComponent(projectId)}/documents/${encodeURIComponent(documentId)}`;
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState("");
@@ -29,13 +33,18 @@ export default function Reader() {
   useEffect(() => {
     const controller = new AbortController();
     if (!projectId || !documentId) return;
-    api<Preview>(`${path}/preview?page=${page}`, { signal: controller.signal }).then((value) => {
+    Promise.all([
+      api<Preview>(`${path}/preview?page=${page}`, { signal: controller.signal }),
+      citationPath ? api<{ passage: string }>(citationPath, { signal: controller.signal }) : Promise.resolve(null),
+    ]).then(([value, cited]) => {
+      if (controller.signal.aborted) return;
+      setCitation(cited ? { path: citationPath, passage: cited.passage } : null);
       setPreview(value); setSource(value.document.source_url); setLicense(value.document.license_label); setError("");
     }).catch((failure) => {
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Could not open this source.");
     });
     return () => controller.abort();
-  }, [projectId, documentId, path, page]);
+  }, [projectId, documentId, path, page, citationPath]);
 
   function changePage(nextPage: number) {
     const query = new URLSearchParams({ project: projectId, document: documentId, page: String(nextPage) });
@@ -76,6 +85,7 @@ export default function Reader() {
         {!preview.page_count_exact && <p className={styles.notice}>{preview.preview_method === "stored_page_passages"
           ? "The original PDF was not preserved by the earlier release. This preview contains stored passages for this page; the original page count is unknown. Re-upload the PDF for a complete reader."
           : "The earlier upload preserved document text without original page positions. Re-upload the PDF to inspect and cite exact pages."}</p>}
+        {citation && citation.path === citationPath && <section aria-label="Cited passage"><h2>Cited passage {chunk}</h2><blockquote>{citation.passage}</blockquote></section>}
         <div className={styles.sourceText}>{preview.text || "This page has no extractable text. Open the original to inspect its contents."}</div>
         {preview.truncated && <p className={styles.notice}>This preview is limited to 40,000 characters. Download the original to read the complete source.</p>}
       </section>

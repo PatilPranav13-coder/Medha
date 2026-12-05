@@ -1,5 +1,17 @@
 # Unified workspace validation
 
+## Live Research chat on 4 December 2026
+
+A disposable signed-in account used the canonical API, SQLite, live public providers and extractive Research mode with no model or API keys. Each request used Web sources set to Always. The check read each completed answer back from conversation history, resolved every bracketed citation within that saved turn and matched every returned sentence or publication title against its stored source.
+
+| Public question | End-to-end time | Distinct cited records | Result |
+|---|---:|---:|---|
+| What is a thermocouple? | 6.76 s | 3 | Extracted sentences from public sources |
+| How do reaction wheels control spacecraft attitude? | 3.34 s | 2 | Extracted sentences from public sources |
+| Find research papers on perovskite solar cells. | 2.74 s | 5 | Crossref publication titles with DOI links |
+
+All three answers contained valid citations. All ten cited records existed in the respective saved turns. All three answers passed the source-text check. An earlier run returned encyclopedia entries for the publication question. That finding led to a separate catalogue route and a regression test that requires publication records or an explicit abstention. These are single-client measurements on three questions. The representative quality evaluation, scientific correctness review and 50-user staging load gate remain pending.
+
 ## Chat gateway on 4 December 2026
 
 A local Uvicorn process started with `MEDHA_REQUIRE_CHAT=true`, a temporary SQLite database and the existing 337,632-parameter native science checkpoint. A fresh Free account created a conversation, submitted an Ohm's law question over loopback HTTP and retrieved both persisted messages. The assistant message recorded the same checkpoint SHA-256 as the loaded model (`cd9429ab64271dc8aeb90575d3090d730f1a61772e0b7adfc405aed6c4d066ab`), 64 generated tokens and 311 ms of application-reported latency for that turn.

@@ -54,6 +54,8 @@ import {
   streamPost,
 } from "@/lib/api";
 
+import { citationParts, remarkCitations } from "@/lib/citation-links.mjs";
+
 const MODE_INFO: { id: Mode; name: string; summary: string; icon: typeof Code2 }[] = [
   { id: "code", name: "Code", summary: "Write, debug and understand software.", icon: Code2 },
   { id: "research", name: "Research", summary: "Explore papers and technical sources.", icon: BookOpenText },
@@ -62,7 +64,8 @@ const MODE_INFO: { id: Mode; name: string; summary: string; icon: typeof Code2 }
 ];
 
 const MARKDOWN_COMPONENTS: Components = {
-  a: ({ href, children, ...props }) => <a href={href} target="_blank" rel="noreferrer" {...props}>{children}</a>,
+  a: ({ href, children }) => href?.startsWith("#source-") ? <a href={href}>{children}</a> : <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>,
+  img: ({ alt }) => <span>{alt || "Image"}</span>,
   pre: ({ children, ...props }) => <pre className="code-frame" {...props}>{children}</pre>,
 };
 
@@ -98,7 +101,7 @@ export function Workspace() {
   const [catalog, setCatalog] = useState<ModelCatalog>({ provider: "", configured: false, models: [] });
   const [modelName, setModelName] = useState("");
   const [prompt, setPrompt] = useState("");
-  const [webSearch, setWebSearch] = useState(true);
+  const [searchMode, setSearchMode] = useState<"off" | "auto" | "always">("off");
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamError, setStreamError] = useState("");
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
@@ -227,7 +230,7 @@ export function Workspace() {
         onDelta: (delta) => setMessages((current) => current.map((message) => message.id === temporaryId ? { ...message, content: message.content + delta } : message)),
         onDone: (event) => {
           const sources = Array.isArray(event.sources) ? event.sources as Source[] : [];
-          setMessages((current) => current.map((message) => message.id === temporaryId ? { ...message, sources, model_name: String(event.model || modelName) } : message));
+          setMessages((current) => current.map((message) => message.id === temporaryId ? { ...message, sources, model_name: String(event.model || modelName), model_provider: String(event.model_provider || "") } : message));
         },
         onError: (message) => {
           setStreamError(message);
@@ -277,7 +280,7 @@ export function Workspace() {
         { id: `local-${crypto.randomUUID()}`, role: "user", content, model_name: modelName, input_tokens: null, output_tokens: null, sources: [], created_at: now },
         { id: assistantId, role: "assistant", content: "", model_name: modelName, input_tokens: null, output_tokens: null, sources: [], created_at: now },
       ]);
-      await runStream(`/api/conversations/${conversationId}/messages`, { content, mode, model_name: modelName || null, web_search: webSearch, build_target: buildTarget }, conversationId, assistantId);
+      await runStream(`/api/conversations/${conversationId}/messages`, { content, mode, model_name: modelName || null, search_mode: searchMode, build_target: buildTarget }, conversationId, assistantId);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not create the conversation.";
       setStreamError(message);
@@ -288,7 +291,7 @@ export function Workspace() {
   const regenerate = async (message: Message) => {
     if (!activeConversationId || isStreaming) return;
     setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content: "", sources: [] } : item));
-    await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/regenerate`, { web_search: webSearch }, activeConversationId, message.id);
+    await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/regenerate`, { search_mode: searchMode }, activeConversationId, message.id);
   };
 
   const resendEdited = async (message: Message, content: string) => {
@@ -298,7 +301,7 @@ export function Workspace() {
       setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content } : item));
       const assistantId = `stream-${crypto.randomUUID()}`;
       setMessages((current) => [...current.filter((item) => item.created_at <= message.created_at), { id: assistantId, role: "assistant", content: "", model_name: modelName, input_tokens: null, output_tokens: null, sources: [], created_at: new Date().toISOString() }]);
-      await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/resend`, { web_search: webSearch, model_name: modelName || null, mode, build_target: buildTarget }, activeConversationId, assistantId);
+      await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/resend`, { search_mode: searchMode, model_name: modelName || null, mode, build_target: buildTarget }, activeConversationId, assistantId);
     } catch (error) {
       setStreamError(error instanceof Error ? error.message : "Could not resend the edited message.");
     }
@@ -535,7 +538,7 @@ export function Workspace() {
         </div>
 
         <div className="composer-area">
-          {!catalog.configured && <div className="provider-callout"><Settings2 size={14} /><span>Chat needs a configured model. <Link href="/papers">Research files</Link> and the <Link href="/lab">computational lab</Link> work without one.</span></div>}
+          {!catalog.configured && <div className="provider-callout"><Settings2 size={14} /><span>Research mode can quote project files and web sources. Other chat modes need a configured model.</span></div>}
           {catalog.native && <div className="provider-callout"><Activity size={14} /><span>{catalog.native.notice}</span></div>}
           <form className="composer" onSubmit={(event) => void sendMessage(event)}>
             <textarea ref={inputRef} value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder={`Ask Medha ${currentMode.name.toLowerCase()}…`} rows={1} aria-label="Message Medha" />
@@ -543,7 +546,7 @@ export function Workspace() {
               <div className="composer-tools">
                 <button className="tool-button" type="button" onClick={() => activeProjectId ? fileInput.current?.click() : setAuthNotice("Select or create a project before adding files.")} title={activeProjectId ? "Attach a project file" : "Choose a project before attaching files"}><FilePlus2 size={15} /><span>Attach</span></button>
                 <input ref={fileInput} type="file" className="visually-hidden" accept=".pdf,.txt,.md,.py,.js,.ts,.tsx,.jsx,.html,.css,.json,.csv" onChange={(event) => void uploadFile(event)} />
-                <label className="web-toggle"><input type="checkbox" checked={webSearch} onChange={(event) => setWebSearch(event.target.checked)} /><span className="toggle-track"><span /></span><span>Web sources</span></label>
+                <label>Web sources <select aria-label="Web sources" value={searchMode} onChange={(event) => setSearchMode(event.target.value as typeof searchMode)}><option value="off">Off</option><option value="auto">Auto</option><option value="always">Always</option></select></label>
                 <span className="composer-divider" />
                 <select aria-label="Technical mode" value={mode} onChange={(event) => setMode(event.target.value as Mode)}>
                   {MODE_INFO.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -559,7 +562,7 @@ export function Workspace() {
               {isStreaming ? <button className="send-button stop-button" type="button" onClick={() => streamAbort.current?.abort()} aria-label="Stop generation"><X size={17} /></button> : <button className="send-button" type="submit" disabled={!prompt.trim()} aria-label="Send message"><ArrowUp size={18} /></button>}
             </div>
           </form>
-          <div className="composer-footnote">Medha can be wrong. Check generated code, citations and calculations before relying on them.{webSearch && <span> · Public search receives your question.</span>}</div>
+          <div className="composer-footnote">AI-generated answers may be wrong.{searchMode !== "off" && <span> Public search receives your question when used.</span>}</div>
         </div>
       </section>
 
@@ -619,10 +622,12 @@ function MessageRow({
       <div className="message-main">
         <div className="message-meta"><strong>{isUser ? "You" : "Medha"}</strong>{!isUser && message.model_name && <span>{message.model_name}</span>}<time>{formatDate(message.created_at)}</time>{streaming && <span className="live-label"><span />GENERATING</span>}</div>
         {editing ? <form className="edit-message-form" onSubmit={(event) => { event.preventDefault(); onResend(draft); setEditing(false); }}><textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={Math.min(10, Math.max(3, draft.split("\n").length))} /><div><button type="button" className="secondary-button" onClick={() => { setEditing(false); setDraft(message.content); }}>Cancel</button><button className="primary-button" disabled={!draft.trim()}><Send size={13} />Save & resend</button></div></form> : <div className={`message-content ${isUser ? "user-content" : "assistant-content"}`}>
-          {message.content ? <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeHighlight, rehypeKatex]} components={MARKDOWN_COMPONENTS}>{message.content}</ReactMarkdown> : streaming ? <span className="typing-cursor" aria-label="Generating" /> : <span className="muted-response">No response was saved.</span>}
+          {message.content && message.model_provider === "extractive" ? <div style={{ whiteSpace: "pre-wrap" }}>{citationParts(message.content, message.id, message.sources).map((part, index) => part.href ? <a key={index} href={part.href}>{part.value}</a> : part.value)}</div>
+            : message.content ? <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, [remarkCitations, { messageId: message.id, sources: message.sources }]]} rehypePlugins={[rehypeHighlight, rehypeKatex]} components={MARKDOWN_COMPONENTS}>{message.content}</ReactMarkdown>
+            : streaming ? <span className="typing-cursor" aria-label="Generating" /> : <span className="muted-response">No response was saved.</span>}
           {streaming && message.content && <span className="typing-cursor" />}
         </div>}
-        {!isUser && message.sources?.length > 0 && <div className="source-grid">{message.sources.map((source, index) => <SourceCard key={`${source.url}-${index}`} source={source} />)}</div>}
+        {!isUser && message.sources?.length > 0 && <div className="source-grid">{message.sources.map((source, index) => <SourceCard key={`${source.url}-${index}`} source={source} messageId={message.id} />)}</div>}
         {!editing && <div className="message-actions">
           <button onClick={() => void copy()} title="Copy message">{copied ? <Check size={13} /> : <Copy size={13} />}<span>{copied ? "Copied" : "Copy"}</span></button>
           {isUser && <button onClick={() => { setDraft(message.content); setEditing(true); }} disabled={disabled} title="Edit and resend"><Pencil size={13} /><span>Edit</span></button>}
@@ -633,15 +638,16 @@ function MessageRow({
   );
 }
 
-function SourceCard({ source, compact = false }: { source: Source; compact?: boolean }) {
+function SourceCard({ source, messageId, compact = false }: { source: Source; messageId?: string; compact?: boolean }) {
   const external = source.url.startsWith("https://") || source.url.startsWith("http://");
   const privateSource = source.url.startsWith("/api/projects/");
-  const href = privateSource ? `${apiBase}${source.url}` : source.url;
-  return <div className={`source-card ${compact ? "compact" : ""}`}>
-    <span className="source-kind">{source.kind || "REFERENCE"}</span>
-    {external || privateSource ? <a href={href} target="_blank" rel="noreferrer">{source.title}</a> : <strong>{source.title}</strong>}
-    {(source.authors || source.year || source.venue) && <small>{[source.authors, source.year, source.venue].filter(Boolean).join(" · ")}</small>}
+  const href = privateSource ? (source.reader_path?.startsWith("/papers/reader?") ? source.reader_path : `${apiBase}${source.url}`) : source.url;
+  return <div id={messageId && source.n ? `source-${messageId}-${source.n}` : undefined} className={`source-card ${compact ? "compact" : ""}`}>
+    <span className="source-kind">{source.n ? `[${source.n}] ` : ""}{source.kind || "REFERENCE"}</span>
+    {external || privateSource ? <a href={href} target="_blank" rel="noopener noreferrer">{source.title}</a> : <strong>{source.title}</strong>}
+    {(source.authors || source.year || source.published || source.venue) && <small>{[source.authors, source.published || source.year, source.venue].filter(Boolean).join(" · ")}</small>}
     {source.snippet && <p>{source.snippet}</p>}
     {source.attribution && <small>{source.attribution}</small>}
+    {!compact && source.retrieved_at && <small>Retrieved {source.retrieved_at.slice(0, 10)}</small>}
   </div>;
 }

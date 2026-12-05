@@ -6,10 +6,11 @@ import threading
 import unittest
 import urllib.parse
 import urllib.request
+from unittest.mock import Mock, patch
 from email.message import Message
 
-from websearch.answer import citations_are_valid, extractive_answer, should_search, synthesize_or_extract
-from websearch.fetcher import PageFetchError, PublicPageFetcher, _SafeRedirectHandler, validate_public_url
+from websearch.answer import SearchAnswer, citations_are_valid, extractive_answer, should_search, synthesize_or_extract
+from websearch.fetcher import PageFetchError, PublicPageFetcher, validate_public_url
 from websearch.providers import (
     BraveSearchProvider, SearchProviderChain, SearchProviderError, SearchResult,
     SearXNGProvider, WikipediaSearchProvider, build_provider_chain,
@@ -45,6 +46,64 @@ class FakeResponse(io.BytesIO):
 
 
 class SearchTests(unittest.TestCase):
+    def test_article_text_excludes_site_menus_and_keeps_nested_article_sections(self):
+        text, title = extract_html(
+            '<title>Reaction wheel</title><div>Jump to content</div><main>Language menu'
+            '<div id="mw-content-text"><div><p>A reaction wheel stores angular momentum.</p></div>'
+            '<p>Changing wheel speed applies a torque.</p></div>Site links</main>Account menu'
+        )
+        self.assertEqual(title, "Reaction wheel")
+        self.assertEqual(text.splitlines(), [
+            "A reaction wheel stores angular momentum.", "Changing wheel speed applies a torque."
+        ])
+        self.assertEqual(extract_html("<p>A standalone search snippet.</p>")[0],
+                         "A standalone search snippet.")
+
+    def test_publisher_footnotes_do_not_become_medha_sources(self):
+        html = (
+            '<p>A reaction wheel changes spacecraft orientation.'
+            '<sup class="x reference"><a href="#ref">[2]</a></sup> '
+            'The kinetic energy varies with v<sup>2</sup>.'
+            '<sup typeof="mw:Extension/ref">[71]</sup></p>'
+        )
+        text, _ = extract_html(html)
+        self.assertEqual(text, "A reaction wheel changes spacecraft orientation. The kinetic energy varies with v2.")
+        passages = [Passage(1, "Wheel", "https://example.org/wheel", text)]
+        answer = extractive_answer("reaction wheel energy", passages)
+        self.assertIn("A reaction wheel changes spacecraft orientation. [1]", answer)
+        self.assertTrue(citations_are_valid(answer, [1]))
+
+    def test_plain_text_quotes_keep_only_their_own_source_number(self):
+        source = ("This sentence has an external footnote [2]. "
+                  "This separate observation is usable verbatim. "
+                  "Here is a third sentence with a missing reference [99].")
+        passages = [Passage(1, "Note", "https://example.org/note", source)]
+        self.assertEqual(extractive_answer("observation", passages),
+                         "This separate observation is usable verbatim. [1]")
+
+    def test_synthesis_cannot_cite_a_result_excluded_from_its_context(self):
+        passages = [Passage(3, "Note", "https://example.org/note",
+                            "A sensor measured the temperature every second.")]
+        result = synthesize_or_extract("How often?", passages, [2, 3],
+                                       lambda _: "The interval was seven seconds [2].", True)
+        self.assertEqual(result, "A sensor measured the temperature every second. [3]")
+
+    def test_cli_writes_utf8_answers_and_sources_to_a_legacy_pipe(self):
+        from websearch.__main__ import main
+
+        raw = io.BytesIO()
+        result = SearchAnswer("月球 [1]", [{"n": 1, "title": "चंद्रमा"}], True)
+        with io.TextIOWrapper(raw, encoding="cp1252") as legacy:
+            with patch("sys.argv", ["websearch", "lunar science"]), patch("sys.stdout", legacy), patch(
+                "websearch.__main__.SearchService"
+            ) as service:
+                service.return_value.search.return_value = result
+                self.assertEqual(main(), 0)
+            legacy.flush()
+            output = raw.getvalue().decode("utf-8")
+        self.assertIn("月球 [1]", output)
+        self.assertEqual(json.loads(output.splitlines()[-1])["title"], "चंद्रमा")
+
     def test_router_auto_skips_small_talk_and_assistant_identity(self):
         self.assertFalse(should_search("Hi there"))
         self.assertFalse(should_search("How are you?"))
@@ -178,10 +237,14 @@ class SearchTests(unittest.TestCase):
 
     def test_redirect_is_revalidated_before_following(self):
         fetcher = PublicPageFetcher(resolver=lambda host, port: ["127.0.0.1"] if host == "private.test" else ["8.8.8.8"])
-        handler = _SafeRedirectHandler(fetcher)
-        request = urllib.request.Request("https://public.test/start")
+        def opener(request, timeout):
+            response = FakeResponse(b"", "text/plain", request.full_url)
+            response.status = 302
+            response.headers["Location"] = "http://private.test/secret"
+            return response
+        fetcher._opener = opener
         with self.assertRaises(PageFetchError):
-            handler.redirect_request(request, None, 302, "Found", {}, "http://private.test/secret")
+            fetcher._open("https://public.test/start", 1, 100)
 
     def test_fetch_respects_robots_and_caches_content_without_live_network(self):
         calls = []
@@ -199,6 +262,43 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(first.title, "Study")
         self.assertIn("Orbital mechanics explains motion.", first.text)
         self.assertEqual(len(calls), 2)
+
+    def test_https_connects_to_validated_ip_and_verifies_original_hostname(self):
+        from websearch.fetcher import _open_pinned
+        target = validate_public_url("https://science.example/study", lambda *_: ["8.8.8.8"])
+        sock = Mock()
+        sock.makefile.return_value = io.BytesIO(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\npaper")
+        context = Mock()
+        context.wrap_socket.return_value = sock
+        with patch("websearch.fetcher.socket.socket", return_value=sock), patch("websearch.fetcher.ssl.create_default_context", return_value=context), patch("socket.getaddrinfo", side_effect=AssertionError("Unexpected second DNS lookup")):
+            with _open_pinned(urllib.request.Request(target.geturl()), target, "8.8.8.8", 1) as response:
+                self.assertEqual(response.read(), b"paper")
+            sock.connect.assert_called_once_with(("8.8.8.8", 443))
+            context.wrap_socket.assert_called_once_with(sock, server_hostname="science.example")
+            self.assertIn(b"Host: science.example", sock.sendall.call_args.args[0])
+
+    def test_redirect_respects_destination_robots_and_rejects_multicast(self):
+        calls = []
+        def opener(request, timeout):
+            calls.append(request.full_url)
+            rules = b"User-agent: *\nDisallow: /private" if "next.test" in request.full_url else b""
+            response = FakeResponse(rules, "text/plain", request.full_url)
+            if request.full_url.endswith("/start"):
+                response.status = 302
+                response.headers["Location"] = "https://next.test/private"
+            return response
+        fetcher = PublicPageFetcher(resolver=lambda *_: ["8.8.8.8"], opener=opener)
+        with self.assertRaises(PageFetchError):
+            fetcher.fetch("https://first.test/start")
+        self.assertEqual(calls, ["https://first.test/robots.txt", "https://first.test/start", "https://next.test/robots.txt"])
+        with self.assertRaises(PageFetchError):
+            validate_public_url("https://224.0.0.1/")
+
+    def test_provider_does_not_redirect_search_terms_or_credentials(self):
+        from websearch.providers import _NoProviderRedirect, _provider_open
+        handler = next(h for h in _provider_open.__self__.handlers if isinstance(h, _NoProviderRedirect))
+        req = urllib.request.Request("https://search.example/query", headers={"X-Subscription-Token": "fixture"})
+        self.assertIsNone(handler.redirect_request(req, None, 302, "", {}, "https://elsewhere.example/"))
 
     def test_fetch_rejects_robots_disallow_rule(self):
         calls = []
