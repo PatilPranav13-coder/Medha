@@ -17,6 +17,7 @@ os.environ["MEDHA_AI_BASE_URL"] = "http://ollama.invalid:11434"
 os.environ["MEDHA_AI_API_KEY"] = ""
 os.environ["MEDHA_MODELS"] = ""
 os.environ["MEDHA_REQUIRE_CHAT"] = "false"
+os.environ["MEDHA_RESEARCH_SYNTHESIS"] = "false"
 os.environ["MEDHA_MODEL_NAME"] = "test-model"
 os.environ["MEDHA_EMBEDDING_MODEL"] = ""
 

@@ -40,6 +40,7 @@ class Settings:
     native_max_tokens: int = int(os.getenv("MEDHA_NATIVE_MAX_TOKENS", "128"))
     registration_enabled: bool = os.getenv("MEDHA_REGISTRATION_ENABLED", "true").lower() == "true"
     require_chat: bool = os.getenv("MEDHA_REQUIRE_CHAT", "false").lower() == "true"
+    research_synthesis: bool = os.getenv("MEDHA_RESEARCH_SYNTHESIS", "false").lower() == "true"
     max_users: int = int(os.getenv("MEDHA_MAX_USERS", "100"))
     max_request_bytes: int = int(os.getenv("MEDHA_MAX_REQUEST_BYTES", str(11 * 1024 * 1024)))
     max_response_chars: int = int(os.getenv("MEDHA_MAX_RESPONSE_CHARS", "80000"))

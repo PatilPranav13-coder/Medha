@@ -111,3 +111,15 @@ App Factory reuses the model gateway, account budgets and existing candidate iso
 ## Model readiness for the unified workspace
 
 Use `MEDHA_REQUIRE_CHAT=true` for a deployment serving model-backed chat. Warm the default model at startup and direct its health check to `/readyz`. The public probe reads bounded registry metadata or the native checkpoint's loaded identity. This prevents repeated public requests from consuming generation capacity. Keep the database-only check for deployments serving the paper library and deterministic research tools. A compatible server controls whether it requires a bearer token. The release operator selects the tag from evaluated models.
+
+## Cited research in the canonical chat
+
+Research works from excerpts even without a model. Return only sources used in the final answer and persist their exact snapshots on the existing message. Keep a draft private until all its citation numbers can be resolved within this turn. Use explicit per-turn web consent, including on retries. Keep publication discovery scoped to scholarly records. arXiv entries carry the preprint label. Rate-limit arXiv across the single process and bound both the total search wait and the number of outstanding synchronous web workers. The page transport connects to a validated IP and retains the original TLS hostname and HTTP Host header on every hop. [arXiv API manual](https://info.arxiv.org/help/api/user-manual.html)
+
+## Safety checks before external processing
+
+Each chat mode applies the same local policy when sending or retrying a turn. A matching request bypasses retrieval and model configuration so that an unavailable provider cannot interrupt a support response or receive sensitive text. The user's private history retains the exchange, and the model context builder omits it on later turns. Retries replace saved messages in the transaction that claims the new generation, after request validation and retrieval succeed.
+
+## Research answer relevance
+
+Measure citation existence, exact quotation, expected concepts and abstention independently through the signed-in app. Research can now retrieve an encyclopedia introduction for a named concept alongside ordinary search hits in one request. Keep each quote attached to its source and retain the author's explanation when it spans multiple sentences. Identifier-specific questions require matching evidence. A request for a user's own recorded observation uses project documents. A request for an exact publication title requires the matching catalogue title. [MediaWiki TextExtracts](https://www.mediawiki.org/wiki/Extension:TextExtracts)

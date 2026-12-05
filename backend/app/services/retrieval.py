@@ -4,6 +4,7 @@ import re
 import math
 import unicodedata
 from collections import Counter
+from urllib.parse import urlencode
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -194,13 +195,16 @@ async def search_evidence(
             "embedding_model": settings.embedding_model if method.startswith("hybrid") else None}
 
 
-async def retrieve_context(db: Session, user_id: str, project_id: str | None, query: str, limit: int = 5) -> list[dict[str, str]]:
+async def retrieve_context(db: Session, user_id: str, project_id: str | None, query: str, limit: int = 5,
+                           *, use_semantic: bool = True) -> list[dict[str, str]]:
     if not project_id:
         return []
-    results = await search_evidence(db, user_id, project_id, query, use_semantic=True, limit=limit)
+    results = await search_evidence(db, user_id, project_id, query, use_semantic=use_semantic, limit=limit)
     return [
         {"title": item["filename"] + (f" · page {item['page']}" if item["page"] else ""),
          "url": f"/api/projects/{project_id}/research/citations/{item['document_id']}/{item['chunk']}",
+         "reader_path": "/papers/reader?" + urlencode({"project": project_id, "document": item["document_id"],
+                                                       "chunk": item["chunk"], "page": item["page"] or 1}),
          "snippet": item["passage"]}
         for item in results["passages"]
     ]

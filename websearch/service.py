@@ -63,11 +63,15 @@ class SearchService:
         # Search snippets provide partial answers even when a page blocks crawling.
         for source_number, result in enumerate(results, start=1):
             title, url, snippet = result.title[:300], result.url[:2048], result.snippet[:1200]
-            sources.append({"n": source_number, "title": title, "url": url, "snippet": snippet[:500]})
+            source: dict[str, object] = {"n": source_number, "title": title, "url": url, "snippet": snippet[:500]}
+            if result.matched_topic:
+                source.update({"kind": "encyclopedia", "matched_topic": result.matched_topic, "snippet": snippet,
+                               "attribution": "Wikipedia contributors. Article history lists the authors."})
+            sources.append(source)
             passages.extend(Passage(source_number, title, url, chunk) for chunk in split_passages(snippet))
 
         # Fetch only the best few URLs within the same deadline; a blocked page keeps its snippet.
-        for source in sources[:3]:
+        for source in [row for row in sources if not row.get("matched_topic")][:3]:
             if cancel_event is not None and cancel_event.is_set():
                 return SearchAnswer("", [], False)
             remaining = deadline - self.clock()
@@ -89,7 +93,17 @@ class SearchService:
         if not passages:
             return SearchAnswer("I found search results, but they did not contain enough readable text to answer reliably.", sources, True, "empty_sources")
         ranked = rank_passages(query, passages, limit=16)
-        selected = [item for _, item in ranked]
+        selected = [item for score, item in ranked if score > 0]
+        # Cards must preserve the passage that supports the answer, even when it occurs
+        # near the end of a fetched page. Give each source one stable evidence snapshot.
+        best = {}
+        for passage in selected:
+            best.setdefault(passage.source_number, passage)
+        for source in sources:
+            passage = best.get(source["n"])
+            if passage is not None:
+                source["snippet"] = passage.text
+        selected = list(best.values())
         # Send only relevant, bounded passages to the optional capable brain.
         selected = selected[:10]
         synthesis_time = max(0.0, deadline - self.clock())

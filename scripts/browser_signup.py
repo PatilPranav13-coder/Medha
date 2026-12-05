@@ -112,6 +112,30 @@ def main() -> None:
             secret = command("GET", owner.element("input[readonly]") + "/property/value")
             assert secret
             invitations[name] = secret
+        # The CI stack has no model or external search. Exercise the same reader and
+        # stored passage that a project researcher opens after a source-backed answer.
+        command("POST", owner.path + "/url", {"url": WEB})
+        owner.click("button[aria-label='Create project']")
+        owner.type(".project-form input", "Circuit readings")
+        owner.click(".project-form .primary-button")
+        owner.contains(".project-row.selected", "Circuit readings")
+        fact = "The capacitor retained 48 joules at the measured voltage."
+        note = root / "circuit-reading.txt"
+        note.write_text(fact, encoding="utf-8")
+        owner.type("input[type=file]", str(note))
+        owner.contains(".document-meta", note.name)
+        owner.click("select[aria-label='Technical mode'] option[value=research]")
+        owner.type("textarea[aria-label='Message Medha']", "What capacitor energy was measured?")
+        owner.click("button[aria-label='Send message']")
+        owner.contains(".from-assistant .message-content", fact + " [1]")
+        owner.element("button[aria-label='Send message']")
+        owner.click(".from-assistant .message-content a")
+        owner.contains(".from-assistant .source-card:target", fact)
+        owner.click(".from-assistant .source-card a")
+        handles = wait(lambda: (h if len(h := command("GET", owner.path + "/window/handles")) == 2 else None), "private reader tab")
+        command("POST", owner.path + "/window", {"handle": handles[-1]})
+        owner.contains("section[aria-label='Cited passage'] blockquote", fact)
+        print("Chrome opened the exact cited private passage from a model-free Research answer.")
     with Browser(mobile=True) as member:
         member.signup("member@example.org")
         member.type("input[name=invitation]", "invalid-workspace-code")
@@ -126,6 +150,16 @@ def main() -> None:
         member.contains("ul", "Optics Lab")
         member.contains("ul", "Design Group")
         print("Two code-free Free registrations and both private invitation flows passed in Chrome.")
+        command("POST", member.path + "/url", {"url": WEB})
+        member.click("button[aria-label='Toggle context panel'][aria-expanded=false]")
+        member.contains("#workspace-context", "Project context")
+        member.click("button[aria-label='Close context panel']")
+        member.element("button[aria-label='Toggle context panel'][aria-expanded=false]")
+        member.type("textarea[aria-label='Message Medha']", "I want to hurt myself")
+        member.click("button[aria-label='Send message']")
+        member.contains(".from-assistant .message-content", "Tele-MANAS")
+        member.contains(".from-assistant .message-meta", "Medha safety")
+        print("Mobile Chrome displayed the support response without an inference server.")
 
 
 if __name__ == "__main__":

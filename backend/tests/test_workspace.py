@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from dataclasses import replace
 
 import pytest
 from . import signup_details
@@ -35,14 +36,15 @@ def test_authentication_and_private_project_boundary(client: TestClient) -> None
 
 def test_project_upload_memory_and_message_history(signed_in: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.api import conversations
-    observed_system_prompts: list[str] = []
+    observed_prompts = []
+    monkeypatch.setattr(conversations, "settings", replace(conversations.settings, research_synthesis=True))
 
     async def fake_stream(_messages: list[dict[str, str]], _model: str, on_usage=None) -> AsyncIterator[str]:
-        observed_system_prompts.append(_messages[0]["content"])
+        observed_prompts.append(_messages)
         if on_usage:
             on_usage(18, 7)
         yield "A clear explanation"
-        yield " with a code example."
+        yield " with a code example. [1]"
 
     monkeypatch.setattr(conversations, "stream_chat", fake_stream)
     project = signed_in.post("/api/projects", json={"name": "Medha Core", "instructions": "Prefer Python."}).json()
@@ -62,16 +64,17 @@ def test_project_upload_memory_and_message_history(signed_in: TestClient, monkey
         json={"content": "Explain this API", "mode": "code", "web_search": False, "build_target": "apple"},
     )
     assert result.status_code == 200
-    assert '"delta": "A clear explanation"' in result.text
+    assert '"delta": "A clear explanation with a code example. [1]"' in result.text
     assert '"done": true' in result.text
 
     messages = signed_in.get(f"/api/conversations/{conversation['id']}/messages").json()
     assert [item["role"] for item in messages] == ["user", "assistant"]
-    assert messages[-1]["content"] == "A clear explanation with a code example."
+    assert messages[-1]["content"] == "A clear explanation with a code example. [1]"
     assert (messages[-1]["input_tokens"], messages[-1]["output_tokens"]) == (18, 7)
-    assert "iPhone, iPad, and Mac" in observed_system_prompts[0]
-    assert "FastAPI and SQLAlchemy" in observed_system_prompts[0]
-    assert "Preferred language" in observed_system_prompts[0]
+    system, question = observed_prompts[0]
+    assert "iPhone, iPad, and Mac" in system["content"]
+    assert "FastAPI and SQLAlchemy" not in system["content"] and "Preferred language" not in system["content"]
+    assert "FastAPI and SQLAlchemy" in question["content"] and "Preferred language" in question["content"]
     assert signed_in.get("/api/projects").json()[0]["name"] == "Medha Core"
     assert signed_in.get("/api/memories").json()[0]["label"] == "Preferred language"
 
@@ -105,13 +108,14 @@ def test_edit_and_regenerate_message(client: TestClient, monkeypatch: pytest.Mon
 
 def test_public_lookup_context_is_cited_and_persisted(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.api import conversations
+    monkeypatch.setattr(conversations, "settings", replace(conversations.settings, research_synthesis=True))
 
     async def fake_search(_query: str) -> list[dict[str, str]]:
         return [{"title": "Python tutorial", "url": "https://docs.python.org/3/tutorial/", "snippet": "Learn Python step by step.", "kind": "documentation"}]
 
     async def fake_stream(messages: list[dict[str, str]], _model: str, on_usage=None) -> AsyncIterator[str]:
-        assert "[S1] Python tutorial" in messages[0]["content"]
-        yield "Use the official tutorial. [S1]"
+        assert "Python tutorial" in messages[-1]["content"] and "Python tutorial" not in messages[0]["content"]
+        yield "Use the official tutorial. [1]"
 
     monkeypatch.setattr(conversations, "search_public_docs", fake_search)
     monkeypatch.setattr(conversations, "stream_chat", fake_stream)

@@ -30,6 +30,10 @@ export interface Conversation {
 }
 
 export interface Source {
+  n?: number;
+  retrieved_at?: string;
+  reader_path?: string;
+  published?: string;
   title: string;
   url: string;
   snippet?: string;
@@ -41,6 +45,7 @@ export interface Source {
 }
 
 export interface Message {
+  model_provider?: string;
   id: string;
   role: "user" | "assistant" | "system";
   content: string;

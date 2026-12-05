@@ -87,7 +87,8 @@ class MessageCreate(BaseModel):
     content: str = Field(min_length=1, max_length=20000)
     mode: Mode | None = None
     model_name: str | None = None
-    web_search: bool = True
+    web_search: bool = False
+    search_mode: Literal["auto", "always", "off"] | None = None
     build_target: BuildTarget = "auto"
 
 
@@ -98,7 +99,8 @@ class MessageEdit(BaseModel):
 class ResendOptions(BaseModel):
     mode: Mode | None = None
     model_name: str | None = None
-    web_search: bool = True
+    web_search: bool = False
+    search_mode: Literal["auto", "always", "off"] | None = None
     build_target: BuildTarget = "auto"
 
 

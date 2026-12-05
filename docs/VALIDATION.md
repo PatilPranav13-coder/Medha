@@ -1,5 +1,40 @@
 # Unified workspace validation
 
+## App Factory web delivery
+
+The App Factory task manager exercised registration, login, task creation, editing, deletion, due dates, priorities and its dashboard. The dashboard and database tasks overlapped, and the API task recovered on its second attempt. The project survived a coordinator restart. The science-club project selected web, QA and security roles. Both examples used recorded model responses and the production scheduler, integration and Docker build paths.
+
+The task manager passed four generated application tests and the science-club site passed one. Both responded to a real HTTP startup probe. The Docker job passed 59 tests. The downloadable ZIP contains each project's source, runnable web build and evidence, including SHA-256 receipts. [Docker test results](https://github.com/PatilPranav13-coder/Medha/actions/runs/47382481546/job/145213966974) · [Download both examples](https://github.com/PatilPranav13-coder/Medha/actions/runs/47382481546/artifacts/15864421722)
+
+Live CPU trials used the same task-management brief. The retained 63,648-parameter Medha checkpoint returned invalid planner JSON. The self-hosted Qwen2.5-Coder-7B trial reached the gateway's 180-second deadline. The 1.5B model reached its output limit on its first attempt and returned incorrectly typed task acceptance criteria on a revision. The production validator stopped the runs before specialist dispatch. A complete live model-generated application remains an open acceptance criterion.
+
+## Research search quality on 5 December 2026
+
+The primary panel covered machine learning, electronics, materials, physics, chemistry, space, computing and publication discovery. A disposable Free account submitted each question to a fresh Research conversation with web sources enabled, then reopened the saved answer and resolved every citation. The same questions and concept checks ran on the baseline and the release candidate. The local FastAPI app used SQLite, live public sources and extractive answers. [Question bank and scoring](../evals/research_search/README.md)
+
+| Panel and run | Valid cited answers | Extracts supported by saved text | Expected concepts | Correct abstentions | Nonexistent / total references | Sequential p95 |
+|---|---:|---:|---:|---:|---:|---:|
+| Primary, baseline | 32/32 | 32/32 | 11/32 | 0/4 | 0/120 | 5.158 s |
+| Primary, release candidate | 32/32 | 32/32 | 23/32 | 4/4 | 0/104 | 3.935 s |
+| Separate panel, first exposure | 12/12 | 12/12 | 8/12 | 1/2 | 0/43 | 4.732 s |
+| Separate panel, retest after correction | 12/12 | 12/12 | 7/12 | 2/2 | 0/40 | 3.385 s |
+
+The first separate run produced an answer about an undocumented test rig using unrelated public results. The correction requires personal or unavailable observations to be supported by project evidence. The rerun abstained on that case and on a nonexistent exact publication title. One factual answer that previously passed the concept check missed it on the live rerun. Both separate-panel runs are preserved. [Case-level measurements and tested source versions](../evals/research_search/2026-12-05.json)
+
+All four runs completed with zero request or protocol errors. Nine primary factual answers still missed their concept check, including strain gauges, grain strengthening and stable sorting. Exact source agreement and keyword coverage cannot establish scientific accuracy. Human review, staged concurrency and production-model quality remain open gates.
+
+## Live Research chat on 4 December 2026
+
+A disposable signed-in account used the canonical API, SQLite, live public providers and extractive Research mode with no model or API keys. Each request used Web sources set to Always. The check read each completed answer back from conversation history, resolved every bracketed citation within that saved turn and matched every returned sentence or publication title against its stored source.
+
+| Public question | End-to-end time | Distinct cited records | Result |
+|---|---:|---:|---|
+| What is a thermocouple? | 6.76 s | 3 | Extracted sentences from public sources |
+| How do reaction wheels control spacecraft attitude? | 3.34 s | 2 | Extracted sentences from public sources |
+| Find research papers on perovskite solar cells. | 2.74 s | 5 | Crossref publication titles with DOI links |
+
+All three answers contained valid citations. All ten cited records existed in the respective saved turns. All three answers passed the source-text check. An earlier run returned encyclopedia entries for the publication question. That finding led to a separate catalogue route and a regression test that requires publication records or an explicit abstention. These are single-client measurements on three questions. The representative quality evaluation, scientific correctness review and 50-user staging load gate remain pending.
+
 ## Agent harness WP7 final gate
 
 | Suite | Passed | Skipped | Failed |
