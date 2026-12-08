@@ -20,7 +20,7 @@ def test_cancelled_native_stream_signals_the_worker(monkeypatch):
 
     started, stopped = Event(), Event()
 
-    def waiting_model(messages, stop):
+    def waiting_model(messages, stop, *, max_tokens=None):
         started.set()
         assert stop.wait(timeout=5)
         stopped.set()

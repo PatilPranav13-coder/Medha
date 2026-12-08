@@ -78,6 +78,8 @@ No live external-model quality evaluation, meaningful native 1B training, GPU/cl
 
 ## Running application integration
 
+On 8 December 2026, the same eleven-turn conversation was sent to two disposable signed-in apps with an offline provider recording its inputs. On commit `75e6539`, 12 prior messages reached the provider on the final turn and the sensor serial from the first exchange was absent. With context budgeting, all 20 prior messages fit and the serial was present. Both databases retained all 22 messages. This measures the information supplied to inference. A real-model recall score requires the production checkpoint and capability run.
+
 A separate synthetic account/database was migrated with Alembic, then served by real Uvicorn and the production Next.js server. Twelve HTTP end-to-end checks passed: registration/project persistence; origin rejection; PDF/text original hashes; evidence/report/export/comparison; two-page reader and exact original bytes; approval gate and identical replay; Studio edits/revisions/restoration and all ZIP hashes; sanitized static preview response; model/audit status; seven cross-account access denials; six frontend route responses; revoked cookie rejection.
 
 These were HTTP-level checks, not browser interaction tests. Rendered screenshots, click flows, mobile overflow and browser enforcement of the iframe sandbox remain unverified. The installed Chromium launcher had no browser binary, and automatic approval review rejected a browser download for the locally scoped QA task. No alternate download workaround was attempted after that rejection.

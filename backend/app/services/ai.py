@@ -12,6 +12,7 @@ import httpx
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
+from app.services.model_context import PromptBudget
 
 
 class AIConfigurationError(RuntimeError):
@@ -158,11 +159,13 @@ async def stream_chat(
     max_tokens: int | None = None,
 ) -> AsyncIterator[str]:
     model = require_model(model_name)
+    if max_tokens is not None and max_tokens < 1:
+        raise AIProviderError("The requested output limit must be positive.")
     if settings.ai_provider == "native":
         from app.services.native_model import generate_native
         stop = Event()
         try:
-            answer, input_tokens, output_tokens, version = await asyncio.to_thread(generate_native, messages, stop)
+            answer, input_tokens, output_tokens, version = await asyncio.to_thread(generate_native, messages, stop, max_tokens=max_tokens)
         except ValueError as exc:
             raise AIProviderError(str(exc)) from exc
         finally:
@@ -173,16 +176,20 @@ async def stream_chat(
         # Native generation currently returns one completed chunk, not token streaming.
         yield answer
         return
+    output_limit = min(max_tokens if max_tokens is not None else settings.max_output_tokens, settings.max_output_tokens)
+    budget = PromptBudget(settings.chat_window, output_limit)
+    if budget.template + sum(budget.cost(m["content"]) for m in messages) + output_limit > budget.window:
+        raise AIProviderError("This request exceeds the configured model context or output budget.")
     if settings.ai_provider == "ollama":
         url = _endpoint("/api/chat")
-        body = {"model": model, "messages": messages, "stream": True, "options": {"temperature": 0.25}}
-        if max_tokens is not None:
-            body["options"]["num_predict"] = max_tokens
+        body = {"model": model, "messages": messages, "stream": True, "options": {
+            "temperature": 0.25, "num_ctx": settings.chat_window,
+            "num_predict": output_limit,
+        }}
     else:
         url = _endpoint("/v1/chat/completions")
         body = {"model": model, "messages": messages, "stream": True, "stream_options": {"include_usage": True}, "temperature": 0.25}
-        if max_tokens is not None:
-            body["max_tokens"] = max_tokens
+        body["max_tokens"] = output_limit
 
     timeout = httpx.Timeout(connect=10.0, read=180.0, write=30.0, pool=10.0)
     try:

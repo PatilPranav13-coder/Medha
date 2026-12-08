@@ -16,6 +16,8 @@
 - **Intended use:** education and model-training experiments only.
 - **Known limits:** the previously described 2.7M-parameter toy trained on nine conversations is not suitable as the production assistant. It is not retrained or presented as a capable general-purpose model.
 
+On 8 December 2026, a local signed-in engineering chat used the 337,632-parameter experimental checkpoint with a 320-token context. It used 70 input tokens and generated 36 output tokens. It gave an incorrect answer for the voltage across a 12-ohm resistor carrying 2 amperes (correct answer 24 V). Its saved answer had the checkpoint's version hash. A subsequent oversized question returned HTTP 422 and preserved both messages. This is one observed task on the experimental model. Production-model capability evaluation remains pending.
+
 ## Native 1B research track
 
 The [Medha 1B runbook](MEDHA_1B_RESEARCH.md) defines a 1,006,751,232-parameter

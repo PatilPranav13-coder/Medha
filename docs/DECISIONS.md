@@ -76,3 +76,11 @@ Measure citation existence, exact quotation, expected concepts and abstention in
 Public signup and invitation-only workspace membership share the same personal chat service. Give each verified account a request budget and set a higher aggregate budget for people behind a campus or lab IP. Keep model capacity independent of signup capacity. Use one bounded first-in, first-out queue per application process and release database connections before requests wait. Reject a full queue before editing history. If the user disconnects, cancel the stream and clear its generation claim. A native decoder can stop at the next model step.
 
 Use a larger queue explicitly for the 50-client stub experiment. Report its settings alongside the error rate and latency. Repeat with a deliberately small queue to measure overload and recovery. The production queue should be sized on the chosen hardware.
+
+## Context for signed-in model calls
+
+The app reserves reply space within the smaller of the configured model context and 8,192 tokens. Set `MEDHA_MODEL_CONTEXT_TOKENS` to the smallest served chat context when registering several models. Remote models default to 4,096 total and 512 output tokens. Without the server's tokenizer, budget one token per UTF-8 byte plus eight per message and 64 for the template. This conservative estimate can leave space unused, particularly for non-English text. Check the actual chat template and reported usage on the target model.
+
+The complete current question and dated instructions are mandatory. Prefer complete passages for that question, followed by project details and memories, then fill remaining space with the newest complete exchanges. Read at most 128 history rows. If required text exceeds the budget, ordinary chat returns 422 before changing history. Research can still return cited excerpts when model synthesis cannot fit. Each draft citation must refer to evidence that reached the model.
+
+The experimental native backend counts its own tokenizer's role markers and content exactly. When the normal instructions themselves exceed the available input window, it uses a short dated profile for ordinary dialogue and serves grounded requests from excerpts. Tiny checkpoints can still be too small for a particular question. The full conversation remains available in the workspace.

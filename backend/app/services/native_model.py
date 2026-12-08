@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Event, Lock
 
 from app.core.config import settings
+from app.services.model_context import PromptBudget, PromptTooLong
 
 _lock = Lock()
 _loaded: tuple | None = None
@@ -91,7 +92,25 @@ def verify_native() -> dict:
         return native_status()
 
 
-def generate_native(messages: list[dict[str, str]], stop: Event | None = None) -> tuple[str, int, int, str]:
+def _native_limits(block_size: int) -> tuple[int, int]:
+    window = min(block_size, settings.chat_window)
+    return window, max(1, min(settings.native_max_tokens, settings.max_output_tokens, 512, window // 4))
+
+
+def native_prompt_budget() -> PromptBudget:
+    # Normal turns only need a read-only tokenizer. Avoid waiting behind an
+    # active decode before admission unless the checkpoint must actually load.
+    loaded = _loaded
+    if not loaded or _identity != _file_identity(Path(settings.native_checkpoint).expanduser()):
+        with _lock:
+            loaded = _load()
+    net, tokenizer, _ = loaded
+    window, output = _native_limits(net.config.block_size)
+    # encode_chat uses one role marker per turn, a BOS and an assistant prefix.
+    return PromptBudget(window, output, lambda text: len(tokenizer.encode(text)), per_message=1, template=2)
+
+
+def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *, max_tokens: int | None = None) -> tuple[str, int, int, str]:
     def check_for_disconnect(*_: object) -> None:
         if stop is not None and stop.is_set():
             raise InterruptedError("Native generation cancelled.")
@@ -101,9 +120,14 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None) -
         net, tokenizer, device = _load()
         import torch
 
-        limit = max(1, min(settings.native_max_tokens, 512, net.config.block_size // 2))
+        window, limit = _native_limits(net.config.block_size)
+        if max_tokens is not None:
+            if max_tokens < 1:
+                raise ValueError("The requested output limit must be positive.")
+            limit = min(limit, max_tokens)
         ids = tokenizer.encode_chat(messages, add_assistant_prompt=True)
-        ids = ids[-(net.config.block_size - limit):]
+        if len(ids) + limit > window:
+            raise PromptTooLong("The native checkpoint has insufficient context for this prompt and reply.")
         if not ids:
             raise ValueError("The native tokenizer produced an empty prompt.")
         tokens = torch.tensor([ids], dtype=torch.long, device=device)
