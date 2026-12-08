@@ -93,6 +93,15 @@ def test_native_inference_and_corrupt_checkpoint(tmp_path, monkeypatch, client):
     status = native_model.native_status()
     assert status["status"] == "loaded" and status["capability_evaluated"] is False
     assert len(status["checkpoint_sha256"]) == 64
+    from app.services.model_context import PromptTooLong, fit_prompt
+    budget = native_model.native_prompt_budget()
+    prepared, _ = fit_prompt(budget, "M", "Hello", [], [])
+    exact = len(tokenizer.encode_chat(prepared, add_assistant_prompt=True))
+    assert budget.window == 32 and budget.output == 4
+    assert exact == budget.template + sum(budget.cost(m["content"]) for m in prepared)
+    assert native_model.generate_native(prepared, max_tokens=1)[2] == 1
+    with pytest.raises(PromptTooLong):
+        native_model.generate_native([{"role": "user", "content": "界" * 40}])
     text, inputs, outputs, version = native_model.generate_native([{"role": "user", "content": "Hello"}])
     assert isinstance(text, str) and inputs > 0 and 1 <= outputs <= 4
     assert version == status["checkpoint_sha256"]
