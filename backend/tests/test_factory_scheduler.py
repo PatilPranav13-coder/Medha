@@ -273,3 +273,88 @@ def test_timeout_and_overbudget_results_cannot_publish_outputs(new):
     assert tasks["store"]["error"] == "task_timeout" and tasks["web"]["error"] == "token_budget_exceeded"
     assert all(not t["result"] for t in tasks.values())
     assert snapshot["tokens_reserved"] == 0 and snapshot["unconfirmed_tokens"] > 0
+
+
+def test_invalid_plan_corrected_after_restart_and_charged_once_per_call(new, monkeypatch):
+    from app.factory import model_io, planning
+    from .test_factory_specialists import webplan
+
+    seen = []
+    async def response(payload, messages, _routing):
+        seen.append((payload.get("feedback"), messages[-1]["content"]))
+        result = webplan()
+        if len(seen) == 1:
+            result["tasks"][0]["acceptance"] = "private sentence"
+            result["private-field-never-log"] = True
+        return result, {"tokens": 60}
+
+    monkeypatch.setattr(model_io, "complete_json", response)
+    assert wave(p=planning.plan)
+    first = state(new)
+    assert first["status"] == "queued" and not first["tasks"]
+    assert first["tokens_used"] == 60 and first["tokens_reserved"] == 0
+    assert "private sentence" not in str(first) and "private-field-never-log" not in str(first)
+    assert wave(p=planning.plan)
+    second = state(new)
+    assert second["status"] == "awaiting_approval" and second["tokens_used"] == 120
+    assert "tasks.0.acceptance (list_type)" in seen[1][0] and seen[1][0] in seen[1][1]
+    assert not wave()  # The owner still has to approve the corrected plan.
+
+
+def test_failed_revision_cannot_start_tasks_from_the_old_plan(new):
+    from app.factory.planning import PlanCorrection
+
+    approve(new)
+    command(new, "stop_task", task_id="store")
+    command(new, "revise", instruction="Change the product requirements.")
+
+    async def invalid(_):
+        raise PlanCorrection("Return a complete JSON object.", {"tokens": 3})
+
+    assert wave(p=invalid) and wave(p=invalid)
+    assert state(new)["status"] == "failed" and not wave(p=invalid)
+    with pytest.raises(ValueError, match="retry_plan_first"):
+        command(new, "retry", task_id="store")
+    assert state(new)["status"] == "failed" and not wave(phases={"task"})
+    command(new, "retry")
+    assert wave(p=planner)
+    assert state(new)["status"] == "awaiting_approval"
+
+
+def test_request_for_owner_input_does_not_repeat_model_calls(new):
+    from app.factory.specialists import SpecialistBlocked
+
+    approve(new)
+    async def needs_input(data):
+        if data["task"]["id"] == "store":
+            raise SpecialistBlocked(["Choose the required storage format."])
+        return await specialist(data)
+    while wave(s=needs_input):
+        pass
+    snapshot = state(new)
+    tasks = {row["id"]: row for row in snapshot["tasks"]}
+    assert tasks["store"]["attempts"] == 1 and tasks["store"]["status"] == "failed"
+    assert tasks["web"]["status"] == "completed" and snapshot["status"] == "blocked"
+    assert tasks["store"]["result"]["issues"] == ["Choose the required storage format."]
+    assert "Choose the required storage format." not in str(snapshot["events"])
+    command(new, "retry", task_id="store")
+    while wave():
+        pass
+    assert state(new)["status"] == "completed"
+
+
+def test_expiring_a_correction_lease_does_not_reset_automatic_retries(new):
+    from app.factory.planning import PlanCorrection
+
+    async def invalid(_):
+        raise PlanCorrection("Correct the plan fields.", {"tokens": 2})
+
+    assert wave(p=invalid)
+    run_id, fence = engine._claim(SessionLocal, {"plan"}, 30)
+    dispatch, = engine._prepare(SessionLocal, run_id, fence)
+    assert dispatch.payload["feedback"] == "Correct the plan fields."
+    with SessionLocal() as db:
+        db.execute(update(FactoryRun).where(FactoryRun.id == new).values(lease_until=utc_now() - timedelta(seconds=1)))
+        db.commit()
+    assert wave(p=invalid) and state(new)["status"] == "failed"
+    assert not wave(p=invalid)

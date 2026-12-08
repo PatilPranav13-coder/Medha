@@ -74,21 +74,39 @@ async def complete_json(payload: dict, messages: list[dict], task_type: str) -> 
         else:
             ceiling = TIERS[TASK_TIERS[task_type]]
             profiles = [p for p in profiles if _auto_profile(p) and TIERS[p.tier] <= ceiling]
-        profiles = [p for p in profiles if p.context_window > estimated + 256 and p.max_output_tokens > 0]
         profiles.sort(key=lambda p: (-TIERS[p.tier], -p.max_output_tokens, p.id))
-        if not profiles:
+        schema_ids = {name.strip() for name in os.getenv("MEDHA_FACTORY_SCHEMA_PROFILES", "").split(",")}
+        plan_schema = payload.get("response_schema")
+        schema_size = estimate_input_tokens(GatewayRequest(messages, response_schema=plan_schema)) if plan_schema else estimated
+        budget_limited = False
+        for profile in profiles:
+            schema = plan_schema if profile.provider == "openai_compat" and profile.id in schema_ids else None
+            input_size = schema_size if schema else estimated
+            if profile.context_window <= input_size + 256 or profile.max_output_tokens < 1:
+                continue
+            if remaining <= input_size:
+                budget_limited = True
+                continue
+            output = min(8192, remaining - input_size, profile.max_output_tokens, profile.context_window - input_size - 256)
+            break
+        else:
+            if budget_limited:
+                raise ModelFailure("The task context and response schema exceed the available model budget.",
+                                   code="factory_model_budget")
             raise ModelFailure("Select an enabled model profile with an adequate context window and owner allowance.",
                                code="factory_model_profile_unavailable")
-        profile = profiles[0]
-        output = min(8192, remaining - estimated, profile.max_output_tokens, profile.context_window - estimated - 256)
-        result = await Gateway(db).complete(payload["user_id"], payload["run_id"], GatewayRequest(messages, max_output_tokens=output),
+        timeout = settings.factory_model_timeout_seconds
+        request = GatewayRequest(messages, max_output_tokens=output, response_schema=schema,
+                                 timeout_seconds=timeout if timeout != 180 else None)
+        result = await Gateway(db).complete(payload["user_id"], payload["run_id"], request,
             task_type=task_type, profile_id=profile.id, run_token_limit=total, run_cost_limit=allowance.daily_cost_usd,
             allow_fallback=False)
         charges = []
         for event in result["usage"]:
             row = db.get(UsageEntry, event["call_id"])
             if not row or row.user_id != payload["user_id"] or row.run_id != payload["run_id"]:
-                raise ModelFailure("Could not reconcile the model usage ledger.")
+                # A provider was contacted. The scheduler charges unknown usage conservatively.
+                raise RuntimeError("Could not reconcile the model usage ledger.")
             reported = (row.input_tokens or 0) + (row.output_tokens or 0)
             charged = reported if row.accounting_quality == "reported" else max(reported, row.reserved_tokens)
             charges.append({"tokens": charged, "input_tokens": row.input_tokens, "output_tokens": row.output_tokens,

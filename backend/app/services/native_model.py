@@ -4,8 +4,9 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Callable
 import importlib.util
+from contextlib import nullcontext
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock
 
 from app.core.config import settings
 
@@ -91,9 +92,14 @@ def verify_native() -> dict:
         return native_status()
 
 
-def generate_native(messages: list[dict[str, str]], *, max_new_tokens: int | None = None,
+def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *, max_new_tokens: int | None = None,
                     cancelled: Callable[[], bool] | None = None) -> tuple[str, int, int, str]:
+    def check_for_disconnect(*_: object) -> None:
+        if stop is not None and stop.is_set():
+            raise InterruptedError("Native generation cancelled.")
+
     with _lock:
+        check_for_disconnect()
         if cancelled and cancelled():
             raise RuntimeError("Native request cancelled.")
         net, tokenizer, device = _load()
@@ -107,9 +113,12 @@ def generate_native(messages: list[dict[str, str]], *, max_new_tokens: int | Non
         if not ids:
             raise ValueError("The native tokenizer produced an empty prompt.")
         tokens = torch.tensor([ids], dtype=torch.long, device=device)
-        with torch.inference_mode():
+        # Each decode step calls the module. A per-call hook lets a disconnected
+        # client stop at the next forward pass while preserving the model's KV cache.
+        hook = net.register_forward_pre_hook(check_for_disconnect) if stop is not None else nullcontext()
+        with hook, torch.inference_mode():
             output = net.generate(tokens, max_new_tokens=limit, temperature=0.7, top_p=0.9,
-                                  eos_token_id=tokenizer.eos_token_id, cancelled=cancelled)
+                                  eos_token_id=tokenizer.eos_token_id, **({"cancelled": cancelled} if cancelled else {}))
         generated = output[0, len(ids):].tolist()
         answer = tokenizer.decode(generated, skip_special_tokens=True).strip()
         return answer, len(ids), len(generated), _metadata["checkpoint_sha256"]

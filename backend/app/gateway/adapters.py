@@ -573,6 +573,9 @@ def _request(profile: ProviderProfile, request: GatewayRequest) -> tuple[str, di
     body = {"model": profile.model, "stream": profile.supports_streaming}
     if profile.provider == "openai_compat":
         body.update(messages=messages, max_tokens=request.max_output_tokens)
+        if request.response_schema is not None:
+            body["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "response", "schema": request.response_schema}}
         if profile.supports_streaming:
             body["stream_options"] = {"include_usage": True}
         if tools:
@@ -701,8 +704,9 @@ class ProviderAdapter:
                 headers["Authorization"] = f"Bearer {secret}"
             if profile.provider == "anthropic_messages":
                 headers["anthropic-version"] = ANTHROPIC_VERSION
-            async with asyncio.timeout(180):
-                async with httpx.AsyncClient(transport=self.transport, timeout=httpx.Timeout(60, connect=10),
+            read_timeout = httpx.Timeout(request.timeout_seconds or 60, connect=10)
+            async with asyncio.timeout(request.timeout_seconds or 180):
+                async with httpx.AsyncClient(transport=self.transport, timeout=read_timeout,
                                             trust_env=False, follow_redirects=False) as client:
                     async with client.stream("POST", url, headers=headers, content=encoded) as response:
                         status = response.status_code

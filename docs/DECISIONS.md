@@ -123,3 +123,13 @@ Each chat mode applies the same local policy when sending or retrying a turn. A 
 ## Research answer relevance
 
 Measure citation existence, exact quotation, expected concepts and abstention independently through the signed-in app. Research can now retrieve an encyclopedia introduction for a named concept alongside ordinary search hits in one request. Keep each quote attached to its source and retain the author's explanation when it spans multiple sentences. Identifier-specific questions require matching evidence. A request for a user's own recorded observation uses project documents. A request for an exact publication title requires the matching catalogue title. [MediaWiki TextExtracts](https://www.mediawiki.org/wiki/Extension:TextExtracts)
+
+## Model capacity for signed-in accounts
+
+Public signup and invitation-only workspace membership share the same personal chat service. Give each verified account a request budget and set a higher aggregate budget for people behind a campus or lab IP. Keep model capacity independent of signup capacity. Use one bounded first-in, first-out queue per application process and release database connections before requests wait. Reject a full queue before editing history. If the user disconnects, cancel the stream and clear its generation claim. A native decoder can stop at the next model step.
+
+Use a larger queue explicitly for the 50-client stub experiment. Report its settings alongside the error rate and latency. Repeat with a deliberately small queue to measure overload and recovery. The production queue should be sized on the chosen hardware.
+
+## App Factory plan correction and delivery
+
+The coordinator may request one correction to malformed planner output for the same requirements revision. It stores validation feedback with the failed attempt and accounts for each model call independently. Dispatch of the corrected graph requires owner approval. A specialist that requests owner input waits for an explicit retry. Schema-constrained decoding is enabled per compatible model profile.

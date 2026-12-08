@@ -62,3 +62,55 @@ def test_private_model_selection_and_factory_enablement(signed_in, monkeypatch):
         assert signed_in.post(path, json={**body, **invalid}).status_code == 422
     with SessionLocal() as db:
         assert db.query(FactoryRun).count() == 0
+
+
+def test_downloaded_patch_recreates_the_recorded_bytes(signed_in, tmp_path):
+    import subprocess
+    from app.factory import engine
+
+    project = signed_in.post("/api/projects", json={"name": "Patch fidelity"}).json()["id"]
+    user = signed_in.get("/api/auth/me").json()["id"]
+    files = {"tests/__init__.py": "", "notes with spaces.md": "a\r\nb\u2028c",
+             "final.txt": "keep\r\nthese\r\n", "last.txt": "unterminated"}
+    with SessionLocal() as db:
+        run = engine.create_run(db, project, user, "Build an application", ["web"], 1, 5000)
+        prefix = f"/api/projects/{project}/factory/{run.id}"
+        attempt = FactoryAttempt(run_id=run.id, task_key="web", role="web", revision=1,
+                                 status="completed", reserved=0, result={"files": files})
+        db.add(attempt)
+        db.commit()
+        attempt_id = attempt.id
+
+    patch = signed_in.get(f"{prefix}/attempts/{attempt_id}/patch")
+    assert patch.status_code == 200
+    subprocess.run(["git", "apply", "--whitespace=nowarn", "-"], cwd=tmp_path, input=patch.content, check=True)
+    assert {path: (tmp_path / path).read_bytes() for path in files} == {p: s.encode() for p, s in files.items()}
+
+
+def test_run_list_and_downloads_do_not_read_agent_history(signed_in):
+    from sqlalchemy import event
+    from app.db import engine as database
+    from app.factory import engine
+
+    project = signed_in.post("/api/projects", json={"name": "Summaries"}).json()["id"]
+    user = signed_in.get("/api/auth/me").json()["id"]
+    with SessionLocal() as db:
+        run = engine.create_run(db, project, user, "Download only what was requested", ["web"], 1, 5000)
+        run.files = {"server.py": "print(1)\n"}
+        db.commit()
+        run_id = run.id
+    statements = []
+    def record(_conn, _cursor, statement, _parameters, _context, _executemany):
+        statements.append(statement)
+    base = f"/api/projects/{project}/factory"
+    event.listen(database, "before_cursor_execute", record)
+    try:
+        response = signed_in.get(base)
+        assert response.status_code == 200 and response.json()[0]["id"] == run_id
+        assert not any("factory_runs.files" in sql or "factory_runs.plan" in sql for sql in statements)
+        statements.clear()
+        assert signed_in.get(f"{base}/{run_id}/source").status_code == 200
+        assert signed_in.get(f"{base}/{run_id}/builds/web").status_code == 404
+        assert not any(table in sql for sql in statements for table in ("factory_attempts", "factory_events", "factory_tasks"))
+    finally:
+        event.remove(database, "before_cursor_execute", record)

@@ -16,6 +16,10 @@ The factory extends this architecture with a persisted project run, a dependency
 
 For a separately provisioned native or remote build broker, set `MEDHA_SANDBOX_QUEUES=sandbox` on the Compose deployment and run the standalone factory builder with the platform-specific credentials.
 
+For a server that supports OpenAI-compatible JSON Schema responses, set `MEDHA_FACTORY_SCHEMA_PROFILES` to its comma-separated profile IDs. The planner sends its task schema to those profiles and validates every returned plan before approval. A malformed plan gets one automatic correction per revision within the remaining token budget. The activity log shows the validation feedback. Eligibility, schema size and output capacity count toward profile selection.
+
+On a slow inference host, `MEDHA_FACTORY_MODEL_TIMEOUT_SECONDS` sets the time limit for a coordinator assignment and its provider calls. The default is 180 seconds and the supported range is 1 to 3600 seconds. Native checkpoint inference in Compose needs `MEDHA_INSTALL_NATIVE=true` and a checkpoint mounted read-only at `MEDHA_NATIVE_CHECKPOINT` inside the coordinator.
+
 The coordinator needs access to the model gateway and database. The builder handles verification. Candidate applications run in isolated containers. The public API does not need a Docker socket.
 
 ## Running a project

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,6 +45,8 @@ class Settings:
     max_users: int = int(os.getenv("MEDHA_MAX_USERS", "100"))
     max_request_bytes: int = int(os.getenv("MEDHA_MAX_REQUEST_BYTES", str(11 * 1024 * 1024)))
     max_response_chars: int = int(os.getenv("MEDHA_MAX_RESPONSE_CHARS", "80000"))
+    # Match the scheduler's bounded worker deadline. Chat and sandbox workers use their own defaults.
+    factory_model_timeout_seconds: int = int(os.getenv("MEDHA_FACTORY_MODEL_TIMEOUT_SECONDS", "180"))
     agent_enabled: bool = os.getenv("MEDHA_AGENT_ENABLED", "false").lower() == "true"
     frontier_enabled: bool = os.getenv("MEDHA_FRONTIER_ENABLED", "false").lower() == "true"
     agent_daily_tokens: int = int(os.getenv("MEDHA_AGENT_DAILY_TOKENS", "0"))
@@ -60,6 +63,22 @@ class Settings:
     stripe_secret: str = os.getenv("MEDHA_STRIPE_SECRET_KEY", "")
     stripe_price: str = os.getenv("MEDHA_STRIPE_PRICE_ID", "")
     billing_origin: str = os.getenv("MEDHA_BILLING_ORIGIN", "").rstrip("/")
+    auth_requests_per_ip_per_minute: int = int(os.getenv("MEDHA_AUTH_REQUESTS_PER_IP_PER_MINUTE", "10"))
+    chat_requests_per_ip_per_minute: int = int(os.getenv("MEDHA_CHAT_REQUESTS_PER_IP_PER_MINUTE", "120"))
+    chat_requests_per_user_per_minute: int = int(os.getenv("MEDHA_CHAT_REQUESTS_PER_USER_PER_MINUTE", "30"))
+    max_concurrent_generations: int = int(os.getenv("MEDHA_MAX_CONCURRENT_GENERATIONS", "1"))
+    max_queued_generations: int = int(os.getenv("MEDHA_MAX_QUEUED_GENERATIONS", "4"))
+    generation_queue_seconds: float = float(os.getenv("MEDHA_GENERATION_QUEUE_SECONDS", "15"))
+
+    def __post_init__(self) -> None:
+        for name in ("auth_requests_per_ip_per_minute", "chat_requests_per_ip_per_minute",
+                     "chat_requests_per_user_per_minute", "max_concurrent_generations"):
+            if getattr(self, name) < 1:
+                raise ValueError(f"MEDHA_{name.upper()} must be positive.")
+        if self.max_queued_generations < 0:
+            raise ValueError("MEDHA_MAX_QUEUED_GENERATIONS must be zero or greater.")
+        if not math.isfinite(self.generation_queue_seconds) or self.generation_queue_seconds <= 0:
+            raise ValueError("MEDHA_GENERATION_QUEUE_SECONDS must be positive and finite.")
 
     @property
     def configured_models(self) -> tuple[str, ...]:

@@ -72,19 +72,27 @@ class TokenBucketLimiter:
     """Small, bounded in-memory token buckets for a single-worker deployment."""
 
     def __init__(self, capacity: int, refill_per_second: float, clock: Callable[[], float] = time.monotonic,
-                 max_buckets: int = 10000) -> None:
+                 max_buckets: int = 10000, *, retain_active: bool = False) -> None:
         if capacity < 1 or refill_per_second <= 0 or max_buckets < 1:
             raise ValueError("Token bucket settings must be positive.")
         self.capacity = capacity
         self.refill_per_second = refill_per_second
         self.clock = clock
         self.max_buckets = max_buckets
+        self.retain_active = retain_active
         self._buckets: OrderedDict[str, tuple[float, float]] = OrderedDict()
         self._lock = Lock()
 
     def consume(self, key: str) -> None:
-        now = self.clock()
         with self._lock:
+            now = self.clock()
+            if self.retain_active and key not in self._buckets and len(self._buckets) >= self.max_buckets:
+                # Identity churn must not reset an active client's quota. After a
+                # full refill interval even an empty bucket is safe to discard.
+                _, updated = next(iter(self._buckets.values()))
+                remaining = self.capacity / self.refill_per_second - (now - updated)
+                if remaining > 0:
+                    raise RateLimitExceeded(math.ceil(remaining))
             tokens, updated = self._buckets.pop(key, (float(self.capacity), now))
             tokens = min(float(self.capacity), tokens + max(0.0, now - updated) * self.refill_per_second)
             if tokens < 1.0:

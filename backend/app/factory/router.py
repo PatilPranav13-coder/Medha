@@ -1,12 +1,11 @@
 """Owner-facing App Factory controls and authenticated delivery."""
-from difflib import unified_diff
 from typing import Annotated, Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.agent.router import _limit
 from app.api.dependencies import get_current_user
@@ -54,19 +53,25 @@ class Command(BaseModel):
         return self
 
 
-def owned(db: Session, project_id: str, run_id: str, user_id: str) -> FactoryRun:
-    row = db.scalar(select(FactoryRun).where(FactoryRun.id == run_id, FactoryRun.project_id == project_id,
-                                             FactoryRun.user_id == user_id))
+def owned(db: Session, project_id: str, run_id: str, user_id: str, *columns) -> FactoryRun:
+    query = select(FactoryRun).where(FactoryRun.id == run_id, FactoryRun.project_id == project_id,
+                                     FactoryRun.user_id == user_id)
+    if columns:
+        query = query.options(load_only(*columns))
+    row = db.scalar(query)
     if row is None:
         raise HTTPException(404, "Factory run not found.")
     return row
 
 
+def downloadable(build: dict, files: dict) -> bool:
+    return bool(files and build.get("sha256") and build.get("filename") and build.get("status") == "passed")
+
+
 def presentation(db: Session, run: FactoryRun) -> dict:
     data = engine.view(db, run)
     checks = dict(data.get("verification") or {})
-    checks["builds"] = [dict(build, downloadable=bool(data.get("files") and build.get("sha256") and build.get("filename")
-                       and build.get("status") == "passed")) for build in checks.get("builds", [])]
+    checks["builds"] = [dict(build, downloadable=downloadable(build, run.files)) for build in checks.get("builds", [])]
     workers = worker_status(db)
     return {**data, "verification": checks, "workers": workers, "metrics": run_metrics(data, workers)}
 
@@ -81,10 +86,10 @@ def catalog(project_id: str, db: Db, user: Owner):
 @router.get("")
 def list_runs(project_id: str, db: Db, user: Owner, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100)):
     get_owned_project(db, project_id, user.id)
-    rows = db.scalars(select(FactoryRun).where(FactoryRun.project_id == project_id, FactoryRun.user_id == user.id)
-                      .order_by(FactoryRun.created_at.desc(), FactoryRun.id).offset(offset).limit(limit))
-    return [{"id": row.id, "description": row.description, "status": row.status, "platforms": row.platforms,
-             "created_at": row.created_at} for row in rows]
+    query = (select(FactoryRun.id, FactoryRun.description, FactoryRun.status, FactoryRun.platforms, FactoryRun.created_at)
+             .where(FactoryRun.project_id == project_id, FactoryRun.user_id == user.id)
+             .order_by(FactoryRun.created_at.desc(), FactoryRun.id).offset(offset).limit(limit))
+    return db.execute(query).mappings().all()
 
 
 @router.post("", status_code=201)
@@ -128,11 +133,11 @@ def attachment(content: bytes, filename: str, media: str) -> Response:
 @router.get("/{run_id}/source")
 def source(project_id: str, run_id: str, db: Db, user: Owner):
     _limit(user.id, "read")
-    state = engine.view(db, owned(db, project_id, run_id, user.id))
-    if not state["files"]:
+    files = owned(db, project_id, run_id, user.id, FactoryRun.files).files
+    if not files:
         raise HTTPException(409, "Integrated source is not available yet.")
     try:
-        content = source_zip(state["files"])
+        content = source_zip(files)
     except ValueError as exc:
         raise HTTPException(422, "The integrated files do not form a valid source archive.") from exc
     return attachment(content, f"medha-{run_id}-source.zip", "application/zip")
@@ -141,12 +146,16 @@ def source(project_id: str, run_id: str, db: Db, user: Owner):
 @router.get("/{run_id}/builds/{platform}")
 async def download_build(project_id: str, run_id: str, platform: Platform, db: Db, user: Owner):
     _limit(user.id, "read")
-    state = presentation(db, owned(db, project_id, run_id, user.id))
-    build = next((b for b in state["verification"]["builds"] if b["platform"] == platform and b["downloadable"]), None)
+    owner_id = user.id
+    run = owned(db, project_id, run_id, owner_id, FactoryRun.files, FactoryRun.verification)
+    files = run.files
+    build = next((b for b in run.verification.get("builds", []) if b.get("platform") == platform
+                  and downloadable(b, files)), None)
+    db.close()  # A remote artifact download should not hold a connection to the database.
     if not build:
         raise HTTPException(404, "No verified build is available for this platform.")
     try:
-        data = await artifact_bytes(build, state["files"], project_id, user.id)
+        data = await artifact_bytes(build, files, project_id, owner_id)
     except (ValueError, RuntimeError, OSError) as exc:
         raise HTTPException(502, "The build is unavailable or failed its integrity check.") from exc
     return attachment(data, build["filename"], "application/octet-stream")
@@ -156,7 +165,7 @@ async def download_build(project_id: str, run_id: str, platform: Platform, db: D
 def patch(project_id: str, run_id: str, attempt_id: str, db: Db, user: Owner):
     """Download exactly the recorded workspace snapshot as a new-file patch."""
     _limit(user.id, "read")
-    owned(db, project_id, run_id, user.id)
+    owned(db, project_id, run_id, user.id, FactoryRun.id)
     attempt = db.scalar(select(FactoryAttempt).where(FactoryAttempt.id == attempt_id, FactoryAttempt.run_id == run_id))
     if attempt is None:
         raise HTTPException(404, "Agent attempt not found.")
@@ -165,5 +174,14 @@ def patch(project_id: str, run_id: str, attempt_id: str, db: Db, user: Owner):
         raise HTTPException(409, "This agent attempt has no saved source files.")
     lines = []
     for path, content in sorted(files.items()):
-        lines.extend(unified_diff([], content.splitlines(), fromfile="/dev/null", tofile="b/" + path, lineterm=""))
+        lines.extend([f'diff --git "a/{path}" "b/{path}"', "new file mode 100644"])
+        if not content:
+            continue
+        # A diff line ends at LF only. Preserve CRLF, Unicode separators and the
+        # missing end-of-file newline so git apply recreates the recorded bytes.
+        body = content.removesuffix("\n").split("\n")
+        lines.extend(["--- /dev/null", f"+++ b/{path}\t", f"@@ -0,0 +1,{len(body)} @@"])
+        lines.extend("+" + line for line in body)
+        if not content.endswith("\n"):
+            lines.append(r"\ No newline at end of file")
     return attachment(("\n".join(lines) + "\n").encode(), f"workspace-{attempt.id}.patch", "text/x-diff")

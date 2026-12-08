@@ -5,6 +5,7 @@ import json
 import math
 import time
 from collections.abc import AsyncIterator
+from threading import Event
 from typing import Any, Protocol
 
 import httpx
@@ -159,10 +160,14 @@ async def stream_chat(
     model = require_model(model_name)
     if settings.ai_provider == "native":
         from app.services.native_model import generate_native
+        stop = Event()
         try:
-            answer, input_tokens, output_tokens, version = await run_in_threadpool(generate_native, messages)
+            answer, input_tokens, output_tokens, version = await asyncio.to_thread(generate_native, messages, stop)
         except ValueError as exc:
             raise AIProviderError(str(exc)) from exc
+        finally:
+            # Cancelling the await alone cannot interrupt work on the inference thread.
+            stop.set()
         if on_usage:
             on_usage(input_tokens, output_tokens, version)
         # Native generation currently returns one completed chunk, not token streaming.

@@ -55,3 +55,23 @@ def test_heartbeat_loop_registers_and_removes_only_its_process(client, monkeypat
         with SessionLocal() as db:
             assert tm.worker_status(db)["coordinator"]["online"] == 0
     asyncio.run(check())
+
+
+def test_only_model_workers_use_the_configured_assignment_timeout(monkeypatch):
+    from dataclasses import replace
+    import pytest
+    from app.factory import worker
+
+    seen = []
+    async def record(*_callbacks, phases, timeout_seconds):
+        seen.append((phases, timeout_seconds))
+        return False
+
+    monkeypatch.setattr(worker, "run_once", record)
+    monkeypatch.setattr(worker, "settings", replace(worker.settings, agent_enabled=True, factory_model_timeout_seconds=600))
+    asyncio.run(worker.serve("coordinator", once=True))
+    asyncio.run(worker.serve("builder", once=True))
+    assert seen == [({"plan", "task"}, 600), ({"verify"}, 180)]
+    monkeypatch.setattr(worker, "settings", replace(worker.settings, factory_model_timeout_seconds=3601))
+    with pytest.raises(SystemExit, match="1 and 3600"):
+        asyncio.run(worker.serve("coordinator", once=True))

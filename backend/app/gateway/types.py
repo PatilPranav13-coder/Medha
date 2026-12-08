@@ -23,6 +23,8 @@ class GatewayRequest:
     tools: list[dict] = field(default_factory=list)
     max_output_tokens: int = 1024
     cache_prefix: bool = False
+    response_schema: dict | None = None
+    timeout_seconds: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

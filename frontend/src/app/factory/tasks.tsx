@@ -68,6 +68,7 @@ function TaskDetail({ task, run, busy, control }: {
       {["running", "pending", "blocked"].includes(task.status) && run.status === "running" &&
         <button className="secondary-button" disabled={busy} onClick={() => control({ action: "stop_task", task_id: task.id })}>Stop task</button>}
       {["failed", "blocked", "cancelled"].includes(task.status) && ["running", "failed", "blocked"].includes(run.status) &&
+        !(run.status === "failed" && run.error?.startsWith("plan_")) &&
         <button className="secondary-button" disabled={busy} onClick={() => control({ action: "retry", task_id: task.id })}>Retry task</button>}
     </div>
   </article>;

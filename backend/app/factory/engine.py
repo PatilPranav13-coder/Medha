@@ -12,6 +12,8 @@ from sqlalchemy import func, or_, select, update
 
 from app.factory.graph import digest, integrate, validate_plan, validated_patch, verification_passed
 from app.factory.models import FactoryAttempt, FactoryRun, FactoryTask
+from app.factory.planning import PlanCorrection
+from app.factory.specialists import SpecialistBlocked
 from app.factory.state import abandon, control, create_run, emit, settle, tasks_for, view
 from app.models import new_id, utc_now
 
@@ -118,7 +120,13 @@ def _prepare(factory, run_id, fence):
             else:
                 run.status = "planning"
                 amount = min(_remaining(run), max(1, run.token_budget // 4))
+                feedback_field = FactoryAttempt.result["plan_feedback"].as_string()
+                feedback = db.scalar(select(feedback_field).where(
+                    FactoryAttempt.run_id == run.id, FactoryAttempt.task_key == "__plan",
+                    FactoryAttempt.revision == run.revision, feedback_field.is_not(None))
+                    .order_by(FactoryAttempt.started_at.desc(), FactoryAttempt.id.desc()).limit(1))
                 dispatches.append(_dispatch(db, run, "plan", "__plan", "main", amount, {
+                    "feedback": feedback,
                     "previous_plan": run.plan, "previous_verification": run.prior_verification or run.verification,
                     "previous_tasks": [{"id": t.key, "status": t.status, "summary": t.result.get("summary", "")}
                                        for t in tasks]}))
@@ -240,6 +248,8 @@ def _finish(factory, dispatch, result, error, usage):
         try:
             emit(db, run, "task_progress", "validating", "The worker returned; checking its result.",
                  task=dispatch.task_key, sender=attempt.id)
+            if isinstance(error, (PlanCorrection, SpecialistBlocked)):
+                raise error
             if error:
                 raise ValueError(error)
             if not isinstance(result, dict):
@@ -294,19 +304,28 @@ def _finish(factory, dispatch, result, error, usage):
                  "Assignment finished.", task=dispatch.task_key, sender=attempt.id)
         except (ValueError, TypeError, KeyError) as exc:
             code = _code(exc)
+            plan_feedback = str(exc)[:600] if dispatch.phase == "plan" and isinstance(exc, PlanCorrection) else None
             attempt.status = "failed"
-            emit(db, run, "task_failed", "failed", "Assignment did not pass its checks.",
+            emit(db, run, "task_failed", "failed", plan_feedback or "Assignment did not pass its checks.",
                  task=dispatch.task_key, sender=attempt.id, issues=[code])
             if code == "factory_model_task_blocked":
                 emit(db, run, "agent_question", "blocked", "The specialist requires updated instructions.",
                      task=dispatch.task_key, sender=attempt.id, recipient="owner", issues=[code])
             if t:
+                if isinstance(exc, SpecialistBlocked):
+                    t.result = {"issues": exc.issues}
                 t.retries += 1
-                t.status, t.error, t.completed_at = "failed" if t.retries > MAX_RETRIES else "pending", code, utc_now()
+                stop = t.retries > MAX_RETRIES or code == "factory_model_task_blocked"
+                t.status, t.error, t.completed_at = "failed" if stop else "pending", code, utc_now()
                 if t.status == "pending":
                     emit(db, run, "task_reassigned", t.status, "A new specialist attempt will be dispatched.", task=t.key)
             else:
                 run.status, run.error = "failed", dispatch.phase + "_" + code
+                if dispatch.phase == "plan" and plan_feedback:
+                    attempt.result = {"plan_feedback": plan_feedback}
+                    if not dispatch.payload.get("feedback") and _remaining(run) > 0:
+                        run.status, run.error = "queued", ""
+                        emit(db, run, "task_reassigned", "queued", "The planner will correct the invalid plan once.")
         db.commit()
 
 
@@ -334,7 +353,7 @@ async def run_once(session_factory, planner: Callback, specialist: Callback, ver
             error = "task_timeout"
         except Exception as exc:
             usage = getattr(exc, "usage", None)
-            error = _code(exc)
+            error = exc if isinstance(exc, (PlanCorrection, SpecialistBlocked)) else _code(exc)
         _finish(session_factory, d, result, error, usage)
 
     work = {asyncio.create_task(perform(d)): d for d in dispatches}

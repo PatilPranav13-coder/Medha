@@ -71,7 +71,10 @@ def _error_code(code: object) -> str:
 def estimate_input_tokens(request: GatewayRequest) -> int:
     # An intentionally conservative fallback; include serialized tool schemas and
     # per-message framing rather than assuming four characters always make a token.
-    encoded = json.dumps({"messages": request.messages, "tools": request.tools},
+    parts = {"messages": request.messages, "tools": request.tools}
+    if request.response_schema is not None:
+        parts["response_schema"] = request.response_schema
+    encoded = json.dumps(parts,
                          ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
     return len(encoded) + 32 * len(request.messages) + 64
 
@@ -109,9 +112,16 @@ class Gateway:
             tools = redact_data(json.loads(json.dumps(request.tools, ensure_ascii=False, allow_nan=False)), credential_envs)
             if (not isinstance(cleaned, list) or not cleaned or len(cleaned) > 512
                     or type(request.max_output_tokens) is not int or request.max_output_tokens < 1
-                    or type(request.cache_prefix) is not bool):
+                    or type(request.cache_prefix) is not bool
+                    or (request.timeout_seconds is not None and
+                        (type(request.timeout_seconds) is not int or not 1 <= request.timeout_seconds <= 3600))):
                 raise ValueError
-            safe_request = GatewayRequest(cleaned, tools, request.max_output_tokens, request.cache_prefix)
+            schema = request.response_schema
+            if schema is not None:
+                if not isinstance(schema, dict) or schema.get("type") != "object":
+                    raise ValueError
+                schema = redact_data(json.loads(json.dumps(schema, allow_nan=False)), credential_envs)
+            safe_request = GatewayRequest(cleaned, tools, request.max_output_tokens, request.cache_prefix, schema, request.timeout_seconds)
             input_tokens = estimate_input_tokens(safe_request)
             if input_tokens > 2_000_000:
                 raise ValueError
@@ -121,6 +131,7 @@ class Gateway:
         desired = tier or TASK_TIERS[task_type]
         ceiling = min(TIERS[desired], TIERS[allowance.max_tier])
         eligible = [p for p in all_profiles if permitted(p, allowance, frontier_enabled=settings.frontier_enabled)
+                    and (safe_request.response_schema is None or p.provider == "openai_compat")
                     and (not safe_request.tools or p.supports_tools)
                     and p.max_output_tokens >= safe_request.max_output_tokens
                     and input_tokens + safe_request.max_output_tokens + 256 <= p.context_window]

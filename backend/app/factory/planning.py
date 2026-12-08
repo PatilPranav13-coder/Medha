@@ -1,6 +1,7 @@
 """Validate the CTO's project-specific plan before workers may be dispatched."""
 from __future__ import annotations
 
+from functools import lru_cache
 from graphlib import CycleError, TopologicalSorter
 from typing import Annotated
 
@@ -43,6 +44,23 @@ class Plan(Spec):
     specialists: list[Specialization] = Field(default_factory=list, max_length=20)
     repair_tasks: list[Identifier] = Field(default_factory=list, max_length=100)
     questions: list[Sentence] = Field(default_factory=list, max_length=15)
+
+
+class PlanCorrection(model_io.ModelFailure):
+    """Only trusted validation feedback may cross into the next planner attempt."""
+
+
+@lru_cache(maxsize=1)
+def response_schema() -> dict:
+    # Length limits are enforced by Pydantic. Repeating a grammar rule thousands of
+    # times for a PRD or a path list can exhaust a constrained decoder's memory.
+    def compact(node):
+        if isinstance(node, dict):
+            return {k: compact(v) for k, v in node.items() if k not in {"title", "default", "maxLength", "maxItems"}}
+        if isinstance(node, list):
+            return [compact(v) for v in node]
+        return node
+    return compact(Plan.model_json_schema())
 
 
 def validate_plan(value: dict, platforms: list[str]) -> dict:
@@ -100,7 +118,9 @@ async def plan(payload: dict) -> dict:
         "questions:[strings], specialists:[{id:'custom-<slug>',specialization:string}], tasks:[{id:lowercase_slug,"
         "role:string,description:string,dependencies:[task IDs],paths:[exact relative file names],acceptance:[strings],"
         "priority:integer 0..100}]. Use only the necessary roles, delegating independent modules in parallel. Respect "
-        "selected platform targets; native targets require their own specialists and actual external builds. "
+        'selected platform targets. Keep the plan concise. A task field such as "acceptance" must be an array '
+        'of plain sentences, e.g. "acceptance":["The user can save changes."]. '
+        "Native targets require their own specialists and actual external builds. "
         "Assign each entire file to exactly one specialist. No wildcards, directory names, .git, .github, .env, "
         "node_modules or medha_factory_* paths. Empty paths mean a review or research deliverable. "
         "Have a research specialist investigate nontrivial technology choices with sources. "
@@ -122,12 +142,22 @@ async def plan(payload: dict) -> dict:
             {key: str(row.get(key, ""))[:600] for key in ("name", "status", "detail")}
             for row in previous.get("checks", [])[:32]]}
     messages = [{"role": "system", "content": system}, {"role": "user", "content": wrap_untrusted("notes", data)}]
-    value, usage = await model_io.complete_json(payload, messages, "planning")
+    try:
+        value, usage = await model_io.complete_json({**payload, "response_schema": response_schema()}, messages, "planning")
+    except model_io.ModelFailure as err:
+        if err.code != "factory_model_invalid_output":
+            raise
+        raise PlanCorrection("Return one complete JSON object. Use shorter descriptions and fewer tasks "
+                             "so the response fits the output limit.", err.usage) from None
     try:
         return {**validate_plan(value, payload["platforms"]), "usage": usage}
     except ValidationError as err:
-        # Pydantic's default message includes rejected content. Expose only field paths.
-        fields = [".".join(str(p) for p in e["loc"]) for e in err.errors(include_input=False)[:4]]
-        raise model_io.ModelFailure("Invalid CTO plan fields: " + ", ".join(fields), usage) from None
-    except (ValueError, TypeError) as err:
-        raise model_io.ModelFailure(str(err), usage) from None
+        # Unknown field names and input values can contain private model output.
+        known = Plan.model_fields.keys() | TaskSpec.model_fields.keys() | Specialization.model_fields.keys()
+        fields = []
+        for error in err.errors(include_input=False)[:4]:
+            path = ".".join(str(part) if isinstance(part, int) or part in known else "?" for part in error["loc"])
+            fields.append(f"{path} ({error['type']})")
+        raise PlanCorrection("Correct the plan fields: " + ", ".join(fields), usage) from None
+    except ValueError as err:
+        raise PlanCorrection(str(err), usage) from None

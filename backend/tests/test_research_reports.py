@@ -72,6 +72,8 @@ def test_hybrid_fuses_both_signals_and_never_searches_other_projects(signed_in: 
     calls = []
 
     async def embeddings(texts):
+        from app.db import engine
+        assert engine.pool.checkedout() == 0
         calls.append(texts)
         return [[1.0, 0.0]]
 

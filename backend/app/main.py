@@ -3,19 +3,19 @@ from __future__ import annotations
 import time
 import logging
 import uuid
-from collections import deque
 from contextlib import asynccontextmanager
-from threading import Lock
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.api import account, auth, billing, conversations, library, memories, papers, platform, projects, reports, research, workspaces
 from app.api.dependencies import get_current_user
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.core.middleware import RequestSizeLimitMiddleware
 from app.db import SessionLocal, get_db, init_db
 from app.models import AuditEvent, User
@@ -30,6 +30,21 @@ from app.agent.tools.router import router as agent_tools_router
 from app.agent.tools import models as agent_tool_models  # noqa: F401
 from app.agent.verify import models as verification_models  # noqa: F401
 from app.sandbox import models as sandbox_models  # noqa: F401 - metadata only, no execution in the API
+from safety import RateLimitExceeded, TokenBucketLimiter
+
+
+def workspace_rate_limits(config: Settings) -> dict[str, TokenBucketLimiter]:
+    rates = {
+        "auth": config.auth_requests_per_ip_per_minute,
+        "papers": 10,
+        "generation": 10,
+        "chat": config.chat_requests_per_ip_per_minute,
+        "chat_user": config.chat_requests_per_user_per_minute,
+    }
+    # Separate budgets let many authenticated accounts share a campus network.
+    # Divide the bounded storage across all request types in this worker.
+    return {scope: TokenBucketLimiter(rate, rate / 60, max_buckets=10_000 // len(rates), retain_active=True)
+            for scope, rate in rates.items()}
 
 
 @asynccontextmanager
@@ -46,6 +61,7 @@ async def lifespan(application: FastAPI):
 
 
 app = FastAPI(title="Medha Research and Engineering Lab", version="0.2.0", lifespan=lifespan)
+app.state.rate_limits = workspace_rate_limits(settings)
 app.add_middleware(RequestSizeLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
@@ -74,8 +90,35 @@ app.include_router(factory_events_router)
 app.include_router(agent_router)
 app.include_router(agent_tools_router)
 
-_rate_windows: dict[str, deque[float]] = {}
-_rate_lock = Lock()
+@app.exception_handler(RateLimitExceeded)
+async def rate_limited(_request: Request, error: RateLimitExceeded) -> JSONResponse:
+    return JSONResponse(status_code=429, content={"detail": "Too many requests. Try again shortly."},
+                        headers={"Retry-After": str(error.retry_after), "Cache-Control": "no-store"})
+
+
+def _write_audit(user_id: str, action: str, resource_type: str, resource_id: str,
+                 status_code: int, request_id: str) -> None:
+    try:
+        with SessionLocal.begin() as db:
+            db.add(AuditEvent(user_id=user_id, action=action, resource_type=resource_type,
+                              resource_id=resource_id, status_code=status_code, request_id=request_id))
+    except Exception:
+        logging.getLogger("medha.requests").error("audit_write_failed request=%s", request_id)
+
+
+class AuditAfterRequest:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            # A full pool could deadlock if every request waited for a second
+            # connection to write its audit before returning its first connection.
+            task = scope.get("state", {}).pop("audit_task", None)
+            if task is not None:
+                await task()
 
 
 @app.middleware("http")
@@ -99,24 +142,11 @@ async def request_guards(request: Request, call_next):
     )
     if request.method == "POST" and scope:
         client_ip = request.client.host if request.client else "unknown"
-        bucket = f"{client_ip}:{scope}"
-        now = time.monotonic()
-        limit = 30 if scope == "chat" else 10
-        with _rate_lock:
-            # The initial single-process limiter is deliberately bounded. Multi-instance
-            # deployments must replace it with a shared gateway/Redis limiter.
-            if len(_rate_windows) > 10_000:
-                for key in list(_rate_windows)[:1000]:
-                    if not _rate_windows[key] or now - _rate_windows[key][-1] >= 60:
-                        del _rate_windows[key]
-                if len(_rate_windows) > 10_000:
-                    return JSONResponse(status_code=429, content={"detail": "Request capacity reached. Try again shortly."})
-            timestamps = _rate_windows.setdefault(bucket, deque())
-            while timestamps and now - timestamps[0] >= 60:
-                timestamps.popleft()
-            if len(timestamps) >= limit:
-                return JSONResponse(status_code=429, content={"detail": "Too many requests. Wait a minute and try again."})
-            timestamps.append(now)
+        try:
+            request.app.state.rate_limits[scope].consume(client_ip)
+        except RateLimitExceeded as error:
+            return await rate_limited(request, error)
+        request.state.limit_chat_user = scope == "chat"
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -129,16 +159,17 @@ async def request_guards(request: Request, call_next):
     user_id = getattr(request.state, "user_id", None)
     if user_id and path != "/api/conversations/search" and request.method in {"POST", "PATCH", "PUT", "DELETE"}:
         params = request.path_params
-        try:
-            with SessionLocal() as audit_db:
-                audit_db.add(AuditEvent(user_id=user_id, action=request.method + " " + route_name,
-                    resource_type=path.split("/")[2][:60],
-                    resource_id=str(params.get("project_id", params.get("conversation_id", "")))[:100],
-                    status_code=response.status_code, request_id=request_id))
-                audit_db.commit()
-        except Exception:
-            logging.getLogger("medha.requests").error("audit_write_failed request=%s", request_id)
+        # BackgroundTask dispatches this synchronous function to the thread pool.
+        # Bind only metadata so a cancelled stream cannot retain an ORM session.
+        request.state.audit_task = BackgroundTask(
+            _write_audit, user_id, request.method + " " + route_name, path.split("/")[2][:60],
+            str(params.get("project_id", params.get("conversation_id", "")))[:100], response.status_code, request_id,
+        )
     return response
+
+
+# Outermost middleware also runs cleanup for a disconnected streaming response.
+app.add_middleware(AuditAfterRequest)
 
 
 @app.get("/healthz")

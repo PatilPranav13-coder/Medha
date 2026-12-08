@@ -19,11 +19,14 @@ async def serve(role: str, once: bool = False) -> None:
     if not settings.agent_enabled:
         raise SystemExit("Enable MEDHA_AGENT_ENABLED before starting a factory worker.")
     phases = {"verify"} if role == "builder" else {"plan", "task"}
+    timeout = settings.factory_model_timeout_seconds if role == "coordinator" else 180
+    if not 1 <= timeout <= 3600:
+        raise SystemExit("MEDHA_FACTORY_MODEL_TIMEOUT_SECONDS must be between 1 and 3600.")
     health = asyncio.create_task(heartbeat_loop(role, SessionLocal))
     try:
         while True:
             try:
-                active = await run_once(SessionLocal, plan, execute, verify, phases=phases)
+                active = await run_once(SessionLocal, plan, execute, verify, phases=phases, timeout_seconds=timeout)
             except OperationalError:
                 if once:
                     raise

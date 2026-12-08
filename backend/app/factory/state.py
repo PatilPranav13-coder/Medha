@@ -138,6 +138,8 @@ def control(db, run, action, task_id=None, instruction=None, platforms=None):
             emit(db, run, "task_blocked", "cancelled", "Owner stopped this assignment.", task=t.key, sender="owner")
         elif action == "retry" and run.status in {"running", "failed", "blocked"}:
             if task_id:
+                if run.status == "failed" and run.error.startswith("plan_"):
+                    raise ValueError("retry_plan_first")
                 t = tasks.get(task_id)
                 if not t or t.status not in {"failed", "cancelled", "blocked"}:
                     raise ValueError("task_not_retryable")

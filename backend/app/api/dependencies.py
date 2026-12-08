@@ -16,4 +16,7 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in to continue.")
     request.state.user_id = user.id
+    if getattr(request.state, "limit_chat_user", False):
+        # Charge the verified account across all of its sessions and addresses.
+        request.app.state.rate_limits["chat_user"].consume(user.id)
     return user

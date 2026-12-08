@@ -1,5 +1,11 @@
 # Unified workspace validation
 
+## App Factory review on 8 December 2026
+
+A local SQLite comparison populated 24 runs with 256 KiB each of base files and generated files per run. A project list request took a median 66.22 ms before the column projection and 1.12 ms after, over 11 warm reads per version. The measurement covers that fixture and machine. A Git patch round-trip also recovered empty files, CRLF, Unicode line separators and a missing final newline.
+
+The live task-manager planner trial used Qwen2.5-Coder-1.5B-Instruct Q4_K_M on four CPUs with schema-constrained decoding. The 180-second default expired during inference. With a 600-second assignment deadline the first response reached its 3,072-token output limit. The coordinator made one correction call and received a schema-valid plan. Two tasks claimed the same file, so the ownership check rejected it before dispatch. The two calls reported 1,064 input tokens and 3,747 output tokens in total. This trial verified bounded recovery, usage accounting and ownership enforcement. Successful end-to-end generation with this model remains open.
+
 ## App Factory web delivery
 
 The App Factory task manager exercised registration, login, task creation, editing, deletion, due dates, priorities and its dashboard. The dashboard and database tasks overlapped, and the API task recovered on its second attempt. The project survived a coordinator restart. The science-club project selected web, QA and security roles. Both examples used recorded model responses and the production scheduler, integration and Docker build paths.

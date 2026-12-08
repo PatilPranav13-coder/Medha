@@ -244,3 +244,40 @@ def test_extra_dependency_never_enters_the_prompt(monkeypatch):
     with pytest.raises(model_io.ModelFailure, match="assigned scope"):
         asyncio.run(specialists.execute({**base, "task": base["plan"]["tasks"][0],
                                          "dependencies": {"outside": {"files": {"hidden.py": "private"}}}}))
+
+
+def test_plan_schema_reaches_only_opted_in_profiles_and_counts_toward_budget(signed_in, monkeypatch):
+    from app.gateway.adapters import _request
+
+    for module in (service, profiles, model_io):
+        monkeypatch.setattr(module, "settings", replace(module.settings, agent_enabled=True, agent_daily_tokens=100_000,
+            agent_global_daily_tokens=100_000, agent_daily_cost_usd="0", agent_global_daily_cost_usd="0"))
+    owner = signed_in.get("/api/auth/me").json()["id"]
+    with SessionLocal() as db:
+        db.add(ModelProfile(id="local-schema", model="local", base_url="http://ollama:11434", provider="openai_compat",
+                            enabled=True, context_window=16000, max_output_tokens=1200, tier="cheap"))
+        db.commit()
+    calls = []
+    class Adapter:
+        async def stream(self, profile, request):
+            assert request.max_output_tokens > 0
+            calls.append((_request(profile, request)[1], service.estimate_input_tokens(request), request.timeout_seconds))
+            yield GatewayEvent("text_delta", {"text": '{"ok":true}'})
+            yield GatewayEvent("usage", {"input_tokens": 10, "output_tokens": 4})
+            yield GatewayEvent("stop", {"reason": "stop"})
+
+    monkeypatch.setattr(model_io, "Gateway", lambda db: Gateway(db, adapter=Adapter()))
+    messages = [{"role": "user", "content": "Create a plan."}]
+    data = {**payload(), "user_id": owner, "model": "local-schema", "response_schema": planning.response_schema()}
+    monkeypatch.setenv("MEDHA_FACTORY_SCHEMA_PROFILES", "different-profile")
+    asyncio.run(model_io.complete_json(data, messages, "planning"))
+    monkeypatch.setattr(model_io, "settings", replace(model_io.settings, factory_model_timeout_seconds=600))
+    monkeypatch.setenv("MEDHA_FACTORY_SCHEMA_PROFILES", "local-schema")
+    asyncio.run(model_io.complete_json(data, messages, "planning"))
+    assert "response_format" not in calls[0][0]
+    assert calls[1][0]["response_format"]["json_schema"]["schema"]["properties"]["tasks"]["type"] == "array"
+    assert calls[1][1] > calls[0][1]
+    assert calls[0][2] is None and calls[1][2] == 600
+    with pytest.raises(model_io.ModelFailure) as err:
+        asyncio.run(model_io.complete_json({**data, "remaining_tokens": calls[1][1]}, messages, "planning"))
+    assert err.value.code == "factory_model_budget" and len(calls) == 2

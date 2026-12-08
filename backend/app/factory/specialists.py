@@ -149,6 +149,12 @@ async def _tool(payload: dict, request: dict, role_id: str) -> tuple[str, object
     raise ValueError("Invalid tool arguments.")
 
 
+class SpecialistBlocked(model_io.ModelFailure):
+    def __init__(self, issues: list[str]):
+        super().__init__("The specialist reported a blocking issue.", code="factory_model_task_blocked")
+        self.issues = issues
+
+
 def _submission(value: dict, task: dict) -> dict:
     if set(value) != {"files", "issues", "summary"}:
         raise ValueError("A specialist must return files, summary and issues.")
@@ -163,9 +169,7 @@ def _submission(value: dict, task: dict) -> dict:
     if set(files) - set(task["paths"]):
         raise ValueError("Specialist attempted to write outside its assigned files.")
     if issues:
-        error = model_io.ModelFailure("The specialist reported a blocking issue.", code="factory_model_task_blocked")
-        error.issues = issues
-        raise error
+        raise SpecialistBlocked(issues)
     if set(files) != set(task["paths"]):
         raise ValueError("Specialist omitted an assigned file.")
     return {"files": files, "issues": issues, "summary": value["summary"]}
