@@ -26,7 +26,7 @@ from . import signup_details
 from fastapi.testclient import TestClient
 
 from app.db import Base, engine
-from app.main import _rate_lock, _rate_windows, app
+from app.main import app, settings, workspace_rate_limits
 
 
 def pytest_sessionfinish(session, exitstatus):
@@ -43,8 +43,7 @@ def private_test_storage(tmp_path, monkeypatch):
 
 @pytest.fixture
 def client():
-    with _rate_lock:
-        _rate_windows.clear()
+    app.state.rate_limits = workspace_rate_limits(settings)
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     with TestClient(app) as test_client:

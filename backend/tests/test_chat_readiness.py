@@ -15,6 +15,61 @@ from app.services import ai, native_model
 from . import signup_details
 
 
+def test_cancelled_native_stream_signals_the_worker(monkeypatch):
+    from threading import Event
+
+    started, stopped = Event(), Event()
+
+    def waiting_model(messages, stop):
+        started.set()
+        assert stop.wait(timeout=5)
+        stopped.set()
+        return "unused", 1, 1, "fixture"
+
+    monkeypatch.setattr(ai, "settings", replace(ai.settings, ai_provider="native"))
+    monkeypatch.setattr(ai, "require_model", lambda _: "native")
+    monkeypatch.setattr(native_model, "generate_native", waiting_model)
+
+    async def disconnect():
+        stream = ai.stream_chat([{"role": "user", "content": "hello"}], "native")
+        pending = asyncio.create_task(anext(stream))
+        assert await asyncio.to_thread(started.wait, 3)
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+        assert await asyncio.to_thread(stopped.wait, 3)
+
+    asyncio.run(disconnect())
+
+
+def test_native_decode_stops_before_the_next_step(monkeypatch):
+    from threading import Event
+
+    torch = pytest.importorskip("torch")
+    stop = Event()
+
+    class TwoStepModel(torch.nn.Module):
+        config = SimpleNamespace(block_size=32)
+        calls = 0
+
+        def forward(self, tokens):
+            self.calls += 1
+            stop.set()  # A disconnect arrives during the first forward pass.
+            return tokens
+
+        def generate(self, tokens, **kwargs):
+            return self(self(tokens))
+
+    model = TwoStepModel()
+    tokenizer = SimpleNamespace(encode_chat=lambda *a, **kw: [1], eos_token_id=2)
+    monkeypatch.setattr(native_model, "_load", lambda: (model, tokenizer, torch.device("cpu")))
+    with pytest.raises(InterruptedError):
+        native_model.generate_native([{"role": "user", "content": "hello"}], stop)
+    assert model.calls == 1
+    model(torch.tensor([1]))
+    assert model.calls == 2  # Cancellation must not leave a hook on the shared model.
+
+
 def mock_provider(monkeypatch, handler) -> None:
     constructor = httpx.AsyncClient
     transport = httpx.MockTransport(handler)

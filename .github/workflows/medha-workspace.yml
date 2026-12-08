@@ -51,6 +51,22 @@ jobs:
           createdb -h 127.0.0.1 -U medha_ci medha_accounts_ci
           psql -h 127.0.0.1 -U medha_ci -d medha_accounts_ci -c 'CREATE EXTENSION vector'
           python -m pytest backend/tests/test_workspace_membership.py
+      - name: Measure signed-in Free accounts on the streaming chat API
+        timeout-minutes: 8
+        env:
+          PGPASSWORD: local-ci-only
+        run: |
+          createdb -h 127.0.0.1 -U medha_ci medha_capacity_ci
+          psql -h 127.0.0.1 -U medha_ci -d medha_capacity_ci -c 'CREATE EXTENSION vector'
+          python scripts/loadtest.py --ci-postgres --scenario burst --users 50 --out reports/capacity/burst.json
+          python scripts/loadtest.py --ci-postgres --scenario overload --users 8 --out reports/capacity/overload.json
+      - name: Keep the counts and measured latencies
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workspace-chat-capacity
+          path: reports/capacity/*.json
+          if-no-files-found: ignore
   frontend:
     runs-on: ubuntu-latest
     defaults:

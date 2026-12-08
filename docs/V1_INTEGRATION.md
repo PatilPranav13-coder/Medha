@@ -47,4 +47,4 @@ python -m evals.capability --brain openai_compat --model "${MODEL_TAG:?set MODEL
 python -m scripts.bench_serving --brain openai_compat --model "$MODEL_TAG" --out reports/production-model/serving.json
 ```
 
-**PENDING OWNER RUN** on the selected model and hardware. Review the task-level results and human samples against `evals/capability/bar.json`. Separately run the 50-user stub load test on staging (error rate under 1%), verify both signup paths over HTTPS and exercise export, deletion, backup restoration and the kill switch. Record real-model throughput and queue behavior separately. Public launch and comparative capability claims require their own evidence.
+**PENDING OWNER RUN** on the selected model and hardware. Review the task-level results and human samples against `evals/capability/bar.json`. Repeat the 50-user stub load test on staging (error rate under 1%), verify public signup and private joins over HTTPS, and exercise export, deletion, backup restoration and the kill switch. Record real-model throughput separately. [Capacity test commands and configuration](CAPACITY.md)

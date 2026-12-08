@@ -167,6 +167,9 @@ async def search_evidence(
         if not eligible:
             fallback = "No passages have embeddings for the configured model; using local keyword search."
         else:
+            # This read-only search has loaded each chunk and its document. A
+            # slow embedding provider should never occupy a database connection.
+            db.close()
             vectors = await embed_texts([query])
             if len(vectors) != 1:
                 fallback = "The embedding provider is unavailable; using local keyword search."
