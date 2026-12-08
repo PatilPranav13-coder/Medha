@@ -3,13 +3,19 @@ from __future__ import annotations
 import json
 import time
 import asyncio
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
+from contextlib import aclosing
+from datetime import datetime
+from threading import Event
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session, selectinload
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
+from starlette.types import Receive, Scope, Send
 
 from app.api.dependencies import get_current_user
 from app.api.projects import get_owned_project
@@ -18,6 +24,7 @@ from app.db import SessionLocal, get_db
 from app.models import Conversation, Message, User, new_id, utc_now
 from app.schemas import ConversationCreate, ConversationUpdate, ConversationView, MessageCreate, MessageEdit, MessageView, ResendOptions
 from app.services.ai import AIConfigurationError, AIProviderError, require_model, stream_chat
+from app.services.generation_capacity import GenerationCapacity, GenerationSlot, ModelBusy, wait_for_disconnect
 from app.services.chat_evidence import (
     Source, asks_for_private_record, cited_sources, extract_answer, matching_evidence, number_sources,
     publication_topic, search_web,
@@ -29,6 +36,9 @@ from websearch.answer import should_search
 from safety.policy import classify_message, crisis_response, refusal_response, wrap_untrusted_content
 
 router = APIRouter(prefix="/api/conversations", tags=["conversations"])
+generation_capacity = GenerationCapacity(
+    settings.max_concurrent_generations, settings.max_queued_generations, settings.generation_queue_seconds
+)
 
 MODE_INSTRUCTIONS = {
     "code": "You are Medha Code, a patient programming teacher and software-building partner. Explain concepts in clear steps, adapt to the user's level, and produce maintainable code with setup and verification instructions. For app requests, identify the target platform and give a runnable project structure, implementation steps, and build guidance. Never claim to have run code. Do not execute arbitrary user code.",
@@ -106,6 +116,9 @@ async def _build_turn_context(
         doc_refs = await retrieve_context(db, user.id, project_id, content, limit=5, use_semantic=False)
     memories = retrieve_memories(db, user.id, project_id, content, limit=4)
     documents = [{**ref, "kind": "project file"} for ref in doc_refs]
+    # The project, memories and history are already loaded. Remote lookup must
+    # not pin a connection that another signed-in request needs.
+    db.close()
     if mode == "research" and asks_for_private_record(content):
         web_search = False
     external = await _public_sources(content, mode, deadline) if web_search else []
@@ -159,7 +172,41 @@ def _sse(payload: dict[str, Any]) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
-def _stream_response(
+PreparedStream = tuple[AsyncGenerator[str, None], Callable[[], Awaitable[None]]]
+
+
+class TurnStream(StreamingResponse):
+    def __init__(self, prepare: Callable[[Receive], Awaitable[PreparedStream]]) -> None:
+        super().__init__((), media_type="text/event-stream",
+                         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+        self.prepare = prepare
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        # A provider can remain silent for a long time. Waiting for its next
+        # write to detect a disconnect would waste a model slot in the meantime.
+        # Reserve before sending headers, but only once the response actually
+        # starts. Cancellation before ASGI dispatch leaves no lease or SQL claim.
+        events, close_turn = await self.prepare(receive)
+        self.body_iterator = events
+        stream = asyncio.create_task(self.stream_response(send))
+        disconnected = asyncio.create_task(wait_for_disconnect(receive))
+        try:
+            done, _ = await asyncio.wait((stream, disconnected), return_when=asyncio.FIRST_COMPLETED)
+            if stream in done:
+                stream.result()
+        finally:
+            stream.cancel()
+            disconnected.cancel()
+            try:
+                await asyncio.gather(stream, disconnected, return_exceptions=True)
+                await events.aclose()
+            finally:
+                await close_turn()
+        if self.background is not None:
+            await self.background()
+
+
+def _turn_events(
     conversation_id: str,
     user_id: str,
     user_message_id: str,
@@ -171,8 +218,12 @@ def _stream_response(
     evidence_requested: bool,
     deadline: float,
     policy_reply: str | None,
-) -> StreamingResponse:
-    async def events() -> AsyncIterator[str]:
+    slot: GenerationSlot | None,
+) -> PreparedStream:
+    saved = False
+
+    async def events() -> AsyncGenerator[str, None]:
+        nonlocal saved
         started = time.monotonic()
         answer: list[str] = []
         answer_length = 0
@@ -189,10 +240,12 @@ def _stream_response(
         if policy_reply is not None:
             selected_name, provider = "Medha safety", "safety"
             usage["version"] = "safety-policy-v1"
-        elif not grounded or (sources and model_name and settings.research_synthesis):
+        elif slot is not None:
             try:
-                async with asyncio.timeout(max(0, deadline - time.monotonic()) if evidence_requested else 180):
-                    async for token in stream_chat(model_messages, model_name, on_usage=record_usage):
+                async with asyncio.timeout(max(0, deadline - time.monotonic()) if evidence_requested else 180), aclosing(
+                    stream_chat(model_messages, model_name, on_usage=record_usage)
+                ) as tokens:
+                    async for token in tokens:
                         answer_length += len(token)
                         if answer_length > settings.max_response_chars:
                             raise AIProviderError("The response exceeded this deployment's output limit. Narrow the request.")
@@ -215,45 +268,51 @@ def _stream_response(
         if not response_text:
             yield _sse({"error": "The configured model returned an empty response."})
             return
-        assistant_id = None
-        with SessionLocal() as persist_db:
-            conversation = persist_db.scalar(select(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user_id))
-            user_message = persist_db.get(Message, user_message_id)
-            if conversation and user_message and user_message.content == content:
-                claimed = persist_db.execute(update(Conversation).where(
-                    Conversation.id == conversation_id, Conversation.user_id == user_id,
-                    Conversation.active_generation_id == generation_id,
-                ).values(active_generation_id=None, updated_at=utc_now()))
-                if claimed.rowcount != 1:
-                    persist_db.rollback()
-                    yield _sse({"error": "The conversation changed during generation. This stale response was not saved."})
-                    return
-                assistant = Message(
-                    conversation_id=conversation_id,
-                    role="assistant",
-                    content=response_text,
-                    model_name=selected_name,
-                    input_tokens=usage["input"],
-                    output_tokens=usage["output"],
-                    model_provider=provider,
-                    model_version=usage["version"],
-                    latency_ms=int((time.monotonic() - started) * 1000),
-                    sources=used,
-                )
-                persist_db.add(assistant)
-                conversation.updated_at = utc_now()
-                persist_db.commit()
-                persist_db.refresh(assistant)
-                assistant_id = assistant.id
+        assistant = Message(
+            conversation_id=conversation_id, role="assistant", content=response_text, model_name=selected_name,
+            input_tokens=usage["input"], output_tokens=usage["output"], model_provider=provider,
+            model_version=usage["version"], latency_ms=int((time.monotonic() - started) * 1000), sources=used,
+        )
+        assistant_id = await run_in_threadpool(_save_answer, assistant, user_id, generation_id, user_message_id, content)
         if assistant_id is None:
             yield _sse({"error": "The question or conversation changed during generation. This stale response was not saved."})
             return
         final = {"done": True, "message_id": assistant_id, "model": selected_name, "model_provider": provider, "sources": used}
         if grounded or policy_reply is not None:
             final["delta"] = response_text
+        saved = True
         yield _sse(final)
 
-    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    async def close_turn() -> None:
+        if slot is not None:
+            slot.release()
+        if not saved:
+            await run_in_threadpool(_abandon_turn, conversation_id, generation_id)
+
+    return events(), close_turn
+
+
+def _save_answer(assistant: Message, user_id: str, generation_id: str, question_id: str, question: str) -> str | None:
+    with SessionLocal.begin() as db:
+        question_unchanged = select(Message.id).where(
+            Message.id == question_id, Message.conversation_id == assistant.conversation_id, Message.content == question
+        ).exists()
+        claimed = db.execute(update(Conversation).where(
+            Conversation.id == assistant.conversation_id, Conversation.user_id == user_id,
+            Conversation.active_generation_id == generation_id, question_unchanged
+        ).values(active_generation_id=None, updated_at=utc_now()))
+        if claimed.rowcount != 1:
+            return None
+        db.add(assistant)
+        db.flush()
+        return assistant.id
+
+
+def _abandon_turn(conversation_id: str, generation_id: str) -> None:
+    with SessionLocal.begin() as db:
+        db.execute(update(Conversation).where(
+            Conversation.id == conversation_id, Conversation.active_generation_id == generation_id
+        ).values(active_generation_id=None))
 
 
 @router.get("", response_model=list[ConversationView])
@@ -316,6 +375,26 @@ def list_messages(conversation_id: str, db: Session = Depends(get_db), user: Use
     return list(db.scalars(select(Message).where(Message.conversation_id == conversation_id).order_by(Message.created_at, Message.id)).all())
 
 
+def _claim_turn(
+    conversation_id: str, user_id: str, prior_update: datetime, generation_id: str, mode: str, model: str,
+    title: str, question: str, question_id: str | None, replaced_ids: Sequence[str],
+) -> str:
+    with SessionLocal.begin() as db:
+        # Context and replacement IDs describe the pre-queue history. A turn
+        # that changed while we waited must be retried against its latest state.
+        claim = db.execute(update(Conversation).where(
+            Conversation.id == conversation_id, Conversation.user_id == user_id, Conversation.updated_at == prior_update,
+        ).values(active_generation_id=generation_id, updated_at=utc_now(), mode=mode, model_name=model, title=title))
+        if claim.rowcount != 1:
+            raise HTTPException(409, "The conversation changed while preparing this response. Refresh and try again.")
+        if replaced_ids:
+            db.execute(delete(Message).where(Message.conversation_id == conversation_id, Message.id.in_(replaced_ids)))
+        if question_id is None:
+            question_id = new_id()
+            db.add(Message(id=question_id, conversation_id=conversation_id, role="user", content=question, model_name=model))
+        return question_id
+
+
 async def _start_turn(
     conversation: Conversation,
     user: User,
@@ -342,26 +421,59 @@ async def _start_turn(
     else:
         model_name = _turn_model(requested_model, mode)
         model_messages, sources = await _build_turn_context(db, user, conversation, content, mode, web_search, history[-12:], deadline - 0.3, build_target)
-    # Keep replacements atomic with the generation claim. Retrieval can fail or
-    # take seconds, so defer both deletion and the write lock until it finishes.
-    for old_message in replaced_messages:
-        db.delete(old_message)
-    if user_message_id is None:
-        user_message = Message(conversation_id=conversation.id, role="user", content=content, model_name=model_name)
-        db.add(user_message)
-        if conversation.title == "New conversation":
-            conversation.title = "Private conversation" if category else content.strip().splitlines()[0][:120]
-    conversation.mode = mode
-    conversation.model_name = model_name
-    generation_id = new_id()
-    conversation.active_generation_id = generation_id
-    conversation.updated_at = utc_now()
-    db.commit()
-    if user_message_id is None:
-        db.refresh(user_message)
-        user_message_id = user_message.id
-    return _stream_response(conversation.id, user.id, user_message_id, content, model_name, model_messages, sources,
-                            generation_id, mode == "research" or web_search, deadline, policy_reply)
+    conversation_id, user_id, prior_update = conversation.id, user.id, conversation.updated_at
+    replaced_ids = tuple(message.id for message in replaced_messages)
+    title = conversation.title
+    if user_message_id is None and title == "New conversation":
+        title = "Private conversation" if category else content.strip().splitlines()[0][:120]
+    db.close()
+
+    evidence_requested = mode == "research" or web_search
+    grounded = evidence_requested or bool(sources)
+
+    async def prepare(receive: Receive) -> PreparedStream:
+        slot = None
+        if policy_reply is None:
+            if not grounded:
+                try:
+                    slot = await generation_capacity.acquire(receive)
+                except ModelBusy as exc:
+                    raise HTTPException(503, "All model slots are busy. Try again shortly.", headers={"Retry-After": "1"}) from exc
+                except ClientDisconnect as exc:
+                    raise HTTPException(499, "Client disconnected.") from exc
+            elif sources and model_name and settings.research_synthesis and time.monotonic() < deadline:
+                # A cited extractive answer is already available; do not queue
+                # optional synthesis behind users who need the model.
+                slot = generation_capacity.try_acquire()
+
+        generation_id = new_id()
+        committed, cancelled = Event(), Event()
+
+        def write_claim() -> str:
+            question_id = _claim_turn(conversation_id, user_id, prior_update, generation_id, mode, model_name,
+                                      title, content, user_message_id, replaced_ids)
+            committed.set()
+            if cancelled.is_set():
+                _abandon_turn(conversation_id, generation_id)
+            return question_id
+
+        try:
+            question_id = await run_in_threadpool(write_claim)
+            return _turn_events(conversation_id, user_id, question_id, content, model_name, model_messages, sources,
+                                generation_id, evidence_requested, deadline, policy_reply, slot)
+        except BaseException:
+            if slot is not None:
+                slot.release()
+            # A cancelled await can leave the worker running. Whichever side
+            # observes the other first clears only this generation's claim.
+            # If they finish together, the conditional SQL update is idempotent.
+            cancelled.set()
+            if committed.is_set():
+                cleanup = asyncio.get_running_loop().run_in_executor(None, _abandon_turn, conversation_id, generation_id)
+                await asyncio.shield(cleanup)
+            raise
+
+    return TurnStream(prepare)
 
 
 @router.post("/{conversation_id}/messages")
@@ -388,6 +500,7 @@ def edit_user_message(conversation_id: str, message_id: str, body: MessageEdit, 
         raise HTTPException(status_code=422, detail="Message content cannot be blank.")
     message.content = content
     conversation.active_generation_id = None
+    conversation.updated_at = utc_now()
     db.commit()
     db.refresh(message)
     return message
