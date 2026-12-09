@@ -34,6 +34,7 @@ from app.services.chat_evidence import (
 from app.services.public_search import search_public_docs
 from app.services.research import search_academic, search_preprints
 from app.services.retrieval import retrieve_context, retrieve_memories
+from app.services.memory_capture import capture_explicit_memory
 from websearch.answer import should_search
 from backend.medha_brain import system_prompt
 from safety.policy import classify_message, crisis_response, refusal_response, wrap_untrusted_content
@@ -494,6 +495,12 @@ async def _start_turn(
     category = classify_message(content)
     policy_reply = None
     context = TurnContext([], [], [])
+    # Memory is written only when the user explicitly says "remember".
+    # The extractor rejects credentials/sensitive identifiers and never sends
+    # the text to an embedding or third-party service.
+    captured_memory = capture_explicit_memory(db, user.id, conversation.project_id, content)
+    if captured_memory is not None:
+        db.commit()
     if category:
         # Crisis guidance and refusals must work even if no model is configured.
         # The original text never goes to a search, embedding or inference service.
