@@ -34,6 +34,7 @@ def native_status() -> dict:
         "checkpoint_present": present,
         "runtime_available": available,
         "capability_evaluated": False,
+        "kv_cache_storage_dtype": settings.native_kv_cache_dtype,
         "evidence_level": "experimental_checkpoint",
         "notice": "Checkpoint inference is experimental. A loaded model is not evidence of research capability.",
         **(_metadata if status == "loaded" else {}),
