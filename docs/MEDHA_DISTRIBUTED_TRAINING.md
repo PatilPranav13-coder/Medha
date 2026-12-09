@@ -1,6 +1,6 @@
 # Medha distributed pretraining
 
-`medha_local_llm.pretrain_distributed` trains the native Medha decoder with PyTorch FSDP2. It constructs the model on the meta device, wraps each decoder block and the root, and initializes only the rank-local shards. The input embedding and output head share one parameter. FSDP gathers each block for compute and shards its gradients and optimizer state. CUDA runs can use BF16 for forward and backward compute with FP32 gradient reduction and AdamW state. The first implementation uses FSDP data parallelism, so a rank must still fit a full gathered block and its working set. Tensor and pipeline parallelism remain open.
+`medha_local_llm.pretrain_distributed` trains the native Medha decoder with PyTorch FSDP2. It constructs the model on the meta device, wraps each decoder block and the root, and initializes only the rank-local shards. The input embedding and output head share one parameter. FSDP gathers each block for compute and shards its gradients and optimizer state. CUDA runs can use BF16 for forward and backward compute with FP32 gradient reduction and AdamW state. This entry point uses FSDP data parallelism, so a rank must still fit a full gathered block and its working set.
 
 ## Verify locally
 
@@ -11,6 +11,16 @@ python -m unittest medha_local_llm.tests.test_pretrain_distributed
 ```
 
 The test trains with two ranks, resumes after a simulated incomplete checkpoint, and compares the resulting model and optimizer tensors bit for bit with an uninterrupted run.
+
+## Tensor and pipeline parallelism
+
+`medha_local_llm.model_parallel` constructs only the decoder blocks owned by a pipeline stage. It shards the query, key, value, gate and up projections by output features and the attention output and feed-forward down projections by input features. Each rank owns whole attention heads. The residual stream stays replicated across the tensor group. GPipe exchanges activations and gradients between pipeline stages. The embedding and head remain replicated across tensor ranks. The endpoint stages initialize their copies identically and sum their gradients before each optimizer update when those weights are tied.
+
+```sh
+python -m unittest medha_local_llm.tests.test_model_parallel
+```
+
+The four-rank CPU test compares logits, loss, gradients and two AdamW updates against a dense model. The metadata test partitions the exact 1T architecture into 16 stages and checks compatibility with eight tensor ranks. Joint FSDP2 and model parallelism, integrated sharded restart for that combined layout, CUDA parity and production throughput still need validation. The current FSDP2 CLI does not select this model-parallel path.
 
 ## Validate a GPU cluster
 

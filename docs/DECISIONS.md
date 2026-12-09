@@ -96,3 +96,7 @@ Engineering chat and Lab use the same equations for one ideal ohmic resistor at 
 Safety runs first. With web search set to Off or Auto, the calculator handles self-contained resistor questions locally without using a model slot. Always preserves an explicit web request. File and prior-turn references use the existing conversation path. Ambiguous values, inconsistent labels, unsupported circuit configurations and out-of-range inputs in recognized calculation requests receive clarification. Signed values, zero, AC impedances and resistor networks need a different solver.
 
 Chat saves the calculator name and version with its answer. Lab keeps the input snapshot and a hash of the calculator and its registry for review and replay. The existing four Lab tools retain their previous source fingerprints so pending runs still verify.
+
+## 2026-12-09 — Validate tensor and pipeline parallelism against the dense decoder
+
+Use PyTorch tensor parallelism and GPipe with complete attention heads per tensor rank. Keep the residual stream replicated and combine gradients for tied embedding copies at the first and last stages. Begin with zero dropout and compare logits, gradients and optimizer updates on four CPU ranks before testing the combined layout with FSDP2 on a GPU cluster.
