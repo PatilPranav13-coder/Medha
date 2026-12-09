@@ -24,7 +24,7 @@ from app.core.config import settings
 from app.db import SessionLocal, get_db
 from app.models import Conversation, Message, User, new_id, utc_now
 from app.schemas import ConversationCreate, ConversationUpdate, ConversationView, MessageCreate, MessageEdit, MessageView, ResendOptions
-from app.services.ai import AIConfigurationError, AIProviderError, require_model, stream_chat
+from app.services.ai import AIConfigurationError, AIProviderError, embed_texts, require_model, stream_chat
 from app.services.generation_capacity import GenerationCapacity, GenerationSlot, ModelBusy, wait_for_disconnect
 from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt, select_memory_blocks
 from app.services.chat_evidence import (
@@ -160,7 +160,19 @@ async def _build_turn_context(
             doc_refs = await retrieve_context(db, user.id, project_id, content, limit=5)
     except TimeoutError:
         doc_refs = await retrieve_context(db, user.id, project_id, content, limit=5, use_semantic=False)
-    memories = retrieve_memories(db, user.id, project_id, content, limit=4)
+    memory_query_vector = None
+    if settings.memory_semantic_enabled and settings.embedding_model:
+        try:
+            async with asyncio.timeout(1.0):
+                vectors = await embed_texts([content])
+            if len(vectors) == 1:
+                memory_query_vector = vectors[0]
+        except (TimeoutError, Exception):
+            # Semantic memory is an optional accelerator; lexical retrieval is
+            # always available and must not delay a normal chat turn.
+            memory_query_vector = None
+    memories = retrieve_memories(db, user.id, project_id, content, limit=4,
+                                 query_embedding=memory_query_vector)
     documents = [{**ref, "kind": "project file"} for ref in doc_refs]
     # The project, memories and history are already loaded. Remote lookup must
     # not pin a connection that another signed-in request needs.
@@ -498,8 +510,20 @@ async def _start_turn(
     # Memory is written only when the user explicitly says "remember".
     # The extractor rejects credentials/sensitive identifiers and never sends
     # the text to an embedding or third-party service.
-    captured_memory = capture_explicit_memory(db, user.id, conversation.project_id, content)
+    captured_memory = (
+        capture_explicit_memory(db, user.id, conversation.project_id, content)
+        if category is None else None
+    )
     if captured_memory is not None:
+        if settings.memory_semantic_enabled and settings.embedding_model:
+            try:
+                vectors = await embed_texts([f"{captured_memory.label}: {captured_memory.content}"])
+                if len(vectors) == 1:
+                    captured_memory.embedding = vectors[0]
+                    captured_memory.embedding_model = settings.embedding_model
+            except Exception:
+                # Never fail the chat turn because optional memory indexing failed.
+                pass
         db.commit()
     if category:
         # Crisis guidance and refusals must work even if no model is configured.
