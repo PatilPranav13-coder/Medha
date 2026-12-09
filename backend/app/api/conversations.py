@@ -26,7 +26,7 @@ from app.models import Conversation, Message, User, new_id, utc_now
 from app.schemas import ConversationCreate, ConversationUpdate, ConversationView, MessageCreate, MessageEdit, MessageView, ResendOptions
 from app.services.ai import AIConfigurationError, AIProviderError, require_model, stream_chat
 from app.services.generation_capacity import GenerationCapacity, GenerationSlot, ModelBusy, wait_for_disconnect
-from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt
+from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt, select_memory_blocks
 from app.services.chat_evidence import (
     Source, asks_for_private_record, cited_sources, extract_answer, matching_evidence, number_sources,
     publication_topic, search_web,
@@ -181,9 +181,17 @@ async def _build_turn_context(
     if project:
         record = {"project": {"name": project.name, "description": project.description, "user_preferences": project.instructions}}
         records.append(("file", record, None))
+    # Memory is a separate context class: rank it independently and admit only
+    # complete, high-priority records within its own reserved token allowance.
+    memory_candidates: list[tuple[str, int]] = []
     for item in memories:
-        record = {"memory": {"label": item.label, "value": item.content}}
-        records.append(("file", record, None))
+        record = {"memory": {"kind": item.kind, "label": item.label, "value": item.content,
+                            "confidence": item.confidence, "source": item.source}}
+        raw = json.dumps(record, ensure_ascii=False)
+        if len(raw) <= 5_000:
+            wrapped = wrap_untrusted_content("file", raw, max_chars=len(raw))
+            priority = item.importance * 100 + int(item.confidence * 10)
+            memory_candidates.append((wrapped, priority))
     blocks: list[tuple[str, int | None]] = []
     for kind, record, number in records:
         raw = json.dumps(record, ensure_ascii=False)
@@ -222,6 +230,14 @@ async def _build_turn_context(
                 system = system_prompt(compact_native=True).strip()
                 blocks = []
                 include_source_text = False
+        available_for_memory = max(
+            0,
+            budget.window - budget.output - budget.template - budget.cost(system) - budget.cost(content),
+        )
+        memory_budget = min(settings.memory_context_tokens, int(available_for_memory * 0.15))
+        blocks.extend(
+            (block, None) for block in select_memory_blocks(budget, memory_candidates, memory_budget)
+        )
         messages, offered = fit_prompt(budget, system, content, _dialogue_history(history, include_source_text), blocks)
     except PromptTooLong as exc:
         if grounded:
