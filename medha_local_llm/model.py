@@ -113,19 +113,31 @@ class GroupedQueryAttention(nn.Module):
         x: Tensor,
         past_key_value: tuple[Tensor, Tensor] | None = None,
         use_cache: bool = False,
+        cache_position: int | None = None,
     ) -> tuple[Tensor, tuple[Tensor, Tensor] | None]:
         batch, query_len, _ = x.shape
         q = self.q_proj(x).view(batch, query_len, self.n_heads, self.head_dim).transpose(1, 2)
         k = self.k_proj(x).view(batch, query_len, self.n_kv_heads, self.head_dim).transpose(1, 2)
         v = self.v_proj(x).view(batch, query_len, self.n_kv_heads, self.head_dim).transpose(1, 2)
 
-        past_len = 0 if past_key_value is None else past_key_value[0].shape[-2]
+        past_len = cache_position if cache_position is not None else (
+            0 if past_key_value is None else past_key_value[0].shape[-2]
+        )
         positions = torch.arange(past_len, past_len + query_len, device=x.device)
         q, k = _apply_rope(q, k, positions, self.rotary_base)
-        if past_key_value is not None:
+        if past_key_value is not None and cache_position is not None:
+            end = cache_position + query_len
+            if end > past_key_value[0].shape[-2]:
+                raise ValueError("Static KV cache capacity exceeded.")
+            past_key_value[0][..., cache_position:end, :].copy_(k)
+            past_key_value[1][..., cache_position:end, :].copy_(v)
+            k = past_key_value[0][..., :end, :]
+            v = past_key_value[1][..., :end, :]
+        elif past_key_value is not None:
             k = torch.cat((past_key_value[0], k), dim=-2)
             v = torch.cat((past_key_value[1], v), dim=-2)
-        present = (k, v) if use_cache else None
+        present = (past_key_value if cache_position is not None and past_key_value is not None
+                   else (k, v)) if use_cache else None
 
         group_size = self.n_heads // self.n_kv_heads
         dropout = self.dropout if self.training else 0.0
@@ -187,8 +199,11 @@ class TransformerBlock(nn.Module):
         x: Tensor,
         past_key_value: tuple[Tensor, Tensor] | None = None,
         use_cache: bool = False,
+        cache_position: int | None = None,
     ) -> tuple[Tensor, tuple[Tensor, Tensor] | None]:
-        attended, present = self.attention(self.attention_norm(x), past_key_value, use_cache)
+        attended, present = self.attention(
+            self.attention_norm(x), past_key_value, use_cache, cache_position
+        )
         x = x + attended
         return x + self.feed_forward(self.feed_forward_norm(x)), present
 
@@ -221,12 +236,15 @@ class MedhaTransformer(nn.Module):
         targets: Tensor | None = None,
         past_key_values: KVCache | None = None,
         use_cache: bool = False,
+        cache_position: int | None = None,
     ) -> tuple[Tensor, Tensor | None] | tuple[Tensor, Tensor | None, KVCache]:
         if tokens.ndim != 2 or tokens.shape[1] == 0:
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
         if past_key_values is not None and len(past_key_values) != len(self.blocks):
             raise ValueError("past_key_values must contain one key/value pair per layer.")
-        past_len = 0 if past_key_values is None else past_key_values[0][0].shape[-2]
+        past_len = cache_position if cache_position is not None else (
+            0 if past_key_values is None else past_key_values[0][0].shape[-2]
+        )
         if past_len + tokens.shape[1] > self.config.block_size:
             raise ValueError(f"Context exceeds the configured {self.config.block_size}-token window.")
 
@@ -237,7 +255,7 @@ class MedhaTransformer(nn.Module):
             if self.training and self.gradient_checkpointing and past is None and not use_cache:
                 hidden, present = checkpoint(block, hidden, use_reentrant=False)
             else:
-                hidden, present = block(hidden, past, use_cache)
+                hidden, present = block(hidden, past, use_cache, cache_position)
             if present is not None:
                 presents.append(present)
         logits = self.lm_head(self.norm(hidden))
@@ -299,6 +317,8 @@ class MedhaTransformer(nn.Module):
                 return tokens
             result = self(context, use_cache=use_cache)
             logits, _, cache = result if use_cache else (*result, None)
+            static_cache = bool(use_cache and cache_dtype is None)
+            cache_position = context.shape[1]
             if use_cache and cache_dtype is not None:
                 if cache_dtype not in {torch.float16, torch.bfloat16, torch.float32}:
                     raise ValueError("cache_dtype must be float16, bfloat16, float32, or None.")
@@ -306,6 +326,22 @@ class MedhaTransformer(nn.Module):
                 # retained K/V tensors are stored in the requested cache precision.
                 cache = tuple((key.to(dtype=cache_dtype), value.to(dtype=cache_dtype))
                               for key, value in cache)
+            elif static_cache:
+                # Allocate each layer's cache once at the context-window capacity.
+                # Decode writes new K/V rows in-place instead of torch.cat copying
+                # the entire history on every generated token.
+                cache = tuple(
+                    (
+                        torch.empty((key.shape[0], key.shape[1], self.config.block_size, key.shape[3]),
+                                    dtype=key.dtype, device=key.device),
+                        torch.empty((value.shape[0], value.shape[1], self.config.block_size, value.shape[3]),
+                                    dtype=value.dtype, device=value.device),
+                    )
+                    for key, value in cache
+                )
+                for (key_buffer, value_buffer), (key, value) in zip(cache, result[2]):
+                    key_buffer[..., :cache_position, :].copy_(key)
+                    value_buffer[..., :cache_position, :].copy_(value)
             finished = torch.zeros(tokens.shape[0], dtype=torch.bool, device=tokens.device)
 
             for step in range(max_new_tokens):
@@ -328,7 +364,14 @@ class MedhaTransformer(nn.Module):
                             compute_dtype = self.token_embedding.weight.dtype
                             compute_cache = tuple((key.to(dtype=compute_dtype), value.to(dtype=compute_dtype))
                                                    for key, value in cache)
-                        logits, _, cache = self(next_token, past_key_values=compute_cache, use_cache=True)
+                        if static_cache:
+                            logits, _, cache = self(
+                                next_token, past_key_values=cache, use_cache=True,
+                                cache_position=cache_position,
+                            )
+                            cache_position += 1
+                        else:
+                            logits, _, cache = self(next_token, past_key_values=compute_cache, use_cache=True)
                         if cache_dtype is not None:
                             cache = tuple((key.to(dtype=cache_dtype), value.to(dtype=cache_dtype))
                                           for key, value in cache)
