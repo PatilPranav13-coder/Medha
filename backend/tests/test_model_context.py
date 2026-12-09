@@ -197,7 +197,7 @@ def test_memory_blocks_are_selected_by_priority_within_an_independent_budget():
     budget = PromptBudget(window=1000, output=0, count_text=len, per_message=0, template=0)
     selected = select_memory_blocks(
         budget,
-        [("low-priority", 1), ("important", 10), ("too-long", 5)],
+        [("low-priority", 1), ("important", 10), ("oversized-memory-record", 5)],
         token_limit=len("important") + len("low-priority"),
     )
     assert selected == ["important", "low-priority"]
