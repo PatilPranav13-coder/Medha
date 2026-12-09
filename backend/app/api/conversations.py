@@ -34,12 +34,21 @@ from app.services.chat_evidence import (
 from app.services.public_search import search_public_docs
 from app.services.research import search_academic, search_preprints
 from app.services.retrieval import retrieve_context, retrieve_memories
+from app.workflows import resistor
 from websearch.answer import should_search
 from backend.medha_brain import system_prompt
 from safety.policy import classify_message, crisis_response, refusal_response, wrap_untrusted_content
 
 router = APIRouter(prefix="/api/conversations", tags=["conversations"])
 HISTORY_ROWS = 128
+
+
+@dataclass
+class LocalReply:
+    content: str
+    name: str
+    provider: str
+    version: str
 
 
 @dataclass
@@ -72,10 +81,10 @@ def _owned_conversation(db: Session, conversation_id: str, user_id: str) -> Conv
     return conversation
 
 
-def _web_enabled(body: MessageCreate | ResendOptions | None, query: str) -> bool:
+def _web_mode(body: MessageCreate | ResendOptions | None) -> str:
     if body is None or ("web_search" in body.model_fields_set and not body.web_search):
-        return False
-    return should_search(query, body.search_mode or ("always" if body.web_search else "off"))
+        return "off"
+    return body.search_mode or ("always" if body.web_search else "off")
 
 
 def _recent_history(db: Session, conversation_id: str, before: datetime | None = None) -> list[Message]:
@@ -282,7 +291,7 @@ def _turn_events(
     generation_id: str,
     evidence_requested: bool,
     deadline: float,
-    policy_reply: str | None,
+    local_reply: LocalReply | None,
     slot: GenerationSlot | None,
 ) -> PreparedStream:
     saved = False
@@ -301,11 +310,11 @@ def _turn_events(
             if model_version:
                 usage["version"] = model_version
 
-        grounded = policy_reply is None and (evidence_requested or bool(sources))
+        grounded = local_reply is None and (evidence_requested or bool(sources))
         selected_name, provider = model_name, settings.ai_provider
-        if policy_reply is not None:
-            selected_name, provider = "Medha safety", "safety"
-            usage["version"] = "safety-policy-v1"
+        if local_reply is not None:
+            selected_name, provider = local_reply.name, local_reply.provider
+            usage["version"] = local_reply.version
         elif slot is not None:
             try:
                 async with asyncio.timeout(max(0, deadline - time.monotonic()) if evidence_requested else 180), aclosing(
@@ -324,7 +333,7 @@ def _turn_events(
                     yield _sse({"error": detail})
                     return
                 answer.clear()
-        response_text = policy_reply or "".join(answer).strip()
+        response_text = local_reply.content if local_reply else "".join(answer).strip()
         used = cited_sources(response_text, context.model_sources) if grounded else []
         if grounded and not used:
             response_text = extract_answer(content, sources)
@@ -344,7 +353,7 @@ def _turn_events(
             yield _sse({"error": "The question or conversation changed during generation. This stale response was not saved."})
             return
         final = {"done": True, "message_id": assistant_id, "model": selected_name, "model_provider": provider, "sources": used}
-        if grounded or policy_reply is not None:
+        if grounded or local_reply is not None:
             final["delta"] = response_text
         saved = True
         yield _sse(final)
@@ -467,7 +476,7 @@ async def _start_turn(
     content: str,
     mode: str,
     requested_model: str | None,
-    web_search: bool,
+    search_mode: str,
     history: list[Message],
     db: Session,
     user_message_id: str | None = None,
@@ -476,14 +485,19 @@ async def _start_turn(
 ) -> StreamingResponse:
     deadline = time.monotonic() + 12
     category = classify_message(content)
-    policy_reply = None
+    web_search = False
+    local_reply = None
+    model_name = conversation.model_name
     context = TurnContext([], [], [])
     if category:
         # Crisis guidance and refusals must work even if no model is configured.
         # The original text never goes to a search, embedding or inference service.
-        model_name = conversation.model_name
-        policy_reply = crisis_response() if category == "crisis" else refusal_response()
+        reply = crisis_response() if category == "crisis" else refusal_response()
+        local_reply = LocalReply(reply, "Medha safety", "safety", "safety-policy-v1")
+    elif mode == "engineering" and search_mode != "always" and (reply := resistor.chat_answer(content)) is not None:
+        local_reply = LocalReply(reply, resistor.NAME, "calculator", resistor.VERSION)
     else:
+        web_search = should_search(content, search_mode)
         model_name = _turn_model(requested_model, mode)
         context = await _build_turn_context(db, user, conversation, content, mode, web_search, history, deadline - 0.3, build_target)
     conversation_id, user_id, prior_update = conversation.id, user.id, conversation.updated_at
@@ -498,7 +512,7 @@ async def _start_turn(
 
     async def prepare(receive: Receive) -> PreparedStream:
         slot = None
-        if policy_reply is None:
+        if local_reply is None:
             if not grounded:
                 try:
                     slot = await generation_capacity.acquire(receive)
@@ -525,7 +539,7 @@ async def _start_turn(
         try:
             question_id = await run_in_threadpool(write_claim)
             return _turn_events(conversation_id, user_id, question_id, content, model_name, context,
-                                generation_id, evidence_requested, deadline, policy_reply, slot)
+                                generation_id, evidence_requested, deadline, local_reply, slot)
         except BaseException:
             if slot is not None:
                 slot.release()
@@ -550,7 +564,7 @@ async def send_message(conversation_id: str, body: MessageCreate, db: Session = 
     mode = body.mode or conversation.mode
     requested_model = body.model_name or conversation.model_name or None
     history = _recent_history(db, conversation.id)
-    return await _start_turn(conversation, user, content, mode, requested_model, _web_enabled(body, content), history, db, build_target=body.build_target)
+    return await _start_turn(conversation, user, content, mode, requested_model, _web_mode(body), history, db, build_target=body.build_target)
 
 
 @router.patch("/{conversation_id}/messages/{message_id}", response_model=MessageView)
@@ -591,7 +605,7 @@ async def resend_edited_message(
         user_message.content,
         body.mode or conversation.mode,
         requested_model,
-        _web_enabled(body, user_message.content),
+        _web_mode(body),
         history,
         db,
         user_message_id=user_message.id,
@@ -618,6 +632,6 @@ async def regenerate_response(conversation_id: str, message_id: str, db: Session
     user_message_id = previous_user.id
     return await _start_turn(
         conversation, user, prompt, conversation.mode, requested_model,
-        _web_enabled(body, prompt),
+        _web_mode(body),
         history, db, user_message_id=user_message_id, replaced_messages=(assistant,),
     )

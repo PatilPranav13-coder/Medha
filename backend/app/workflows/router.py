@@ -17,7 +17,7 @@ from app.api.dependencies import get_current_user
 from app.api.projects import get_owned_project
 from app.db import get_db
 from app.models import Document, User
-from app.workflows import tools
+from app.workflows import registry as tools
 from app.workflows.models import ResearchRun
 from app.workflows.schemas import Approval, RunCreate, RunView
 
@@ -106,7 +106,7 @@ def _create(db: Session, project_id: str, user_id: str, body: RunCreate, *,
     run = ResearchRun(project_id=project_id, user_id=user_id, parent_run_id=parent_run_id,
         objective=body.objective, hypothesis=body.hypothesis.strip(), protocol=body.protocol.strip(),
         variables=body.variables, assumptions=body.assumptions, tool_id=body.tool_id,
-        tool_version=tools.VERSION, tool_source_hash=tools.source_hash(), inputs=normalised, source=provenance,
+        tool_version=tools.VERSION, tool_source_hash=tools.source_hash(body.tool_id), inputs=normalised, source=provenance,
         status="pending_review", evidence_level="proposed", steps=_steps("pending_review"),
         events=[_event("created")])
     run.input_hash = _hash(_envelope(run))
@@ -186,7 +186,7 @@ def execute_run(project_id: str, run_id: str, db: Db, user: CurrentUser) -> Rese
         return row  # A repeated request cannot execute the same experiment twice.
     if row.status != "approved":
         raise HTTPException(409, "Approve the input snapshot before executing; replay failed runs for a new attempt.")
-    if row.tool_source_hash != tools.source_hash() or row.tool_version != tools.VERSION:
+    if row.tool_source_hash != tools.source_hash(row.tool_id) or row.tool_version != tools.VERSION:
         raise HTTPException(409, "Tool implementation changed. Replay and review the new version before executing.")
     if _hash(_envelope(row)) != row.input_hash:
         raise HTTPException(409, "Input snapshot integrity check failed. This run cannot execute.")
