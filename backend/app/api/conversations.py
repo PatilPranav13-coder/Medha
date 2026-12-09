@@ -234,7 +234,7 @@ async def _build_turn_context(
             0,
             budget.window - budget.output - budget.template - budget.cost(system) - budget.cost(content),
         )
-        memory_budget = min(settings.memory_context_tokens, int(available_for_memory * 0.15))
+        memory_budget = min(settings.memory_context_tokens, max(0, int(available_for_memory)))
         blocks.extend(
             (block, None) for block in select_memory_blocks(budget, memory_candidates, memory_budget)
         )
