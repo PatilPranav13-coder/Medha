@@ -1,5 +1,22 @@
 # Unified workspace validation
 
+## DC resistor questions on 9 December 2026
+
+Two disposable signed-in apps answered the same 25 questions on CPU. Each question started a new Engineering conversation with web search off. Both apps had the same native checkpoint (`cd9429ab64271dc8aeb90575d3090d730f1a61772e0b7adfc405aed6c4d066ab`) and random seed. The candidate routed these questions to its DC resistor tool. The scorer reopened each saved answer and checked its stated value and unit against an independent numerical answer key.
+
+| App | Correct value and unit | Answers saved |
+| --- | ---: | ---: |
+| Previous main, `bf38ec4`, native decoder | 0/25 | 25/25 |
+| Engineering chat with the DC resistor calculator | 25/25 | 25/25 |
+
+Accuracy increased by 100 percentage points on this panel. It covered all six ways to choose two known quantities, each of the two remaining unknowns at two operating points, and the original 12 Ω, 2 A question. For that question the old app returned 1.25 N/mm. The calculator returned 24 V. This experiment measures the application on single-resistor arithmetic. It provides no general language-model or research benchmark. [All prompts, reference values and saved responses](../evals/dc_resistor/comparison.json)
+
+To reproduce with the same local weights, run from the candidate checkout and supply a separate checkout of the old main:
+
+```sh
+python -m scripts.bench_dc_chat --before /path/to/bf38ec4 --checkpoint /path/to/science.pt --out dc-results.json
+```
+
 ## Research search quality on 5 December 2026
 
 The primary panel covered machine learning, electronics, materials, physics, chemistry, space, computing and publication discovery. A disposable Free account submitted each question to a fresh Research conversation with web sources enabled, then reopened the saved answer and resolved every citation. The same questions and concept checks ran on the baseline and the release candidate. The local FastAPI app used SQLite, live public sources and extractive answers. [Question bank and scoring](../evals/research_search/README.md)

@@ -5,7 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { api, apiBase, ApiError, DocumentFile, Project } from "@/lib/api";
 import styles from "./lab.module.css";
 
-type ToolId = "brayton_sweep" | "csv_summary" | "linear_regression" | "decay_ode";
+type ToolId = "brayton_sweep" | "csv_summary" | "linear_regression" | "decay_ode" | "dc_resistor";
 type Tool = { id: ToolId; name: string; description: string; limitations: string[]; evidence_level: string };
 type Run = {
   id: string; project_id: string; parent_run_id: string | null; objective: string; hypothesis: string; protocol: string;
@@ -26,6 +26,12 @@ const titleFor = (text: string) => text.replaceAll("_", " ");
 const show = (value: number | null | undefined) => value == null ? "Not defined" : new Intl.NumberFormat("en", { maximumSignificantDigits: 7, notation: Math.abs(value) >= 1e6 || (value !== 0 && Math.abs(value) < 0.001) ? "scientific" : "standard" }).format(value);
 const runPath = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}/runs`;
 const samples: Record<ToolId, { objective: string; hypothesis: string; protocol: string; inputs: Record<string, string | number> }> = {
+  dc_resistor: {
+    objective: "Calculate the voltage drop and power dissipated by a resistor.",
+    hypothesis: "The resistor obeys Ohm’s law at steady DC.",
+    protocol: "Enter two known quantities with units, solve for the others and check the voltage and power equations.",
+    inputs: { first: "4.7 kΩ", second: "2 mA" },
+  },
   brayton_sweep: {
     objective: "How does pressure ratio change ideal Brayton cycle efficiency?",
     hypothesis: "Ideal thermal efficiency rises with pressure ratio when gamma stays constant.",
@@ -193,6 +199,11 @@ function ProjectLab({ projectId, tools }: { projectId: string; tools: Tool[] }) 
   function pickTool(id: ToolId) {
     setToolId(id); setInputs({ ...samples[id].inputs }); setObjective(samples[id].objective);
     setHypothesis(samples[id].hypothesis); setProtocol(samples[id].protocol); setDocumentId("");
+    if (id === "dc_resistor") {
+      setAssumptions("One ideal ohmic resistor at steady DC.\nPositive magnitudes.");
+      setVariables({ independent: "two supplied electrical quantities", dependent: "remaining two quantities", controlled: "steady DC" });
+      return;
+    }
     setAssumptions(id === "brayton_sweep" ? "Ideal gas with constant gamma.\nIsentropic compression and expansion.\nNo pressure losses or temperature constraints." : id === "decay_ode" ? "Decay rate and duration use compatible units.\nThe decay model is a mathematical assumption." : "Observations are independent.\nThe supplied dataset is representative of the question.");
     setVariables(id === "brayton_sweep" ? { independent: "pressure ratio", dependent: "ideal thermal efficiency", controlled: "gamma" } : id === "decay_ode" ? { independent: "time", dependent: "state value", controlled: "decay rate and initial state" } : { independent: "", dependent: "", controlled: "" });
   }
@@ -250,6 +261,7 @@ function ProjectLab({ projectId, tools }: { projectId: string; tools: Tool[] }) 
             <label>Assumptions, one per line<textarea rows={4} maxLength={10000} value={assumptions} onChange={(e) => setAssumptions(e.target.value)} /></label>
           </details>
           <fieldset className={styles.inputs}><legend>Computational inputs</legend>
+            {toolId === "dc_resistor" && <><p>Enter two different quantities using volts, amperes, ohms or watts.</p><div className={styles.numericGrid}>{["first", "second"].map((key) => <label key={key}>{key === "first" ? "First measurement with unit" : "Second measurement with unit"}<input required maxLength={64} value={inputs[key] ?? ""} onChange={(e) => setInputs({ ...inputs, [key]: e.target.value })} /></label>)}</div></>}
             {toolId === "brayton_sweep" && <div className={styles.numericGrid}>{numeric("pressure_ratio_min", "Minimum pressure ratio", 1, 100)}{numeric("pressure_ratio_max", "Maximum pressure ratio", 1, 100)}{numeric("gamma", "Heat-capacity ratio γ", 1.001, 2)}{numeric("points", "Sweep points", 2, 200, 1)}</div>}
             {toolId === "decay_ode" && <><div className={styles.numericGrid}>{numeric("initial_value", "Initial value", 0.000001, 1e9)}{numeric("decay_rate", "Decay rate k", 0.000001, 100)}{numeric("duration", "Duration", 0.000001, 10000)}{numeric("steps", "Integration steps", 4, 2000, 1)}</div><p className={styles.meta}>Use reciprocal units for time and k. Choose enough steps that k × duration / steps ≤ 0.5.</p></>}
             {isCsv && <>

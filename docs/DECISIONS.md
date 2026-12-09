@@ -84,3 +84,11 @@ The app reserves reply space within the smaller of the configured model context 
 The complete current question and dated instructions are mandatory. Prefer complete passages for that question, followed by project details and memories, then fill remaining space with the newest complete exchanges. Read at most 128 history rows. If required text exceeds the budget, ordinary chat returns 422 before changing history. Research can still return cited excerpts when model synthesis cannot fit. Each draft citation must refer to evidence that reached the model.
 
 The experimental native backend counts its own tokenizer's role markers and content exactly. When the normal instructions themselves exceed the available input window, it uses a short dated profile for ordinary dialogue and serves grounded requests from excerpts. Tiny checkpoints can still be too small for a particular question. The full conversation remains available in the workspace.
+
+## Checking DC calculations in Engineering chat
+
+Engineering chat and Lab use the same equations for one ideal ohmic resistor at steady DC. Enter two distinct positive quantities from voltage, current, resistance and power. Chat accepts prompts such as “What is the voltage across a 4.7 kΩ resistor carrying 2 mA?” and shows the substitution in SI units. The solver checks both V = IR and P = I²R to a relative tolerance of 1e-12 before displaying the result. This checks arithmetic under the stated assumption. Physical validation needs measurements.
+
+Safety runs first. With web search set to Off or Auto, the calculator handles self-contained resistor questions locally without using a model slot. Always preserves an explicit web request. File and prior-turn references use the existing conversation path. Ambiguous values, inconsistent labels, unsupported circuit configurations and out-of-range inputs in recognized calculation requests receive clarification. Signed values, zero, AC impedances and resistor networks need a different solver.
+
+Chat saves the calculator name and version with its answer. Lab keeps the input snapshot and a hash of the calculator and its registry for review and replay. The existing four Lab tools retain their previous source fingerprints so pending runs still verify.
