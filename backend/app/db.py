@@ -57,7 +57,7 @@ def init_db() -> None:
             raise RuntimeError("Apply the Alembic migrations before starting a production workspace.")
         with engine.connect() as connection:
             revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-        if revision != "0009_memory_metadata":
+        if revision != "0010_memory_embeddings":
             raise RuntimeError("Apply all database migrations before starting the production workspace.")
 
 
