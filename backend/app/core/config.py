@@ -37,7 +37,7 @@ class Settings:
     cookie_secure: bool = os.getenv("MEDHA_COOKIE_SECURE", "false").lower() == "true"
     storage_dir: str = os.getenv("MEDHA_STORAGE_DIR", "./data/private-documents")
     native_checkpoint: str = os.getenv("MEDHA_NATIVE_CHECKPOINT", "")
-    native_device: str = os.getenv("MEDHA_NATIVE_DEVICE", "cpu")
+    native_device: str = os.getenv("MEDHA_NATIVE_DEVICE", "cpu")\n    native_kv_cache_dtype: str = os.getenv("MEDHA_NATIVE_KV_CACHE_DTYPE", "none").strip().lower()
     native_max_tokens: int = int(os.getenv("MEDHA_NATIVE_MAX_TOKENS", "128"))
     registration_enabled: bool = os.getenv("MEDHA_REGISTRATION_ENABLED", "true").lower() == "true"
     require_chat: bool = os.getenv("MEDHA_REQUIRE_CHAT", "false").lower() == "true"
@@ -65,6 +65,8 @@ class Settings:
             raise ValueError("MEDHA_MAX_QUEUED_GENERATIONS must be zero or greater.")
         if self.memory_context_tokens < 0:
             raise ValueError("MEDHA_MEMORY_CONTEXT_TOKENS must be zero or greater.")
+        if self.native_kv_cache_dtype not in {"none", "fp16", "bf16"}:
+            raise ValueError("MEDHA_NATIVE_KV_CACHE_DTYPE must be none, fp16, or bf16.")
         if not math.isfinite(self.generation_queue_seconds) or self.generation_queue_seconds <= 0:
             raise ValueError("MEDHA_GENERATION_QUEUE_SECONDS must be positive and finite.")
 
