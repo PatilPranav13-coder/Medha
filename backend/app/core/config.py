@@ -49,6 +49,7 @@ class Settings:
     model_context_tokens: int = int(os.getenv("MEDHA_MODEL_CONTEXT_TOKENS", "4096"))
     max_output_tokens: int = int(os.getenv("MEDHA_MAX_OUTPUT_TOKENS", "512"))
     memory_context_tokens: int = int(os.getenv("MEDHA_MEMORY_CONTEXT_TOKENS", "384"))
+    memory_semantic_enabled: bool = os.getenv("MEDHA_MEMORY_SEMANTIC_ENABLED", "false").lower() == "true"
     auth_requests_per_ip_per_minute: int = int(os.getenv("MEDHA_AUTH_REQUESTS_PER_IP_PER_MINUTE", "10"))
     chat_requests_per_ip_per_minute: int = int(os.getenv("MEDHA_CHAT_REQUESTS_PER_IP_PER_MINUTE", "120"))
     chat_requests_per_user_per_minute: int = int(os.getenv("MEDHA_CHAT_REQUESTS_PER_USER_PER_MINUTE", "30"))
