@@ -29,7 +29,7 @@ from app.services.generation_capacity import GenerationCapacity, GenerationSlot,
 from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt
 from app.services.chat_evidence import (
     Source, asks_for_private_record, cited_sources, extract_answer, matching_evidence, number_sources,
-    publication_topic, search_web,
+    publication_topic, search_web, supported_synthesis_sources,
 )
 from app.services.public_search import search_public_docs
 from app.services.research import search_academic, search_preprints
@@ -334,7 +334,7 @@ def _turn_events(
                     return
                 answer.clear()
         response_text = local_reply.content if local_reply else "".join(answer).strip()
-        used = cited_sources(response_text, context.model_sources) if grounded else []
+        used = supported_synthesis_sources(response_text, context.model_sources) if grounded else []
         if grounded and not used:
             response_text = extract_answer(content, sources)
             used = cited_sources(response_text, sources)

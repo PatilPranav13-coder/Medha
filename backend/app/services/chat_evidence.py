@@ -6,6 +6,7 @@ import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from typing import Any
 from urllib.parse import urlsplit
@@ -18,6 +19,15 @@ Source = dict[str, Any]
 ABSTENTION = "I don't know from the available sources. Try a more specific question or add a relevant project document."
 _REFERENCE = re.compile(r"\[\s*[SD]?\s*\d+(?:[\s,;–-]+[SD]?\s*\d+)*\s*\]", re.I)
 _NUMBER = re.compile(r"\[([1-9][0-9]{0,3})\]")
+_MEASUREMENT = re.compile(
+    r"(?<![\w.])([+\-−]?(?:(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+\-]?[0-9]+)?)"
+    r"\s*(Ω|[kM]Ω|[mun]?V|[mun]?A|[mun]?W|(?:k|M)?Pa|Hz|kHz|MHz|GHz|kg|g|km|cm|mm|mL|m|ms|s|K|°C|%|"
+    r"(?i:ohms?|volts?|amperes?|watts?|pascals?|kelvins?|percent))(?![\w/])"
+)
+_UNIT_NAMES = {
+    "ohm": "Ω", "volt": "V", "ampere": "A", "watt": "W",
+    "pascal": "Pa", "kelvin": "K", "percent": "%",
+}
 _PUBLICATIONS = re.compile(
     r"^\s*(?:(?:please|can you|could you)\s+)*(?:find|list|suggest|recommend|show(?: me)?|search(?: for)?|which|what)"
     r"\s+(?:(?:a|an|the|some|recent|latest|most|relevant|peer.reviewed|research|scientific|scholarly|journal|review|\d+)\s+)*"
@@ -91,6 +101,34 @@ def cited_sources(answer: str, sources: list[Source]) -> list[Source]:
         return []
     used = {match.group() for match in markers}
     return [source for source in sources if f"[{source['n']}]" in used]
+
+
+def _measurements(text: str) -> set[tuple[Decimal, str]]:
+    found = set()
+    for value, unit in _MEASUREMENT.findall(text):
+        try:
+            number = Decimal(value.replace("−", "-").replace(",", ""))
+        except InvalidOperation:
+            continue
+        found.add((number, _UNIT_NAMES.get(unit.lower().removesuffix("s"), unit)))
+    return found
+
+
+def supported_synthesis_sources(answer: str, sources: list[Source]) -> list[Source]:
+    """Require recognized measurements and units to occur in the cited passage."""
+    used = cited_sources(answer, sources)
+    values_by_source = {
+        str(source["n"]): _measurements(source.get("title", "") + "\n" + source.get("snippet", ""))
+        for source in used
+    }
+    # Keep markers after sentence punctuation attached to that sentence.
+    for statement in re.split(r"\n+|(?<=[.!?])\s+(?!\[)|(?<=\])\s+(?!\[)", answer):
+        values = _measurements(statement)
+        if values:
+            supported = set().union(*(values_by_source.get(n, set()) for n in _NUMBER.findall(statement)))
+            if not values <= supported:
+                return []
+    return used
 
 
 _IDENTIFIER = re.compile(r"\b([a-zA-Z][a-zA-Z0-9]{1,30})[-‐‑–](\d[\w-]{0,24})\b")

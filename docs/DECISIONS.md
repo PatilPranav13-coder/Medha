@@ -100,3 +100,7 @@ Chat saves the calculator name and version with its answer. Lab keeps the input 
 ## 2026-12-09 — Validate tensor and pipeline parallelism against the dense decoder
 
 Use PyTorch tensor parallelism and GPipe with complete attention heads per tensor rank. Keep the residual stream replicated and combine gradients for tied embedding copies at the first and last stages. Begin with zero dropout and compare logits, gradients and optimizer updates on four CPU ranks before testing the combined layout with FSDP2 on a GPU cluster.
+
+## 2026-12-09 — Require cited evidence for recognized measurements
+
+For model-generated research drafts, verify recognized numeric values and units against the passages cited next to them. Treat common unit names and their symbols as equivalent. If a recognized measurement has no matching cited value, use the existing extractive answer path. This check covers measurement strings. Scientific interpretation, calculations and claims expressed in words still require independent evaluation.

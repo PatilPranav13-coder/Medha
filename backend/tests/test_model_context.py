@@ -125,6 +125,38 @@ def test_draft_cannot_cite_an_excluded_source(signed_in, monkeypatch):
     assert "Invented" not in saved["content"]
 
 
+@pytest.mark.parametrize(("draft", "accepted"), [
+    ("The resistance was 10.0 Ω. [1]", True),
+    ("The resistance was 100 ohms. [1]", False),
+    ("The resistance was 10 V. [1]", False),
+    ("The resistance was 10 ohms. [1] The voltage was 100 V.", False),
+])
+def test_synthesis_checks_measurements_against_the_cited_passage(signed_in, monkeypatch, draft, accepted):
+    monkeypatch.setattr(conversations, "settings", replace(conversations.settings, research_synthesis=True))
+
+    async def documents(*args, **kwargs):
+        return [{"title": "Lab observation", "url": "/api/projects/p/research/citations/a/1",
+                 "snippet": "The measured resistance was 10 ohms."}]
+
+    async def generate(messages, _model, on_usage=None):
+        assert "The measured resistance was 10 ohms." in messages[-1]["content"]
+        yield draft
+
+    monkeypatch.setattr(conversations, "retrieve_context", documents)
+    monkeypatch.setattr(conversations, "stream_chat", generate)
+    path = chat_path(signed_in)
+    response = signed_in.post(path, json={"mode": "research", "search_mode": "off",
+                                          "content": "What was the measured resistance?"})
+    assert '"done": true' in response.text
+    saved = signed_in.get(path).json()[-1]
+    assert saved["sources"][0]["snippet"] == "The measured resistance was 10 ohms."
+    if accepted:
+        assert saved["content"] == draft
+    else:
+        assert saved["model_provider"] == "extractive"
+        assert saved["content"] == "The measured resistance was 10 ohms. [1]"
+
+
 def test_small_native_profile_uses_only_private_dialogue_and_falls_back_for_sources(signed_in, monkeypatch):
     from app.services import native_model
     config = replace(conversations.settings, ai_provider="native", research_synthesis=True)
