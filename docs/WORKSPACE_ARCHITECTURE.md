@@ -34,3 +34,10 @@ Every project, document, conversation, and memory query is scoped to the authent
 `app.services.ai` routes Ollama, compatible HTTP and native inference. The native loader is optional, serialized and checkpoint-backed. Accounts use revocable token-digest sessions. Middleware enforces request/origin limits and writes action metadata only. Alembic 0005–0007 add original provenance, experiment records, model provenance, sessions and audit events.
 
 The old `backend/main.py` launch app is retained for historical regression tests and deliberate data migration, not served by Compose or the canonical entrypoint. No background worker, shared Redis limiter or S3 backend is implied.
+
+
+## Hierarchical memory and inference efficiency
+
+The canonical `memories` table stores typed, importance-ranked, provenance-labelled and optionally expiring user/project memories. Retrieval is bounded to 300 SQL candidates, enforces user and project scope, excludes expired records, and returns a small lexical relevance-ranked set. The context builder assigns memories an independent configurable allowance (`MEDHA_MEMORY_CONTEXT_TOKENS`, default 384) and wraps memory text as untrusted data. See [Memory and inference efficiency](MEMORY_AND_INFERENCE.md) for configuration and limitations.
+
+The native research Transformer already uses GQA/RoPE/RMSNorm/SwiGLU. Its serving path can optionally retain KV tensors in FP16/BF16 and uses PyTorch grouped-query SDPA when supported. This is a storage-precision experiment, not paged attention or an offloaded cache. The default remains no precision change.
