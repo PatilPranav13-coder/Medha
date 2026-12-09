@@ -25,6 +25,11 @@ CHECKPOINT_VERSION = 2
 KVCache: TypeAlias = tuple[tuple[Tensor, Tensor], ...]
 
 
+def kv_cache_nbytes(cache: KVCache) -> int:
+    """Return retained K/V storage bytes (not temporary attention workspace)."""
+    return sum(tensor.numel() * tensor.element_size() for layer in cache for tensor in layer)
+
+
 @dataclass
 class ModelConfig:
     vocab_size: int
