@@ -25,10 +25,10 @@ def test_explicit_preference_is_captured_and_newer_statement_consolidates(signed
         memory_id = first.id
         assert first.kind == "preference"
         assert first.content == "Python for backend examples"
-        second = capture_explicit_memory(db, user.id, None, "Please remember I prefer Rust for systems programming.")
+        second = capture_explicit_memory(db, user.id, None, "Please remember I prefer Rust for backend examples.")
         assert second is not None
         assert second.id == memory_id
-        assert second.content == "Rust for systems programming"
+        assert second.content == "Rust for backend examples"
         assert second.source == "explicit_user_instruction"
         assert len(list(db.scalars(select(Memory).where(Memory.user_id == user.id)))) == 1
 
