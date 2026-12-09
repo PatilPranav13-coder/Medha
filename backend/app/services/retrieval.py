@@ -252,7 +252,13 @@ def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: 
         score = lexical + phrase_bonus + item.importance * 0.015 + item.confidence * 0.01
         ranked.append((score, item))
     ranked.sort(key=lambda row: (row[0], row[1].importance, row[1].created_at, row[1].id), reverse=True)
-    return [item for _, item in ranked[:limit]]
+    if ranked:
+        return [item for _, item in ranked[:limit]]
+    # Preserve useful global preferences and project facts even when the current
+    # question shares no lexical terms. The candidate query is already bounded,
+    # owner-scoped, project-scoped and expiry-filtered, so this fallback cannot
+    # cross a privacy boundary or load an unbounded memory history.
+    return candidates[:limit]
 
 
 _EVIDENCE_STOP = frozenset("the for and was were from this that with what when where which does how can did".split())
