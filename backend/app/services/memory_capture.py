@@ -25,6 +25,8 @@ _PROJECT = re.compile(
     r"^(?:i\s+am\s+working\s+on|i\x27m\s+working\s+on|my\s+project\s+is)\s+(?P<value>.+)$",
     re.IGNORECASE,
 )
+_PREFERENCE_DOMAIN = re.compile(r"\bfor\s+(?P<domain>.+)$", re.IGNORECASE)
+_FACT_SUBJECT = re.compile(r"^(?:my|our)\s+(?P<subject>[a-z0-9 _-]{2,60}?)\s+(?:is|are|was|were)\s+.+$", re.IGNORECASE)
 _SENSITIVE = re.compile(
     r"\b(?:password|passcode|otp|one[- ]time code|api key|secret key|private key|"
     r"medical diagnosis|medication|my disease|bank account|credit card number|"
@@ -45,11 +47,16 @@ def capture_explicit_memory(db: Session, user_id: str, project_id: str | None, m
     preference = _PREFERENCE.match(fact)
     project = _PROJECT.match(fact)
     if preference:
-        kind, label, value, importance = "preference", "Explicit preference", preference.group("value").strip(), 5
+        value = preference.group("value").strip()
+        domain = _PREFERENCE_DOMAIN.search(value)
+        key = domain.group("domain").strip().casefold() if domain else value.casefold()
+        kind, label, importance = "preference", f"Preference: {key[:90]}", 5
     elif project:
         kind, label, value, importance = "project_fact", "Current project", project.group("value").strip(), 4
     else:
-        kind, label, value, importance = "semantic", "Explicit fact", fact, 4
+        subject = _FACT_SUBJECT.match(fact)
+        key = subject.group("subject").strip().casefold() if subject else fact[:80].casefold()
+        kind, label, value, importance = "semantic", f"Explicit fact: {key[:90]}", fact, 4
 
     if not value:
         return None
