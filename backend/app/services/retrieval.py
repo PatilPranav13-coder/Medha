@@ -213,7 +213,7 @@ async def retrieve_context(db: Session, user_id: str, project_id: str | None, qu
     ]
 
 
-def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: str, limit: int = 6) -> list[Memory]:
+def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: str, limit: int = 6, query_embedding: list[float] | None = None) -> list[Memory]:
     """Retrieve a bounded, relevant set without loading the user's entire memory store.
 
     Global memories are visible in project conversations. Project memories are
@@ -244,13 +244,21 @@ def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: 
     for item in candidates:
         searchable = f"{item.label} {item.content}"
         lexical = _lexical_score(query_terms, searchable)
-        if lexical <= 0:
-            continue
+        semantic = 0.0
+        if (query_embedding and item.embedding and item.embedding_model == settings.embedding_model
+                and len(item.embedding) == len(query_embedding)):
+            dot = sum(float(a) * float(b) for a, b in zip(query_embedding, item.embedding))
+            qnorm = math.sqrt(sum(float(value) ** 2 for value in query_embedding))
+            enorm = math.sqrt(sum(float(value) ** 2 for value in item.embedding))
+            if qnorm > 0 and enorm > 0:
+                semantic = max(0.0, dot / (qnorm * enorm))
         normalized_searchable = unicodedata.normalize("NFKC", searchable).casefold()
         phrase_bonus = 0.2 if normalized_query and normalized_query in normalized_searchable else 0.0
-        # Importance is a modest tie-breaker, not a substitute for relevance.
-        score = lexical + phrase_bonus + item.importance * 0.015 + item.confidence * 0.01
-        ranked.append((score, item))
+        # Semantic similarity supplements lexical relevance; it never bypasses
+        # the already-applied owner, project and expiry filters.
+        score = lexical + semantic * 0.75 + phrase_bonus + item.importance * 0.015 + item.confidence * 0.01
+        if lexical > 0 or semantic > 0:
+            ranked.append((score, item))
     ranked.sort(key=lambda row: (row[0], row[1].importance, row[1].created_at, row[1].id), reverse=True)
     # Keep high-priority global preferences/project facts available alongside
     # query matches. Lexical ranking determines the leading records; remaining
