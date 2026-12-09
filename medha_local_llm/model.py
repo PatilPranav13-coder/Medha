@@ -123,20 +123,33 @@ class GroupedQueryAttention(nn.Module):
         present = (k, v) if use_cache else None
 
         group_size = self.n_heads // self.n_kv_heads
-        if group_size != 1:
-            k = k.repeat_interleave(group_size, dim=1)
-            v = v.repeat_interleave(group_size, dim=1)
-
         dropout = self.dropout if self.training else 0.0
         if past_len == 0:
-            # Let PyTorch choose a fused causal kernel on suitable accelerators.
-            attended = F.scaled_dot_product_attention(q, k, v, is_causal=True, dropout_p=dropout)
+            # Newer PyTorch SDPA kernels can consume grouped KV heads directly,
+            # avoiding a temporary n_heads-sized copy during prefill.
+            try:
+                attended = F.scaled_dot_product_attention(
+                    q, k, v, is_causal=True, dropout_p=dropout, enable_gqa=group_size != 1
+                )
+            except TypeError:  # PyTorch versions before enable_gqa support.
+                if group_size != 1:
+                    k = k.repeat_interleave(group_size, dim=1)
+                    v = v.repeat_interleave(group_size, dim=1)
+                attended = F.scaled_dot_product_attention(q, k, v, is_causal=True, dropout_p=dropout)
         else:
             # Cached decoding uses an offset query window, not a top-left causal mask.
             key_positions = torch.arange(k.shape[-2], device=x.device)
             query_positions = past_len + torch.arange(query_len, device=x.device)
             causal = key_positions[None, :] <= query_positions[:, None]
-            attended = F.scaled_dot_product_attention(q, k, v, attn_mask=causal, dropout_p=dropout)
+            try:
+                attended = F.scaled_dot_product_attention(
+                    q, k, v, attn_mask=causal, dropout_p=dropout, enable_gqa=group_size != 1
+                )
+            except TypeError:  # Compatibility with older PyTorch releases.
+                if group_size != 1:
+                    k = k.repeat_interleave(group_size, dim=1)
+                    v = v.repeat_interleave(group_size, dim=1)
+                attended = F.scaled_dot_product_attention(q, k, v, attn_mask=causal, dropout_p=dropout)
         attended = attended.transpose(1, 2).contiguous().view(batch, query_len, -1)
         return self.out_proj(attended), present
 
@@ -307,8 +320,8 @@ class MedhaTransformer(nn.Module):
                         # tensors in the cache between decoding steps.
                         compute_cache = cache
                         if cache_dtype is not None:
-                            compute_cache = tuple((key.to(dtype=next_token.dtype if False else self.token_embedding.weight.dtype),
-                                                    value.to(dtype=self.token_embedding.weight.dtype))
+                            compute_dtype = self.token_embedding.weight.dtype
+                            compute_cache = tuple((key.to(dtype=compute_dtype), value.to(dtype=compute_dtype))
                                                    for key, value in cache)
                         logits, _, cache = self(next_token, past_key_values=compute_cache, use_cache=True)
                         if cache_dtype is not None:
