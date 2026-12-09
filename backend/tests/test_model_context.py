@@ -182,6 +182,16 @@ def test_invalid_context_settings_fail_at_startup(window, output):
         replace(ai.settings, model_context_tokens=window, max_output_tokens=output)
 
 
+def test_invalid_memory_context_budget_fails_at_startup():
+    with pytest.raises(ValueError):
+        replace(ai.settings, memory_context_tokens=-1)
+
+
+def test_invalid_native_kv_cache_dtype_fails_at_startup():
+    with pytest.raises(ValueError):
+        replace(ai.settings, native_kv_cache_dtype="int3")
+
+
 
 def test_memory_blocks_are_selected_by_priority_within_an_independent_budget():
     budget = PromptBudget(window=1000, output=0, count_text=len, per_message=0, template=0)
