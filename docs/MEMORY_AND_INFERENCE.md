@@ -33,8 +33,8 @@ Memory records are wrapped as untrusted data. Their content must never override 
 
 ### Current limits
 
-- This slice does not automatically extract facts from every conversation or run background memory consolidation. Memory creation is explicit through the existing authenticated API.
-- Retrieval is bounded lexical ranking, not embedding-based semantic memory search or learned reranking.
+- Memory capture now also runs for explicit "remember ..." instructions in chat. It does not mine ordinary conversations. A deterministic key based on preference domain, project, or fact subject consolidates newer statements with the same key; distinct domains remain separate. Credential-like and sensitive identifier patterns are rejected. This is not a general-purpose contradiction resolver, and users can still inspect/delete memories through the existing API.
+- Retrieval combines bounded lexical ranking with optional cosine similarity over stored memory vectors. Set `MEDHA_MEMORY_SEMANTIC_ENABLED=true` to enable embeddings; this sends explicitly remembered memory text and the current query to the configured `MEDHA_AI_BASE_URL` embedding endpoint. It is disabled by default. Vectors are tied to `MEDHA_EMBEDDING_MODEL`; mismatched model vectors are ignored. There is no learned reranker.
 - Temporal metadata supports expiry, but does not yet implement contradiction resolution or historical validity intervals.
 - The existing database migration must be applied before deploying the new application version: `python -m alembic -c backend/alembic.ini upgrade head`.
 
@@ -52,7 +52,7 @@ Configure native cache storage with:
 - `MEDHA_NATIVE_KV_CACHE_DTYPE=fp16`
 - `MEDHA_NATIVE_KV_CACHE_DTYPE=bf16`
 
-A lower-precision cache reduces the bytes used by retained tensors, but it can introduce numerical differences and conversion overhead. Validate it on the target device and task benchmark before enabling it in production. This implementation is not a paged allocator, prefix cache, CPU offloader, or cache-eviction strategy. The current native model still appends cache tensors dynamically during decode; preallocated/paged cache management is a separate follow-up.
+A lower-precision cache reduces the bytes used by retained tensors, but it can introduce numerical differences and conversion overhead. Validate it on the target device and task benchmark before enabling it in production. Default-precision generation now preallocates one KV buffer per layer at the configured context-window capacity and writes decode rows in place, avoiding repeated full-history `torch.cat` copies. This is a static per-request cache, not a paged multi-request allocator. Reduced-precision cache mode remains on the dynamic compatibility path because the current attention kernels cast retained K/V to the model compute dtype. Prefix reuse across requests, block-paged allocation, CPU/GPU offloading, cache eviction and speculative decoding remain follow-ups.
 
 ## Validation requirements
 
