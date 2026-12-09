@@ -8,6 +8,7 @@ import torch
 import torch.distributed as dist
 from torch import Tensor, nn
 from torch.distributed.device_mesh import DeviceMesh
+from torch.distributed.fsdp import MixedPrecisionPolicy, fully_shard
 from torch.distributed.pipelining import PipelineStage, ScheduleGPipe
 from torch.distributed.tensor import DTensor
 from torch.distributed.tensor.parallel import ColwiseParallel, RowwiseParallel, parallelize_module
@@ -71,7 +72,7 @@ class DecoderStage(nn.Module):
             block.attention.n_heads //= size
             block.attention.n_kv_heads //= size
 
-    def initialize(self, seed: int, tensor_rank: int) -> None:
+    def initialize(self, seed: int) -> None:
         """Initialize only materialized shards, with identical copies of replicated weights."""
         norms = {id(module.weight) for module in self.modules() if isinstance(module, RMSNorm)}
         residual_std = 0.02 / math.sqrt(2 * self.config.n_layers)
@@ -81,8 +82,15 @@ class DecoderStage(nn.Module):
                     parameter.fill_(1)
                     continue
                 key = "token_embedding.weight" if self.config.tie_embeddings and name == "lm_head.weight" else name
-                shard_index = tensor_rank if isinstance(parameter, DTensor) else 0
-                local = parameter.to_local() if isinstance(parameter, DTensor) else parameter
+                shard_index: int | tuple[int, ...] = 0
+                local = parameter
+                if isinstance(parameter, DTensor):
+                    ranks = tuple(
+                        rank for rank, placement in zip(parameter.device_mesh.get_coordinate(), parameter.placements)
+                        if not placement.is_replicate()
+                    )
+                    shard_index = ranks[0] if len(ranks) == 1 else ranks
+                    local = parameter.to_local()
                 digest = hashlib.sha256(f"{seed}/{key}/{shard_index}".encode()).digest()
                 generator = torch.Generator(device=local.device).manual_seed(int.from_bytes(digest[:8], "little"))
                 residual = name.endswith(("attention.out_proj.weight", "feed_forward.down_proj.weight"))
@@ -106,6 +114,8 @@ class DecoderStage(nn.Module):
         gradient = parameter.grad
         if gradient is None:
             raise RuntimeError("Expected both embedding contributions after pipeline backward.")
+        if isinstance(gradient, DTensor):
+            gradient = gradient.to_local()
         peer = dist.get_global_rank(pipeline_group, size - 1 if self.first else 0)
         other = torch.empty_like(gradient)
         ops = [
@@ -117,11 +127,18 @@ class DecoderStage(nn.Module):
         gradient.add_(other)
 
 
-def build_stage(config: ModelConfig, mesh: DeviceMesh, device: torch.device, seed: int) -> DecoderStage:
-    stage_index, tensor_rank = mesh.get_coordinate()
+def build_stage(
+    config: ModelConfig, mesh: DeviceMesh, device: torch.device, seed: int, *, bf16: bool = False,
+) -> DecoderStage:
+    stage_index = mesh.get_coordinate()[0]
     with torch.device("meta"):
-        stage = DecoderStage(config, stage_index, mesh.size(0), mesh.size(1))
+        stage = DecoderStage(config, stage_index, mesh.size(0), mesh["tp"].size())
         stage.shard_projections(mesh["tp"])
+        if "dp" in mesh.mesh_dim_names:
+            policy = MixedPrecisionPolicy(param_dtype=torch.bfloat16 if bf16 else None, reduce_dtype=torch.float32)
+            for block in stage.blocks.values():
+                fully_shard(block, mesh=mesh["dp"], mp_policy=policy, reshard_after_forward=True)
+            fully_shard(stage, mesh=mesh["dp"], mp_policy=policy, reshard_after_forward=True)
     # Keep DTensor and tied-parameter identities through materialization.
     previous = torch.__future__.get_swap_module_params_on_conversion()
     torch.__future__.set_swap_module_params_on_conversion(True)
@@ -131,20 +148,59 @@ def build_stage(config: ModelConfig, mesh: DeviceMesh, device: torch.device, see
         torch.__future__.set_swap_module_params_on_conversion(previous)
     if stage.first and stage.last and config.tie_embeddings and stage.lm_head.weight is not stage.token_embedding.weight:
         raise RuntimeError("Materialization broke the Medha embedding tie.")
-    stage.initialize(seed, tensor_rank)
+    stage.initialize(seed)
     return stage
 
 
 def language_model_loss(logits: Tensor, targets: Tensor) -> Tensor:
-    return F.cross_entropy(logits.flatten(0, 1), targets.flatten())
+    return F.cross_entropy(logits.flatten(0, 1).float(), targets.flatten())
 
 
 def training_schedule(
     stage: DecoderStage, pipeline_group: dist.ProcessGroup, device: torch.device, chunks: int,
+    *, training: bool = True,
 ) -> ScheduleGPipe:
     """Build a GPipe schedule. Supply equal-size microbatches at every step."""
     if chunks < 1:
         raise ValueError("A pipeline needs at least one microbatch.")
-    pipeline = PipelineStage(stage, dist.get_rank(pipeline_group), dist.get_world_size(pipeline_group),
+    # Retain FSDP2's default per-microbatch reduce-scatter. The pipeline
+    # scheduler otherwise accumulates full unsharded gradients on the stage.
+    pipeline = PipelineStage(nn.Sequential(stage), dist.get_rank(pipeline_group), dist.get_world_size(pipeline_group),
                              device, group=pipeline_group)
-    return ScheduleGPipe(pipeline, n_microbatches=chunks, loss_fn=language_model_loss, scale_grads=True)
+    return ScheduleGPipe(pipeline, n_microbatches=chunks,
+                         loss_fn=language_model_loss if training else None, scale_grads=True)
+
+
+def clip_stage_gradients(stage: DecoderStage, mesh: DeviceMesh, device: torch.device) -> Tensor:
+    """Count each logical gradient element once across PP, DP and TP."""
+    squared = torch.zeros((), device=device)
+    gradients = []
+    tensor_rank = mesh["tp"].get_local_rank()
+    for name, parameter in stage.named_parameters():
+        gradient = parameter.grad
+        if gradient is None:
+            continue
+        includes_tp = False
+        unique_shard = True
+        if isinstance(gradient, DTensor):
+            grad_mesh = gradient.device_mesh
+            includes_tp = "tp" in (grad_mesh.mesh_dim_names or ())
+            # FSDP over a TP column may use an interleaved shard placement.
+            # Only replicated placements have duplicate gradient elements.
+            unique_shard = all(
+                not placement.is_replicate() or rank == 0
+                for rank, placement in zip(grad_mesh.get_coordinate(), gradient.placements)
+            )
+            gradient = gradient.to_local()
+        gradients.append(gradient)
+        tied_copy = stage.config.tie_embeddings and name == "lm_head.weight" and not stage.first
+        if unique_shard and (includes_tp or tensor_rank == 0) and not tied_copy:
+            squared += torch.linalg.vector_norm(gradient, dtype=torch.float32).square()
+    dist.all_reduce(squared)
+    norm = squared.sqrt()
+    if not torch.isfinite(norm).item():
+        raise ValueError("The global gradient norm is not finite.")
+    scale = (1 / (norm + 1e-6)).clamp(max=1)
+    for gradient in gradients:
+        gradient.mul_(scale)
+    return norm

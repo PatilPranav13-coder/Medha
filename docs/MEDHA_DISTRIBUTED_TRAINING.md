@@ -1,16 +1,16 @@
 # Medha distributed pretraining
 
-`medha_local_llm.pretrain_distributed` trains the native Medha decoder with PyTorch FSDP2. It constructs the model on the meta device, wraps each decoder block and the root, and initializes only the rank-local shards. The input embedding and output head share one parameter. FSDP gathers each block for compute and shards its gradients and optimizer state. CUDA runs can use BF16 for forward and backward compute with FP32 gradient reduction and AdamW state. This entry point uses FSDP data parallelism, so a rank must still fit a full gathered block and its working set.
+`medha_local_llm.pretrain_distributed` trains the native Medha decoder with PyTorch FSDP2. It constructs the model on the meta device and initializes only the rank-local shards. With `--tensor-parallel` and `--pipeline-parallel`, FSDP gathers only the tensor slice of a block assigned to its stage and shards gradients and optimizer state across the data axis. CUDA can use BF16 for compute with FP32 gradient reduction and AdamW state.
 
 ## Verify locally
 
-Use Python 3.11 and the same PyTorch release as CI, 2.15.0. The local proof uses CPU and Gloo.
+Use Python 3.11, PyTorch 2.15.0 and NumPy 2.3.5. PyTorch distributed uses NumPy for internal serialization. The local proof uses CPU and Gloo.
 
 ```sh
 python -m unittest medha_local_llm.tests.test_pretrain_distributed
 ```
 
-The test trains with two ranks, resumes after a simulated incomplete checkpoint, and compares the resulting model and optimizer tensors bit for bit with an uninterrupted run.
+The restart suite covers two FSDP ranks and eight ranks with two ranks on each of the data, tensor and pipeline axes. It compares model and optimizer tensors bit for bit with uninterrupted runs. A hidden partial checkpoint simulates an interrupted save.
 
 ## Tensor and pipeline parallelism
 
@@ -20,7 +20,7 @@ The test trains with two ranks, resumes after a simulated incomplete checkpoint,
 python -m unittest medha_local_llm.tests.test_model_parallel
 ```
 
-The four-rank CPU test compares logits, loss, gradients and two AdamW updates against a dense model. The metadata test partitions the exact 1T architecture into 16 stages and checks compatibility with eight tensor ranks. Joint FSDP2 and model parallelism, integrated sharded restart for that combined layout, CUDA parity and production throughput still need validation. The current FSDP2 CLI does not select this model-parallel path.
+The four-rank and eight-rank CPU tests compare logits, loss, gradients and two AdamW updates against a dense model. The eight-rank test also checks the global clipping norm across all three axes. The metadata test partitions the exact 1T architecture into 16 stages and checks compatibility with eight tensor ranks. The CLI counts each training token once across tensor and pipeline ranks and stores each pipeline stage under its own checkpoint key. Resume requires the original topology. CUDA parity and production throughput still need validation.
 
 ## Validate a GPU cluster
 
@@ -39,4 +39,6 @@ torchrun --nnodes="$NODES" --nproc-per-node="$GPUS_PER_NODE" \
 
 Prepare the input using `medha_local_llm.prepare_1b`. The 1B and 1T presets require a 32,768-token vocabulary. Give each new run its own output directory. For a resume, add `--resume "$RUN_DIR/step-000000000002"` and raise `--steps` within the original schedule. Keep the world size and training settings fixed. Checkpoints save shards and run metadata in a temporary sibling directory and publish the completed step with a same-filesystem rename. Hidden partial directories can accumulate after interruption. Resume from a published step directory on storage you trust.
 
-Before attempting `--preset research-1t`, validate the 1B job, resume it on the target hardware, and measure peak memory and throughput under the intended interconnect. The 1T path checks a necessary free-memory floor for FP32 AdamW shards. That floor excludes activations, the gathered layer working set and communication buffers. Reserve storage for multiple checkpoint generations. Use a separate 1T run directory and establish a successful forward, backward, optimizer step and checkpoint restart with a short context before scaling sequence length and training duration. No multi-GPU or 1T performance measurements have been established for this implementation.
+Before attempting `--preset research-1t`, validate the 1B job with `--tensor-parallel 2 --pipeline-parallel 2`, resume it on the target hardware, and measure peak memory and throughput under the intended interconnect. For the 1T layout, pass `--tensor-parallel 8 --pipeline-parallel 16`. The world size must be a multiple of 128. Dividing it by 128 gives the number of data replicas, and tensor groups occupy consecutive ranks.
+
+The 1T path checks a necessary free-memory floor for FP32 AdamW shards on the heaviest stage. It includes the replicated normalization and endpoint tensors. It excludes activations, the gathered layer working set and communication buffers. Reserve storage for multiple checkpoint generations. Use a separate 1T run directory and establish a forward, backward, optimizer step and checkpoint restart with short sequences before scaling context and duration. No multi-GPU or 1T performance measurements have been established for this implementation.

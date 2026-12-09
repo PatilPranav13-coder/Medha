@@ -20,6 +20,7 @@ from torch.distributed.device_mesh import init_device_mesh
 from torch.distributed.fsdp import MixedPrecisionPolicy, fully_shard
 
 from medha_local_llm.model import MedhaTransformer, ModelConfig, RMSNorm
+from medha_local_llm.model_parallel import build_stage, clip_stage_gradients, language_model_loss, partition, training_schedule
 from medha_local_llm.pretrain_1b import batch, learning_rate, load_dataset, parser
 from medha_local_llm.research_1b import research_config
 from medha_local_llm.research_1t import trillion_config, verify_size
@@ -85,7 +86,8 @@ def start_seed(base: int, step: int, rank: int, world: int) -> int:
 
 
 def checkpoint_step(
-    root: Path, step: int, settings: dict, model: MedhaTransformer, optimizer: torch.optim.Optimizer,
+    root: Path, step: int, settings: dict, model: torch.nn.Module, optimizer: torch.optim.Optimizer,
+    section: str | None = None,
 ) -> None:
     final = root / f"step-{step:012d}"
     def open_stage() -> str | None:
@@ -99,7 +101,8 @@ def checkpoint_step(
     dist.broadcast_object_list(paths, src=0)
     stage = Path(paths[0])
     model_state, optimizer_state = get_state_dict(model, optimizer)
-    dcp.save({"model": model_state, "optimizer": optimizer_state}, checkpoint_id=stage)
+    state = {"model": model_state, "optimizer": optimizer_state}
+    dcp.save({section: state} if section else state, checkpoint_id=stage)
 
     def publish() -> None:
         if dist.get_rank() == 0:
@@ -112,8 +115,8 @@ def checkpoint_step(
 
 
 def load_progress(
-    path: Path, settings: dict, model: MedhaTransformer, optimizer: torch.optim.Optimizer,
-    target: int,
+    path: Path, settings: dict, model: torch.nn.Module, optimizer: torch.optim.Optimizer,
+    target: int, section: str | None = None,
 ) -> int:
     def read_step() -> int:
         if path.name.startswith("."):
@@ -127,7 +130,7 @@ def load_progress(
     step = checked_on_all_ranks(read_step)
     model_state, optimizer_state = get_state_dict(model, optimizer)
     state = {"model": model_state, "optimizer": optimizer_state}
-    dcp.load(state, checkpoint_id=path)
+    dcp.load({section: state} if section else state, checkpoint_id=path)
     set_state_dict(model, optimizer, model_state_dict=state["model"], optim_state_dict=state["optimizer"])
     return step
 
@@ -148,11 +151,20 @@ def run(args: argparse.Namespace, device: torch.device, local_rank: int) -> None
         config = trillion_config() if args.preset == "research-1t" else research_config()
     if args.sequence > config.block_size or config.vocab_size != tokenizer.vocab_size:
         raise ValueError("Training context or vocabulary does not match the selected preset.")
+    tensor, pipeline = args.tensor_parallel, args.pipeline_parallel
+    model_ranks = tensor * pipeline
+    if world % model_ranks:
+        raise ValueError("World size must be divisible by tensor parallelism × pipeline parallelism.")
+    replicas = world // model_ranks
+    partition(config, tensor, pipeline)
     if args.preset == "research-1t":
         size = verify_size()
-        # FP32 weights, gradients and AdamW moments. This excludes activations
-        # and the much larger unsharded layer working set.
-        state_floor = 16 * size.unique_parameters // world
+        # Include the largest stage's replicated norms and endpoint embedding.
+        # This is a state-only lower bound before activations and all-gathers.
+        norms = 2 * config.n_embed
+        per_block = (size.block - norms) // tensor + norms
+        largest_stage = per_block * (config.n_layers // pipeline) + size.embedding + size.final_norm
+        state_floor = math.ceil(16 * largest_stage / replicas)
         free_bytes = checked_on_all_ranks(lambda: torch.cuda.mem_get_info(device)[0])
         fits = int(free_bytes >= state_floor)
         capacity = torch.tensor(fits, device=device)
@@ -165,7 +177,21 @@ def run(args: argparse.Namespace, device: torch.device, local_rank: int) -> None
             args.checkpoint.mkdir(parents=True, exist_ok=args.resume is not None)
 
     checked_on_all_ranks(prepare_output)
-    model = build_model(config, device, args.seed, args.bf16)
+    mesh = None
+    section = None
+    pipe_train = pipe_eval = None
+    sample_rank = rank
+    if model_ranks == 1:
+        model = build_model(config, device, args.seed, args.bf16)
+    else:
+        mesh = init_device_mesh(device.type, (pipeline, replicas, tensor), mesh_dim_names=("pp", "dp", "tp"))
+        model = build_stage(config, mesh, device, args.seed, bf16=args.bf16)
+        pipeline_rank, sample_rank, _ = mesh.get_coordinate()
+        section = f"stage-{pipeline_rank:04d}"
+        pipe_group = mesh.get_group("pp")
+        if pipeline > 1:
+            pipe_train = training_schedule(model, pipe_group, device, args.accumulate)
+            pipe_eval = training_schedule(model, pipe_group, device, 1, training=False)
     model.gradient_checkpointing = not args.no_activation_checkpointing
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, foreach=False)
     settings = {
@@ -176,51 +202,68 @@ def run(args: argparse.Namespace, device: torch.device, local_rank: int) -> None
             "schedule_steps", "bf16", "no_activation_checkpointing",
         )},
     }
-    step = load_progress(args.resume, settings, model, optimizer, args.steps) if args.resume else 0
+    if mesh is not None:
+        settings.update(tensor_parallel=tensor, pipeline_parallel=pipeline)
+    step = load_progress(args.resume, settings, model, optimizer, args.steps, section) if args.resume else 0
     if rank == 0:
+        with torch.device("meta"):
+            parameter_count = sum(param.numel() for param in MedhaTransformer(config).parameters())
         print(json.dumps({
-            "parameters": sum(param.numel() for param in model.parameters()), "world_size": world,
+            "parameters": parameter_count, "world_size": world,
+            "data_parallel": replicas, "tensor_parallel": tensor, "pipeline_parallel": pipeline,
             "starting_step": step, "dataset": fingerprint,
         }), flush=True)
 
     def validation() -> float:
         model.eval()
-        rng = torch.Generator().manual_seed(start_seed(args.seed + 2**62, 0, rank, world))
+        rng = torch.Generator().manual_seed(start_seed(args.seed + 2**62, 0, sample_rank, replicas))
         losses = torch.zeros((), device=device)
         with torch.no_grad():
             for _ in range(args.eval_batches):
                 x, y = batch(datasets["validation"], args.sequence, args.micro_batch, rng, device)
-                _, loss = model(x, y)
-                losses += loss.float()
+                if pipe_eval is not None:
+                    logits = pipe_eval.step(x) if model.first else pipe_eval.step()
+                    if model.last:
+                        losses += language_model_loss(logits, y).float()
+                else:
+                    loss = language_model_loss(model(x), y) if mesh is not None else model(x, y)[1]
+                    losses += loss.float()
         dist.all_reduce(losses)
         model.train()
-        return losses.item() / (world * args.eval_batches)
+        return losses.item() / (replicas * tensor * args.eval_batches)
 
-    tokens_per_step = world * args.accumulate * args.micro_batch * args.sequence
+    tokens_per_step = replicas * args.accumulate * args.micro_batch * args.sequence
     started = time.monotonic()
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
     model.train()
     for current in range(step + 1, args.steps + 1):
-        seed = start_seed(args.seed, current, rank, world)
+        seed = start_seed(args.seed, current, sample_rank, replicas)
         rng = torch.Generator().manual_seed(seed)
         torch.manual_seed(seed)
         rate = learning_rate(current, args.lr, args.warmup, args.schedule_steps)
         for group in optimizer.param_groups:
             group["lr"] = rate
         optimizer.zero_grad(set_to_none=True)
-        for _ in range(args.accumulate):
-            x, y = batch(datasets["train"], args.sequence, args.micro_batch, rng, device)
-            _, loss = model(x, y)
-            # Reduce each micro-batch to avoid retaining full gradients between passes.
-            (loss / args.accumulate).backward()
-        norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, foreach=False, error_if_nonfinite=True)
+        if pipe_train is not None:
+            x, y = batch(datasets["train"], args.sequence, args.micro_batch * args.accumulate, rng, device)
+            pipe_train.step(*(x,) if model.first else (), target=y if model.last else None, return_outputs=False)
+            model.sum_tied_gradients(pipe_group)
+        else:
+            for _ in range(args.accumulate):
+                x, y = batch(datasets["train"], args.sequence, args.micro_batch, rng, device)
+                loss = language_model_loss(model(x), y) if mesh is not None else model(x, y)[1]
+                (loss / args.accumulate).backward()
+        if mesh is not None:
+            norm = clip_stage_gradients(model, mesh, device)
+        else:
+            norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, foreach=False, error_if_nonfinite=True)
         optimizer.step()
         if current % args.save_every == 0 or current == args.steps:
             validation_loss = validation()
             if not math.isfinite(validation_loss):
                 raise ValueError("Validation loss is not finite.")
-            checkpoint_step(args.checkpoint, current, settings, model, optimizer)
+            checkpoint_step(args.checkpoint, current, settings, model, optimizer, section)
             peak = {}
             if device.type == "cuda":
                 memory = torch.tensor(torch.cuda.max_memory_allocated(device), device=device)
@@ -238,10 +281,13 @@ def run(args: argparse.Namespace, device: torch.device, local_rank: int) -> None
 def main() -> None:
     cli = parser(distributed=True)
     cli.description = __doc__
+    cli.add_argument("--tensor-parallel", type=int, default=1, metavar="RANKS")
+    cli.add_argument("--pipeline-parallel", type=int, default=1, metavar="STAGES")
     args = cli.parse_args()
     if args.device not in {"cpu", "cuda"}:
         cli.error("Use --device cpu or cuda. torchrun assigns each rank its local device.")
-    if min(args.steps, args.sequence, args.micro_batch, args.accumulate, args.save_every, args.eval_batches) < 1:
+    if min(args.steps, args.sequence, args.micro_batch, args.accumulate, args.save_every, args.eval_batches,
+           args.tensor_parallel, args.pipeline_parallel) < 1:
         cli.error("Steps, sequence, batches, accumulation, and save interval must be positive.")
     if not 0 <= args.warmup < args.schedule_steps or args.steps > args.schedule_steps:
         cli.error("Expected 0 <= warmup < schedule-steps and steps <= schedule-steps.")
