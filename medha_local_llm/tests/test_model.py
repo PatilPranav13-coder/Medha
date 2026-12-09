@@ -89,6 +89,37 @@ class ModelTests(unittest.TestCase):
         all_logits, _ = self.model(tokens)
         torch.testing.assert_close(cached_logits[:, -1], all_logits[:, -1], atol=1e-5, rtol=1e-5)
 
+    def test_preallocated_kv_cache_matches_dynamic_cache_decode(self):
+        tokens = torch.randint(0, self.config.vocab_size, (1, 6))
+        prefix = tokens[:, :-1]
+        next_token = tokens[:, -1:]
+        _, _, dynamic_prefix = self.model(prefix, use_cache=True)
+        dynamic_logits, _, dynamic_next = self.model(
+            next_token, past_key_values=dynamic_prefix, use_cache=True
+        )
+        static_cache = tuple(
+            (
+                torch.empty((key.shape[0], key.shape[1], self.config.block_size, key.shape[3]),
+                            dtype=key.dtype, device=key.device),
+                torch.empty((value.shape[0], value.shape[1], self.config.block_size, value.shape[3]),
+                            dtype=value.dtype, device=value.device),
+            )
+            for key, value in dynamic_prefix
+        )
+        for (key_buffer, value_buffer), (key, value) in zip(static_cache, dynamic_prefix):
+            key_buffer[..., :prefix.shape[1], :].copy_(key)
+            value_buffer[..., :prefix.shape[1], :].copy_(value)
+        static_logits, _, updated_static = self.model(
+            next_token, past_key_values=static_cache, use_cache=True,
+            cache_position=prefix.shape[1],
+        )
+        torch.testing.assert_close(static_logits, dynamic_logits, atol=1e-5, rtol=1e-5)
+        for (static_key, static_value), (dynamic_key, dynamic_value) in zip(updated_static, dynamic_next):
+            torch.testing.assert_close(static_key[..., :tokens.shape[1], :],
+                                       dynamic_key, atol=1e-5, rtol=1e-5)
+            torch.testing.assert_close(static_value[..., :tokens.shape[1], :],
+                                       dynamic_value, atol=1e-5, rtol=1e-5)
+
     def test_kv_cache_storage_precision_reduces_retained_bytes(self):
         tokens = torch.randint(0, self.config.vocab_size, (1, 8))
         _, _, cache = self.model(tokens, use_cache=True)
