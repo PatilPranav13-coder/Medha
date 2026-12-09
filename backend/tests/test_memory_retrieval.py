@@ -76,3 +76,46 @@ def test_memory_api_rejects_invalid_importance_and_kind(signed_in):
     base = {"label": "Invalid", "content": "Do not persist this."}
     assert signed_in.post("/api/memories", json={**base, "importance": 9}).status_code == 422
     assert signed_in.post("/api/memories", json={**base, "kind": "secret-system-prompt"}).status_code == 422
+
+
+
+def test_semantic_memory_ranking_uses_vectors_only_with_matching_model(signed_in):
+    from app.core.config import settings
+    with SessionLocal.begin() as db:
+        user = db.scalar(select(User))
+        assert user is not None
+        lexical = Memory(user_id=user.id, label="Unrelated note", content="Completely different wording",
+                         importance=3, embedding=[0.0, 1.0, 0.0], embedding_model=settings.embedding_model)
+        semantic = Memory(user_id=user.id, label="Vector match", content="Different words entirely",
+                          importance=3, embedding=[1.0, 0.0, 0.0], embedding_model=settings.embedding_model)
+        stale_model = Memory(user_id=user.id, label="Stale vector", content="Different words",
+                             importance=5, embedding=[1.0, 0.0, 0.0], embedding_model="old-embedding-model")
+        db.add_all([lexical, semantic, stale_model])
+        db.flush()
+        semantic_id = semantic.id
+        stale_id = stale_model.id
+
+    with SessionLocal() as db:
+        selected = retrieve_memories(db, user.id, None, "query with no lexical overlap",
+                                     limit=3, query_embedding=[1.0, 0.0, 0.0])
+        assert selected[0].id == semantic_id
+        assert stale_id in {item.id for item in selected}  # stale vector is ignored, not deleted.
+
+
+def test_chat_remember_instruction_persists_memory_before_answer(signed_in, monkeypatch):
+    from collections.abc import AsyncIterator
+    from app.api import conversations
+
+    async def fake_stream(_messages, _model, on_usage=None) -> AsyncIterator[str]:
+        yield "I will remember that."
+
+    monkeypatch.setattr(conversations, "stream_chat", fake_stream)
+    conversation = signed_in.post("/api/conversations", json={"title": "Memory capture"}).json()
+    response = signed_in.post(
+        f"/api/conversations/{conversation['id']}/messages",
+        json={"content": "Remember that I prefer Rust for systems programming.", "web_search": False},
+    )
+    assert response.status_code == 200
+    memories = signed_in.get("/api/memories").json()
+    assert any(item["kind"] == "preference" and item["content"] == "Rust for systems programming"
+               for item in memories)
