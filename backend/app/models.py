@@ -169,6 +169,8 @@ class Memory(Base):
     confidence: Mapped[float] = mapped_column(Float, default=1.0, server_default="1.0")
     source: Mapped[str] = mapped_column(String(160), default="user", server_default="user")
     valid_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    embedding: Mapped[list[float] | None] = mapped_column(JSON, nullable=True)
+    embedding_model: Mapped[str | None] = mapped_column(String(160), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
