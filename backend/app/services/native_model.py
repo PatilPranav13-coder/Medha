@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+from collections import OrderedDict
 from contextlib import nullcontext
 from pathlib import Path
 from threading import Event, Lock
@@ -14,6 +15,10 @@ _lock = Lock()
 _loaded: tuple | None = None
 _identity: tuple | None = None
 _metadata: dict = {}
+_prefix_cache: OrderedDict[tuple[str, str, str], tuple[tuple[object, object], ...]] = OrderedDict()
+_prefix_cache_bytes = 0
+_PREFIX_CACHE_MAX_BYTES = 64 * 1024 * 1024
+_PREFIX_CACHE_MAX_ENTRIES = 4
 
 
 def native_status() -> dict:
@@ -86,6 +91,45 @@ def _load() -> tuple:
     return _loaded
 
 
+def _cached_system_prefix(net, tokenizer, device, messages, checkpoint_sha256: str):
+    """Return an LRU-cached system-prefix KV state, bounded by retained tensor bytes."""
+    global _prefix_cache_bytes
+    if not messages or messages[0].get("role") != "system":
+        return None, 0
+    import torch
+
+    prefix_ids = [
+        tokenizer.bos_token_id,
+        tokenizer.special_token_ids["<system>"],
+        *tokenizer.encode(messages[0]["content"]),
+    ]
+    if not prefix_ids:
+        return None, 0
+    key_hash = hashlib.sha256(",".join(map(str, prefix_ids)).encode("ascii")).hexdigest()
+    cache_key = (checkpoint_sha256, key_hash, str(device))
+    cached = _prefix_cache.get(cache_key)
+    if cached is not None:
+        _prefix_cache.move_to_end(cache_key)
+        return cached, len(prefix_ids)
+
+    prefix_tensor = torch.tensor([prefix_ids], dtype=torch.long, device=device)
+    with torch.inference_mode():
+        _, _, computed = net(prefix_tensor, use_cache=True)
+    retained = tuple((key.detach(), value.detach()) for key, value in computed)
+    size = sum(t.numel() * t.element_size() for layer in retained for t in layer)
+    if size > _PREFIX_CACHE_MAX_BYTES:
+        return None, 0
+    while _prefix_cache and (
+        len(_prefix_cache) >= _PREFIX_CACHE_MAX_ENTRIES
+        or _prefix_cache_bytes + size > _PREFIX_CACHE_MAX_BYTES
+    ):
+        _, evicted = _prefix_cache.popitem(last=False)
+        _prefix_cache_bytes -= sum(t.numel() * t.element_size() for layer in evicted for t in layer)
+    _prefix_cache[cache_key] = retained
+    _prefix_cache_bytes += size
+    return retained, len(prefix_ids)
+
+
 def verify_native() -> dict:
     """An explicit operator/user request may load weights; catalog reads never do."""
     with _lock:
@@ -140,9 +184,17 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
             "fp16": torch.float16,
             "bf16": torch.bfloat16,
         }[settings.native_kv_cache_dtype]
+        prefix_cache, prefix_length = (None, 0)
+        if cache_dtype is None:
+            prefix_cache, prefix_length = _cached_system_prefix(
+                net, tokenizer, device, messages, _metadata["checkpoint_sha256"]
+            )
         with hook, torch.inference_mode():
-            output = net.generate(tokens, max_new_tokens=limit, temperature=0.7, top_p=0.9,
-                                  eos_token_id=tokenizer.eos_token_id, cache_dtype=cache_dtype)
+            output = net.generate(
+                tokens, max_new_tokens=limit, temperature=0.7, top_p=0.9,
+                eos_token_id=tokenizer.eos_token_id, cache_dtype=cache_dtype,
+                prefix_key_values=prefix_cache, prefix_length=prefix_length,
+            )
         generated = output[0, len(ids):].tolist()
         answer = tokenizer.decode(generated, skip_special_tokens=True).strip()
         return answer, len(ids), len(generated), _metadata["checkpoint_sha256"]
