@@ -37,7 +37,8 @@ class Settings:
     cookie_secure: bool = os.getenv("MEDHA_COOKIE_SECURE", "false").lower() == "true"
     storage_dir: str = os.getenv("MEDHA_STORAGE_DIR", "./data/private-documents")
     native_checkpoint: str = os.getenv("MEDHA_NATIVE_CHECKPOINT", "")
-    native_device: str = os.getenv("MEDHA_NATIVE_DEVICE", "cpu")\n    native_kv_cache_dtype: str = os.getenv("MEDHA_NATIVE_KV_CACHE_DTYPE", "none").strip().lower()
+    native_device: str = os.getenv("MEDHA_NATIVE_DEVICE", "cpu")
+    native_kv_cache_dtype: str = os.getenv("MEDHA_NATIVE_KV_CACHE_DTYPE", "none").strip().lower()
     native_max_tokens: int = int(os.getenv("MEDHA_NATIVE_MAX_TOKENS", "128"))
     registration_enabled: bool = os.getenv("MEDHA_REGISTRATION_ENABLED", "true").lower() == "true"
     require_chat: bool = os.getenv("MEDHA_REQUIRE_CHAT", "false").lower() == "true"
@@ -46,7 +47,8 @@ class Settings:
     max_request_bytes: int = int(os.getenv("MEDHA_MAX_REQUEST_BYTES", str(11 * 1024 * 1024)))
     max_response_chars: int = int(os.getenv("MEDHA_MAX_RESPONSE_CHARS", "80000"))
     model_context_tokens: int = int(os.getenv("MEDHA_MODEL_CONTEXT_TOKENS", "4096"))
-    max_output_tokens: int = int(os.getenv("MEDHA_MAX_OUTPUT_TOKENS", "512"))\n    memory_context_tokens: int = int(os.getenv("MEDHA_MEMORY_CONTEXT_TOKENS", "384"))
+    max_output_tokens: int = int(os.getenv("MEDHA_MAX_OUTPUT_TOKENS", "512"))
+    memory_context_tokens: int = int(os.getenv("MEDHA_MEMORY_CONTEXT_TOKENS", "384"))
     auth_requests_per_ip_per_minute: int = int(os.getenv("MEDHA_AUTH_REQUESTS_PER_IP_PER_MINUTE", "10"))
     chat_requests_per_ip_per_minute: int = int(os.getenv("MEDHA_CHAT_REQUESTS_PER_IP_PER_MINUTE", "120"))
     chat_requests_per_user_per_minute: int = int(os.getenv("MEDHA_CHAT_REQUESTS_PER_USER_PER_MINUTE", "30"))
