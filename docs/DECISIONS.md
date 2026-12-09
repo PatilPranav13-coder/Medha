@@ -84,3 +84,7 @@ The app reserves reply space within the smaller of the configured model context 
 The complete current question and dated instructions are mandatory. Prefer complete passages for that question, followed by project details and memories, then fill remaining space with the newest complete exchanges. Read at most 128 history rows. If required text exceeds the budget, ordinary chat returns 422 before changing history. Research can still return cited excerpts when model synthesis cannot fit. Each draft citation must refer to evidence that reached the model.
 
 The experimental native backend counts its own tokenizer's role markers and content exactly. When the normal instructions themselves exceed the available input window, it uses a short dated profile for ordinary dialogue and serves grounded requests from excerpts. Tiny checkpoints can still be too small for a particular question. The full conversation remains available in the workspace.
+
+## 2026-12-09 — Validate native sharded training before a cluster run
+
+Use the existing PyTorch dependency to shard the native decoder with FSDP2 and write distributed checkpoints. Keep the world size fixed on resume so the same step and rank always select the same training samples. Use two CPU ranks to test the real sharding and restart path before validating CUDA, mixed precision, memory and throughput on a cluster.
