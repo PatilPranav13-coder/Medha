@@ -294,6 +294,8 @@ class MedhaTransformer(nn.Module):
         eos_token_id: int | None = None,
         use_cache: bool = True,
         cache_dtype: torch.dtype | None = None,
+        prefix_key_values: KVCache | None = None,
+        prefix_length: int = 0,
     ) -> Tensor:
         if tokens.ndim != 2 or tokens.shape[1] == 0:
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
@@ -315,8 +317,35 @@ class MedhaTransformer(nn.Module):
             max_new_tokens = min(max_new_tokens, self.config.block_size - context.shape[1])
             if max_new_tokens == 0:
                 return tokens
-            result = self(context, use_cache=use_cache)
-            logits, _, cache = result if use_cache else (*result, None)
+            if prefix_key_values is not None:
+                if not use_cache or cache_dtype is not None:
+                    raise ValueError("Prefix KV reuse requires the default-precision cache path.")
+                if prefix_length <= 0 or prefix_length >= context.shape[1]:
+                    raise ValueError("prefix_length must be inside the prompt.")
+                if len(prefix_key_values) != len(self.blocks) or any(
+                    key.shape[-2] != prefix_length or value.shape[-2] != prefix_length
+                    for key, value in prefix_key_values
+                ):
+                    raise ValueError("Prefix KV cache length does not match prefix_length.")
+                cache = tuple(
+                    (
+                        torch.empty((key.shape[0], key.shape[1], self.config.block_size, key.shape[3]),
+                                    dtype=key.dtype, device=key.device),
+                        torch.empty((value.shape[0], value.shape[1], self.config.block_size, value.shape[3]),
+                                    dtype=value.dtype, device=value.device),
+                    )
+                    for key, value in prefix_key_values
+                )
+                for (key_buffer, value_buffer), (key, value) in zip(cache, prefix_key_values):
+                    key_buffer[..., :prefix_length, :].copy_(key)
+                    value_buffer[..., :prefix_length, :].copy_(value)
+                logits, _, cache = self(
+                    context[:, prefix_length:], past_key_values=cache, use_cache=True,
+                    cache_position=prefix_length,
+                )
+            else:
+                result = self(context, use_cache=use_cache)
+                logits, _, cache = result if use_cache else (*result, None)
             static_cache = bool(use_cache and cache_dtype is None)
             cache_position = context.shape[1]
             if use_cache and cache_dtype is not None:
@@ -326,7 +355,7 @@ class MedhaTransformer(nn.Module):
                 # retained K/V tensors are stored in the requested cache precision.
                 cache = tuple((key.to(dtype=cache_dtype), value.to(dtype=cache_dtype))
                               for key, value in cache)
-            elif static_cache:
+            elif static_cache and prefix_key_values is None:
                 # Allocate each layer's cache once at the context-window capacity.
                 # Decode writes new K/V rows in-place instead of torch.cat copying
                 # the entire history on every generated token.
@@ -341,7 +370,6 @@ class MedhaTransformer(nn.Module):
                 )
                 for (key_buffer, value_buffer), (key, value) in zip(cache, result[2]):
                     key_buffer[..., :cache_position, :].copy_(key)
-                    value_buffer[..., :cache_position, :].copy_(value)
             finished = torch.zeros(tokens.shape[0], dtype=torch.bool, device=tokens.device)
 
             for step in range(max_new_tokens):
