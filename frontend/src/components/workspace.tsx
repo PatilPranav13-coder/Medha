@@ -60,7 +60,7 @@ const MODE_INFO: { id: Mode; name: string; summary: string; icon: typeof Code2 }
   { id: "code", name: "Code", summary: "Write, debug and understand software.", icon: Code2 },
   { id: "research", name: "Research", summary: "Explore papers and technical sources.", icon: BookOpenText },
   { id: "architecture", name: "Architecture", summary: "Shape systems, APIs and diagrams.", icon: Layers3 },
-  { id: "engineering", name: "Engineering", summary: "Work through maths and technical models.", icon: Atom },
+  { id: "engineering", name: "Engineering", summary: "Calculate DC circuit quantities or discuss technical models.", icon: Atom },
 ];
 
 const MARKDOWN_COMPONENTS: Components = {
@@ -533,7 +533,13 @@ export function Workspace() {
                 <div className="mode-cards">
                   {MODE_INFO.map((item) => { const Icon = item.icon; return <button className={`mode-card ${mode === item.id ? "picked" : ""}`} key={item.id} onClick={() => setMode(item.id)}><span><Icon size={17} /></span><strong>{item.name}</strong><small>{item.summary}</small></button>; })}
                 </div>
-                <div className="starter-prompts"><span>TRY</span><button onClick={() => setPrompt("Explain how a transformer uses self-attention, with a small diagram.")}>Explain self-attention <ArrowUp size={12} /></button><button onClick={() => { setMode("architecture"); setPrompt("Design a reliable notification service for a multi-tenant SaaS product. Include a Mermaid diagram."); }}>Sketch a system design <ArrowUp size={12} /></button><button onClick={() => { setMode("research"); setPrompt("Find and compare recent public research on retrieval-augmented generation."); }}>Explore technical research <ArrowUp size={12} /></button></div>
+                <div className="starter-prompts"><span>TRY</span>
+                  {mode === "engineering"
+                    ? <button onClick={() => setPrompt("What is the voltage across a 4.7 kΩ resistor carrying 2 mA?")}>Calculate a voltage drop <ArrowUp size={12} /></button>
+                    : <button onClick={() => setPrompt("Explain how a transformer uses self-attention, with a small diagram.")}>Explain self-attention <ArrowUp size={12} /></button>}
+                  <button onClick={() => { setMode("architecture"); setPrompt("Design a reliable notification service for a multi-tenant SaaS product. Include a Mermaid diagram."); }}>Sketch a system design <ArrowUp size={12} /></button>
+                  <button onClick={() => { setMode("research"); setPrompt("Find and compare recent public research on retrieval-augmented generation."); }}>Explore technical research <ArrowUp size={12} /></button>
+                </div>
               </div>
             )}
             {isLoadingMessages && <div className="loading-thread"><LoaderCircle className="spin" size={18} /> Loading conversation…</div>}
@@ -547,7 +553,7 @@ export function Workspace() {
         </div>
 
         <div className="composer-area">
-          {!catalog.configured && <div className="provider-callout"><Settings2 size={14} /><span>Research mode can quote project files and web sources. Other chat modes need a configured model.</span></div>}
+          {!catalog.configured && <div className="provider-callout"><Settings2 size={14} /><span>Research can quote project files and web sources. Engineering can calculate values for a DC resistor. Open-ended chat needs a configured model.</span></div>}
           {catalog.native && <div className="provider-callout"><Activity size={14} /><span>{catalog.native.notice}</span></div>}
           <form className="composer" onSubmit={(event) => void sendMessage(event)}>
             <textarea ref={inputRef} value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder={`Ask Medha ${currentMode.name.toLowerCase()}…`} rows={1} aria-label="Message Medha" />
