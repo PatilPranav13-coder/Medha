@@ -46,7 +46,7 @@ class Settings:
     max_request_bytes: int = int(os.getenv("MEDHA_MAX_REQUEST_BYTES", str(11 * 1024 * 1024)))
     max_response_chars: int = int(os.getenv("MEDHA_MAX_RESPONSE_CHARS", "80000"))
     model_context_tokens: int = int(os.getenv("MEDHA_MODEL_CONTEXT_TOKENS", "4096"))
-    max_output_tokens: int = int(os.getenv("MEDHA_MAX_OUTPUT_TOKENS", "512"))
+    max_output_tokens: int = int(os.getenv("MEDHA_MAX_OUTPUT_TOKENS", "512"))\n    memory_context_tokens: int = int(os.getenv("MEDHA_MEMORY_CONTEXT_TOKENS", "384"))
     auth_requests_per_ip_per_minute: int = int(os.getenv("MEDHA_AUTH_REQUESTS_PER_IP_PER_MINUTE", "10"))
     chat_requests_per_ip_per_minute: int = int(os.getenv("MEDHA_CHAT_REQUESTS_PER_IP_PER_MINUTE", "120"))
     chat_requests_per_user_per_minute: int = int(os.getenv("MEDHA_CHAT_REQUESTS_PER_USER_PER_MINUTE", "30"))
@@ -63,6 +63,8 @@ class Settings:
                 raise ValueError(f"MEDHA_{name.upper()} must be positive.")
         if self.max_queued_generations < 0:
             raise ValueError("MEDHA_MAX_QUEUED_GENERATIONS must be zero or greater.")
+        if self.memory_context_tokens < 0:
+            raise ValueError("MEDHA_MEMORY_CONTEXT_TOKENS must be zero or greater.")
         if not math.isfinite(self.generation_queue_seconds) or self.generation_queue_seconds <= 0:
             raise ValueError("MEDHA_GENERATION_QUEUE_SECONDS must be positive and finite.")
 
