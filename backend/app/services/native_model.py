@@ -134,9 +134,14 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
         # Each decode step calls the module. A per-call hook lets a disconnected
         # client stop at the next forward pass while preserving the model's KV cache.
         hook = net.register_forward_pre_hook(check_for_disconnect) if stop is not None else nullcontext()
+        cache_dtype = {
+            "none": None,
+            "fp16": torch.float16,
+            "bf16": torch.bfloat16,
+        }[settings.native_kv_cache_dtype]
         with hook, torch.inference_mode():
             output = net.generate(tokens, max_new_tokens=limit, temperature=0.7, top_p=0.9,
-                                  eos_token_id=tokenizer.eos_token_id)
+                                  eos_token_id=tokenizer.eos_token_id, cache_dtype=cache_dtype)
         generated = output[0, len(ids):].tolist()
         answer = tokenizer.decode(generated, skip_special_tokens=True).strip()
         return answer, len(ids), len(generated), _metadata["checkpoint_sha256"]
