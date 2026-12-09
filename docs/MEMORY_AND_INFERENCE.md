@@ -64,3 +64,14 @@ For every inference optimization, compare against an uncompressed full-cache bas
 - Device, PyTorch version, model/checkpoint hash and cache dtype.
 
 A smaller cache alone is not a successful optimization if answer quality or total latency regresses beyond the product's acceptance threshold.
+
+
+## Benchmarking native KV modes
+
+Use the checked-in benchmark on the same checkpoint, device and prompt for every mode:
+
+```bash
+python -m medha_local_llm.bench_inference --checkpoint ./checkpoint.pt --device cuda --new-tokens 128 --warmup 2 --repeats 10
+```
+
+It reports p50/p95 end-to-end generation latency, generated tokens/second, an analytical K/V allocation estimate and peak CUDA allocation. The default `none` path preallocates to the model context window; FP16/BF16 currently use the dynamic compatibility path. This is a local measurement harness, not a claim of performance improvement. Include the checkpoint hash and hardware/PyTorch versions when comparing results.
