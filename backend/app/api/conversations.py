@@ -167,7 +167,7 @@ async def _build_turn_context(
                 vectors = await embed_texts([content])
             if len(vectors) == 1:
                 memory_query_vector = vectors[0]
-        except (TimeoutError, Exception):
+        except Exception:
             # Semantic memory is an optional accelerator; lexical retrieval is
             # always available and must not delay a normal chat turn.
             memory_query_vector = None
