@@ -14,10 +14,11 @@ try:
         ModelConfig,
         load_checkpoint,
         save_checkpoint,
+        kv_cache_nbytes,
     )
     from medha_local_llm.tokenizer import ByteBPETokenizer
 except ModuleNotFoundError:  # The project's documented tests run from medha_local_llm/.
-    from model import CHECKPOINT_VERSION, MedhaTransformer, ModelConfig, load_checkpoint, save_checkpoint
+    from model import CHECKPOINT_VERSION, MedhaTransformer, ModelConfig, load_checkpoint, save_checkpoint, kv_cache_nbytes
     from tokenizer import ByteBPETokenizer
 
 
@@ -87,6 +88,24 @@ class ModelTests(unittest.TestCase):
         cached_logits, _, _ = self.model(tokens[:, -1:], past_key_values=cache, use_cache=True)
         all_logits, _ = self.model(tokens)
         torch.testing.assert_close(cached_logits[:, -1], all_logits[:, -1], atol=1e-5, rtol=1e-5)
+
+    def test_kv_cache_storage_precision_reduces_retained_bytes(self):
+        tokens = torch.randint(0, self.config.vocab_size, (1, 8))
+        _, _, cache = self.model(tokens, use_cache=True)
+        fp32_bytes = kv_cache_nbytes(cache)
+        half_cache = tuple((key.to(torch.float16), value.to(torch.float16)) for key, value in cache)
+        self.assertEqual(kv_cache_nbytes(half_cache) * 2, fp32_bytes)
+        self.assertTrue(all(key.dtype == torch.float16 and value.dtype == torch.float16
+                            for key, value in half_cache))
+
+    def test_generation_accepts_fp16_kv_storage_without_changing_model_weights(self):
+        tokens = torch.tensor([[self.tokenizer.bos_token_id]])
+        generated = self.model.generate(
+            tokens, max_new_tokens=3, top_k=1, cache_dtype=torch.float16
+        )
+        self.assertEqual(generated.shape[0], 1)
+        self.assertGreaterEqual(generated.shape[1], tokens.shape[1])
+        self.assertEqual(next(self.model.parameters()).dtype, torch.float32)
 
     def test_generation_stops_at_eos_and_respects_zero_limit(self):
         tokens = torch.tensor([[self.tokenizer.bos_token_id]])
