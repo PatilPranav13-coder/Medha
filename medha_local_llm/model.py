@@ -257,6 +257,7 @@ class MedhaTransformer(nn.Module):
         top_p: float = 0.95,
         eos_token_id: int | None = None,
         use_cache: bool = True,
+        cache_dtype: torch.dtype | None = None,
     ) -> Tensor:
         if tokens.ndim != 2 or tokens.shape[1] == 0:
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
@@ -280,6 +281,13 @@ class MedhaTransformer(nn.Module):
                 return tokens
             result = self(context, use_cache=use_cache)
             logits, _, cache = result if use_cache else (*result, None)
+            if use_cache and cache_dtype is not None:
+                if cache_dtype not in {torch.float16, torch.bfloat16, torch.float32}:
+                    raise ValueError("cache_dtype must be float16, bfloat16, float32, or None.")
+                # Keep model weights and logits at their native precision. Only the
+                # retained K/V tensors are stored in the requested cache precision.
+                cache = tuple((key.to(dtype=cache_dtype), value.to(dtype=cache_dtype))
+                              for key, value in cache)
             finished = torch.zeros(tokens.shape[0], dtype=torch.bool, device=tokens.device)
 
             for step in range(max_new_tokens):
@@ -294,7 +302,18 @@ class MedhaTransformer(nn.Module):
                     break
                 if step + 1 < max_new_tokens:
                     if use_cache:
-                        logits, _, cache = self(next_token, past_key_values=cache, use_cache=True)
+                        # Attention consumes cache tensors in its projection dtype.
+                        # Cast only the tensors used for this step; retain compressed
+                        # tensors in the cache between decoding steps.
+                        compute_cache = cache
+                        if cache_dtype is not None:
+                            compute_cache = tuple((key.to(dtype=next_token.dtype if False else self.token_embedding.weight.dtype),
+                                                    value.to(dtype=self.token_embedding.weight.dtype))
+                                                   for key, value in cache)
+                        logits, _, cache = self(next_token, past_key_values=compute_cache, use_cache=True)
+                        if cache_dtype is not None:
+                            cache = tuple((key.to(dtype=cache_dtype), value.to(dtype=cache_dtype))
+                                          for key, value in cache)
                     else:
                         context = output[:, -self.config.block_size:]
                         logits, _ = self(context)
