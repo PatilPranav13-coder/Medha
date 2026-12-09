@@ -41,3 +41,12 @@ The old `backend/main.py` launch app is retained for historical regression tests
 The canonical `memories` table stores typed, importance-ranked, provenance-labelled and optionally expiring user/project memories. Retrieval is bounded to 300 SQL candidates, enforces user and project scope, excludes expired records, and returns a small lexical relevance-ranked set. The context builder assigns memories an independent configurable allowance (`MEDHA_MEMORY_CONTEXT_TOKENS`, default 384) and wraps memory text as untrusted data. See [Memory and inference efficiency](MEMORY_AND_INFERENCE.md) for configuration and limitations.
 
 The native research Transformer already uses GQA/RoPE/RMSNorm/SwiGLU. Its serving path can optionally retain KV tensors in FP16/BF16 and uses PyTorch grouped-query SDPA when supported. This is a storage-precision experiment, not paged attention or an offloaded cache. The default remains no precision change.
+
+
+## Memory capture and semantic ranking
+
+Chat memory capture is opt-in per message: only an explicit leading "remember ..." instruction is eligible. A deterministic consolidation key is derived from preference domain, project, or fact subject. Sensitive credential-like patterns are rejected. Optional embeddings are disabled by default; when `MEDHA_MEMORY_SEMANTIC_ENABLED=true`, explicit memory text and queries are sent to the configured embedding endpoint, and retrieval combines lexical relevance with cosine similarity. See [Memory and inference efficiency](MEMORY_AND_INFERENCE.md).
+
+## Static native KV allocation
+
+Default-precision native generation preallocates K/V buffers per layer for the request context window and writes each decode step in place. This avoids repeated concatenation of the entire cache history. It is a per-request static allocation, not a shared paged cache or prefix cache. Reduced-precision storage remains on its existing dynamic path.
