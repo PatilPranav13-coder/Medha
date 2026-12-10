@@ -53,6 +53,16 @@ def verify_size() -> ModelSize:
     return size
 
 
+def trainer_state_floor(size: ModelSize, *, tp: int, pp: int, shard: int) -> int:
+    """Minimum bytes on the heaviest trainer rank before activation and communication costs."""
+    norms = 2 * trillion_config().n_embed
+    per_block = (size.block - norms) // tp + norms
+    # The trainer shards projections over TP but replicates normalization and
+    # vocabulary weights on that axis, including the embedding at the last stage.
+    largest_stage = per_block * (size.blocks // pp) + size.embedding + size.final_norm
+    return (16 * largest_stage + shard - 1) // shard
+
+
 def topology(size: ModelSize, *, tp: int, pp: int, shard: int, gpu_gib: int | None = None) -> dict:
     """Estimate ideal state across the heaviest pipeline stage, not actual peak VRAM."""
     config = trillion_config()
@@ -78,10 +88,13 @@ def topology(size: ModelSize, *, tp: int, pp: int, shard: int, gpu_gib: int | No
     divisor = tp * shard
     state_bytes = 16 * max(stage_params)  # FP32 parameter, gradient, two AdamW moments.
     per_rank = (state_bytes + divisor - 1) // divisor
+    trainer_bytes = trainer_state_floor(size, tp=tp, pp=pp, shard=shard)
     if gpu_gib is None:
         result = "not_checked"
     elif per_rank >= gpu_gib * 2**30:
         result = "rejected_by_ideal_state_floor"
+    elif trainer_bytes >= gpu_gib * 2**30:
+        result = "rejected_by_trainer_state_floor"
     else:
         result = "peak_memory_not_validated"
     return {
@@ -94,6 +107,8 @@ def topology(size: ModelSize, *, tp: int, pp: int, shard: int, gpu_gib: int | No
         "aggregate_pipeline_parameter_copies": sum(stage_params),
         "ideal_fp32_adamw_state_per_gpu_bytes": per_rank,
         "ideal_fp32_adamw_state_per_gpu_gib": round(per_rank / 2**30, 3),
+        "trainer_fp32_adamw_state_floor_per_gpu_bytes": trainer_bytes,
+        "trainer_fp32_adamw_state_floor_per_gpu_gib": round(trainer_bytes / 2**30, 3),
         "gpu_memory_gib": gpu_gib,
         "capacity_status": result,
     }
@@ -127,7 +142,7 @@ def main() -> int:
         except ValueError as exc:
             parser.error(str(exc))
     print(json.dumps(report, indent=2))
-    return 2 if report.get("topology", {}).get("capacity_status") == "rejected_by_ideal_state_floor" else 0
+    return 2 if report.get("topology", {}).get("capacity_status", "").startswith("rejected_by_") else 0
 
 
 if __name__ == "__main__":

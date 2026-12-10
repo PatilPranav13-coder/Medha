@@ -35,3 +35,9 @@ class TrillionArchitectureTests(unittest.TestCase):
             topology(size, tp=0, pp=16, shard=8)
         report = topology(size, tp=1, pp=1, shard=1, gpu_gib=80)
         self.assertEqual(report["capacity_status"], "rejected_by_ideal_state_floor")
+
+    def test_trainer_replicas_can_exceed_the_ideal_floor(self):
+        report = topology(verify_size(), tp=8, pp=16, shard=2, gpu_gib=62)
+        self.assertLess(report["ideal_fp32_adamw_state_per_gpu_gib"], 62)
+        self.assertGreater(report["trainer_fp32_adamw_state_floor_per_gpu_gib"], 62)
+        self.assertEqual(report["capacity_status"], "rejected_by_trainer_state_floor")

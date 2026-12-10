@@ -60,7 +60,9 @@ def worker(replicas: int) -> None:
                 local_targets = targets.chunk(replicas)[data_rank]
                 expected_logits = logits.chunk(replicas)[data_rank]
                 result = schedule.step(target=local_targets, losses=losses)
-                torch.testing.assert_close(result, expected_logits, rtol=1e-5, atol=1e-6)
+                # Gloo reductions and dense CPU kernels can accumulate FP32
+                # products in different orders. Bound the error near zero.
+                torch.testing.assert_close(result, expected_logits, rtol=1e-5, atol=5e-6)
                 expected_loss = torch.nn.functional.cross_entropy(expected_logits.flatten(0, 1), local_targets.flatten())
                 torch.testing.assert_close(torch.stack(losses).mean(), expected_loss)
             stage.sum_tied_gradients(group)

@@ -23,7 +23,7 @@ from medha_local_llm.model import MedhaTransformer, ModelConfig, RMSNorm
 from medha_local_llm.model_parallel import build_stage, clip_stage_gradients, language_model_loss, partition, training_schedule
 from medha_local_llm.pretrain_1b import batch, learning_rate, load_dataset, parser
 from medha_local_llm.research_1b import research_config
-from medha_local_llm.research_1t import trillion_config, verify_size
+from medha_local_llm.research_1t import trainer_state_floor, trillion_config, verify_size
 
 T = TypeVar("T")
 CHECKPOINT_FORMAT = "medha-fsdp2-v1"
@@ -161,16 +161,14 @@ def run(args: argparse.Namespace, device: torch.device, local_rank: int) -> None
         size = verify_size()
         # Include the largest stage's replicated norms and endpoint embedding.
         # This is a state-only lower bound before activations and all-gathers.
-        norms = 2 * config.n_embed
-        per_block = (size.block - norms) // tensor + norms
-        largest_stage = per_block * (config.n_layers // pipeline) + size.embedding + size.final_norm
-        state_floor = math.ceil(16 * largest_stage / replicas)
+        state_floor = trainer_state_floor(size, tp=tensor, pp=pipeline, shard=replicas)
         free_bytes = checked_on_all_ranks(lambda: torch.cuda.mem_get_info(device)[0])
-        fits = int(free_bytes >= state_floor)
-        capacity = torch.tensor(fits, device=device)
+        capacity = torch.tensor(free_bytes, device=device, dtype=torch.int64)
         dist.all_reduce(capacity, op=dist.ReduceOp.MIN)
-        if not capacity.item():
-            raise ValueError("A rank has insufficient free GPU memory even for its ideal AdamW state shard.")
+        minimum_free = capacity.item()
+        if minimum_free < state_floor:
+            raise ValueError(f"Trainer state needs at least {state_floor / 2**30:.2f} GiB per GPU on the "
+                             f"heaviest stage. The lowest free memory across ranks is {minimum_free / 2**30:.2f} GiB.")
 
     def prepare_output() -> None:
         if rank == 0:

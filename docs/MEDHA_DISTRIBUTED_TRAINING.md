@@ -42,3 +42,11 @@ Prepare the input using `medha_local_llm.prepare_1b`. The 1B and 1T presets requ
 Before attempting `--preset research-1t`, validate the 1B job with `--tensor-parallel 2 --pipeline-parallel 2`, resume it on the target hardware, and measure peak memory and throughput under the intended interconnect. For the 1T layout, pass `--tensor-parallel 8 --pipeline-parallel 16`. The world size must be a multiple of 128. Dividing it by 128 gives the number of data replicas, and tensor groups occupy consecutive ranks.
 
 The 1T path checks a necessary free-memory floor for FP32 AdamW shards on the heaviest stage. It includes the replicated normalization and endpoint tensors. It excludes activations, the gathered layer working set and communication buffers. Reserve storage for multiple checkpoint generations. Use a separate 1T run directory and establish a forward, backward, optimizer step and checkpoint restart with short sequences before scaling context and duration. No multi-GPU or 1T performance measurements have been established for this implementation.
+
+Run the same memory-floor calculation before allocating a cluster. For 256 ranks with 80 GiB of available memory per GPU, use:
+
+```sh
+python -m medha_local_llm.research_1t --tp 8 --pp 16 --shard 2 --gpu-gib 80
+```
+
+Read `trainer_fp32_adamw_state_floor_per_gpu_gib` for the current trainer. A passing floor leaves peak memory to be measured on the cluster.
