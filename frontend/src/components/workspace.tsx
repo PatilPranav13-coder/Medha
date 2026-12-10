@@ -534,7 +534,9 @@ export function Workspace() {
                   {MODE_INFO.map((item) => { const Icon = item.icon; return <button className={`mode-card ${mode === item.id ? "picked" : ""}`} key={item.id} onClick={() => setMode(item.id)}><span><Icon size={17} /></span><strong>{item.name}</strong><small>{item.summary}</small></button>; })}
                 </div>
                 <div className="starter-prompts"><span>TRY</span>
-                  {mode === "engineering"
+                  {catalog.native?.profile === "local-prototype"
+                    ? <button onClick={() => { setMode("engineering"); setPrompt("An ice sample yields 32 counts/s, including a dark background of 5 counts/s. Report corrected rate."); }}>Correct a detector reading <ArrowUp size={12} /></button>
+                    : mode === "engineering"
                     ? <button onClick={() => setPrompt("What is the voltage across a 4.7 kΩ resistor carrying 2 mA?")}>Calculate a voltage drop <ArrowUp size={12} /></button>
                     : <button onClick={() => setPrompt("Explain how a transformer uses self-attention, with a small diagram.")}>Explain self-attention <ArrowUp size={12} /></button>}
                   <button onClick={() => { setMode("architecture"); setPrompt("Design a reliable notification service for a multi-tenant SaaS product. Include a Mermaid diagram."); }}>Sketch a system design <ArrowUp size={12} /></button>
@@ -569,7 +571,7 @@ export function Workspace() {
                 <select aria-label="App building target" value={buildTarget} onChange={(event) => setBuildTarget(event.target.value as BuildTarget)}>
                   <option value="auto">App target: Auto</option><option value="apple">iPhone · iPad · Mac</option><option value="android">Android</option><option value="windows">Windows</option><option value="cross_platform">All platforms</option>
                 </select>
-                <select aria-label="AI model" value={modelName} onChange={(event) => setModelName(event.target.value)} disabled={!catalog.models.length}>
+                <select aria-label="AI model" value={modelName} onChange={(event) => setModelName(event.target.value)} disabled={catalog.models.length < 2}>
                   {!catalog.models.length && <option value="">No model configured</option>}
                   {catalog.models.map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}
                 </select>
