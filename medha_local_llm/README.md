@@ -44,3 +44,7 @@ The separate [Medha 1T design](../docs/MEDHA_1T_RESEARCH.md) verifies about one
 trillion unique dense parameters without allocating weights and estimates a
 sharded state floor. No 1T checkpoint or distributed training runtime is
 included.
+
+### Coding pilot
+
+The native CPU coding pilot trains on original fixtures and records functional baseline and post-training scores. See [reproduction, catalogue provenance and acceptance limits](../docs/MEDHA_CODING_PILOT.md).

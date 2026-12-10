@@ -1,0 +1,696 @@
+{
+  "working_base": "581adaf5e3bc7cbc7b61ca50c7fe12965895265a",
+  "hardware": "CPU / PyTorch 2.15.0+cpu",
+  "runs": {
+    "single": {
+      "scope": "original local pilot, single Python code-generation task family",
+      "pipeline_version": "1",
+      "production_promotion_eligible": false,
+      "catalogue": {
+        "commit": "2847153956d66e1d12edf432e58de5940154ad62",
+        "path": "data-pools/coding/SOURCES.json",
+        "sha256": "d2795bebbb254cef0af7b648bdcda013390d3986a2e62b594f2cdd39412ce9ba",
+        "listed_sources": 15,
+        "rights_statuses": {
+          "nvidia-opencodeinstruct": "review_dataset_card_and_source_terms_before_acquisition",
+          "bigcode-starcoderdata": "gated_access_and_per-source_rights_review_required",
+          "swe-smith": "review_dataset_card_and_originating_repository_licences",
+          "codesearchnet": "per_language_and_source_repository_review_required",
+          "stack-exchange-data-dump": "versioned_cc_by_sa_terms_and_attribution_review_required",
+          "github-public-repositories": "repository_and_file_level_licence_review_required",
+          "huggingface-datasets": "individual_dataset_card_and_underlying_content_review_required",
+          "free-programming-books": "per_book_and_per_chapter_rights_review_required",
+          "think-python": "review_publisher_book_license_before_training",
+          "think-java": "review_publisher_book_license_before_training",
+          "python-official-docs": "check_current_documentation_license_and_version",
+          "rust-official-docs": "check_current_license_and_version",
+          "owasp": "review_each_project_license",
+          "nist-sard": "review_each_dataset_terms_and_fixture_conditions",
+          "mitre-cwe": "check_current_content_terms"
+        },
+        "catalogue_rows_used_for_training": 0
+      },
+      "dataset_sha256": "82cfcde431907fdbabd7709a42e6b51e5af01fe6c445ed6c80ddc269129699ca",
+      "source_sha256": "0147077d9c15473d1b64ee9e5fa667de2756ef66f55da3e85cb9c629694ec7e8",
+      "config": {
+        "vocab_size": 309,
+        "block_size": 96,
+        "n_embed": 48,
+        "n_heads": 4,
+        "n_kv_heads": 2,
+        "n_layers": 2,
+        "dropout": 0.0,
+        "rotary_base": 10000.0,
+        "rms_norm_eps": 1e-05,
+        "tie_embeddings": true
+      },
+      "steps": 800,
+      "seed": 128,
+      "learning_rate": 0.002,
+      "torch_version": "2.15.0+cpu",
+      "training_examples": 21,
+      "diverse_prompts": false,
+      "functional_probes": [
+        -7,
+        -1,
+        0,
+        3,
+        19
+      ],
+      "checkpoint_sha256": "821d74c4603897f33a3573c4516f9329692f6a8dcf2867763221a3c2457dbdc2",
+      "baseline": {
+        "passed": 0,
+        "total": 6,
+        "cases": [
+          {
+            "prompt": "Write a Python function solve(x) to add 4.",
+            "operation": "add",
+            "value": 4,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "Write a Python function solve(x) to add 8.",
+            "operation": "add",
+            "value": 8,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "Write a Python function solve(x) to subtract 3.",
+            "operation": "subtract",
+            "value": 3,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "Write a Python function solve(x) to subtract 7.",
+            "operation": "subtract",
+            "value": 7,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "Write a Python function solve(x) to multiply by 2.",
+            "operation": "multiply by",
+            "value": 2,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "Write a Python function solve(x) to multiply by 6.",
+            "operation": "multiply by",
+            "value": 6,
+            "output": "",
+            "passed": false
+          }
+        ]
+      },
+      "trained": {
+        "passed": 6,
+        "total": 6,
+        "cases": [
+          {
+            "prompt": "Write a Python function solve(x) to add 4.",
+            "operation": "add",
+            "value": 4,
+            "output": "def solve(x):\n    return x + 4\n",
+            "passed": true
+          },
+          {
+            "prompt": "Write a Python function solve(x) to add 8.",
+            "operation": "add",
+            "value": 8,
+            "output": "def solve(x):\n    return x + 8\n",
+            "passed": true
+          },
+          {
+            "prompt": "Write a Python function solve(x) to subtract 3.",
+            "operation": "subtract",
+            "value": 3,
+            "output": "def solve(x):\n    return x - 3\n",
+            "passed": true
+          },
+          {
+            "prompt": "Write a Python function solve(x) to subtract 7.",
+            "operation": "subtract",
+            "value": 7,
+            "output": "def solve(x):\n    return x - 7\n",
+            "passed": true
+          },
+          {
+            "prompt": "Write a Python function solve(x) to multiply by 2.",
+            "operation": "multiply by",
+            "value": 2,
+            "output": "def solve(x):\n    return x * 2\n",
+            "passed": true
+          },
+          {
+            "prompt": "Write a Python function solve(x) to multiply by 6.",
+            "operation": "multiply by",
+            "value": 6,
+            "output": "def solve(x):\n    return x * 6\n",
+            "passed": true
+          }
+        ]
+      },
+      "baseline_paraphrased": {
+        "passed": 0,
+        "total": 6,
+        "cases": [
+          {
+            "prompt": "In Python, add 4 with a function named solve(x).",
+            "operation": "add",
+            "value": 4,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, add 8 with a function named solve(x).",
+            "operation": "add",
+            "value": 8,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, subtract 3 with a function named solve(x).",
+            "operation": "subtract",
+            "value": 3,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, subtract 7 with a function named solve(x).",
+            "operation": "subtract",
+            "value": 7,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, multiply by 2 with a function named solve(x).",
+            "operation": "multiply by",
+            "value": 2,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, multiply by 6 with a function named solve(x).",
+            "operation": "multiply by",
+            "value": 6,
+            "output": "",
+            "passed": false
+          }
+        ]
+      },
+      "trained_paraphrased": {
+        "passed": 0,
+        "total": 6,
+        "cases": [
+          {
+            "prompt": "In Python, add 4 with a function named solve(x).",
+            "operation": "add",
+            "value": 4,
+            "output": "def x):\n    return x - 5\n",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, add 8 with a function named solve(x).",
+            "operation": "add",
+            "value": 8,
+            "output": "def x):\n    return x - 5\n",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, subtract 3 with a function named solve(x).",
+            "operation": "subtract",
+            "value": 3,
+            "output": "4\n",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, subtract 7 with a function named solve(x).",
+            "operation": "subtract",
+            "value": 7,
+            "output": "4\n",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, multiply by 2 with a function named solve(x).",
+            "operation": "multiply by",
+            "value": 2,
+            "output": "4\n",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, multiply by 6 with a function named solve(x).",
+            "operation": "multiply by",
+            "value": 6,
+            "output": "4\n\n\n\n\n\n",
+            "passed": false
+          }
+        ]
+      },
+      "baseline_new_phrasing": {
+        "passed": 0,
+        "total": 6,
+        "cases": [
+          {
+            "prompt": "For Python, define solve(x) and add 4.",
+            "operation": "add",
+            "value": 4,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "For Python, define solve(x) and add 8.",
+            "operation": "add",
+            "value": 8,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "For Python, define solve(x) and subtract 3.",
+            "operation": "subtract",
+            "value": 3,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "For Python, define solve(x) and subtract 7.",
+            "operation": "subtract",
+            "value": 7,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "For Python, define solve(x) and multiply by 2.",
+            "operation": "multiply by",
+            "value": 2,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "For Python, define solve(x) and multiply by 6.",
+            "operation": "multiply by",
+            "value": 6,
+            "output": "",
+            "passed": false
+          }
+        ]
+      },
+      "trained_new_phrasing": {
+        "passed": 4,
+        "total": 6,
+        "cases": [
+          {
+            "prompt": "For Python, define solve(x) and add 4.",
+            "operation": "add",
+            "value": 4,
+            "output": "def solve(x):\n    return x + 4\n",
+            "passed": true
+          },
+          {
+            "prompt": "For Python, define solve(x) and add 8.",
+            "operation": "add",
+            "value": 8,
+            "output": "def solve(x):\n    return x + 8\n",
+            "passed": true
+          },
+          {
+            "prompt": "For Python, define solve(x) and subtract 3.",
+            "operation": "subtract",
+            "value": 3,
+            "output": "def solve(x):\n    return x - 3\n",
+            "passed": true
+          },
+          {
+            "prompt": "For Python, define solve(x) and subtract 7.",
+            "operation": "subtract",
+            "value": 7,
+            "output": "def solve(x):\n    return x - 7\n",
+            "passed": true
+          },
+          {
+            "prompt": "For Python, define solve(x) and multiply by 2.",
+            "operation": "multiply by",
+            "value": 2,
+            "output": "4\n\n",
+            "passed": false
+          },
+          {
+            "prompt": "For Python, define solve(x) and multiply by 6.",
+            "operation": "multiply by",
+            "value": 6,
+            "output": "4\n\n\n",
+            "passed": false
+          }
+        ]
+      }
+    },
+    "diverse": {
+      "scope": "original local pilot, single Python code-generation task family",
+      "pipeline_version": "1",
+      "production_promotion_eligible": false,
+      "catalogue": {
+        "commit": "2847153956d66e1d12edf432e58de5940154ad62",
+        "path": "data-pools/coding/SOURCES.json",
+        "sha256": "d2795bebbb254cef0af7b648bdcda013390d3986a2e62b594f2cdd39412ce9ba",
+        "listed_sources": 15,
+        "rights_statuses": {
+          "nvidia-opencodeinstruct": "review_dataset_card_and_source_terms_before_acquisition",
+          "bigcode-starcoderdata": "gated_access_and_per-source_rights_review_required",
+          "swe-smith": "review_dataset_card_and_originating_repository_licences",
+          "codesearchnet": "per_language_and_source_repository_review_required",
+          "stack-exchange-data-dump": "versioned_cc_by_sa_terms_and_attribution_review_required",
+          "github-public-repositories": "repository_and_file_level_licence_review_required",
+          "huggingface-datasets": "individual_dataset_card_and_underlying_content_review_required",
+          "free-programming-books": "per_book_and_per_chapter_rights_review_required",
+          "think-python": "review_publisher_book_license_before_training",
+          "think-java": "review_publisher_book_license_before_training",
+          "python-official-docs": "check_current_documentation_license_and_version",
+          "rust-official-docs": "check_current_license_and_version",
+          "owasp": "review_each_project_license",
+          "nist-sard": "review_each_dataset_terms_and_fixture_conditions",
+          "mitre-cwe": "check_current_content_terms"
+        },
+        "catalogue_rows_used_for_training": 0
+      },
+      "dataset_sha256": "c1057277bf6ea1421b8d4a998d46fbec5bf7c5ba2f8e8659605979359331ac80",
+      "source_sha256": "0147077d9c15473d1b64ee9e5fa667de2756ef66f55da3e85cb9c629694ec7e8",
+      "config": {
+        "vocab_size": 320,
+        "block_size": 96,
+        "n_embed": 48,
+        "n_heads": 4,
+        "n_kv_heads": 2,
+        "n_layers": 2,
+        "dropout": 0.0,
+        "rotary_base": 10000.0,
+        "rms_norm_eps": 1e-05,
+        "tie_embeddings": true
+      },
+      "steps": 1800,
+      "seed": 128,
+      "learning_rate": 0.002,
+      "torch_version": "2.15.0+cpu",
+      "training_examples": 126,
+      "diverse_prompts": true,
+      "functional_probes": [
+        -7,
+        -1,
+        0,
+        3,
+        19
+      ],
+      "checkpoint_sha256": "4b296761d6f5a02303099adf8ff517b3afb0f0a2056294bc3557773a68fc95a9",
+      "baseline": {
+        "passed": 0,
+        "total": 6,
+        "cases": [
+          {
+            "prompt": "Write a Python function solve(x) to add 4.",
+            "operation": "add",
+            "value": 4,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "Write a Python function solve(x) to add 8.",
+            "operation": "add",
+            "value": 8,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "Write a Python function solve(x) to subtract 3.",
+            "operation": "subtract",
+            "value": 3,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "Write a Python function solve(x) to subtract 7.",
+            "operation": "subtract",
+            "value": 7,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "Write a Python function solve(x) to multiply by 2.",
+            "operation": "multiply by",
+            "value": 2,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "Write a Python function solve(x) to multiply by 6.",
+            "operation": "multiply by",
+            "value": 6,
+            "output": "",
+            "passed": false
+          }
+        ]
+      },
+      "trained": {
+        "passed": 6,
+        "total": 6,
+        "cases": [
+          {
+            "prompt": "Write a Python function solve(x) to add 4.",
+            "operation": "add",
+            "value": 4,
+            "output": "def solve(x):\n    return x + 4\n",
+            "passed": true
+          },
+          {
+            "prompt": "Write a Python function solve(x) to add 8.",
+            "operation": "add",
+            "value": 8,
+            "output": "def solve(x):\n    return x + 8\n",
+            "passed": true
+          },
+          {
+            "prompt": "Write a Python function solve(x) to subtract 3.",
+            "operation": "subtract",
+            "value": 3,
+            "output": "def solve(x):\n    return x - 3\n",
+            "passed": true
+          },
+          {
+            "prompt": "Write a Python function solve(x) to subtract 7.",
+            "operation": "subtract",
+            "value": 7,
+            "output": "def solve(x):\n    return x - 7\n",
+            "passed": true
+          },
+          {
+            "prompt": "Write a Python function solve(x) to multiply by 2.",
+            "operation": "multiply by",
+            "value": 2,
+            "output": "def solve(x):\n    return x * 2\n",
+            "passed": true
+          },
+          {
+            "prompt": "Write a Python function solve(x) to multiply by 6.",
+            "operation": "multiply by",
+            "value": 6,
+            "output": "def solve(x):\n    return x * 6\n",
+            "passed": true
+          }
+        ]
+      },
+      "baseline_paraphrased": {
+        "passed": 0,
+        "total": 6,
+        "cases": [
+          {
+            "prompt": "In Python, add 4 with a function named solve(x).",
+            "operation": "add",
+            "value": 4,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, add 8 with a function named solve(x).",
+            "operation": "add",
+            "value": 8,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, subtract 3 with a function named solve(x).",
+            "operation": "subtract",
+            "value": 3,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, subtract 7 with a function named solve(x).",
+            "operation": "subtract",
+            "value": 7,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, multiply by 2 with a function named solve(x).",
+            "operation": "multiply by",
+            "value": 2,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, multiply by 6 with a function named solve(x).",
+            "operation": "multiply by",
+            "value": 6,
+            "output": "",
+            "passed": false
+          }
+        ]
+      },
+      "trained_paraphrased": {
+        "passed": 1,
+        "total": 6,
+        "cases": [
+          {
+            "prompt": "In Python, add 4 with a function named solve(x).",
+            "operation": "add",
+            "value": 4,
+            "output": "def solve(x):\n    return x - 4\n",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, add 8 with a function named solve(x).",
+            "operation": "add",
+            "value": 8,
+            "output": "def solve(x):\n    return x - 8\n",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, subtract 3 with a function named solve(x).",
+            "operation": "subtract",
+            "value": 3,
+            "output": "def solve(x):\n    return x - 7\n",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, subtract 7 with a function named solve(x).",
+            "operation": "subtract",
+            "value": 7,
+            "output": "def solve(x):\n    return x - 7\n",
+            "passed": true
+          },
+          {
+            "prompt": "In Python, multiply by 2 with a function named solve(x).",
+            "operation": "multiply by",
+            "value": 2,
+            "output": "def solve(x):\n    return x - 2\n",
+            "passed": false
+          },
+          {
+            "prompt": "In Python, multiply by 6 with a function named solve(x).",
+            "operation": "multiply by",
+            "value": 6,
+            "output": "def solve(x):\n    return x - 6\n",
+            "passed": false
+          }
+        ]
+      },
+      "baseline_new_phrasing": {
+        "passed": 0,
+        "total": 6,
+        "cases": [
+          {
+            "prompt": "For Python, define solve(x) and add 4.",
+            "operation": "add",
+            "value": 4,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "For Python, define solve(x) and add 8.",
+            "operation": "add",
+            "value": 8,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "For Python, define solve(x) and subtract 3.",
+            "operation": "subtract",
+            "value": 3,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "For Python, define solve(x) and subtract 7.",
+            "operation": "subtract",
+            "value": 7,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "For Python, define solve(x) and multiply by 2.",
+            "operation": "multiply by",
+            "value": 2,
+            "output": "",
+            "passed": false
+          },
+          {
+            "prompt": "For Python, define solve(x) and multiply by 6.",
+            "operation": "multiply by",
+            "value": 6,
+            "output": "",
+            "passed": false
+          }
+        ]
+      },
+      "trained_new_phrasing": {
+        "passed": 6,
+        "total": 6,
+        "cases": [
+          {
+            "prompt": "For Python, define solve(x) and add 4.",
+            "operation": "add",
+            "value": 4,
+            "output": "def solve(x):\n    return x + 4\n",
+            "passed": true
+          },
+          {
+            "prompt": "For Python, define solve(x) and add 8.",
+            "operation": "add",
+            "value": 8,
+            "output": "def solve(x):\n    return x + 8\n",
+            "passed": true
+          },
+          {
+            "prompt": "For Python, define solve(x) and subtract 3.",
+            "operation": "subtract",
+            "value": 3,
+            "output": "def solve(x):\n    return x - 3\n",
+            "passed": true
+          },
+          {
+            "prompt": "For Python, define solve(x) and subtract 7.",
+            "operation": "subtract",
+            "value": 7,
+            "output": "def solve(x):\n    return x - 7\n",
+            "passed": true
+          },
+          {
+            "prompt": "For Python, define solve(x) and multiply by 2.",
+            "operation": "multiply by",
+            "value": 2,
+            "output": "def solve(x):\n    return x * 2\n",
+            "passed": true
+          },
+          {
+            "prompt": "For Python, define solve(x) and multiply by 6.",
+            "operation": "multiply by",
+            "value": 6,
+            "output": "def solve(x):\n    return x * 6\n",
+            "passed": true
+          }
+        ]
+      }
+    }
+  }
+}
