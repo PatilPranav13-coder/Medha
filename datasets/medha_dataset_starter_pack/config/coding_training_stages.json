@@ -1,0 +1,38 @@
+{
+  "version": "1.0.0",
+  "stages": [
+    {
+      "stage": 1,
+      "name": "Code pretraining",
+      "artifact": "stage1_code_candidates.jsonl",
+      "registry_sources": ["bigcode/the-stack-v2", "bigcode/starcoderdata"],
+      "additional_inputs": ["Selected repositories with approved file-level rights and immutable revisions"],
+      "objective": "Learn syntax, standard libraries, algorithms, and code structure from raw code."
+    },
+    {
+      "stage": 2,
+      "name": "Coding instruction tuning",
+      "artifact": "stage2_instruction_candidates.jsonl",
+      "registry_sources": ["nvidia/OpenCodeInstruct", "code-search-net/code_search_net"],
+      "additional_inputs": ["Reviewed programming prompts and executable reference examples"],
+      "skills": ["code_generation", "code_understanding", "debugging", "testing"]
+    },
+    {
+      "stage": 3,
+      "name": "Software engineering",
+      "artifact": "stage3_repository_candidates.jsonl",
+      "registry_sources": ["SWE-bench/SWE-smith"],
+      "additional_inputs": ["Reviewed repository repair tasks with pinned base revisions and replayable patches"],
+      "skills": ["debugging", "testing", "repository_engineering"]
+    },
+    {
+      "stage": 4,
+      "name": "Agent trajectory training",
+      "artifact": "stage4_reference_trajectories.jsonl",
+      "registry_sources": [],
+      "additional_inputs": ["Medha-generated runs with checkpoint identity, observed tool results, and independently replayed verification"],
+      "skills": ["agentic_coding"],
+      "reference_replays_are_training_eligible": false
+    }
+  ]
+}

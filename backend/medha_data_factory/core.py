@@ -395,8 +395,10 @@ def promote_reviewed_candidate(
     """Create an SFT record only after rights, human review and verification gates pass."""
     if repository_index.get("usage_status") not in {"approved", "approved_with_attribution"}:
         raise PermissionError("Repository rights are not approved.")
-    if repository_index.get("dataset_split") == "test":
+    if repository_index.get("dataset_split") == "test" or candidate.get("dataset_split") in ("test", "public_eval"):
         raise PermissionError("Evaluation/test repository groups cannot be promoted into training.")
+    if candidate.get("actor") == "reference_replay":
+        raise PermissionError("Reference replays cannot be promoted as Medha trajectories.")
     validate_source_policy({
         "source_id": repository_index["repository_id"],
         "repository_url": repository_index["repository_url"],

@@ -1,0 +1,316 @@
+{
+  "pretraining": [
+    {
+      "id": "rollover-index",
+      "language": "python",
+      "path": "rollover.py",
+      "text": "def rollover_index(index, length):\n    \"\"\"Map any integer to one of length circular slots.\"\"\"\n    if length <= 0:\n        raise ValueError(\"length must be positive\")\n    return index % length\n"
+    },
+    {
+      "id": "format-remaining",
+      "language": "javascript",
+      "path": "remaining.js",
+      "text": "export function formatRemaining(done, total) {\n  const remaining = Math.max(0, total - done);\n  return `${remaining} remaining`;\n}\n"
+    },
+    {
+      "id": "coalesce-columns",
+      "language": "cpp",
+      "path": "coalesce.hpp",
+      "text": "#pragma once\n#include <optional>\n\ninline int default_column(std::optional<int> selected) {\n    return selected.value_or(1);\n}\n"
+    },
+    {
+      "id": "named-rectangle",
+      "language": "java",
+      "path": "Rectangle.java",
+      "text": "record Rectangle(long width, long height) {\n    long area() {\n        return Math.multiplyExact(width, height);\n    }\n}\n"
+    }
+  ],
+  "cases": [
+    {
+      "id": "complete-batches",
+      "skill": "code_generation",
+      "language": "python",
+      "split": "candidate",
+      "prompt": "Implement complete_batches(items, size) in solution.py. Consume any iterable once, yield tuples of exactly size items in order, and discard the final incomplete batch. Reject size below 1.",
+      "answer": "Use one iterator and islice for each group. Only a complete tuple is yielded. Memory is bounded by the batch size.",
+      "base": {},
+      "change": {
+        "solution.py": "from itertools import islice\n\ndef complete_batches(items, size):\n    if size < 1:\n        raise ValueError(\"size must be positive\")\n    items = iter(items)\n    while len(batch := tuple(islice(items, size))) == size:\n        yield batch\n"
+      },
+      "tests": {
+        "test_task.py": "import unittest\nfrom solution import complete_batches\n\nclass TaskTest(unittest.TestCase):\n    def test_groups(self):\n        self.assertEqual(list(complete_batches(iter(range(5)), 2)), [(0, 1), (2, 3)])\n        self.assertEqual(list(complete_batches([], 1)), [])\n        with self.assertRaises(ValueError):\n            list(complete_batches([1], 0))\n"
+      },
+      "negative": {},
+      "keep": {}
+    },
+    {
+      "id": "labeled-totals",
+      "skill": "code_generation",
+      "language": "javascript",
+      "split": "candidate",
+      "prompt": "Implement sumByLabel in solution.cjs. Input is an array of [string, finite number] pairs. Return a Map of totals in the order each label first appears.",
+      "answer": "Use Map so labels including \"__proto__\" are ordinary keys. Updating an existing entry preserves its position.",
+      "base": {},
+      "change": {
+        "solution.cjs": "exports.sumByLabel = function (pairs) {\n  const totals = new Map();\n  for (const [label, value] of pairs) {\n    totals.set(label, (totals.get(label) ?? 0) + value);\n  }\n  return totals;\n};\n"
+      },
+      "tests": {
+        "test_task.cjs": "const assert = require('node:assert/strict');\nconst {sumByLabel} = require('./solution.cjs');\nassert.deepEqual([...sumByLabel([['b', 1], ['__proto__', 4], ['b', -1]])],\n                 [['b', 0], ['__proto__', 4]]);\nassert.equal(sumByLabel([]).size, 0);\n"
+      },
+      "negative": {},
+      "keep": {}
+    },
+    {
+      "id": "stable-negative-count",
+      "skill": "code_generation",
+      "language": "cpp",
+      "split": "candidate",
+      "prompt": "In solution.hpp, implement count_negative accepting a const std::vector<int>& and returning std::size_t. Count values strictly below zero. Support an empty vector without copying input.",
+      "answer": "Use std::count_if with a strict comparison. The pass is linear and uses constant additional memory.",
+      "base": {},
+      "change": {
+        "solution.hpp": "#pragma once\n#include <algorithm>\n#include <cstddef>\n#include <vector>\n\ninline std::size_t count_negative(const std::vector<int>& values) {\n    return static_cast<std::size_t>(std::count_if(\n        values.begin(), values.end(), [](int value) { return value < 0; }));\n}\n"
+      },
+      "tests": {
+        "test_task.cpp": "#include \"solution.hpp\"\n#include <cassert>\n#include <climits>\nint main() {\n    assert(count_negative({INT_MIN, 0, -2, 4}) == 2);\n    assert(count_negative({}) == 0);\n}\n"
+      },
+      "negative": {},
+      "keep": {}
+    },
+    {
+      "id": "last-nonempty-line",
+      "skill": "code_generation",
+      "language": "java",
+      "split": "candidate",
+      "prompt": "Implement Lines.lastNonBlank in Lines.java with a static method accepting a non-null List<String> of non-null elements. Return the last nonblank string unchanged, or the empty string if none exists.",
+      "answer": "Scan backward and return the first value for which String.isBlank is false. Return the original string to preserve spacing.",
+      "base": {},
+      "change": {
+        "Lines.java": "class Lines {\n    static String lastNonBlank(java.util.List<String> lines) {\n        var iter = lines.listIterator(lines.size());\n        while (iter.hasPrevious()) {\n            String line = iter.previous();\n            if (!line.isBlank()) return line;\n        }\n        return \"\";\n    }\n}\n"
+      },
+      "tests": {
+        "Check.java": "class Check {\n    public static void main(String[] args) {\n        if (!Lines.lastNonBlank(java.util.List.of(\"a\", \" b \", \"\\t\")).equals(\" b \"))\n            throw new AssertionError(\"spacing or last line\");\n        if (!Lines.lastNonBlank(java.util.List.of(\" \", \"\")).equals(\"\"))\n            throw new AssertionError(\"all blank\");\n    }\n}\n"
+      },
+      "negative": {},
+      "keep": {}
+    },
+    {
+      "id": "trim-to-budget",
+      "skill": "code_generation",
+      "language": "python",
+      "split": "public_eval",
+      "prompt": "Implement prefix_under_budget in solution.py. Input is a list of nonnegative costs and a nonnegative budget. Return the length of the longest prefix whose sum fits, including exact fits and zeros.",
+      "answer": "Walk the prefix in order; break when including the next cost would exceed the budget.",
+      "base": {},
+      "change": {
+        "solution.py": "def prefix_under_budget(costs, budget):\n    used = 0\n    for i, cost in enumerate(costs):\n        used += cost\n        if used > budget:\n            return i\n    return len(costs)\n"
+      },
+      "tests": {
+        "test_task.py": "import unittest\nfrom solution import prefix_under_budget\n\nclass TaskTest(unittest.TestCase):\n    def test_prefix(self):\n        self.assertEqual(prefix_under_budget([0, 2, 0, 1], 2), 3)\n        self.assertEqual(prefix_under_budget([3, 0], 2), 0)\n        self.assertEqual(prefix_under_budget([], 0), 0)\n"
+      },
+      "negative": {},
+      "keep": {}
+    },
+    {
+      "id": "closure-progress",
+      "skill": "code_understanding",
+      "language": "javascript",
+      "split": "candidate",
+      "prompt": "Explain what makeProgress returns, whether different calls share state, and what happens if a negative step is passed. Give outputs for calls a(3), b(), a(-2) in that order after a=makeProgress(), b=makeProgress().",
+      "answer": "Each call of makeProgress creates a separate closure over its own count. The returned function adds the provided step, or 1 when omitted, and returns the updated count. Negative steps subtract normally. The outputs are 3, 1 and 1.",
+      "base": {
+        "solution.cjs": "exports.makeProgress = function () {\n  let count = 0;\n  return (step = 1) => (count += step);\n};\n"
+      },
+      "change": {},
+      "tests": {
+        "test_task.cjs": "const assert = require('node:assert/strict');\nconst {makeProgress} = require('./solution.cjs');\nconst a = makeProgress(), b = makeProgress();\nassert.deepEqual([a(3), b(), a(-2)], [3, 1, 1]);\n"
+      },
+      "negative": {},
+      "keep": {}
+    },
+    {
+      "id": "ledger-views",
+      "skill": "code_understanding",
+      "language": "python",
+      "split": "public_eval",
+      "prompt": "Trace the assignment to row, copy, and report in solution.py. What does view() return and why does appending a new element behave differently from mutating the nested dictionary?",
+      "answer": "The list slice creates a new list with shared element references. The dictionary mutation is visible in both lists. The append affects only row. report has one dictionary with n=2, and len(row) is 2.",
+      "base": {
+        "solution.py": "def view():\n    row = [{\"n\": 1}]\n    copy = row[:]\n    row[0][\"n\"] = 2\n    row.append({\"n\": 3})\n    report = copy\n    return report, len(row)\n"
+      },
+      "change": {},
+      "tests": {
+        "test_task.py": "import unittest\nfrom solution import view\n\nclass TaskTest(unittest.TestCase):\n    def test_shared_element(self):\n        self.assertEqual(view(), ([{\"n\": 2}], 2))\n"
+      },
+      "negative": {},
+      "keep": {}
+    },
+    {
+      "id": "capacity-zero",
+      "skill": "debugging",
+      "language": "javascript",
+      "split": "candidate",
+      "prompt": "The inventory display must preserve an explicit count of 0 and use fallback only for undefined or null. Identify and fix the bug in solution.cjs.",
+      "answer": "The || operator treats zero as false. Use ?? so only null and undefined select the default.",
+      "base": {
+        "solution.cjs": "exports.displayCount = (count, fallback) => count || fallback;\n"
+      },
+      "change": {
+        "solution.cjs": "exports.displayCount = (count, fallback) => count ?? fallback;\n"
+      },
+      "tests": {
+        "test_task.cjs": "const assert = require('node:assert/strict');\nconst {displayCount} = require('./solution.cjs');\nassert.equal(displayCount(0, 7), 0);\nassert.equal(displayCount(null, 7), 7);\nassert.equal(displayCount(3, 7), 3);\n"
+      },
+      "negative": {},
+      "keep": {}
+    },
+    {
+      "id": "page-rounded-up",
+      "skill": "debugging",
+      "language": "python",
+      "split": "public_eval",
+      "prompt": "Fix page_count for nonnegative item counts and a positive page size. Partial pages count as one and zero items means zero pages.",
+      "answer": "Floor division drops an incomplete final page. Add size - 1 before integer division to round up without floating point.",
+      "base": {
+        "solution.py": "def page_count(items, size):\n    return items // size\n"
+      },
+      "change": {
+        "solution.py": "def page_count(items, size):\n    return (items + size - 1) // size\n"
+      },
+      "tests": {
+        "test_task.py": "import unittest\nfrom solution import page_count\n\nclass TaskTest(unittest.TestCase):\n    def test_page_count(self):\n        self.assertEqual(page_count(11, 5), 3)\n        self.assertEqual(page_count(10, 5), 2)\n        self.assertEqual(page_count(0, 5), 0)\n"
+      },
+      "negative": {},
+      "keep": {}
+    },
+    {
+      "id": "normalize-temperature",
+      "skill": "testing",
+      "language": "python",
+      "split": "candidate",
+      "prompt": "Write unittest tests for clamp(value, low, high). Cover values below, on and inside the bounds, plus inverted bounds. Do not change solution.py.",
+      "answer": "Test both ends, an interior value, and both invalid and ordinary intervals. Expect ValueError for inverted bounds.",
+      "base": {
+        "solution.py": "def clamp(value, low, high):\n    if low > high:\n        raise ValueError(\"inverted interval\")\n    return max(low, min(value, high))\n"
+      },
+      "change": {
+        "test_task.py": "import unittest\nfrom solution import clamp\n\nclass TaskTest(unittest.TestCase):\n    def test_values(self):\n        for value, expected in [(-1, 0), (0, 0), (2, 2), (5, 5), (6, 5)]:\n            with self.subTest(value=value):\n                self.assertEqual(clamp(value, 0, 5), expected)\n\n    def test_inverted(self):\n        with self.assertRaises(ValueError):\n            clamp(4, 5, 0)\n"
+      },
+      "tests": {},
+      "negative": {
+        "solution.py": "def clamp(value, low, high):\n    return max(low, min(value, high))\n"
+      },
+      "keep": {}
+    },
+    {
+      "id": "normalized-suffix",
+      "skill": "testing",
+      "language": "python",
+      "split": "public_eval",
+      "prompt": "Write unittest tests for has_suffix(name, suffix) that checks case-insensitive suffixes, an empty suffix, and a nonmatching suffix. Do not change solution.py.",
+      "answer": "Exercise a positive case that needs normalization, the empty suffix contract, and a negative case that distinguishes matching anywhere from suffix matching.",
+      "base": {
+        "solution.py": "def has_suffix(name, suffix):\n    return name.casefold().endswith(suffix.casefold())\n"
+      },
+      "change": {
+        "test_task.py": "import unittest\nfrom solution import has_suffix\n\nclass TaskTest(unittest.TestCase):\n    def test_matches(self):\n        self.assertTrue(has_suffix(\"Report.TXT\", \".txt\"))\n        self.assertTrue(has_suffix(\"a\", \"\"))\n        self.assertFalse(has_suffix(\"draft.TXT.bak\", \".txt\"))\n"
+      },
+      "tests": {},
+      "negative": {
+        "solution.py": "def has_suffix(name, suffix):\n    return suffix.casefold() in name.casefold()\n"
+      },
+      "keep": {}
+    },
+    {
+      "id": "invoice-empty-quantities",
+      "skill": "repository_engineering",
+      "language": "python",
+      "split": "candidate",
+      "prompt": "The invoice total should ignore entries whose count is zero, even if their catalog SKU was retired. Preserve KeyError for missing SKUs with a positive count. Locate the fix without changing the catalog API.",
+      "answer": "billing.py owns line selection. Filter on the count before asking catalog.py to fetch the price. Keep unknown active SKUs visible as errors.",
+      "base": {
+        "billing.py": "from catalog import price\n\ndef total(lines):\n    return sum(price(sku) * count for sku, count in lines)\n",
+        "catalog.py": "def price(sku):\n    return {\"pen\": 3, \"map\": 8}[sku]\n"
+      },
+      "change": {
+        "billing.py": "from catalog import price\n\ndef total(lines):\n    return sum(price(sku) * count for sku, count in lines if count)\n"
+      },
+      "tests": {
+        "test_task.py": "import unittest\nfrom billing import total\n\nclass TaskTest(unittest.TestCase):\n    def test_retired_zero(self):\n        self.assertEqual(total([(\"retired\", 0), (\"pen\", 2)]), 6)\n\n    def test_retired_positive(self):\n        with self.assertRaises(KeyError):\n            total([(\"retired\", 1)])\n"
+      },
+      "negative": {},
+      "keep": {
+        "test_existing.py": "import unittest\nfrom billing import total\n\nclass ExistingTest(unittest.TestCase):\n    def test_known(self):\n        self.assertEqual(total([(\"map\", 2)]), 16)\n"
+      },
+      "failure_marker": "KeyError:"
+    },
+    {
+      "id": "schedule-explicit-override",
+      "skill": "repository_engineering",
+      "language": "python",
+      "split": "public_eval",
+      "prompt": "In scheduling, an explicit delay of zero should override the default. Preserve default behavior when no override is supplied. Keep the formatter unchanged.",
+      "answer": "The fallback lives in schedule.py. Test for None explicitly rather than treating a zero override as missing.",
+      "base": {
+        "schedule.py": "from settings import DEFAULT_DELAY\n\ndef delay_for(override=None):\n    return override or DEFAULT_DELAY\n",
+        "settings.py": "DEFAULT_DELAY = 15\n",
+        "display.py": "from schedule import delay_for\n\ndef render(override=None):\n    return f\"Delay: {delay_for(override)}\"\n"
+      },
+      "change": {
+        "schedule.py": "from settings import DEFAULT_DELAY\n\ndef delay_for(override=None):\n    return DEFAULT_DELAY if override is None else override\n"
+      },
+      "tests": {
+        "test_task.py": "import unittest\nfrom display import render\n\nclass TaskTest(unittest.TestCase):\n    def test_zero(self):\n        self.assertEqual(render(0), \"Delay: 0\")\n"
+      },
+      "negative": {},
+      "keep": {
+        "test_existing.py": "import unittest\nfrom display import render\n\nclass ExistingTest(unittest.TestCase):\n    def test_default_and_override(self):\n        self.assertEqual(render(), \"Delay: 15\")\n        self.assertEqual(render(5), \"Delay: 5\")\n"
+      }
+    },
+    {
+      "id": "newsletter-drop-empty-tags",
+      "skill": "agentic_coding",
+      "language": "python",
+      "split": "candidate",
+      "prompt": "Inspect the newsletter tag pipeline. Reproduce why blank labels show up, patch the smallest relevant module, and verify both the new behavior and an existing example.",
+      "answer": "Updated tags.py to trim each label once and discard labels that are empty after trimming. Rendering still uses the same formatter.",
+      "base": {
+        "tags.py": "def clean(labels):\n    return [label.strip() for label in labels]\n",
+        "newsletter.py": "from tags import clean\n\ndef headline(labels):\n    return \" / \".join(clean(labels))\n"
+      },
+      "change": {
+        "tags.py": "def clean(labels):\n    return [trimmed for label in labels if (trimmed := label.strip())]\n"
+      },
+      "tests": {
+        "test_task.py": "import unittest\nfrom newsletter import headline\n\nclass TaskTest(unittest.TestCase):\n    def test_skip_blank(self):\n        self.assertEqual(headline([\" maps \", \"  \", \"\", \"history\"]), \"maps / history\")\n"
+      },
+      "negative": {},
+      "keep": {
+        "test_existing.py": "import unittest\nfrom newsletter import headline\n\nclass ExistingTest(unittest.TestCase):\n    def test_trim(self):\n        self.assertEqual(headline([\" chronicles \"]), \"chronicles\")\n"
+      }
+    },
+    {
+      "id": "shipping-label-last-colon",
+      "skill": "agentic_coding",
+      "language": "python",
+      "split": "public_eval",
+      "prompt": "Find and fix the failure when a route contains a colon, such as district:west:12. The last field is count. Inspect the existing parser, then reproduce, patch, and verify.",
+      "answer": "Changed parcels.py to split at the rightmost colon. Earlier colons stay part of the route, and the final field is still converted to an integer.",
+      "base": {
+        "parcels.py": "def parse(line):\n    route, count = line.split(\":\", 1)\n    return route, int(count)\n",
+        "manifest.py": "from parcels import parse\n\ndef amount(line):\n    return parse(line)[1]\n"
+      },
+      "change": {
+        "parcels.py": "def parse(line):\n    route, count = line.rsplit(\":\", 1)\n    return route, int(count)\n"
+      },
+      "tests": {
+        "test_task.py": "import unittest\nfrom parcels import parse\n\nclass TaskTest(unittest.TestCase):\n    def test_colon_in_route(self):\n        self.assertEqual(parse(\"district:west:12\"), (\"district:west\", 12))\n"
+      },
+      "negative": {},
+      "keep": {
+        "test_existing.py": "import unittest\nfrom manifest import amount\n\nclass ExistingTest(unittest.TestCase):\n    def test_plain(self):\n        self.assertEqual(amount(\"east:3\"), 3)\n"
+      },
+      "failure_marker": "ValueError:"
+    }
+  ]
+}
