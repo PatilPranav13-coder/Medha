@@ -1,5 +1,9 @@
 # Launch decisions
 
+## Public identity for the native model
+
+One CPU chat and one research deployment can use the same workspace, Conversations API and native provider. Use one public model ID for a routed bundle. Each decoder keeps its tokenizer and weights so checkpoints with different hidden dimensions remain usable. Report the local prototype and the full-size research design separately. The scientific planner and arithmetic verifier came from Medha's own research branch at `81fa72f`. [Architecture, counts and assembly](UNIFIED_NATIVE_MODEL.md)
+
 ## 4 December 2026 — Personal accounts and workspace seats on main
 
 The Next.js client at `frontend/src` and the FastAPI app at `backend/app` share one Free registration flow. PostgreSQL migration 0008 assigns Free to existing accounts and leaves their historical consent fields empty. New accounts record the version and time of explicit consent. An operator provisions an organization and its owner privately delivers invitations. Account creation, membership and billing are separate operations. Precise seat reservation, expiry and one-time redemption use database transactions in both supported database dialects.
