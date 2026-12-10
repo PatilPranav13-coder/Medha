@@ -116,3 +116,7 @@ Normalize supported SI prefixes using exact decimal exponents before matching me
 ## 2026-12-10 — Focus public search on the last question in long research prompts
 
 When public search is enabled, use a bounded final question or research request for prompts above the provider limit. Keep the complete prompt in the conversation, and check for private observations before calling a public provider. Use the same focused question for publication routing and evidence selection.
+
+## 2026-12-10 — Preserve evidence for every named research subject
+
+When a comparison names multiple instruments or specimens by identifier, reserve cited excerpts for every subject or abstain if the excerpt budget cannot cover them. In model drafts, require each quantitative statement to name one subject and check its measurements against cited evidence for that subject. Use the extractive fallback when a statement lacks that attribution or has several named subjects.

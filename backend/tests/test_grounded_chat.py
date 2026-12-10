@@ -66,6 +66,66 @@ def test_named_instrument_requires_matching_evidence_before_synthesis(signed_in,
     assert "19 degrees" in final["content"] and [s["url"] for s in final["sources"]] == [rows[1]["url"]]
 
 
+def test_named_comparison_keeps_evidence_for_each_instrument():
+    from app.services.chat_evidence import extract_answer
+
+    question = "Compare the voltage measured by SR-24 and SR-25."
+    first = ("SR-24 measured the output voltage on cycle one. SR-24 measured the output voltage on cycle two. "
+             "SR-24 measured the output voltage on cycle three.")
+    second = "The observed voltage was 20 V."
+    rows = [
+        {"n": 1, "title": "SR-24", "snippet": first, "url": "https://fixture.example/24", "kind": "web"},
+        {"n": 2, "title": "SR 25", "snippet": second, "url": "https://fixture.example/25", "kind": "web"},
+    ]
+    answer = extract_answer(question, rows)
+    assert "[1]" in answer and second + " [2]" in answer
+    assert extract_answer(question, rows[:1]) == ABSTENTION
+
+
+def test_shared_comparison_source_does_not_license_swapped_values():
+    from app.services.chat_evidence import supported_synthesis_sources
+
+    question = "Compare voltages from SR-24 and SR-25."
+    sources = [{"n": 1, "title": "Instrument comparison", "snippet": "SR-24 measured 10 V. SR-25 measured 20 V."}]
+    assert supported_synthesis_sources("SR-24 measured 10 V [1]. SR-25 measured 20 V [1].", sources,
+                                       question=question) == sources
+    assert supported_synthesis_sources("SR-24 measured 20 V [1]. SR-25 measured 10 V [1].", sources,
+                                       question=question) == []
+
+
+@pytest.mark.parametrize(("draft", "accepted"), [
+    ("The SR-24 sensor measured 10 V [1]. The SR-25 sensor measured 20 V [2].", True),
+    ("The SR-24 sensor measured 20 V [2]. The SR-25 sensor measured 10 V [1].", False),
+    ("The SR-24 sensor measured 10 V [1].", False),
+])
+def test_comparison_synthesis_keeps_measurements_with_named_evidence(signed_in, monkeypatch, draft, accepted):
+    first = "The SR-24 sensor measured a voltage of 10 V."
+    second = "The SR-25 sensor measured a voltage of 20 V."
+
+    async def discover(*args):
+        return [
+            {"title": "SR-24", "snippet": first, "url": "https://fixture.example/24"},
+            {"title": "SR-25", "snippet": second, "url": "https://fixture.example/25"},
+        ]
+
+    async def generate(*args, **kwargs):
+        yield draft
+
+    monkeypatch.setattr(conversations, "settings", replace(conversations.settings, research_synthesis=True))
+    monkeypatch.setattr(conversations, "_public_sources", discover)
+    monkeypatch.setattr(conversations, "stream_chat", generate)
+    path = research(signed_in)
+    response = signed_in.post(path, json={"content": "Compare the voltages measured by SR-24 and SR-25.",
+                                          "search_mode": "always"})
+    response.raise_for_status()
+    saved = signed_in.get(path).json()[-1]
+    if accepted:
+        assert saved["content"] == draft
+    else:
+        assert saved["model_provider"] == "extractive"
+        assert first + " [1]" in saved["content"] and second + " [2]" in saved["content"]
+
+
 def test_explicit_publication_title_requires_the_whole_title():
     from app.services.chat_evidence import matching_evidence
     query = 'Find publications with the exact title "Copper spring calibration"'

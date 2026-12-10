@@ -337,9 +337,10 @@ def _turn_events(
                     return
                 answer.clear()
         response_text = local_reply.content if local_reply else "".join(answer).strip()
-        used = supported_synthesis_sources(response_text, context.model_sources) if grounded else []
+        question = context.public_question or content
+        used = supported_synthesis_sources(response_text, context.model_sources, question=question) if grounded else []
         if grounded and not used:
-            response_text = extract_answer(context.public_question or content, sources)
+            response_text = extract_answer(question, sources)
             used = cited_sources(response_text, sources)
             selected_name, provider = "Source excerpts", "extractive"
             usage = {"input": None, "output": None, "version": "extractive-v1"}

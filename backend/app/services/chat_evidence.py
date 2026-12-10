@@ -140,18 +140,45 @@ def _measurements(text: str) -> set[tuple[Decimal, str]]:
     return found
 
 
-def supported_synthesis_sources(answer: str, sources: list[Source]) -> list[Source]:
+def supported_synthesis_sources(answer: str, sources: list[Source], *, question: str = "") -> list[Source]:
     """Require recognized measurements and units to occur in the cited passage."""
     used = cited_sources(answer, sources)
+    identities = _identifier_patterns(question)
+    source_text = {str(s["n"]): s.get("title", "") + "\n" + s.get("snippet", "") for s in used}
+    if len(identities) > 1 and any(
+        not pattern.search(answer) or not any(pattern.search(text) for text in source_text.values())
+        for pattern in identities
+    ):
+        return []
     values_by_source = {
-        str(source["n"]): _measurements(source.get("title", "") + "\n" + source.get("snippet", ""))
-        for source in used
+        number: _measurements(text) for number, text in source_text.items()
     }
     # Keep markers after sentence punctuation attached to that sentence.
     for statement in re.split(r"\n+|(?<=[.!?])\s+(?!\[)|(?<=\])\s+(?!\[)", answer):
         values = _measurements(statement)
         if values:
-            supported = set().union(*(values_by_source.get(n, set()) for n in _NUMBER.findall(statement)))
+            candidates = _NUMBER.findall(statement)
+            subjects = [pattern for pattern in identities if pattern.search(statement)]
+            if len(identities) > 1 and len(subjects) != 1:
+                return []
+            if subjects:
+                # Keep a number attached to evidence for the instrument or
+                # specimen named in the same statement.
+                subject = subjects[0]
+                supported = set()
+                for number in candidates:
+                    text = source_text.get(number, "")
+                    if not subject.search(text):
+                        continue
+                    other_subjects = [pattern for pattern in identities if pattern != subject and pattern.search(text)]
+                    if not other_subjects:
+                        supported.update(values_by_source[number])
+                        continue
+                    for sentence in re.split(r"\n+|(?<=[.!?])\s+", text):
+                        if subject.search(sentence) and not any(pattern.search(sentence) for pattern in other_subjects):
+                            supported.update(_measurements(sentence))
+            else:
+                supported = set().union(*(values_by_source.get(n, set()) for n in candidates))
             if not values <= supported:
                 return []
     return used
@@ -180,24 +207,56 @@ def asks_for_private_record(query: str) -> bool:
     )
 
 
+def _identifier_patterns(question: str) -> tuple[re.Pattern[str], ...]:
+    identifiers = dict.fromkeys((prefix.casefold(), suffix.casefold()) for prefix, suffix in _IDENTIFIER.findall(question))
+    # Publishers use different hyphens or a space for the same identifier.
+    return tuple(re.compile(r"(?<!\w)" + re.escape(prefix) + r"[-‐‑– ]?" + re.escape(suffix) + r"(?!\w)", re.I)
+                 for prefix, suffix in identifiers)
+
+
 def matching_evidence(question: str, sources: list[Source]) -> list[Source]:
     """Respect requested identities before an extract or synthesized draft uses the records."""
     exact_title = re.search(r'\b(?:exact title|titled|entitled)\s+["“]([^"”]{2,300})["”]', question, re.I)
     if exact_title and publication_topic(question) is not None:
         title = " ".join(exact_title[1].casefold().split())
         sources = [s for s in sources if " ".join(s["title"].casefold().split()) == title]
-    identifiers = set(_IDENTIFIER.findall(question))
-    if not identifiers:
+    identities = _identifier_patterns(question)
+    if not identities:
         return sources
     matched: set[int] = set()
-    for prefix, suffix in identifiers:
-        # Publishers use different hyphens or a space for the same identifier.
-        pattern = re.compile(r"(?<!\w)" + re.escape(prefix) + r"[-‐‑– ]?" + re.escape(suffix) + r"(?!\w)", re.I)
+    for pattern in identities:
         found = {source["n"] for source in sources if pattern.search(source["title"] + " " + source["snippet"])}
         if not found:
             return []
         matched.update(found)
     return [source for source in sources if source["n"] in matched]
+
+
+def _comparison_excerpts(
+    identities: tuple[re.Pattern[str], ...], query_terms: str, sources: list[Source], passages: list[Passage],
+) -> str:
+    by_source = {s["n"]: {p for p in identities if p.search(s["title"] + " " + s["snippet"])} for s in sources}
+    ranked = []
+    for score, passage in rank_passages(query_terms, passages, limit=len(passages)):
+        if score <= 0:
+            break
+        covered = {p for p in identities if p.search(passage.text)}
+        if not covered and len(by_source[passage.source_number]) == 1:
+            covered = by_source[passage.source_number]
+        ranked.append((passage, covered))
+    remaining = set(identities)
+    chosen = []
+    for _ in range(3):
+        if not ranked:
+            break
+        passage, covered = max(ranked, key=lambda row: len(row[1] & remaining))
+        if not covered & remaining:
+            break
+        chosen.append(f"{passage.text} [{passage.source_number}]")
+        remaining -= covered
+        if not remaining:
+            return "\n\n".join(chosen)
+    return ABSTENTION
 
 
 def extract_answer(query: str, sources: list[Source]) -> str:
@@ -234,6 +293,9 @@ def extract_answer(query: str, sources: list[Source]) -> str:
         for sentence in sentences:
             if not _REFERENCE.search(sentence):
                 passages.append(Passage(passage.source_number, passage.title, passage.url, sentence))
+    identities = _identifier_patterns(query)
+    if len(identities) > 1:
+        return _comparison_excerpts(identities, query_terms, sources, passages)
     chosen: list[str] = []
     seen: set[str] = set()
     if query_terms and introductions and not any(s["kind"] == "project file" for s in sources):
