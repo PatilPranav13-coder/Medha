@@ -112,3 +112,7 @@ For model-generated research drafts, verify recognized numeric values and units 
 ## 2026-12-10 — Compare supported SI prefixes exactly
 
 Normalize supported SI prefixes using exact decimal exponents before matching measurements to citations. This accepts equivalent notation such as 10 Ω and 0.010 kΩ while preserving the existing fallback for different physical values.
+
+## 2026-12-10 — Focus public search on the last question in long research prompts
+
+When public search is enabled, use a bounded final question or research request for prompts above the provider limit. Keep the complete prompt in the conversation, and check for private observations before calling a public provider. Use the same focused question for publication routing and evidence selection.

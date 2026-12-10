@@ -28,8 +28,8 @@ from app.services.ai import AIConfigurationError, AIProviderError, require_model
 from app.services.generation_capacity import GenerationCapacity, GenerationSlot, ModelBusy, wait_for_disconnect
 from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt
 from app.services.chat_evidence import (
-    Source, asks_for_private_record, cited_sources, extract_answer, matching_evidence, number_sources,
-    publication_topic, search_web, supported_synthesis_sources,
+    PUBLIC_QUERY_LIMIT, Source, asks_for_private_record, cited_sources, extract_answer, matching_evidence, number_sources,
+    public_research_query, publication_topic, search_web, supported_synthesis_sources,
 )
 from app.services.public_search import search_public_docs
 from app.services.research import search_academic, search_preprints
@@ -56,6 +56,7 @@ class TurnContext:
     messages: list[dict[str, str]]
     sources: list[Source]
     model_sources: list[Source]
+    public_question: str = ""
 
 
 generation_capacity = GenerationCapacity(
@@ -129,7 +130,7 @@ def _dialogue_history(history: list[Message], include_source_text: bool) -> list
 
 
 async def _public_sources(content: str, mode: str, deadline: float) -> list[Source]:
-    if len(content) > 600:
+    if not content or len(content) > PUBLIC_QUERY_LIMIT:
         return []
     topic = publication_topic(content) if mode == "research" else None
     if topic is not None:
@@ -175,15 +176,17 @@ async def _build_turn_context(
     db.close()
     if mode == "research" and asks_for_private_record(content):
         web_search = False
-    external = await _public_sources(content, mode, deadline) if web_search else []
+    public_question = public_research_query(content) if mode == "research" and web_search else ""
+    lookup = public_question if mode == "research" else content
+    external = await _public_sources(lookup, mode, deadline) if web_search and lookup else []
     sources = number_sources(documents, external)
-    if mode == "research" and web_search and publication_topic(content) is not None:
+    if mode == "research" and publication_topic(public_question) is not None:
         sources = [source for source in sources if source["kind"] in {"academic", "preprint"}]
     if mode == "research":
-        sources = matching_evidence(content, sources)
+        sources = matching_evidence(public_question or content, sources)
     grounded = mode == "research" or web_search or bool(sources)
     if grounded and (not sources or not settings.research_synthesis):
-        return TurnContext([], sources, [])
+        return TurnContext([], sources, [], public_question)
     records: list[tuple[Literal["file", "search"], dict[str, Any], int | None]] = [
         ("file" if s["kind"] == "project file" else "search", s, s["n"]) for s in sources
     ]
@@ -227,20 +230,20 @@ async def _build_turn_context(
                 # instructions alone. Choose its short profile from capacity,
                 # never by trimming instructions to accommodate user text.
                 if grounded:
-                    return TurnContext([], sources, [])
+                    return TurnContext([], sources, [], public_question)
                 system = system_prompt(compact_native=True).strip()
                 blocks = []
                 include_source_text = False
         messages, offered = fit_prompt(budget, system, content, _dialogue_history(history, include_source_text), blocks)
     except PromptTooLong as exc:
         if grounded:
-            return TurnContext([], sources, [])
+            return TurnContext([], sources, [], public_question)
         raise HTTPException(422, str(exc)) from exc
     except (ValueError, OSError) as exc:
         if grounded:
-            return TurnContext([], sources, [])
+            return TurnContext([], sources, [], public_question)
         raise HTTPException(503, "The configured model could not prepare this request.") from exc
-    return TurnContext(messages, sources, [source for source in sources if source["n"] in offered])
+    return TurnContext(messages, sources, [source for source in sources if source["n"] in offered], public_question)
 
 
 def _sse(payload: dict[str, Any]) -> str:
@@ -336,7 +339,7 @@ def _turn_events(
         response_text = local_reply.content if local_reply else "".join(answer).strip()
         used = supported_synthesis_sources(response_text, context.model_sources) if grounded else []
         if grounded and not used:
-            response_text = extract_answer(content, sources)
+            response_text = extract_answer(context.public_question or content, sources)
             used = cited_sources(response_text, sources)
             selected_name, provider = "Source excerpts", "extractive"
             usage = {"input": None, "output": None, "version": "extractive-v1"}

@@ -46,6 +46,19 @@ _PUBLICATIONS = re.compile(
 _STOP = frozenset("a an and are as at be by can did do does explain find for from how in is it list me of on or please research show that the their this to was were what when where which who why with".split())
 _WORKERS = ThreadPoolExecutor(max_workers=4, thread_name_prefix="medha-web")
 _SLOTS = threading.BoundedSemaphore(4)
+PUBLIC_QUERY_LIMIT = 600
+_DIRECT_QUESTION = re.compile(r"^(?:please\s+)?(?:what|which|why|how|when|where|who|does|do|did|can|could|is|are|"
+                              r"find|search|compare|explain|list|summarize)\b", re.I)
+
+
+def public_research_query(content: str) -> str:
+    """For a long prompt, use only an explicit final public research question."""
+    if len(content) <= PUBLIC_QUERY_LIMIT:
+        return content
+    candidate = re.split(r"\n+|(?<=[.!?])\s+", content.strip())[-1].strip()
+    if len(candidate) <= PUBLIC_QUERY_LIMIT and _DIRECT_QUESTION.match(candidate):
+        return candidate
+    return ""
 
 
 def publication_topic(query: str) -> str | None:
