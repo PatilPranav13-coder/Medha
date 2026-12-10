@@ -127,7 +127,9 @@ def test_draft_cannot_cite_an_excluded_source(signed_in, monkeypatch):
 
 @pytest.mark.parametrize(("draft", "accepted"), [
     ("The resistance was 10.0 Ω. [1]", True),
+    ("The resistance was 0.010 kΩ. [1]", True),
     ("The resistance was 100 ohms. [1]", False),
+    ("The resistance was 10 kΩ. [1]", False),
     ("The resistance was 10 V. [1]", False),
     ("The resistance was 10 ohms. [1] The voltage was 100 V.", False),
 ])

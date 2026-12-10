@@ -21,13 +21,22 @@ _REFERENCE = re.compile(r"\[\s*[SD]?\s*\d+(?:[\s,;–-]+[SD]?\s*\d+)*\s*\]", re.
 _NUMBER = re.compile(r"\[([1-9][0-9]{0,3})\]")
 _MEASUREMENT = re.compile(
     r"(?<![\w.])([+\-−]?(?:(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+\-]?[0-9]+)?)"
-    r"\s*(Ω|[kM]Ω|[mun]?V|[mun]?A|[mun]?W|(?:k|M)?Pa|Hz|kHz|MHz|GHz|kg|g|km|cm|mm|mL|m|ms|s|K|°C|%|"
+    r"\s*([kM]?Ω|[munµμ]?[VAW]|[kM]?Pa|[kMG]?Hz|k?g|[kcm]?m|m?L|m?s|K|°C|%|"
     r"(?i:ohms?|volts?|amperes?|watts?|pascals?|kelvins?|percent))(?![\w/])"
 )
 _UNIT_NAMES = {
     "ohm": "Ω", "volt": "V", "ampere": "A", "watt": "W",
     "pascal": "Pa", "kelvin": "K", "percent": "%",
 }
+_UNIT_PREFIXES = {
+    "Ω": {"k": 3, "M": 6}, "V": {"m": -3, "u": -6, "n": -9},
+    "A": {"m": -3, "u": -6, "n": -9}, "W": {"m": -3, "u": -6, "n": -9},
+    "Pa": {"k": 3, "M": 6}, "Hz": {"k": 3, "M": 6, "G": 9},
+    "g": {"k": 3}, "m": {"k": 3, "c": -2, "m": -3},
+    "L": {"m": -3}, "s": {"m": -3},
+}
+_SCALED_UNITS = {prefix + unit: (unit, power) for unit, prefixes in _UNIT_PREFIXES.items()
+                 for prefix, power in prefixes.items()}
 _PUBLICATIONS = re.compile(
     r"^\s*(?:(?:please|can you|could you)\s+)*(?:find|list|suggest|recommend|show(?: me)?|search(?: for)?|which|what)"
     r"\s+(?:(?:a|an|the|some|recent|latest|most|relevant|peer.reviewed|research|scientific|scholarly|journal|review|\d+)\s+)*"
@@ -106,11 +115,15 @@ def cited_sources(answer: str, sources: list[Source]) -> list[Source]:
 def _measurements(text: str) -> set[tuple[Decimal, str]]:
     found = set()
     for value, unit in _MEASUREMENT.findall(text):
+        unit = _UNIT_NAMES.get(unit.lower().removesuffix("s"), unit).replace("µ", "u").replace("μ", "u")
+        base, power = _SCALED_UNITS.get(unit, (unit, 0))
         try:
             number = Decimal(value.replace("−", "-").replace(",", ""))
+            sign, digits, exponent = number.as_tuple()
+            number = Decimal((sign, digits, exponent + power))
         except InvalidOperation:
             continue
-        found.add((number, _UNIT_NAMES.get(unit.lower().removesuffix("s"), unit)))
+        found.add((number, base))
     return found
 
 

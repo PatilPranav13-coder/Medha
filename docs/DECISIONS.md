@@ -108,3 +108,7 @@ Use PyTorch tensor parallelism and GPipe with complete attention heads per tenso
 ## 2026-12-09 — Require cited evidence for recognized measurements
 
 For model-generated research drafts, verify recognized numeric values and units against the passages cited next to them. Treat common unit names and their symbols as equivalent. If a recognized measurement has no matching cited value, use the existing extractive answer path. This check covers measurement strings. Scientific interpretation, calculations and claims expressed in words still require independent evaluation.
+
+## 2026-12-10 — Compare supported SI prefixes exactly
+
+Normalize supported SI prefixes using exact decimal exponents before matching measurements to citations. This accepts equivalent notation such as 10 Ω and 0.010 kΩ while preserving the existing fallback for different physical values.
