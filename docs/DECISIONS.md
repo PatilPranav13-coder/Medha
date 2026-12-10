@@ -104,3 +104,7 @@ The first coding pack uses original toy fixtures and the existing Data Factory p
 ## Native coding pilot
 
 The coding catalogue is read at a pinned revision for provenance. The local experiment uses freshly generated arithmetic fixtures and records code-generation tests on held-out operator–constant combinations. Prompt variants belong to the same split as their underlying task. Generated snippets are scored through a restricted AST evaluator. The pilot remains separate from the approved corpus and production model registry.
+
+## Six-skill checkpoint baseline
+
+The coding pool review records candidate source evidence without changing any approval state. The readiness baseline measures the existing native checkpoint on six small coding diagnostics and preserves model outputs and tool observations. The fixture tool accepts one exact read of a named entry. Model-generated code is scored with a restricted arithmetic evaluator.
