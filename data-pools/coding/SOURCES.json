@@ -1,0 +1,213 @@
+{
+  "schema_version": "1.0.0",
+  "pool_id": "medha-coding",
+  "pool_name": "Medha Coding Data Pool",
+  "catalogue_version": "1.0.0",
+  "canonical_repository_path": "data-pools/coding/",
+  "discovery_file": "data-pools/coding/SOURCES.json",
+  "workbook": "data-pools/coding/Medha_Coding_Data_Pool.xlsx",
+  "specification": "data-pools/coding/MEDHA_CODING_DATA_POOL_SPEC.md",
+  "goal_document": "docs/goals/CODING_MODEL_TRAINING_GOALS.md",
+  "remote_discovery_url_after_main_merge": "https://raw.githubusercontent.com/PatilPranav13-coder/Medha/main/data-pools/coding/SOURCES.json",
+  "purpose": "Rights-aware and quality-verified code pretraining, instruction tuning, software engineering, repository repair, agent trajectories and defensive secure coding.",
+  "skills": [
+    "code_generation",
+    "code_understanding",
+    "debugging",
+    "testing",
+    "repository_engineering",
+    "agentic_coding",
+    "defensive_secure_coding"
+  ],
+  "language_targets": [
+    "C", "C++", "C#", "Python", "Rust", "Java", "JavaScript", "TypeScript",
+    "Go", "Ruby", "PHP", "Swift", "Kotlin", "Scala", "R", "Julia", "Lua",
+    "Perl", "Haskell", "OCaml", "Elixir", "Erlang", "Clojure", "F#",
+    "Dart", "Objective-C", "Bash", "PowerShell", "SQL", "HTML", "CSS",
+    "Solidity", "Assembly x86/ARM", "CUDA", "Fortran", "COBOL",
+    "Verilog", "SystemVerilog", "VHDL", "Groovy", "MATLAB/Octave",
+    "Protocol Buffers", "HCL/Terraform", "YAML", "JSON", "TOML"
+  ],
+  "sources": [
+    {
+      "id": "nvidia-opencodeinstruct",
+      "name": "NVIDIA OpenCodeInstruct",
+      "kind": "instruction_dataset",
+      "url": "https://huggingface.co/datasets/nvidia/OpenCodeInstruct",
+      "intended_use": ["instruction_tuning", "code_generation", "debugging", "testing"],
+      "rights_status": "review_dataset_card_and_source_terms_before_acquisition",
+      "acquisition": "huggingface",
+      "notes": "Inspect dataset card, version, provenance, licence and any source-level restrictions. Validate synthetic answers and tests before training."
+    },
+    {
+      "id": "bigcode-starcoderdata",
+      "name": "The Stack / StarCoderData",
+      "kind": "code_pretraining_dataset",
+      "url": "https://huggingface.co/datasets/bigcode/starcoderdata",
+      "intended_use": ["code_pretraining", "code_understanding"],
+      "rights_status": "gated_access_and_per-source_rights_review_required",
+      "acquisition": "huggingface",
+      "notes": "Request access and review exact dataset version, source repository licences, attribution and opt-out/exclusion conditions."
+    },
+    {
+      "id": "swe-smith",
+      "name": "SWE-smith",
+      "kind": "software_engineering_dataset",
+      "url": "https://huggingface.co/datasets/SWE-bench/SWE-smith",
+      "intended_use": ["debugging", "repository_engineering", "agentic_coding"],
+      "rights_status": "review_dataset_card_and_originating_repository_licences",
+      "acquisition": "huggingface",
+      "notes": "Run task environments only in isolated containers; preserve repository revisions and test commands."
+    },
+    {
+      "id": "codesearchnet",
+      "name": "CodeSearchNet",
+      "kind": "code_search_dataset",
+      "url": "https://github.com/github/CodeSearchNet",
+      "intended_use": ["code_understanding", "instruction_tuning"],
+      "rights_status": "per_language_and_source_repository_review_required",
+      "acquisition": "git_or_archive",
+      "notes": "Preserve original repository metadata and licence notices."
+    },
+    {
+      "id": "stack-exchange-data-dump",
+      "name": "Stack Exchange Data Dump",
+      "kind": "question_answer_dataset",
+      "url": "https://archive.org/details/stackexchange",
+      "intended_use": ["instruction_tuning", "debugging", "code_understanding"],
+      "rights_status": "versioned_cc_by_sa_terms_and_attribution_review_required",
+      "acquisition": "archive",
+      "notes": "Track contribution date/licence version, attribution and share-alike obligations; filter spam, duplicates and unsafe advice."
+    },
+    {
+      "id": "github-public-repositories",
+      "name": "Curated GitHub public repositories",
+      "kind": "source_code_repositories",
+      "url": "https://github.com",
+      "intended_use": ["code_pretraining", "code_understanding", "repository_engineering"],
+      "rights_status": "repository_and_file_level_licence_review_required",
+      "acquisition": "github_api_or_git",
+      "notes": "Public visibility is not a training licence. Pin repository and commit; exclude no-licence, unclear-rights, private, opted-out and sensitive content."
+    },
+    {
+      "id": "huggingface-datasets",
+      "name": "Hugging Face dataset hub",
+      "kind": "dataset_directory",
+      "url": "https://huggingface.co/datasets",
+      "intended_use": ["all_six_coding_skills"],
+      "rights_status": "individual_dataset_card_and_underlying_content_review_required",
+      "acquisition": "huggingface",
+      "notes": "Hub hosting does not grant rights over individual dataset contents. Pin dataset revision and configuration."
+    },
+    {
+      "id": "free-programming-books",
+      "name": "Free Programming Books",
+      "kind": "book_index",
+      "url": "https://github.com/EbookFoundation/free-programming-books",
+      "intended_use": ["conceptual_instruction", "code_understanding"],
+      "rights_status": "per_book_and_per_chapter_rights_review_required",
+      "acquisition": "manual_rights_review",
+      "notes": "Index is not a blanket licence. Free-to-read, non-commercial and share-alike materials require separate rights treatment."
+    },
+    {
+      "id": "think-python",
+      "name": "Think Python",
+      "kind": "book",
+      "url": "https://greenteapress.com/wp/think-python-3rd-edition/",
+      "intended_use": ["python_concepts", "instruction"],
+      "rights_status": "review_publisher_book_license_before_training",
+      "acquisition": "manual_rights_review",
+      "notes": "Do not assume the download permission allows commercial model training."
+    },
+    {
+      "id": "think-java",
+      "name": "Think Java",
+      "kind": "book",
+      "url": "https://greenteapress.com/wp/think-java-2e/",
+      "intended_use": ["java_concepts", "instruction"],
+      "rights_status": "review_publisher_book_license_before_training",
+      "acquisition": "manual_rights_review",
+      "notes": "Review the specific book's terms, not just the website's download availability."
+    },
+    {
+      "id": "python-official-docs",
+      "name": "Python documentation",
+      "kind": "official_documentation",
+      "url": "https://docs.python.org/3/",
+      "intended_use": ["python_concepts", "api_documentation"],
+      "rights_status": "check_current_documentation_license_and_version",
+      "acquisition": "official_docs",
+      "notes": "Keep version metadata and licence notices."
+    },
+    {
+      "id": "rust-official-docs",
+      "name": "The Rust Book and documentation",
+      "kind": "official_documentation",
+      "url": "https://doc.rust-lang.org/book/",
+      "intended_use": ["rust_concepts", "instruction"],
+      "rights_status": "check_current_license_and_version",
+      "acquisition": "official_docs",
+      "notes": "The Rust Book source has its own licence; preserve notices and version."
+    },
+    {
+      "id": "owasp",
+      "name": "OWASP projects and guidance",
+      "kind": "defensive_security_reference",
+      "url": "https://owasp.org/",
+      "intended_use": ["secure_coding", "vulnerability_prevention", "remediation"],
+      "rights_status": "review_each_project_license",
+      "acquisition": "official_docs",
+      "notes": "Focus on secure coding, threat modelling, defensive testing and remediation."
+    },
+    {
+      "id": "nist-sard",
+      "name": "NIST Software Assurance Reference Dataset",
+      "kind": "security_test_corpus",
+      "url": "https://samate.nist.gov/SARD/",
+      "intended_use": ["static_analysis", "secure_coding", "vulnerability_detection"],
+      "rights_status": "review_each_dataset_terms_and_fixture_conditions",
+      "acquisition": "official_dataset",
+      "notes": "Intentionally vulnerable fixtures are for controlled defensive testing only; isolate all execution."
+    },
+    {
+      "id": "mitre-cwe",
+      "name": "MITRE Common Weakness Enumeration",
+      "kind": "weakness_taxonomy",
+      "url": "https://cwe.mitre.org/",
+      "intended_use": ["secure_coding", "weakness_classification", "remediation"],
+      "rights_status": "check_current_content_terms",
+      "acquisition": "official_reference",
+      "notes": "Use for weakness definitions, examples and recommended mitigations."
+    }
+  ],
+  "rights_policy": {
+    "public_visibility_is_not_permission": true,
+    "require_pinned_revision": true,
+    "require_dataset_and_source_licence_review": true,
+    "exclude_unknown_rights_by_default": true,
+    "exclude_private_or_leaked_content": true,
+    "exclude_credentials_and_personal_data": true,
+    "respect_opt_out_and_takedown_requests": true,
+    "separate_noncommercial_and_sharealike_cohorts": true,
+    "keep_evaluation_holdouts_out_of_training": true
+  },
+  "storage": {
+    "catalogue_in_git": "data-pools/coding/",
+    "raw_source_data": "configured_object_storage_uri",
+    "quarantine": "configured_object_storage_uri",
+    "approved_training_shards": "configured_object_storage_uri",
+    "evaluation_holdouts": "separate_restricted_storage_uri",
+    "required_environment_variables": [
+      "MEDHA_DATA_POOL_STORAGE_URI",
+      "MEDHA_DATA_POOL_RAW_URI",
+      "MEDHA_DATA_POOL_APPROVED_URI",
+      "MEDHA_DATA_POOL_HOLDOUT_URI"
+    ],
+    "training_must_consume": "immutable approved manifest and shard checksums"
+  },
+  "scale_policy": {
+    "requested_aspiration": "One trillion programs per language",
+    "engineering_interpretation": "Do not use raw program counts as a training target. Measure rights-cleared tokens, unique repositories/projects, verified task examples, language coverage, executable pass rates, deduplication and held-out capability.",
+    "scaling_rule": "Increase corpus and compute only when rights, quality, storage, throughput and benchmark results support it."
+  }
+}
