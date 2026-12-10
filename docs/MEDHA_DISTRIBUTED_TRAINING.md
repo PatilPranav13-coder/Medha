@@ -50,3 +50,22 @@ python -m medha_local_llm.research_1t --tp 8 --pp 16 --shard 2 --gpu-gib 80
 ```
 
 Read `trainer_fp32_adamw_state_floor_per_gpu_gib` for the current trainer. A passing floor leaves peak memory to be measured on the cluster.
+
+## Capacity to request for the full-shape trial
+
+Checked against published provider documentation on 10 December 2026. Availability and total cost require an account-specific quote.
+
+| Provider and layout | Published capacity and compute cost |
+|---|---|
+| AWS EC2 Capacity Blocks, 32 `p5e.48xlarge` nodes in Ohio or Oregon | 256 H200 GPUs with 141 GB advertised per GPU and up to 3.2 Tbps EFA per node. The published effective rate is USD 54.924 per node-hour, or about USD 42,182 for a 24-hour block at that rate. This layout exercises DP=2, TP=8 and PP=16. [Instances](https://aws.amazon.com/ec2/instance-types/p5/) · [Capacity Block pricing](https://aws.amazon.com/ec2/capacityblocks/pricing/) |
+| CoreWeave, 16 HGX B200 nodes | 128 B200 GPUs with 180 GB advertised per GPU and a published on-demand rate of USD 115.04 per node-hour, or about USD 1,841 per cluster-hour. Ask for a single InfiniBand-connected allocation and confirm the billing minimum. This layout exercises the full model shape with DP=1. [Pricing](https://www.coreweave.com/gpu-cloud-pricing) · [Networking](https://www.coreweave.com/products/networking) |
+| Lambda 1-Click Clusters | Dedicated InfiniBand clusters. Published H100 pricing lists 256 GPUs at USD 5.54 per GPU-hour with a two-week minimum. B200 clusters are also offered. The listed minimum makes this a longer validation or training option. [Cluster plans](https://lambda.ai/1-click-clusters) |
+
+AWS P5e is the first quote to request for coverage of all three parallel axes. The AWS CLI command below lists offerings without buying one. Confirm all 32 nodes in one allocation and check the total, including storage, taxes and fees, before booking. [Capacity Block request parameters](https://awscli.amazonaws.com/v2/documentation/api/latest/reference/ec2/describe-capacity-block-offerings.html)
+
+```sh
+aws ec2 describe-capacity-block-offerings --region us-east-2 \
+  --instance-type p5e.48xlarge --instance-count 32 --capacity-duration-hours 24
+```
+
+On the chosen provider, first run a 1B CUDA step and restart on an eight-GPU node, then a multi-node job to verify NCCL over the fabric and access to the same checkpoint directory. For the full-shape trial, keep each TP group within one eight-GPU node. Start with a 128-token sequence, one microbatch, and a two-step schedule. Run step one, save, stop, and restart to complete step two. Record finite loss, maximum CUDA allocation, checkpoint size, and step time. Allow space for roughly 12 TB per full FP32 model-and-AdamW checkpoint plus filesystem overhead and room for multiple generations.
