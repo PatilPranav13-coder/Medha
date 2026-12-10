@@ -1,0 +1,137 @@
+{
+  "scope": "small Python diagnostics, two cases per skill; not a sealed benchmark",
+  "checkpoint_sha256": "4b296761d6f5a02303099adf8ff517b3afb0f0a2056294bc3557773a68fc95a9",
+  "training_during_evaluation": false,
+  "skills": {
+    "agentic_coding": {
+      "passed": 0,
+      "total": 2,
+      "context_exceeded": 0
+    },
+    "code_generation": {
+      "passed": 0,
+      "total": 2,
+      "context_exceeded": 0
+    },
+    "code_understanding": {
+      "passed": 0,
+      "total": 2,
+      "context_exceeded": 0
+    },
+    "debugging": {
+      "passed": 0,
+      "total": 2,
+      "context_exceeded": 0
+    },
+    "repository_engineering": {
+      "passed": 0,
+      "total": 2,
+      "context_exceeded": 0
+    },
+    "testing": {
+      "passed": 0,
+      "total": 2,
+      "context_exceeded": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "generate-add-11",
+      "skill": "code_generation",
+      "prompt": "Write a Python function solve(x) to add 11.",
+      "output": "def solve(x):\n    return x + 1\n",
+      "passed": false,
+      "failure": "incorrect_answer"
+    },
+    {
+      "id": "generate-scale-12",
+      "skill": "code_generation",
+      "prompt": "Write a Python function solve(x) to multiply by 12.",
+      "output": "def solve(x):\n    return x * 2\n",
+      "passed": false,
+      "failure": "incorrect_answer"
+    },
+    {
+      "id": "explain-argument",
+      "skill": "code_understanding",
+      "prompt": "def f(x): return x - 3\nWhat is f(10)? Integer only.",
+      "output": "def 1\n",
+      "passed": false,
+      "failure": "incorrect_answer"
+    },
+    {
+      "id": "explain-floor",
+      "skill": "code_understanding",
+      "prompt": "def f(x): return x // 4\nWhat is f(11)? Integer only.",
+      "output": "def solve(x):\n    return x - 2\n",
+      "passed": false,
+      "failure": "incorrect_answer"
+    },
+    {
+      "id": "debug-sign",
+      "skill": "debugging",
+      "prompt": "Fix Python: def solve(x): return x - 5\nIt should add 5. Give the full function.",
+      "output": "def 4\n",
+      "passed": false,
+      "failure": "incorrect_answer"
+    },
+    {
+      "id": "debug-scale",
+      "skill": "debugging",
+      "prompt": "Fix Python: def solve(x): return x + 6\nIt should multiply by 6. Give the function.",
+      "output": "def 6\n",
+      "passed": false,
+      "failure": "incorrect_answer"
+    },
+    {
+      "id": "test-zero",
+      "skill": "testing",
+      "prompt": "Test f(x)=x+2 against a bug only at x=0. Give only a counterexample integer.",
+      "output": "def solve(x):\n    return x - 2\n",
+      "passed": false,
+      "failure": "incorrect_answer"
+    },
+    {
+      "id": "test-negative",
+      "skill": "testing",
+      "prompt": "Correct f(x)=abs(x); buggy f(x)=x. Give only one integer from -10 to 10 exposing the bug.",
+      "output": "def solve(x):\n    return x -",
+      "passed": false,
+      "failure": "incorrect_answer"
+    },
+    {
+      "id": "repo-fee",
+      "skill": "repository_engineering",
+      "prompt": "main.py imports solve from fee.py. fee.py has def solve(x): return x+2. Make it add 4. Reply file|full function.",
+      "output": "def 4\n",
+      "passed": false,
+      "failure": "incorrect_answer"
+    },
+    {
+      "id": "repo-pages",
+      "skill": "repository_engineering",
+      "prompt": "ui.py imports solve from pages.py. pages.py has def solve(x): return x+2. Make it subtract 2. Reply file|full function.",
+      "output": "def 2\n",
+      "passed": false,
+      "failure": "incorrect_answer"
+    },
+    {
+      "id": "agent-stock",
+      "skill": "agentic_coding",
+      "request_output": "def solve(x):\n    return x - 8\n",
+      "tool_calls": [],
+      "answer": "",
+      "passed": false,
+      "failure": "valid_tool_call_missing"
+    },
+    {
+      "id": "agent-total",
+      "skill": "agentic_coding",
+      "request_output": "def solve(x):\n    return x - 5\n",
+      "tool_calls": [],
+      "answer": "",
+      "passed": false,
+      "failure": "valid_tool_call_missing"
+    }
+  ]
+}
