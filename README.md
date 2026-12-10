@@ -10,6 +10,18 @@ Medha should help a researcher move from an initial idea to a defensible result.
 
 ---
 
+## Model Lab data pools
+
+The canonical coding-model data pool is maintained in this repository:
+
+- [Coding data-pool workbook](data-pools/coding/Medha_Coding_Data_Pool.xlsx)
+- [Coding data-pool specification](data-pools/coding/MEDHA_CODING_DATA_POOL_SPEC.md)
+- [Machine-readable source registry](data-pools/coding/SOURCES.json)
+- [Coding data-pool usage guide](data-pools/coding/README.md)
+- [Coding-model training goals](docs/goals/CODING_MODEL_TRAINING_GOALS.md)
+
+The source registry is the machine-readable discovery entry point for other models and acquisition workers. Catalogues and source links are stored in Git; large raw datasets and approved training shards belong in configured object storage. Every training run must consume immutable, licence-cleared manifests and record their revision and checksums. Public visibility alone never grants training rights.
+
 ## Run the unified workspace
 
 The canonical product is now the **Next.js frontend in `frontend/` and modular FastAPI API in `backend/app/`**. The data factory, native model research, evaluations, and earlier prototypes are preserved. Start here:
