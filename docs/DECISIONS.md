@@ -96,3 +96,7 @@ Engineering chat and Lab use the same equations for one ideal ohmic resistor at 
 Safety runs first. With web search set to Off or Auto, the calculator handles self-contained resistor questions locally without using a model slot. Always preserves an explicit web request. File and prior-turn references use the existing conversation path. Ambiguous values, inconsistent labels, unsupported circuit configurations and out-of-range inputs in recognized calculation requests receive clarification. Signed values, zero, AC impedances and resistor networks need a different solver.
 
 Chat saves the calculator name and version with its answer. Lab keeps the input snapshot and a hash of the calculator and its registry for review and replay. The existing four Lab tools retain their previous source fingerprints so pending runs still verify.
+
+## Six-skill coding curriculum
+
+The first coding pack uses original toy fixtures and the existing Data Factory promotion gates. The public smoke split covers all six skills. The demonstration trace records replayed commands and identifies its actor as a reference replay. Medha's future training traces require model-run provenance and independent isolated verification.
