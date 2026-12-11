@@ -40,6 +40,7 @@ Semantic embeddings are optional and their provider is contacted only on explici
 
 - Every source-linked report uses actual stored passages. It labels excerpts as evidence for review, not proof of the requested claim. No-match reports state that evidence is insufficient.
 - Every computational run freezes inputs and tool identity before approval. Completion records a computed or simulated result; physical verification is never assigned by these tools.
+- The [native coding pilot](MEDHA_CODING_PILOT.md) measured learning on one Python arithmetic task family. The varied-prompt checkpoint passed 6/6 standard prompts and 1/6 on a longer paraphrase. Coding-model acceptance and production promotion remain pending.
 - A tiny random-initialized checkpoint verifies inference/training mechanics. It does not establish 1B model quality, research ability, coding competitiveness or scientific expertise.
 - Model API tests use fixtures except the tiny native checkpoint round trip. No external inference credential, GPU training job, paid service, solver license, real laboratory or public deployment is assumed.
 - Docker-dependent execution and PostgreSQL checks are separate CI gates. Local environments lacking those services must report skips rather than claim a successful container/production demonstration.

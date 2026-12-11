@@ -5,17 +5,25 @@ on:
     paths:
       - "backend/medha_data_factory/**"
       - "backend/test_data_factory.py"
+      - "backend/test_coding_curriculum.py"
       - "backend/test_main.py"
       - "backend/requirements.txt"
       - "datasets/medha_dataset_starter_pack/schemas/**"
+      - "datasets/medha_dataset_starter_pack/coding_curriculum/**"
+      - "datasets/medha_dataset_starter_pack/config/coding_training_stages.json"
+      - "datasets/medha_dataset_starter_pack/config/software_engineering_sources.json"
       - ".github/workflows/data-factory.yml"
   pull_request:
     paths:
       - "backend/medha_data_factory/**"
       - "backend/test_data_factory.py"
+      - "backend/test_coding_curriculum.py"
       - "backend/test_main.py"
       - "backend/requirements.txt"
       - "datasets/medha_dataset_starter_pack/schemas/**"
+      - "datasets/medha_dataset_starter_pack/coding_curriculum/**"
+      - "datasets/medha_dataset_starter_pack/config/coding_training_stages.json"
+      - "datasets/medha_dataset_starter_pack/config/software_engineering_sources.json"
       - ".github/workflows/data-factory.yml"
 
 jobs:
@@ -32,6 +40,13 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r backend/requirements.txt
       - name: Run backend and data-factory tests
-        run: python -m unittest backend.test_main backend.test_data_factory -v
+        run: python -m unittest backend.test_main backend.test_data_factory backend.test_coding_curriculum -v
       - name: Check the CLI
         run: python -m backend.medha_data_factory --help
+      - name: Build verified coding curriculum
+        run: python datasets/medha_dataset_starter_pack/coding_curriculum/build.py --out "${{ runner.temp }}/medha-coding-pack"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: medha-coding-curriculum
+          path: ${{ runner.temp }}/medha-coding-pack
+          if-no-files-found: error
