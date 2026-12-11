@@ -84,6 +84,37 @@ def test_oversized_current_question_preserves_history_on_every_action(signed_in,
         assert signed_in.get(path).json() == existing
 
 
+@pytest.mark.parametrize(("draft", "syntax_error"), [
+    ("Try this:\n```python\ndef example(\n```", True),
+    ("  ~~~py\n  value =\n  ~~~", True),
+    ("  ~~~py\n  value = 1\n  ~~~", False),
+    ("```python\nraise RuntimeError('parsing does not execute code')\n```", False),
+    ("Here is an incomplete fragment.\n```python\ndef example(", False),
+    ("````markdown\n```python\ndef example(\n```\n````", False),
+])
+def test_code_chat_reports_syntax_errors_in_stream_and_saved_reply(signed_in, monkeypatch, draft, syntax_error):
+    async def generate(*args, **kwargs):
+        yield draft[:12]
+        yield draft[12:]
+
+    monkeypatch.setattr(conversations, "stream_chat", generate)
+    path = chat_path(signed_in)
+    response = signed_in.post(path, json={"content": "Show a Python snippet."})
+    response.raise_for_status()
+    events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+    assert events[-1]["done"]
+    saved = signed_in.get(path).json()[-1]["content"]
+    feedback = events[-1].get("delta", "")
+    assert saved == draft.strip() + feedback
+    assert "".join(event.get("delta", "") for event in events) == draft + feedback
+    if syntax_error:
+        assert saved.startswith(draft.strip())
+        assert "Python syntax error in block 1, line 1" in saved
+        assert "This check only parses code" in saved
+    else:
+        assert not feedback
+
+
 def test_previously_cited_text_stays_untrusted_on_a_later_unsourced_turn(signed_in, monkeypatch):
     seen = []
     async def capture(messages, _name, on_usage=None):

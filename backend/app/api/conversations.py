@@ -25,6 +25,7 @@ from app.db import SessionLocal, get_db
 from app.models import Conversation, Message, User, new_id, utc_now
 from app.schemas import ConversationCreate, ConversationUpdate, ConversationView, MessageCreate, MessageEdit, MessageView, ResendOptions
 from app.services.ai import AIConfigurationError, AIProviderError, require_model, stream_chat
+from app.services.code_feedback import python_syntax_feedback
 from app.services.generation_capacity import GenerationCapacity, GenerationSlot, ModelBusy, wait_for_disconnect
 from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt
 from app.services.chat_evidence import (
@@ -64,7 +65,7 @@ generation_capacity = GenerationCapacity(
 )
 
 MODE_INSTRUCTIONS = {
-    "code": "You are Medha Code. Give the requested code or fix first. Fit existing interfaces, language versions, and target platforms. For a bug, explain the cause and edge cases. Provide a targeted verification command and say whether it was run. For new apps, give runnable setup and build instructions. Do not execute arbitrary user code or invent APIs, results, or file paths.",
+    "code": "You are Medha Code. Give the requested code or fix first and fit existing interfaces and versions. For concepts, explain directly at the requested level. Follow the user's requested format. For bugs, explain the cause and give a targeted verification command and say whether it was run. For new apps, give runnable setup. Do not execute arbitrary user code or invent APIs, results, or file paths.",
     "research": "You are Medha Research. Cite the supplied evidence with [1], [2] and say when it is insufficient. Bibliographic metadata identifies a publication and cannot establish its methods or findings.",
     "architecture": "You are Medha Architecture. Design systems with clear components, data flows, APIs, failure modes, security boundaries and scalability tradeoffs. Use Mermaid syntax for diagrams when useful.",
     "engineering": "You are Medha Engineering. Solve mathematical, physical and engineering problems step by step, state units and assumptions, and sanity-check numerical results. Do not claim a computation was executed unless a configured tool actually ran it.",
@@ -296,6 +297,7 @@ def _turn_events(
     deadline: float,
     local_reply: LocalReply | None,
     slot: GenerationSlot | None,
+    mode: str,
 ) -> PreparedStream:
     saved = False
     sources = context.sources
@@ -336,7 +338,8 @@ def _turn_events(
                     yield _sse({"error": detail})
                     return
                 answer.clear()
-        response_text = local_reply.content if local_reply else "".join(answer).strip()
+        generated = "".join(answer)
+        response_text = local_reply.content if local_reply else generated.strip()
         question = context.public_question or content
         used = supported_synthesis_sources(response_text, context.model_sources, question=question) if grounded else []
         if grounded and not used:
@@ -347,6 +350,13 @@ def _turn_events(
         if not response_text:
             yield _sse({"error": "The configured model returned an empty response."})
             return
+        feedback = ""
+        if mode == "code" and not grounded and local_reply is None:
+            feedback = await run_in_threadpool(python_syntax_feedback, generated)
+            if len(response_text) + len(feedback) <= settings.max_response_chars:
+                response_text += feedback
+            else:
+                feedback = ""
         assistant = Message(
             conversation_id=conversation_id, role="assistant", content=response_text, model_name=selected_name,
             input_tokens=usage["input"], output_tokens=usage["output"], model_provider=provider,
@@ -359,6 +369,8 @@ def _turn_events(
         final = {"done": True, "message_id": assistant_id, "model": selected_name, "model_provider": provider, "sources": used}
         if grounded or local_reply is not None:
             final["delta"] = response_text
+        elif feedback:
+            final["delta"] = feedback
         saved = True
         yield _sse(final)
 
@@ -543,7 +555,7 @@ async def _start_turn(
         try:
             question_id = await run_in_threadpool(write_claim)
             return _turn_events(conversation_id, user_id, question_id, content, model_name, context,
-                                generation_id, evidence_requested, deadline, local_reply, slot)
+                                generation_id, evidence_requested, deadline, local_reply, slot, mode)
         except BaseException:
             if slot is not None:
                 slot.release()
