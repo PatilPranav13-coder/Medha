@@ -133,11 +133,18 @@ class ModelTests(unittest.TestCase):
         tokens = torch.randint(0, self.config.vocab_size, (1, 9))
         prefix_length = 4
         _, _, prefix_cache = self.model(tokens[:, :prefix_length], use_cache=True)
-        full = self.model.generate(tokens, max_new_tokens=3, top_k=1, top_p=1.0)
-        reused = self.model.generate(
-            tokens, max_new_tokens=3, top_k=1, top_p=1.0,
-            prefix_key_values=prefix_cache, prefix_length=prefix_length,
-        )
+        def trace_generation(**kwargs):
+            logits = []
+            def capture(_module, _args, result):
+                logits.append(result[0][:, -1, :].clone())
+
+            with self.model.register_forward_hook(capture):
+                output = self.model.generate(tokens, max_new_tokens=3, top_k=1, top_p=1.0, **kwargs)
+            return output, torch.stack(logits)
+
+        full, full_logits = trace_generation()
+        reused, reused_logits = trace_generation(prefix_key_values=prefix_cache, prefix_length=prefix_length)
+        torch.testing.assert_close(full_logits, reused_logits, atol=1e-5, rtol=1e-5)
         self.assertTrue(torch.equal(full, reused))
 
     def test_generation_accepts_fp16_kv_storage_without_changing_model_weights(self):

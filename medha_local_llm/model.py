@@ -370,6 +370,7 @@ class MedhaTransformer(nn.Module):
                 )
                 for (key_buffer, value_buffer), (key, value) in zip(cache, result[2]):
                     key_buffer[..., :cache_position, :].copy_(key)
+                    value_buffer[..., :cache_position, :].copy_(value)
             finished = torch.zeros(tokens.shape[0], dtype=torch.bool, device=tokens.device)
 
             for step in range(max_new_tokens):

@@ -75,3 +75,6 @@ python -m medha_local_llm.bench_inference --checkpoint ./checkpoint.pt --device 
 ```
 
 It reports p50/p95 end-to-end generation latency, generated tokens/second, an analytical K/V allocation estimate and peak CUDA allocation. The default `none` path preallocates to the model context window; FP16/BF16 currently use the dynamic compatibility path. This is a local measurement harness, not a claim of performance improvement. Include the checkpoint hash and hardware/PyTorch versions when comparing results.
+## Cached decoding parity
+
+Generation copies both keys and values into the static buffers after prefill. The model test compares next-token logits at each decoding step with and without a reused system prefix. The unified checkpoint path keeps its expert-specific prompt framing and greedy science-planner settings.
