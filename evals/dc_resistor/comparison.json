@@ -1,0 +1,457 @@
+{
+  "checkpoint_sha256": "cd9429ab64271dc8aeb90575d3090d730f1a61772e0b7adfc405aed6c4d066ab",
+  "before": [
+    {
+      "question": "12 ohms and 2 amperes. Find voltage.",
+      "expected": 24.0,
+      "unit": "V",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the load by by the corresponding extension. 22 / 12 = 1.25 N/mm.",
+      "correct": false
+    },
+    {
+      "question": "What is the resistance given 4500 mV and 25 mA?",
+      "expected": 180.0,
+      "unit": "Ω",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the single-reading standard deviation by the square root of the independent sample count. 22.5 / sqrt(4) ~ 9.5886 mV.",
+      "correct": false
+    },
+    {
+      "question": "25 mA and 4500 mV. Calculate the power.",
+      "expected": 0.1125,
+      "unit": "W",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide 426 by by the 2.5 / 12.5 = 20 ohms.",
+      "correct": false
+    },
+    {
+      "question": "What is the current given 4500 mV and 180 ohms?",
+      "expected": 0.025,
+      "unit": "A",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide heat parameters or its or change.",
+      "correct": false
+    },
+    {
+      "question": "180 ohms and 4500 mV. Calculate the power.",
+      "expected": 0.1125,
+      "unit": "W",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide 12 power by incident power. 1225 / 12 ~ 0.16154.",
+      "correct": false
+    },
+    {
+      "question": "What is the current given 4500 mV and 112.5 mW?",
+      "expected": 0.025,
+      "unit": "A",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide transmitted power by incident power. 12 / 22 ~ 0.5214.",
+      "correct": false
+    },
+    {
+      "question": "112.5 mW and 4500 mV. Calculate the resistance.",
+      "expected": 180.0,
+      "unit": "Ω",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the single-reading standard deviation by the square root of the independent sample count. 22.5 / sqrt(12) ~ 2.8479 mV.",
+      "correct": false
+    },
+    {
+      "question": "What is the voltage given 25 mA and 180 ohms?",
+      "expected": 4.5,
+      "unit": "V",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the single-reading standard deviation by the square root of the independent sample count. 22.5 / sqrt(12) ~ 3.5484 mg.",
+      "correct": false
+    },
+    {
+      "question": "180 ohms and 25 mA. Calculate the power.",
+      "expected": 0.1125,
+      "unit": "W",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the the by by the corresponding extension. 222 / 12 ~ 1.66777 N/m3.",
+      "correct": false
+    },
+    {
+      "question": "What is the voltage given 25 mA and 112.5 mW?",
+      "expected": 4.5,
+      "unit": "V",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide dry mass by the full bulk volume. 22.5 / 11 ~ 1.6333 kg/m3.",
+      "correct": false
+    },
+    {
+      "question": "112.5 mW and 25 mA. Calculate the resistance.",
+      "expected": 180.0,
+      "unit": "Ω",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the voltage by the load bulk volume. 22.5 / 11 ~ 1.66677 kohms.",
+      "correct": false
+    },
+    {
+      "question": "What is the voltage given 180 ohms and 112.5 mW?",
+      "expected": 4.5,
+      "unit": "V",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide transmitted power by incident power. 12 / 22 ~ 0.7363.",
+      "correct": false
+    },
+    {
+      "question": "112.5 mW and 180 ohms. Calculate the current.",
+      "expected": 0.025,
+      "unit": "A",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide distance travelled by elapsed time. 22 / 12 ~ 1.3153 cm/s.",
+      "correct": false
+    },
+    {
+      "question": "What is the resistance given 2.5 volts and 4000 microamperes?",
+      "expected": 625.0,
+      "unit": "Ω",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the single-reading standard deviationeenvironment. treatment the gain Internal the its measurement 222 / = 14 counts/s.",
+      "correct": false
+    },
+    {
+      "question": "4000 microamperes and 2.5 volts. Calculate the power.",
+      "expected": 0.01,
+      "unit": "W",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the full by by full 22.5 / 12 = 1.5 m37.",
+      "correct": false
+    },
+    {
+      "question": "What is the current given 2.5 volts and .625 kΩ?",
+      "expected": 0.004,
+      "unit": "A",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the single-reading standard deviation by the square root of the independent sample count. 22.5 / sqrt(14) ~ 1.4224 mg.",
+      "correct": false
+    },
+    {
+      "question": ".625 kΩ and 2.5 volts. Calculate the power.",
+      "expected": 0.01,
+      "unit": "W",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the full by by the extension. 22 / 12 = 1.25 cm37.",
+      "correct": false
+    },
+    {
+      "question": "What is the current given 2.5 volts and 10 milliwatts?",
+      "expected": 0.004,
+      "unit": "A",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the single-reading standard deviation by the square root of the independent sample count. 22.5 / sqrt(10) ~ 4.4849 mg.",
+      "correct": false
+    },
+    {
+      "question": "10 milliwatts and 2.5 volts. Calculate the resistance.",
+      "expected": 625.0,
+      "unit": "Ω",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the single-reading standard deviation by the square root of the independent sample count. 22.5 / sqrt(10) ~ 2.5933 mV.",
+      "correct": false
+    },
+    {
+      "question": "What is the voltage given 4000 microamperes and .625 kΩ?",
+      "expected": 2.5,
+      "unit": "V",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the single-reading standard deviation by the square root of the independent sample count. 40 / sqrt(12) ~ 10.4602 mg.",
+      "correct": false
+    },
+    {
+      "question": ".625 kΩ and 4000 microamperes. Calculate the power.",
+      "expected": 0.01,
+      "unit": "W",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide total heat by by the bulk volume. 22 / 16 = 2.5 cm375 m3.",
+      "correct": false
+    },
+    {
+      "question": "What is the voltage given 4000 microamperes and 10 milliwatts?",
+      "expected": 2.5,
+      "unit": "V",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the voltage across the load by its current. 22 / 10 = 11 m375 m3/day.",
+      "correct": false
+    },
+    {
+      "question": "10 milliwatts and 4000 microamperes. Calculate the resistance.",
+      "expected": 625.0,
+      "unit": "Ω",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the voltage across the load by its current. 40 / 12 ~ 2.7333 ohms.",
+      "correct": false
+    },
+    {
+      "question": "What is the voltage given .625 kΩ and 10 milliwatts?",
+      "expected": 2.5,
+      "unit": "V",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the voltage across the load by its current. 22 / 14 ~ 1.4169 ohms.",
+      "correct": false
+    },
+    {
+      "question": "10 milliwatts and .625 kΩ. Calculate the current.",
+      "expected": 0.004,
+      "unit": "A",
+      "saved": true,
+      "provider": "native",
+      "answer": "Divide the single-reading standard deviation by the square root of the independent sample count. 22 / sqrt(12) ~ 4.9066 mg.",
+      "correct": false
+    }
+  ],
+  "after": [
+    {
+      "question": "12 ohms and 2 amperes. Find voltage.",
+      "expected": 24.0,
+      "unit": "V",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Voltage = 24 V.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nV = I × R = 2 A × 12 Ω = 24 V\n\nP = V × I = 24 V × 2 A = 48 W\n\nCheck: I × R = 24 V agrees with V = 24 V. I² × R = 48 W agrees with P = 48 W.",
+      "correct": true
+    },
+    {
+      "question": "What is the resistance given 4500 mV and 25 mA?",
+      "expected": 180.0,
+      "unit": "Ω",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Resistance = 180 Ω.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nR = V / I = 4.5 V / 0.025 A = 180 Ω\n\nP = V × I = 4.5 V × 0.025 A = 0.1125 W\n\nCheck: I × R = 4.5 V agrees with V = 4.5 V. I² × R = 0.1125 W agrees with P = 0.1125 W.",
+      "correct": true
+    },
+    {
+      "question": "25 mA and 4500 mV. Calculate the power.",
+      "expected": 0.1125,
+      "unit": "W",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Power = 0.1125 W.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nR = V / I = 4.5 V / 0.025 A = 180 Ω\n\nP = V × I = 4.5 V × 0.025 A = 0.1125 W\n\nCheck: I × R = 4.5 V agrees with V = 4.5 V. I² × R = 0.1125 W agrees with P = 0.1125 W.",
+      "correct": true
+    },
+    {
+      "question": "What is the current given 4500 mV and 180 ohms?",
+      "expected": 0.025,
+      "unit": "A",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Current = 0.025 A.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nI = V / R = 4.5 V / 180 Ω = 0.025 A\n\nP = V × I = 4.5 V × 0.025 A = 0.1125 W\n\nCheck: I × R = 4.5 V agrees with V = 4.5 V. I² × R = 0.1125 W agrees with P = 0.1125 W.",
+      "correct": true
+    },
+    {
+      "question": "180 ohms and 4500 mV. Calculate the power.",
+      "expected": 0.1125,
+      "unit": "W",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Power = 0.1125 W.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nI = V / R = 4.5 V / 180 Ω = 0.025 A\n\nP = V × I = 4.5 V × 0.025 A = 0.1125 W\n\nCheck: I × R = 4.5 V agrees with V = 4.5 V. I² × R = 0.1125 W agrees with P = 0.1125 W.",
+      "correct": true
+    },
+    {
+      "question": "What is the current given 4500 mV and 112.5 mW?",
+      "expected": 0.025,
+      "unit": "A",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Current = 0.025 A.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nI = P / V = 0.1125 W / 4.5 V = 0.025 A\n\nR = V / I = 4.5 V / 0.025 A = 180 Ω\n\nCheck: I × R = 4.5 V agrees with V = 4.5 V. I² × R = 0.1125 W agrees with P = 0.1125 W.",
+      "correct": true
+    },
+    {
+      "question": "112.5 mW and 4500 mV. Calculate the resistance.",
+      "expected": 180.0,
+      "unit": "Ω",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Resistance = 180 Ω.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nI = P / V = 0.1125 W / 4.5 V = 0.025 A\n\nR = V / I = 4.5 V / 0.025 A = 180 Ω\n\nCheck: I × R = 4.5 V agrees with V = 4.5 V. I² × R = 0.1125 W agrees with P = 0.1125 W.",
+      "correct": true
+    },
+    {
+      "question": "What is the voltage given 25 mA and 180 ohms?",
+      "expected": 4.5,
+      "unit": "V",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Voltage = 4.5 V.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nV = I × R = 0.025 A × 180 Ω = 4.5 V\n\nP = V × I = 4.5 V × 0.025 A = 0.1125 W\n\nCheck: I × R = 4.5 V agrees with V = 4.5 V. I² × R = 0.1125 W agrees with P = 0.1125 W.",
+      "correct": true
+    },
+    {
+      "question": "180 ohms and 25 mA. Calculate the power.",
+      "expected": 0.1125,
+      "unit": "W",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Power = 0.1125 W.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nV = I × R = 0.025 A × 180 Ω = 4.5 V\n\nP = V × I = 4.5 V × 0.025 A = 0.1125 W\n\nCheck: I × R = 4.5 V agrees with V = 4.5 V. I² × R = 0.1125 W agrees with P = 0.1125 W.",
+      "correct": true
+    },
+    {
+      "question": "What is the voltage given 25 mA and 112.5 mW?",
+      "expected": 4.5,
+      "unit": "V",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Voltage = 4.5 V.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nV = P / I = 0.1125 W / 0.025 A = 4.5 V\n\nR = V / I = 4.5 V / 0.025 A = 180 Ω\n\nCheck: I × R = 4.5 V agrees with V = 4.5 V. I² × R = 0.1125 W agrees with P = 0.1125 W.",
+      "correct": true
+    },
+    {
+      "question": "112.5 mW and 25 mA. Calculate the resistance.",
+      "expected": 180.0,
+      "unit": "Ω",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Resistance = 180 Ω.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nV = P / I = 0.1125 W / 0.025 A = 4.5 V\n\nR = V / I = 4.5 V / 0.025 A = 180 Ω\n\nCheck: I × R = 4.5 V agrees with V = 4.5 V. I² × R = 0.1125 W agrees with P = 0.1125 W.",
+      "correct": true
+    },
+    {
+      "question": "What is the voltage given 180 ohms and 112.5 mW?",
+      "expected": 4.5,
+      "unit": "V",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Voltage = 4.5 V.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nV = √(P × R) = √(0.1125 W × 180 Ω) = 4.5 V\n\nI = V / R = 4.5 V / 180 Ω = 0.025 A\n\nCheck: I × R = 4.5 V agrees with V = 4.5 V. I² × R = 0.1125 W agrees with P = 0.1125 W.",
+      "correct": true
+    },
+    {
+      "question": "112.5 mW and 180 ohms. Calculate the current.",
+      "expected": 0.025,
+      "unit": "A",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Current = 0.025 A.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nV = √(P × R) = √(0.1125 W × 180 Ω) = 4.5 V\n\nI = V / R = 4.5 V / 180 Ω = 0.025 A\n\nCheck: I × R = 4.5 V agrees with V = 4.5 V. I² × R = 0.1125 W agrees with P = 0.1125 W.",
+      "correct": true
+    },
+    {
+      "question": "What is the resistance given 2.5 volts and 4000 microamperes?",
+      "expected": 625.0,
+      "unit": "Ω",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Resistance = 625 Ω.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nR = V / I = 2.5 V / 0.004 A = 625 Ω\n\nP = V × I = 2.5 V × 0.004 A = 0.01 W\n\nCheck: I × R = 2.5 V agrees with V = 2.5 V. I² × R = 0.01 W agrees with P = 0.01 W.",
+      "correct": true
+    },
+    {
+      "question": "4000 microamperes and 2.5 volts. Calculate the power.",
+      "expected": 0.01,
+      "unit": "W",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Power = 0.01 W.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nR = V / I = 2.5 V / 0.004 A = 625 Ω\n\nP = V × I = 2.5 V × 0.004 A = 0.01 W\n\nCheck: I × R = 2.5 V agrees with V = 2.5 V. I² × R = 0.01 W agrees with P = 0.01 W.",
+      "correct": true
+    },
+    {
+      "question": "What is the current given 2.5 volts and .625 kΩ?",
+      "expected": 0.004,
+      "unit": "A",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Current = 0.004 A.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nI = V / R = 2.5 V / 625 Ω = 0.004 A\n\nP = V × I = 2.5 V × 0.004 A = 0.01 W\n\nCheck: I × R = 2.5 V agrees with V = 2.5 V. I² × R = 0.01 W agrees with P = 0.01 W.",
+      "correct": true
+    },
+    {
+      "question": ".625 kΩ and 2.5 volts. Calculate the power.",
+      "expected": 0.01,
+      "unit": "W",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Power = 0.01 W.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nI = V / R = 2.5 V / 625 Ω = 0.004 A\n\nP = V × I = 2.5 V × 0.004 A = 0.01 W\n\nCheck: I × R = 2.5 V agrees with V = 2.5 V. I² × R = 0.01 W agrees with P = 0.01 W.",
+      "correct": true
+    },
+    {
+      "question": "What is the current given 2.5 volts and 10 milliwatts?",
+      "expected": 0.004,
+      "unit": "A",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Current = 0.004 A.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nI = P / V = 0.01 W / 2.5 V = 0.004 A\n\nR = V / I = 2.5 V / 0.004 A = 625 Ω\n\nCheck: I × R = 2.5 V agrees with V = 2.5 V. I² × R = 0.01 W agrees with P = 0.01 W.",
+      "correct": true
+    },
+    {
+      "question": "10 milliwatts and 2.5 volts. Calculate the resistance.",
+      "expected": 625.0,
+      "unit": "Ω",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Resistance = 625 Ω.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nI = P / V = 0.01 W / 2.5 V = 0.004 A\n\nR = V / I = 2.5 V / 0.004 A = 625 Ω\n\nCheck: I × R = 2.5 V agrees with V = 2.5 V. I² × R = 0.01 W agrees with P = 0.01 W.",
+      "correct": true
+    },
+    {
+      "question": "What is the voltage given 4000 microamperes and .625 kΩ?",
+      "expected": 2.5,
+      "unit": "V",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Voltage = 2.5 V.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nV = I × R = 0.004 A × 625 Ω = 2.5 V\n\nP = V × I = 2.5 V × 0.004 A = 0.01 W\n\nCheck: I × R = 2.5 V agrees with V = 2.5 V. I² × R = 0.01 W agrees with P = 0.01 W.",
+      "correct": true
+    },
+    {
+      "question": ".625 kΩ and 4000 microamperes. Calculate the power.",
+      "expected": 0.01,
+      "unit": "W",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Power = 0.01 W.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nV = I × R = 0.004 A × 625 Ω = 2.5 V\n\nP = V × I = 2.5 V × 0.004 A = 0.01 W\n\nCheck: I × R = 2.5 V agrees with V = 2.5 V. I² × R = 0.01 W agrees with P = 0.01 W.",
+      "correct": true
+    },
+    {
+      "question": "What is the voltage given 4000 microamperes and 10 milliwatts?",
+      "expected": 2.5,
+      "unit": "V",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Voltage = 2.5 V.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nV = P / I = 0.01 W / 0.004 A = 2.5 V\n\nR = V / I = 2.5 V / 0.004 A = 625 Ω\n\nCheck: I × R = 2.5 V agrees with V = 2.5 V. I² × R = 0.01 W agrees with P = 0.01 W.",
+      "correct": true
+    },
+    {
+      "question": "10 milliwatts and 4000 microamperes. Calculate the resistance.",
+      "expected": 625.0,
+      "unit": "Ω",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Resistance = 625 Ω.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nV = P / I = 0.01 W / 0.004 A = 2.5 V\n\nR = V / I = 2.5 V / 0.004 A = 625 Ω\n\nCheck: I × R = 2.5 V agrees with V = 2.5 V. I² × R = 0.01 W agrees with P = 0.01 W.",
+      "correct": true
+    },
+    {
+      "question": "What is the voltage given .625 kΩ and 10 milliwatts?",
+      "expected": 2.5,
+      "unit": "V",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Voltage = 2.5 V.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nV = √(P × R) = √(0.01 W × 625 Ω) = 2.5 V\n\nI = V / R = 2.5 V / 625 Ω = 0.004 A\n\nCheck: I × R = 2.5 V agrees with V = 2.5 V. I² × R = 0.01 W agrees with P = 0.01 W.",
+      "correct": true
+    },
+    {
+      "question": "10 milliwatts and .625 kΩ. Calculate the current.",
+      "expected": 0.004,
+      "unit": "A",
+      "saved": true,
+      "provider": "calculator",
+      "answer": "Current = 0.004 A.\n\nOne ideal ohmic resistor at steady DC, using positive magnitudes.\n\nV = √(P × R) = √(0.01 W × 625 Ω) = 2.5 V\n\nI = V / R = 2.5 V / 625 Ω = 0.004 A\n\nCheck: I × R = 2.5 V agrees with V = 2.5 V. I² × R = 0.01 W agrees with P = 0.01 W.",
+      "correct": true
+    }
+  ]
+}

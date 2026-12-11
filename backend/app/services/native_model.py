@@ -41,7 +41,9 @@ def native_status() -> dict:
         "capability_evaluated": False,
         "kv_cache_storage_dtype": settings.native_kv_cache_dtype,
         "evidence_level": "experimental_checkpoint",
-        "notice": "Checkpoint inference is experimental. A loaded model is not evidence of research capability.",
+        "notice": ("Medha automatically selects an internal decoder for each question. The installed bundle is experimental."
+                   if settings.native_format == "unified" else
+                   "Checkpoint inference is experimental. A loaded model is not evidence of research capability."),
         **(_metadata if status == "loaded" else {}),
     }
 
@@ -72,8 +74,22 @@ def _load() -> tuple:
         raise ValueError("CUDA is unavailable in the inference runtime.")
     device = torch.device(settings.native_device)
     try:
-        net, tokenizer = load_checkpoint(path, device)
-        if not hasattr(tokenizer, "encode_chat"):
+        extra = {}
+        if settings.native_format == "unified":
+            from medha_local_llm.unified import load_unified
+            net, tokenizer, profile = load_unified(path)
+            net.to(device)
+            window = max(expert.config.block_size for expert in net.experts.values())
+            extra = {"format": "unified", "profile": profile, "science_planner": net.science_planner is not None,
+                     "expert_parameters": {key: sum(p.numel() for p in expert.parameters()) for key, expert in net.experts.items()}}
+            if net.science_planner:
+                planner = net.science_planner
+                heads = (planner.topic, planner.role, *planner.form.values())
+                extra["planner_parameters"] = sum(head.weights.numel() + head.bias.numel() for head in heads)
+        else:
+            net, tokenizer = load_checkpoint(path, device)
+            window = net.config.block_size
+        if settings.native_format == "decoder" and not hasattr(tokenizer, "encode_chat"):
             raise ValueError("This checkpoint predates the native chat tokenizer.")
         with path.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
@@ -84,9 +100,10 @@ def _load() -> tuple:
     _identity = identity
     _metadata = {
         "checkpoint_sha256": digest,
-        "parameters": sum(p.numel() for p in net.parameters()),
-        "context_tokens": net.config.block_size,
+        "parameters": sum(p.numel() for p in net.parameters()) + extra.get("planner_parameters", 0),
+        "context_tokens": window,
         "device": str(device),
+        **extra,
     }
     return _loaded
 
@@ -150,6 +167,12 @@ def native_prompt_budget() -> PromptBudget:
         with _lock:
             loaded = _load()
     net, tokenizer, _ = loaded
+    if settings.native_format == "unified":
+        window, output = _native_limits(max(expert.config.block_size for expert in net.experts.values()))
+        # The prompt must fit at least the longest-context expert, even when each
+        # branch learned a different BPE vocabulary.
+        return PromptBudget(window, output, lambda text: max(len(v.encode(text)) for v in tokenizer.values()),
+                            per_message=1, template=2)
     window, output = _native_limits(net.config.block_size)
     # encode_chat uses one role marker per turn, a BOS and an assistant prefix.
     return PromptBudget(window, output, lambda text: len(tokenizer.encode(text)), per_message=1, template=2)
@@ -165,12 +188,18 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
         net, tokenizer, device = _load()
         import torch
 
-        window, limit = _native_limits(net.config.block_size)
+        unified = net if settings.native_format == "unified" else None
+        window, limit = _native_limits(_metadata["context_tokens"] if unified is not None else net.config.block_size)
         if max_tokens is not None:
             if max_tokens < 1:
                 raise ValueError("The requested output limit must be positive.")
             limit = min(limit, max_tokens)
-        ids = tokenizer.encode_chat(messages, add_assistant_prompt=True)
+        if unified is not None:
+            name, tokens = unified.prompt_for(messages, tokenizer, limit)
+            tokenizer, net = tokenizer[name], unified.experts[name]
+            ids = tokens[0].tolist()
+        else:
+            ids = tokenizer.encode_chat(messages, add_assistant_prompt=True)
         if len(ids) + limit > window:
             raise PromptTooLong("The native checkpoint has insufficient context for this prompt and reply.")
         if not ids:
@@ -184,17 +213,23 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
             "fp16": torch.float16,
             "bf16": torch.bfloat16,
         }[settings.native_kv_cache_dtype]
-        prefix_cache, prefix_length = (None, 0)
-        if cache_dtype is None:
-            prefix_cache, prefix_length = _cached_system_prefix(
-                net, tokenizer, device, messages, _metadata["checkpoint_sha256"]
-            )
         with hook, torch.inference_mode():
+            # Unified experts share a checkpoint hash and use their own prompt
+            # framing. Only reuse KV from the decoder chat serialization.
+            prefix_cache, prefix_length = (None, 0)
+            if cache_dtype is None and unified is None:
+                prefix_cache, prefix_length = _cached_system_prefix(
+                    net, tokenizer, device, messages, _metadata["checkpoint_sha256"]
+                )
+            # Use the verified decoder settings for the science planner.
+            sampling = {"top_k": 1} if unified is not None and unified.science_planner else {"temperature": 0.7, "top_p": 0.9}
             output = net.generate(
-                tokens, max_new_tokens=limit, temperature=0.7, top_p=0.9,
+                tokens, max_new_tokens=limit,
                 eos_token_id=tokenizer.eos_token_id, cache_dtype=cache_dtype,
-                prefix_key_values=prefix_cache, prefix_length=prefix_length,
+                prefix_key_values=prefix_cache, prefix_length=prefix_length, **sampling,
             )
         generated = output[0, len(ids):].tolist()
         answer = tokenizer.decode(generated, skip_special_tokens=True).strip()
+        if unified is not None:
+            answer = unified.checked_answer(messages[-1]["content"], answer)
         return answer, len(ids), len(generated), _metadata["checkpoint_sha256"]

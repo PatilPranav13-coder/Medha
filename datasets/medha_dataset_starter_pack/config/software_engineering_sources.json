@@ -70,7 +70,7 @@
     {
       "source_id": "bigcode/the-stack-v2",
       "repository_url": "https://huggingface.co/datasets/bigcode/the-stack-v2",
-      "revision": null,
+      "revision": "e565caa3a78c2423bd374333a472b049eb090e47",
       "declared_license": "other",
       "underlying_license": "unknown",
       "usage_status": "hold",
@@ -79,6 +79,58 @@
       "reviewer": "pending-human-review",
       "license_scope": "file-reviewed",
       "review_notes": "Do not harvest before gated access agreement, SWH/INRIA terms, original repository licences and removal/update procedures are handled."
+    },
+    {
+      "source_id": "bigcode/starcoderdata",
+      "repository_url": "https://huggingface.co/datasets/bigcode/starcoderdata",
+      "revision": "9fc30b578cedaec69e47302df72cf00feed7c8c4",
+      "declared_license": "other",
+      "underlying_license": "unknown",
+      "usage_status": "hold",
+      "license_evidence_url": "https://huggingface.co/datasets/bigcode/starcoderdata/tree/9fc30b578cedaec69e47302df72cf00feed7c8c4",
+      "reviewed_at": "2026-12-10",
+      "reviewer": "pending-human-review",
+      "license_scope": "file-reviewed",
+      "review_notes": "Auto-gated. Verify dataset terms, per-file rights and permitted uses before pretraining."
+    },
+    {
+      "source_id": "nvidia/OpenCodeInstruct",
+      "repository_url": "https://huggingface.co/datasets/nvidia/OpenCodeInstruct",
+      "revision": "8f3ba5bafe4d6e8db46082cf7ae6741bc370604d",
+      "declared_license": "CC-BY-4.0",
+      "underlying_license": "unknown",
+      "usage_status": "hold",
+      "license_evidence_url": "https://huggingface.co/datasets/nvidia/OpenCodeInstruct/tree/8f3ba5bafe4d6e8db46082cf7ae6741bc370604d",
+      "reviewed_at": "2026-12-10",
+      "reviewer": "pending-human-review",
+      "license_scope": "file-reviewed",
+      "review_notes": "Dataset card reports CC BY 4.0. Review attribution, origin of each problem and solution, and evaluation overlaps."
+    },
+    {
+      "source_id": "code-search-net/code_search_net",
+      "repository_url": "https://huggingface.co/datasets/code-search-net/code_search_net",
+      "revision": "bd0cf261e357a3eb5c8fba490d23ec1a1cd59555",
+      "declared_license": "other",
+      "underlying_license": "unknown",
+      "usage_status": "hold",
+      "license_evidence_url": "https://huggingface.co/datasets/code-search-net/code_search_net/tree/bd0cf261e357a3eb5c8fba490d23ec1a1cd59555",
+      "reviewed_at": "2026-12-10",
+      "reviewer": "pending-human-review",
+      "license_scope": "file-reviewed",
+      "review_notes": "Use the dataset revision and underlying repository and file metadata. This dataset is separate from the CodeSearchNet tooling repository."
+    },
+    {
+      "source_id": "SWE-bench/SWE-smith",
+      "repository_url": "https://huggingface.co/datasets/SWE-bench/SWE-smith",
+      "revision": "ea6d7173829c7ec8fa16c22055699ff2e9188091",
+      "declared_license": "MIT",
+      "underlying_license": "unknown",
+      "usage_status": "hold",
+      "license_evidence_url": "https://huggingface.co/datasets/SWE-bench/SWE-smith/tree/ea6d7173829c7ec8fa16c22055699ff2e9188091",
+      "reviewed_at": "2026-12-10",
+      "reviewer": "pending-human-review",
+      "license_scope": "file-reviewed",
+      "review_notes": "Review the dataset card and rights in each upstream task repository. Reconstruct pinned base revisions and replay regression and preservation tests."
     }
   ]
 }

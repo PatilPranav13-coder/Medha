@@ -136,6 +136,13 @@ def main() -> None:
         command("POST", owner.path + "/window", {"handle": handles[-1]})
         owner.contains("section[aria-label='Cited passage'] blockquote", fact)
         print("Chrome opened the exact cited private passage from a model-free Research answer.")
+        command("POST", owner.path + "/url", {"url": WEB})
+        owner.click("select[aria-label='Technical mode'] option[value=engineering]")
+        owner.type("textarea[aria-label='Message Medha']", "12 ohms and 2 amperes. Find voltage.")
+        owner.click("button[aria-label='Send message']")
+        owner.contains(".from-assistant:last-child .message-content", "Voltage = 24 V.")
+        owner.contains(".from-assistant:last-child .message-meta", "DC resistor calculator")
+        print("Chrome displayed the calculated voltage and its tool attribution without a model.")
     with Browser(mobile=True) as member:
         member.signup("member@example.org")
         member.type("input[name=invitation]", "invalid-workspace-code")
