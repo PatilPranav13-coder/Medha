@@ -83,7 +83,7 @@ export interface ModelCatalog {
   configured: boolean;
   models: { id: string; name: string }[];
   gateway?: { enabled: boolean; frontier_enabled: boolean; profiles: { id: string; model: string; tier: string }[] };
-  native?: { status: string; configured: boolean; checkpoint_present: boolean; runtime_available: boolean; capability_evaluated: boolean; notice: string; checkpoint_sha256?: string; parameters?: number; context_tokens?: number; device?: string };
+  native?: { status: string; configured: boolean; checkpoint_present: boolean; runtime_available: boolean; capability_evaluated: boolean; notice: string; checkpoint_sha256?: string; parameters?: number; context_tokens?: number; device?: string; format?: "unified"; profile?: "local-prototype" | "100m-1b-1t"; expert_parameters?: Record<string, number>; planner_parameters?: number };
 }
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");

@@ -37,6 +37,7 @@ class Settings:
     cookie_secure: bool = os.getenv("MEDHA_COOKIE_SECURE", "false").lower() == "true"
     storage_dir: str = os.getenv("MEDHA_STORAGE_DIR", "./data/private-documents")
     native_checkpoint: str = os.getenv("MEDHA_NATIVE_CHECKPOINT", "")
+    native_format: str = os.getenv("MEDHA_NATIVE_FORMAT", "decoder")
     native_device: str = os.getenv("MEDHA_NATIVE_DEVICE", "cpu")
     native_max_tokens: int = int(os.getenv("MEDHA_NATIVE_MAX_TOKENS", "128"))
     registration_enabled: bool = os.getenv("MEDHA_REGISTRATION_ENABLED", "true").lower() == "true"
@@ -45,6 +46,9 @@ class Settings:
     max_users: int = int(os.getenv("MEDHA_MAX_USERS", "100"))
     max_request_bytes: int = int(os.getenv("MEDHA_MAX_REQUEST_BYTES", str(11 * 1024 * 1024)))
     max_response_chars: int = int(os.getenv("MEDHA_MAX_RESPONSE_CHARS", "80000"))
+    model_context_tokens: int = int(os.getenv("MEDHA_MODEL_CONTEXT_TOKENS", "4096"))
+    max_output_tokens: int = int(os.getenv("MEDHA_MAX_OUTPUT_TOKENS", "512"))
+
     # Match the scheduler's bounded worker deadline. Chat and sandbox workers use their own defaults.
     factory_model_timeout_seconds: int = int(os.getenv("MEDHA_FACTORY_MODEL_TIMEOUT_SECONDS", "180"))
     agent_enabled: bool = os.getenv("MEDHA_AGENT_ENABLED", "false").lower() == "true"
@@ -71,6 +75,12 @@ class Settings:
     generation_queue_seconds: float = float(os.getenv("MEDHA_GENERATION_QUEUE_SECONDS", "15"))
 
     def __post_init__(self) -> None:
+        if self.native_format not in {"decoder", "unified"}:
+            raise ValueError("MEDHA_NATIVE_FORMAT must be decoder or unified.")
+        if self.ai_provider == "native" and self.native_format == "unified" and len(self.configured_models) > 1:
+            raise ValueError("A unified native checkpoint must use one public model name.")
+        if not 1 <= self.max_output_tokens < self.chat_window:
+            raise ValueError("MEDHA_MAX_OUTPUT_TOKENS must be positive and smaller than the effective model context.")
         for name in ("auth_requests_per_ip_per_minute", "chat_requests_per_ip_per_minute",
                      "chat_requests_per_user_per_minute", "max_concurrent_generations"):
             if getattr(self, name) < 1:
@@ -79,6 +89,10 @@ class Settings:
             raise ValueError("MEDHA_MAX_QUEUED_GENERATIONS must be zero or greater.")
         if not math.isfinite(self.generation_queue_seconds) or self.generation_queue_seconds <= 0:
             raise ValueError("MEDHA_GENERATION_QUEUE_SECONDS must be positive and finite.")
+
+    @property
+    def chat_window(self) -> int:
+        return min(self.model_context_tokens, 8192)
 
     @property
     def configured_models(self) -> tuple[str, ...]:

@@ -1,5 +1,9 @@
 # Launch decisions
 
+## Public identity for the native model
+
+One CPU chat and one research deployment can use the same workspace, Conversations API and native provider. Use one public model ID for a routed bundle. Each decoder keeps its tokenizer and weights so checkpoints with different hidden dimensions remain usable. Report the local prototype and the full-size research design separately. The scientific planner and arithmetic verifier came from Medha's own research branch at `81fa72f`. [Architecture, counts and assembly](UNIFIED_NATIVE_MODEL.md)
+
 ## 4 December 2026 — Personal accounts and workspace seats on main
 
 The Next.js client at `frontend/src` and the FastAPI app at `backend/app` share one Free registration flow. PostgreSQL migration 0008 assigns Free to existing accounts and leaves their historical consent fields empty. New accounts record the version and time of explicit consent. An operator provisions an organization and its owner privately delivers invitations. Account creation, membership and billing are separate operations. Precise seat reservation, expiry and one-time redemption use database transactions in both supported database dialects.
@@ -137,3 +141,27 @@ The coordinator may request one correction to malformed planner output for the s
 ## 2026-12-11 — Validate Factory exports before verification
 
 Planning and patch integration use the source export limits. A revision to shared requirements invalidates completed work that used the previous plan, even if the task descriptions stayed the same.
+
+## Context for signed-in model calls
+
+The app reserves reply space within the smaller of the configured model context and 8,192 tokens. Set `MEDHA_MODEL_CONTEXT_TOKENS` to the smallest served chat context when registering several models. Remote models default to 4,096 total and 512 output tokens. Without the server's tokenizer, budget one token per UTF-8 byte plus eight per message and 64 for the template. This conservative estimate can leave space unused, particularly for non-English text. Check the actual chat template and reported usage on the target model.
+
+The complete current question and dated instructions are mandatory. Prefer complete passages for that question, followed by project details and memories, then fill remaining space with the newest complete exchanges. Read at most 128 history rows. If required text exceeds the budget, ordinary chat returns 422 before changing history. Research can still return cited excerpts when model synthesis cannot fit. Each draft citation must refer to evidence that reached the model.
+
+The experimental native backend counts its own tokenizer's role markers and content exactly. When the normal instructions themselves exceed the available input window, it uses a short dated profile for ordinary dialogue and serves grounded requests from excerpts. Tiny checkpoints can still be too small for a particular question. The full conversation remains available in the workspace.
+
+## Checking DC calculations in Engineering chat
+
+Engineering chat and Lab use the same equations for one ideal ohmic resistor at steady DC. Enter two distinct positive quantities from voltage, current, resistance and power. Chat accepts prompts such as “What is the voltage across a 4.7 kΩ resistor carrying 2 mA?” and shows the substitution in SI units. The solver checks both V = IR and P = I²R to a relative tolerance of 1e-12 before displaying the result. This checks arithmetic under the stated assumption. Physical validation needs measurements.
+
+Safety runs first. With web search set to Off or Auto, the calculator handles self-contained resistor questions locally without using a model slot. Always preserves an explicit web request. File and prior-turn references use the existing conversation path. Ambiguous values, inconsistent labels, unsupported circuit configurations and out-of-range inputs in recognized calculation requests receive clarification. Signed values, zero, AC impedances and resistor networks need a different solver.
+
+Chat saves the calculator name and version with its answer. Lab keeps the input snapshot and a hash of the calculator and its registry for review and replay. The existing four Lab tools retain their previous source fingerprints so pending runs still verify.
+
+## Six-skill coding curriculum
+
+The first coding pack uses original toy fixtures and the existing Data Factory promotion gates. The public smoke split covers all six skills. The demonstration trace records replayed commands and identifies its actor as a reference replay. Medha's future training traces require model-run provenance and independent isolated verification.
+
+## Native coding pilot
+
+The coding catalogue is read at a pinned revision for provenance. The local experiment uses freshly generated arithmetic fixtures and records code-generation tests on held-out operator–constant combinations. Prompt variants belong to the same split as their underlying task. Generated snippets are scored through a restricted AST evaluator. The pilot remains separate from the approved corpus and production model registry.

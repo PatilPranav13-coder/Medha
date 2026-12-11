@@ -8,6 +8,10 @@ This folder contains the canonical data formats and ingestion policy for Medha. 
 - **Preference:** chosen/rejected answers with separate 0–4 quality dimensions.
 - **Evaluation:** sealed, independently reviewed tasks with rubrics and hidden tests.
 
+## Coding curriculum
+
+The [six-skill coding pack](coding_curriculum/README.md) contains replayable exercises and separate exports for the four training stages.
+
 ## Files
 - `docs/TRAINING_RECORD_FORMATS.md` — field-level guidance and examples.
 - `docs/DATASET_CATALOG.md` — schemas and recommended roles for all eight selected sources.

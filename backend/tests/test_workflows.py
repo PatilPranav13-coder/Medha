@@ -7,7 +7,7 @@ import pytest
 from . import signup_details
 
 from app.db import SessionLocal
-from app.workflows import tools
+from app.workflows import registry as tools
 from app.workflows.models import ResearchRun
 
 
@@ -152,7 +152,7 @@ def test_tool_change_requires_review_and_failed_runs_have_new_attempts(signed_in
     path = f"/api/projects/{pid}/runs/{run['id']}"
     signed_in.post(f"{path}/approve", json={"input_hash": run["input_hash"]})
     original_hash = tools.source_hash
-    monkeypatch.setattr(tools, "source_hash", lambda: "f" * 64)
+    monkeypatch.setattr(tools, "source_hash", lambda tool_id: "f" * 64)
     assert signed_in.post(f"{path}/execute").status_code == 409
     monkeypatch.setattr(tools, "source_hash", original_hash)
 
@@ -182,5 +182,7 @@ def test_snapshot_tampering_fails_closed(signed_in):
 def test_catalog_describes_execution_without_claiming_sandbox(signed_in):
     result = signed_in.get("/api/tools")
     assert result.status_code == 200
-    assert len(result.json()["tools"]) == 4
+    assert {item["id"] for item in result.json()["tools"]} == {
+        "dc_resistor", "csv_summary", "linear_regression", "brayton_sweep", "decay_ode",
+    }
     assert result.json()["arbitrary_code_execution"] is False

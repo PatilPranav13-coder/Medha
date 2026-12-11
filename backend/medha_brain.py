@@ -74,9 +74,10 @@ def trim_history(messages: Sequence[Message], token_budget: int) -> list[dict[st
     return ([system] if system is not None else []) + kept
 
 
-def system_prompt() -> str:
+def system_prompt(*, compact_native: bool = False) -> str:
     """Read the short, versioned prompt and inject the server's current date."""
-    prompt = SYSTEM_PROMPT_PATH.read_text(encoding="utf-8")
+    path = SYSTEM_PROMPT_PATH.with_name("native-system.md") if compact_native else SYSTEM_PROMPT_PATH
+    prompt = path.read_text(encoding="utf-8")
     today = datetime.now(timezone.utc).date().isoformat()
     return prompt.replace("{{CURRENT_DATE}}", today)
 

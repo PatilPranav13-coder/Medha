@@ -56,7 +56,7 @@ def test_cancel_during_sql_claim_releases_the_eventual_commit(signed_in, monkeyp
         with SessionLocal() as db:
             conversation = db.get(Conversation, chat_id)
             owner = db.get(User, conversation.user_id)
-            response = await conversations._start_turn(conversation, owner, "Hello", "code", None, False, [], db)
+            response = await conversations._start_turn(conversation, owner, "Hello", "code", None, "off", [], db)
         task = asyncio.create_task(response.prepare(silent_client))
         try:
             assert await asyncio.to_thread(entered.wait, 3)
