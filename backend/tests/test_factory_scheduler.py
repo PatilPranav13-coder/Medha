@@ -172,6 +172,39 @@ def test_plan_revision_keeps_unchanged_dependency_closures_and_reassigns_changed
     assert wave(s=inspect_base)
 
 
+def test_revision_regenerates_equal_tasks_when_shared_contract_changes(new):
+    def temperature_plan(unit):
+        return {**plan(spec("store"), spec("web", ("store",))),
+                "architecture": f"Store and display temperatures in {unit}."}
+
+    async def initial(_):
+        return temperature_plan("Celsius")
+
+    async def revised(_):
+        return temperature_plan("kelvin")
+
+    async def implement(payload):
+        result = await specialist(payload)
+        result["files"] = {path: payload["plan"]["architecture"] for path in result["files"]}
+        return result
+
+    assert wave(p=initial)
+    command(new, "approve")
+    while wave(s=implement):
+        pass
+    assert all("Celsius" in content for content in state(new)["files"].values())
+
+    command(new, "revise", instruction="Use kelvin for all temperatures.")
+    assert wave(p=revised)
+    assert {t["status"] for t in state(new)["tasks"]} == {"pending"}
+    command(new, "approve")
+    while wave(s=implement):
+        pass
+    final = state(new)
+    assert final["status"] == "completed"
+    assert final["files"] and all("kelvin" in content for content in final["files"].values())
+
+
 def test_failed_task_retries_independently_and_blocks_only_dependants(new):
     approve(new)
 

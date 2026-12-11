@@ -6,6 +6,7 @@ import json
 import re
 from graphlib import CycleError, TopologicalSorter
 
+from app.factory.builds import MAX_SOURCE_BYTES, MAX_SOURCE_FILES, MAX_SOURCE_FILE_BYTES
 from app.sandbox.workspace import safe_relative_path, validate_files
 
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}\Z")
@@ -60,6 +61,8 @@ def validate_plan(plan: dict) -> tuple[dict, list[str]]:
                 raise ValueError("overlapping_file_ownership")
             owners.add(folded)
         specs[key] = {**task, "priority": priority}
+    if len(owners) > MAX_SOURCE_FILES:
+        raise ValueError("workspace_quota")
     for spec in specs.values():
         if not set(spec["dependencies"]).issubset(specs):
             raise ValueError("unknown_dependency")
@@ -103,7 +106,8 @@ def integrate(tasks: list) -> dict[str, str]:
             files[path] = content
     if not files:
         raise ValueError("no_source_files")
-    return validate_files(files)
+    return validate_files(files, max_bytes=MAX_SOURCE_BYTES, max_files=MAX_SOURCE_FILES,
+                          max_file_bytes=MAX_SOURCE_FILE_BYTES)
 
 
 def verification_passed(result: dict, platforms: list[str]) -> bool:

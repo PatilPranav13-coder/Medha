@@ -8,6 +8,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from app.agent.context import wrap_untrusted
+from app.factory.builds import MAX_SOURCE_FILES
 from app.factory import model_io
 from app.factory.specialists import PLATFORMS, ROLES, WEB_CONTRACT, artifact_path
 
@@ -90,8 +91,8 @@ def validate_plan(value: dict, platforms: list[str]) -> dict:
             owners[folded] = task.id
     if not owners or any("/".join(path.split("/")[:i]) in owners for path in owners for i in range(1, path.count("/") + 1)):
         raise ValueError("The plan requires a consistent source tree with file deliverables.")
-    if len(owners) > 128:
-        raise ValueError("Plan exceeds the sandbox file limit.")
+    if len(owners) > MAX_SOURCE_FILES:
+        raise ValueError(f"Plan exceeds the source export limit of {MAX_SOURCE_FILES} files.")
     try:
         list(TopologicalSorter({k: t.dependencies for k, t in tasks.items()}).static_order())
     except CycleError:

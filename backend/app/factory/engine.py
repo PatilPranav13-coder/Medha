@@ -198,12 +198,16 @@ def _apply_plan(db, run, plan, order):
     invalidate = plan.get("repair_tasks", [])
     if not isinstance(invalidate, list) or any(not isinstance(k, str) or k not in indexed for k in invalidate):
         raise ValueError("invalid_repair_tasks")
+    # Specialists receive the whole plan. A change to shared requirements can
+    # make a completed artifact stale even when the task description is equal.
+    shared_changed = any(run.plan.get(key) != plan.get(key)
+                         for key in ("prd", "features", "architecture", "stack", "specialists"))
     for key in order:
         spec = indexed[key]
         task = old.pop(key, None)
         if task is None:
             db.add(FactoryTask(run_id=run.id, key=key, spec=spec))
-        elif (key not in invalidate and task.status == "completed" and spec == task.spec
+        elif (not shared_changed and key not in invalidate and task.status == "completed" and spec == task.spec
               and set(spec["dependencies"]) <= retained):
             retained.add(key)
         else:

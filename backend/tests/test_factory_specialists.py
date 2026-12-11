@@ -1,11 +1,12 @@
 import asyncio
 import copy
 from dataclasses import replace
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
-from app.factory import model_io, planning, specialists
+from app.factory import builds, graph, model_io, planning, specialists
 from app.gateway import profiles, service
 from app.gateway.adapters import ProviderAdapter
 from app.gateway.models import ModelProfile
@@ -43,6 +44,31 @@ def test_registry_and_project_specific_dag():
     value["specialists"] = [{"id": "custom-color", "specialization": "Assess colour contrast."}]
     assert planning.validate_plan(value, ["web"])["tasks"][-1]["role"] == "custom-color"
     assert "public_reference" not in specialists._tools("custom-color")
+
+
+def test_plan_and_source_export_share_the_same_file_limit():
+    value = webplan()
+    for index in range(builds.MAX_SOURCE_FILES - 4):
+        value["tasks"][index % 2]["paths"].append(f"src/file{index}.txt")
+    accepted = planning.validate_plan(value, ["web"])
+    graph.validate_plan(accepted)
+    files = {path: "small" for task_spec in accepted["tasks"] for path in task_spec["paths"]}
+    assert len(files) == builds.MAX_SOURCE_FILES and builds.source_zip(files)
+    value["tasks"][0]["paths"].append("src/extra.txt")
+    with pytest.raises(ValueError, match="source export limit"):
+        planning.validate_plan(value, ["web"])
+    with pytest.raises(ValueError, match="workspace_quota"):
+        graph.validate_plan(value)
+
+
+def test_integration_enforces_aggregate_export_size():
+    tasks = []
+    for index in range(7):
+        files = {f"src/{index}/{name}.txt": "x" * 200_000 for name in range(3)}
+        tasks.append(SimpleNamespace(key=str(index), spec={"paths": list(files)},
+                                     result={"files": files, "summary": "Fixture"}))
+    with pytest.raises(ValueError, match="workspace_quota"):
+        graph.integrate(tasks)
 
 
 @pytest.mark.parametrize("change", ["cycle", "unknown_dep", "overlap", "reserved", "nested", "platform", "review",

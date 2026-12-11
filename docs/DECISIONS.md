@@ -133,3 +133,7 @@ Use a larger queue explicitly for the 50-client stub experiment. Report its sett
 ## App Factory plan correction and delivery
 
 The coordinator may request one correction to malformed planner output for the same requirements revision. It stores validation feedback with the failed attempt and accounts for each model call independently. Dispatch of the corrected graph requires owner approval. A specialist that requests owner input waits for an explicit retry. Schema-constrained decoding is enabled per compatible model profile.
+
+## 2026-12-11 — Validate Factory exports before verification
+
+Planning and patch integration use the source export limits. A revision to shared requirements invalidates completed work that used the previous plan, even if the task descriptions stayed the same.

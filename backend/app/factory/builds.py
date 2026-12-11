@@ -18,6 +18,9 @@ from app.gateway.security import redact, validate_endpoint
 from app.sandbox.workspace import validate_files
 
 PLATFORMS = frozenset({"web", "android", "ios", "macos", "windows"})
+MAX_SOURCE_FILES = 120
+MAX_SOURCE_BYTES = 4_000_000
+MAX_SOURCE_FILE_BYTES = 512_000
 MAX_ARTIFACT_BYTES = 64 * 1024 * 1024
 MAX_RECEIPT_BYTES = 65_536
 _REMOTE_EXTENSIONS = {
@@ -34,7 +37,8 @@ class BuildError(ValueError):
 
 
 def checked_files(files: dict[str, str]) -> dict[str, str]:
-    checked = validate_files(files, max_bytes=4_000_000, max_files=120, max_file_bytes=512_000)
+    checked = validate_files(files, max_bytes=MAX_SOURCE_BYTES, max_files=MAX_SOURCE_FILES,
+                             max_file_bytes=MAX_SOURCE_FILE_BYTES)
     if not checked:
         raise BuildError("The source tree is empty.")
     names: dict[str, str] = {}
