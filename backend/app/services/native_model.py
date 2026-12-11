@@ -217,9 +217,10 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
             # Unified experts share a checkpoint hash and use their own prompt
             # framing. Only reuse KV from the decoder chat serialization.
             prefix_cache, prefix_length = (None, 0)
-            if cache_dtype is None and unified is None:
+            checkpoint_sha256 = _metadata.get("checkpoint_sha256")
+            if cache_dtype is None and unified is None and checkpoint_sha256:
                 prefix_cache, prefix_length = _cached_system_prefix(
-                    net, tokenizer, device, messages, _metadata["checkpoint_sha256"]
+                    net, tokenizer, device, messages, checkpoint_sha256
                 )
             # Use the verified decoder settings for the science planner.
             sampling = {"top_k": 1} if unified is not None and unified.science_planner else {"temperature": 0.7, "top_p": 0.9}
