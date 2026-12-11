@@ -1,12 +1,21 @@
 import unittest
 
 try:
-    from medha_local_llm.research_1t import describe, topology, trillion_config, verify_size
+    from medha_local_llm.research_1t import audit_layers, describe, topology, trillion_config, verify_size
 except ModuleNotFoundError:
-    from research_1t import describe, topology, trillion_config, verify_size
+    from research_1t import audit_layers, describe, topology, trillion_config, verify_size
 
 
 class TrillionArchitectureTests(unittest.TestCase):
+    def test_audit_checks_every_layer_and_a_full_context_cache(self):
+        size = verify_size()
+        report = audit_layers(size)
+        self.assertEqual(report["layers"], [{"layer": index, "parameters": size.block} for index in range(128)])
+        self.assertEqual(len(report["tensors_per_layer"]), 9)
+        self.assertEqual(report["unique_weight_tensors"], 1154)
+        self.assertEqual(report["cache_shape_per_layer"], [1, 24, 4096, 128])
+        self.assertFalse(report["weight_values_allocated"])
+
     def test_native_dense_preset_counts_actual_unique_tensors(self):
         report = describe()
         self.assertEqual(report["config"]["n_layers"], 128)

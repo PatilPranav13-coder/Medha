@@ -123,20 +123,24 @@ class GroupedQueryAttention(nn.Module):
         present = (k, v) if use_cache else None
 
         group_size = self.n_heads // self.n_kv_heads
-        if group_size != 1:
+        # CUDA SDPA can consume grouped keys and values directly on supported
+        # kernels. Keep the portable expansion for CPU and other backends.
+        native_gqa = group_size != 1 and x.device.type == "cuda"
+        if group_size != 1 and not native_gqa:
             k = k.repeat_interleave(group_size, dim=1)
             v = v.repeat_interleave(group_size, dim=1)
 
         dropout = self.dropout if self.training else 0.0
-        if past_len == 0:
-            # Let PyTorch choose a fused causal kernel on suitable accelerators.
-            attended = F.scaled_dot_product_attention(q, k, v, is_causal=True, dropout_p=dropout)
-        else:
+        causal = None
+        if past_len and query_len > 1:
             # Cached decoding uses an offset query window, not a top-left causal mask.
             key_positions = torch.arange(k.shape[-2], device=x.device)
             query_positions = past_len + torch.arange(query_len, device=x.device)
             causal = key_positions[None, :] <= query_positions[:, None]
-            attended = F.scaled_dot_product_attention(q, k, v, attn_mask=causal, dropout_p=dropout)
+        # With a one-token continuation every available key is already in its past.
+        attended = F.scaled_dot_product_attention(
+            q, k, v, attn_mask=causal, is_causal=past_len == 0, dropout_p=dropout, enable_gqa=native_gqa,
+        )
         attended = attended.transpose(1, 2).contiguous().view(batch, query_len, -1)
         return self.out_proj(attended), present
 

@@ -53,6 +53,63 @@ def verify_size() -> ModelSize:
     return size
 
 
+def audit_layers(size: ModelSize) -> dict:
+    """Check every tensor layout and the full-context forward/cache path on meta."""
+    config = trillion_config()
+    width, ff = config.n_embed, size.ffn_width
+    kv_width = config.n_kv_heads * config.head_dim
+    expected = {
+        "attention_norm.weight": (width,),
+        "attention.q_proj.weight": (width, width),
+        "attention.k_proj.weight": (kv_width, width),
+        "attention.v_proj.weight": (kv_width, width),
+        "attention.out_proj.weight": (width, width),
+        "feed_forward_norm.weight": (width,),
+        "feed_forward.gate_proj.weight": (ff, width),
+        "feed_forward.up_proj.weight": (ff, width),
+        "feed_forward.down_proj.weight": (width, ff),
+    }
+    with torch.device("meta"):
+        model = MedhaTransformer(config).eval()
+        prompt = torch.empty((1, config.block_size - 1), dtype=torch.long)
+        token = torch.empty((1, 1), dtype=torch.long)
+    expected_endpoints = {
+        "token_embedding.weight": (config.vocab_size, width),
+        "norm.weight": (width,),
+        "lm_head.weight": (config.vocab_size, width),
+    }
+    endpoints = {name: tuple(parameter.shape) for name, parameter in model.named_parameters(remove_duplicate=False)
+                 if not name.startswith("blocks.")}
+    if endpoints != expected_endpoints or model.token_embedding.weight is not model.lm_head.weight:
+        raise ValueError("Unexpected 1T embedding, head, or final normalization shape.")
+    members = [parameter for _, parameter in model.named_parameters(remove_duplicate=False)]
+    unique_tensors = len({id(p) for p in members})
+    if len(members) - unique_tensors != 1 or any(p.device.type != "meta" for p in members):
+        raise ValueError("Unexpected weight alias or materialized tensor in the 1T layout.")
+    layers = []
+    for index, layer in enumerate(model.blocks):
+        weights = dict(layer.named_parameters(remove_duplicate=False))
+        if {name: tuple(p.shape) for name, p in weights.items()} != expected:
+            raise ValueError(f"Unexpected 1T tensor layout in decoder layer {index}.")
+        layers.append({"layer": index, "parameters": sum(p.numel() for p in weights.values())})
+    with torch.inference_mode():
+        prefill_logits, _, cache = model(prompt, use_cache=True)
+        logits, _, appended = model(token, past_key_values=cache, use_cache=True)
+    if (tuple(prefill_logits.shape) != (*prompt.shape, config.vocab_size)
+            or tuple(logits.shape) != (*token.shape, config.vocab_size)):
+        raise ValueError("Unexpected logits layout during the 1T cache audit.")
+    for seq, state in ((config.block_size - 1, cache), (config.block_size, appended)):
+        shape = (1, config.n_kv_heads, seq, config.head_dim)
+        if len(state) != config.n_layers or any(tuple(t.shape) != shape for layer in state for t in layer):
+            raise ValueError("Unexpected key/value layout during the 1T cache audit.")
+    return {
+        "layers": layers, "tensors_per_layer": expected, "endpoints": endpoints,
+        "unique_weight_tensors": unique_tensors,
+        "weight_values_allocated": False, "full_context_decode_tokens": config.block_size,
+        "cache_shape_per_layer": list(appended[0][0].shape),
+    }
+
+
 def trainer_state_floor(size: ModelSize, *, tp: int, pp: int, shard: int) -> int:
     """Minimum bytes on the heaviest trainer rank before activation and communication costs."""
     norms = 2 * trillion_config().n_embed
@@ -131,9 +188,12 @@ def main() -> int:
     parser.add_argument("--pp", type=int, help="Pipeline parallel degree for the planning estimate")
     parser.add_argument("--shard", type=int, help="Fully sharded data-parallel degree")
     parser.add_argument("--gpu-gib", type=int, help="Per-GPU memory capacity for a necessary-condition check")
+    parser.add_argument("--audit-layers", action="store_true", help="Check every layer and the full-context cache on meta")
     args = parser.parse_args()
     size = verify_size()
     report = describe(size)
+    if args.audit_layers:
+        report["layer_audit"] = audit_layers(size)
     if any(arg is not None for arg in (args.tp, args.pp, args.shard, args.gpu_gib)):
         if None in (args.tp, args.pp, args.shard):
             parser.error("--tp, --pp and --shard must be supplied together.")

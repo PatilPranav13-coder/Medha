@@ -29,5 +29,6 @@ production model.
 ## Native 1T architecture design
 
 The [Medha 1T design](MEDHA_1T_RESEARCH.md) has 1,001,103,584,256 unique dense
-parameters verified on the metadata-only device. It has no trained weights,
-distributed runtime, or measured capability, and is not a production model.
+parameters verified on the metadata-only device. The distributed runtime has
+small-scale CPU tests. Trained 1T weights, GPU qualification, and measured
+coding or communication capability for this preset are pending.

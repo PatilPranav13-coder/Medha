@@ -128,3 +128,7 @@ The first coding pack uses original toy fixtures and the existing Data Factory p
 ## Native coding pilot
 
 The coding catalogue is read at a pinned revision for provenance. The local experiment uses freshly generated arithmetic fixtures and records code-generation tests on held-out operator–constant combinations. Prompt variants belong to the same split as their underlying task. Generated snippets are scored through a restricted AST evaluator. The pilot remains separate from the approved corpus and production model registry.
+
+## 2026-12-11 — Audit the complete 1T layout without allocating weights
+
+Check every decoder tensor shape and the full-context cache path on the meta device. Pass grouped keys and values directly to CUDA SDPA and omit the redundant mask on a single-token continuation. Preserve the architecture layout and the portable CPU attention path. Coding chat asks for a direct deliverable, a targeted verification command and an honest account of what ran. The shared prompt asks Medha to use the user's language and technical level.
