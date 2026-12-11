@@ -60,6 +60,9 @@ def test_all_chat_actions_keep_an_early_fact_across_ten_turns(signed_in, monkeyp
     prompt = messages[0]["content"]
     assert datetime.now(timezone.utc).date().isoformat() in prompt
     assert "{{CURRENT_DATE}}" not in prompt and "do not invent" in prompt
+    assert "Use the user's language, match their technical level" in prompt
+    assert "Give the requested code or fix first" in prompt
+    assert "verification command and say whether it was run" in prompt
 
 
 def test_oversized_current_question_preserves_history_on_every_action(signed_in, monkeypatch):
