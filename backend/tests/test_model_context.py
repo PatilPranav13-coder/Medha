@@ -60,6 +60,9 @@ def test_all_chat_actions_keep_an_early_fact_across_ten_turns(signed_in, monkeyp
     prompt = messages[0]["content"]
     assert datetime.now(timezone.utc).date().isoformat() in prompt
     assert "{{CURRENT_DATE}}" not in prompt and "do not invent" in prompt
+    assert "Use the user's language, match their technical level" in prompt
+    assert "Give the requested code or fix first" in prompt
+    assert "verification command and say whether it was run" in prompt
 
 
 def test_oversized_current_question_preserves_history_on_every_action(signed_in, monkeypatch):
@@ -79,6 +82,37 @@ def test_oversized_current_question_preserves_history_on_every_action(signed_in,
     for endpoint in (f"{path}/{existing[0]['id']}/resend", f"{path}/{existing[1]['id']}/regenerate"):
         assert signed_in.post(endpoint, json={}).status_code == 422
         assert signed_in.get(path).json() == existing
+
+
+@pytest.mark.parametrize(("draft", "syntax_error"), [
+    ("Try this:\n```python\ndef example(\n```", True),
+    ("  ~~~py\n  value =\n  ~~~", True),
+    ("  ~~~py\n  value = 1\n  ~~~", False),
+    ("```python\nraise RuntimeError('parsing does not execute code')\n```", False),
+    ("Here is an incomplete fragment.\n```python\ndef example(", False),
+    ("````markdown\n```python\ndef example(\n```\n````", False),
+])
+def test_code_chat_reports_syntax_errors_in_stream_and_saved_reply(signed_in, monkeypatch, draft, syntax_error):
+    async def generate(*args, **kwargs):
+        yield draft[:12]
+        yield draft[12:]
+
+    monkeypatch.setattr(conversations, "stream_chat", generate)
+    path = chat_path(signed_in)
+    response = signed_in.post(path, json={"content": "Show a Python snippet."})
+    response.raise_for_status()
+    events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+    assert events[-1]["done"]
+    saved = signed_in.get(path).json()[-1]["content"]
+    feedback = events[-1].get("delta", "")
+    assert saved == draft.strip() + feedback
+    assert "".join(event.get("delta", "") for event in events) == draft + feedback
+    if syntax_error:
+        assert saved.startswith(draft.strip())
+        assert "Python syntax error in block 1, line 1" in saved
+        assert "This check only parses code" in saved
+    else:
+        assert not feedback
 
 
 def test_previously_cited_text_stays_untrusted_on_a_later_unsourced_turn(signed_in, monkeypatch):
@@ -123,6 +157,40 @@ def test_draft_cannot_cite_an_excluded_source(signed_in, monkeypatch):
     saved = signed_in.get(path).json()[-1]
     assert saved["model_provider"] == "extractive" and saved["sources"]
     assert "Invented" not in saved["content"]
+
+
+@pytest.mark.parametrize(("draft", "accepted"), [
+    ("The resistance was 10.0 Ω. [1]", True),
+    ("The resistance was 0.010 kΩ. [1]", True),
+    ("The resistance was 100 ohms. [1]", False),
+    ("The resistance was 10 kΩ. [1]", False),
+    ("The resistance was 10 V. [1]", False),
+    ("The resistance was 10 ohms. [1] The voltage was 100 V.", False),
+])
+def test_synthesis_checks_measurements_against_the_cited_passage(signed_in, monkeypatch, draft, accepted):
+    monkeypatch.setattr(conversations, "settings", replace(conversations.settings, research_synthesis=True))
+
+    async def documents(*args, **kwargs):
+        return [{"title": "Lab observation", "url": "/api/projects/p/research/citations/a/1",
+                 "snippet": "The measured resistance was 10 ohms."}]
+
+    async def generate(messages, _model, on_usage=None):
+        assert "The measured resistance was 10 ohms." in messages[-1]["content"]
+        yield draft
+
+    monkeypatch.setattr(conversations, "retrieve_context", documents)
+    monkeypatch.setattr(conversations, "stream_chat", generate)
+    path = chat_path(signed_in)
+    response = signed_in.post(path, json={"mode": "research", "search_mode": "off",
+                                          "content": "What was the measured resistance?"})
+    assert '"done": true' in response.text
+    saved = signed_in.get(path).json()[-1]
+    assert saved["sources"][0]["snippet"] == "The measured resistance was 10 ohms."
+    if accepted:
+        assert saved["content"] == draft
+    else:
+        assert saved["model_provider"] == "extractive"
+        assert saved["content"] == "The measured resistance was 10 ohms. [1]"
 
 
 def test_small_native_profile_uses_only_private_dialogue_and_falls_back_for_sources(signed_in, monkeypatch):

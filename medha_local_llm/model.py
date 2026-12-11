@@ -88,6 +88,24 @@ def _apply_rope(q: Tensor, k: Tensor, positions: Tensor, base: float) -> tuple[T
     return q * cos + _rotate_half(q) * sin, k * cos + _rotate_half(k) * sin
 
 
+def grouped_attention(q: Tensor, k: Tensor, v: Tensor, past_len: int, dropout: float = 0.0) -> Tensor:
+    """Run causal prefill or an offset cached continuation with grouped keys."""
+    group_size = q.shape[1] // k.shape[1]
+    native_gqa = group_size != 1 and q.device.type == "cuda"
+    if group_size != 1 and not native_gqa:
+        k = k.repeat_interleave(group_size, dim=1)
+        v = v.repeat_interleave(group_size, dim=1)
+    causal = None
+    if past_len and q.shape[-2] > 1:
+        key_positions = torch.arange(k.shape[-2], device=q.device)
+        query_positions = past_len + torch.arange(q.shape[-2], device=q.device)
+        causal = key_positions[None, :] <= query_positions[:, None]
+    # A single cached token can attend to every available key.
+    return F.scaled_dot_product_attention(
+        q, k, v, attn_mask=causal, is_causal=past_len == 0, dropout_p=dropout, enable_gqa=native_gqa,
+    )
+
+
 class GroupedQueryAttention(nn.Module):
     """Use fewer key/value heads than query heads to reduce attention state."""
 
@@ -122,21 +140,8 @@ class GroupedQueryAttention(nn.Module):
             v = torch.cat((past_key_value[1], v), dim=-2)
         present = (k, v) if use_cache else None
 
-        group_size = self.n_heads // self.n_kv_heads
-        if group_size != 1:
-            k = k.repeat_interleave(group_size, dim=1)
-            v = v.repeat_interleave(group_size, dim=1)
-
         dropout = self.dropout if self.training else 0.0
-        if past_len == 0:
-            # Let PyTorch choose a fused causal kernel on suitable accelerators.
-            attended = F.scaled_dot_product_attention(q, k, v, is_causal=True, dropout_p=dropout)
-        else:
-            # Cached decoding uses an offset query window, not a top-left causal mask.
-            key_positions = torch.arange(k.shape[-2], device=x.device)
-            query_positions = past_len + torch.arange(query_len, device=x.device)
-            causal = key_positions[None, :] <= query_positions[:, None]
-            attended = F.scaled_dot_product_attention(q, k, v, attn_mask=causal, dropout_p=dropout)
+        attended = grouped_attention(q, k, v, past_len, dropout)
         attended = attended.transpose(1, 2).contiguous().view(batch, query_len, -1)
         return self.out_proj(attended), present
 

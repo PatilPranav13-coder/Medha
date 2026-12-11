@@ -66,6 +66,66 @@ def test_named_instrument_requires_matching_evidence_before_synthesis(signed_in,
     assert "19 degrees" in final["content"] and [s["url"] for s in final["sources"]] == [rows[1]["url"]]
 
 
+def test_named_comparison_keeps_evidence_for_each_instrument():
+    from app.services.chat_evidence import extract_answer
+
+    question = "Compare the voltage measured by SR-24 and SR-25."
+    first = ("SR-24 measured the output voltage on cycle one. SR-24 measured the output voltage on cycle two. "
+             "SR-24 measured the output voltage on cycle three.")
+    second = "The observed voltage was 20 V."
+    rows = [
+        {"n": 1, "title": "SR-24", "snippet": first, "url": "https://fixture.example/24", "kind": "web"},
+        {"n": 2, "title": "SR 25", "snippet": second, "url": "https://fixture.example/25", "kind": "web"},
+    ]
+    answer = extract_answer(question, rows)
+    assert "[1]" in answer and second + " [2]" in answer
+    assert extract_answer(question, rows[:1]) == ABSTENTION
+
+
+def test_shared_comparison_source_does_not_license_swapped_values():
+    from app.services.chat_evidence import supported_synthesis_sources
+
+    question = "Compare voltages from SR-24 and SR-25."
+    sources = [{"n": 1, "title": "Instrument comparison", "snippet": "SR-24 measured 10 V. SR-25 measured 20 V."}]
+    assert supported_synthesis_sources("SR-24 measured 10 V [1]. SR-25 measured 20 V [1].", sources,
+                                       question=question) == sources
+    assert supported_synthesis_sources("SR-24 measured 20 V [1]. SR-25 measured 10 V [1].", sources,
+                                       question=question) == []
+
+
+@pytest.mark.parametrize(("draft", "accepted"), [
+    ("The SR-24 sensor measured 10 V [1]. The SR-25 sensor measured 20 V [2].", True),
+    ("The SR-24 sensor measured 20 V [2]. The SR-25 sensor measured 10 V [1].", False),
+    ("The SR-24 sensor measured 10 V [1].", False),
+])
+def test_comparison_synthesis_keeps_measurements_with_named_evidence(signed_in, monkeypatch, draft, accepted):
+    first = "The SR-24 sensor measured a voltage of 10 V."
+    second = "The SR-25 sensor measured a voltage of 20 V."
+
+    async def discover(*args):
+        return [
+            {"title": "SR-24", "snippet": first, "url": "https://fixture.example/24"},
+            {"title": "SR-25", "snippet": second, "url": "https://fixture.example/25"},
+        ]
+
+    async def generate(*args, **kwargs):
+        yield draft
+
+    monkeypatch.setattr(conversations, "settings", replace(conversations.settings, research_synthesis=True))
+    monkeypatch.setattr(conversations, "_public_sources", discover)
+    monkeypatch.setattr(conversations, "stream_chat", generate)
+    path = research(signed_in)
+    response = signed_in.post(path, json={"content": "Compare the voltages measured by SR-24 and SR-25.",
+                                          "search_mode": "always"})
+    response.raise_for_status()
+    saved = signed_in.get(path).json()[-1]
+    if accepted:
+        assert saved["content"] == draft
+    else:
+        assert saved["model_provider"] == "extractive"
+        assert first + " [1]" in saved["content"] and second + " [2]" in saved["content"]
+
+
 def test_explicit_publication_title_requires_the_whole_title():
     from app.services.chat_evidence import matching_evidence
     query = 'Find publications with the exact title "Copper spring calibration"'
@@ -168,6 +228,45 @@ def test_search_consent_router_and_empty_evidence(signed_in, monkeypatch):
         assert ABSTENTION in response.text and signed_in.get(path).json()[-1]["sources"] == []
 
 
+def test_long_research_prompt_only_searches_the_final_question(signed_in, monkeypatch):
+    offline(monkeypatch)
+    monkeypatch.setattr(conversations, "stream_chat", forbid_model)
+    question = "What causes thermal expansion in a solid?"
+    notes = "Background marker QZ-900 belongs to the local notes. " * 16
+    query = notes + "\n\n" + question
+    called = []
+    passage = "Thermal expansion in a solid occurs as its temperature rises."
+
+    async def search(text):
+        called.append(text)
+        return [{"title": "Thermal expansion", "snippet": passage, "url": "https://fixture.example/expansion"}]
+
+    async def empty(text):
+        called.append(text)
+        return []
+
+    monkeypatch.setattr(conversations, "search_web", search)
+    monkeypatch.setattr(conversations, "search_academic", empty)
+    monkeypatch.setattr(conversations, "search_public_docs", empty)
+    path = research(signed_in)
+    signed_in.post(path, json={"content": query, "search_mode": "always"}).raise_for_status()
+    history = signed_in.get(path).json()
+    assert history[0]["content"] == query
+    assert history[-1]["content"] == passage + " [1]"
+    assert called == [question] * 3
+
+
+def test_long_private_observation_keeps_all_search_providers_off(signed_in, monkeypatch):
+    offline(monkeypatch)
+    monkeypatch.setattr(conversations, "stream_chat", forbid_model)
+    path = research(signed_in)
+    notes = "This question concerns our private lab notebook. " * 16
+    question = "What capacitor energy did we record?"
+    response = signed_in.post(path, json={"content": notes + "\n\n" + question, "search_mode": "always"})
+    response.raise_for_status()
+    assert signed_in.get(path).json()[-1]["content"] == ABSTENTION
+
+
 def test_deadline_keeps_finished_results_and_cancels_slow_lookups(monkeypatch):
     cancelled = []
     async def fast(_query):
@@ -186,7 +285,8 @@ def test_deadline_keeps_finished_results_and_cancels_slow_lookups(monkeypatch):
     assert len(cancelled) == 2
 
 
-def test_publication_request_uses_scholarly_records_or_abstains(signed_in, monkeypatch):
+@pytest.mark.parametrize("background", ["", "Background from the workspace stays out of the catalogue query. " * 16 + "\n\n"])
+def test_publication_request_uses_scholarly_records_or_abstains(signed_in, monkeypatch, background):
     offline(monkeypatch)
     from app.services.research import _parse_preprints
     raw = b'<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>http://arxiv.org/abs/1234.56789v2</id><title>Fixture study of perovskite solar cells</title><summary>Fixture abstract</summary><published>2025-10-21T12:00:00Z</published></entry></feed>'
@@ -203,7 +303,7 @@ def test_publication_request_uses_scholarly_records_or_abstains(signed_in, monke
     monkeypatch.setattr(conversations, "search_academic", crossref)
     monkeypatch.setattr(conversations, "search_preprints", preprints)
     path = research(signed_in)
-    body = {"content": "Find research papers on perovskite solar cells.", "search_mode": "always"}
+    body = {"content": background + "Please find research papers on perovskite solar cells.", "search_mode": "always"}
     signed_in.post(path, json=body).raise_for_status()
     saved = signed_in.get(path).json()[-1]
     assert saved["content"] == "Fixture study of perovskite solar cells [1]" and saved["sources"][0]["kind"] == "preprint"

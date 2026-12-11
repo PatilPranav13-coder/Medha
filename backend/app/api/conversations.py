@@ -25,11 +25,12 @@ from app.db import SessionLocal, get_db
 from app.models import Conversation, Message, User, new_id, utc_now
 from app.schemas import ConversationCreate, ConversationUpdate, ConversationView, MessageCreate, MessageEdit, MessageView, ResendOptions
 from app.services.ai import AIConfigurationError, AIProviderError, require_model, stream_chat
+from app.services.code_feedback import python_syntax_feedback
 from app.services.generation_capacity import GenerationCapacity, GenerationSlot, ModelBusy, wait_for_disconnect
 from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt
 from app.services.chat_evidence import (
-    Source, asks_for_private_record, cited_sources, extract_answer, matching_evidence, number_sources,
-    publication_topic, search_web,
+    PUBLIC_QUERY_LIMIT, Source, asks_for_private_record, cited_sources, extract_answer, matching_evidence, number_sources,
+    public_research_query, publication_topic, search_web, supported_synthesis_sources,
 )
 from app.services.public_search import search_public_docs
 from app.services.research import search_academic, search_preprints
@@ -56,6 +57,7 @@ class TurnContext:
     messages: list[dict[str, str]]
     sources: list[Source]
     model_sources: list[Source]
+    public_question: str = ""
 
 
 generation_capacity = GenerationCapacity(
@@ -63,7 +65,7 @@ generation_capacity = GenerationCapacity(
 )
 
 MODE_INSTRUCTIONS = {
-    "code": "You are Medha Code, a patient programming teacher and software-building partner. Explain concepts in clear steps, adapt to the user's level, and produce maintainable code with setup and verification instructions. For app requests, identify the target platform and give a runnable project structure, implementation steps, and build guidance. Never claim to have run code. Do not execute arbitrary user code.",
+    "code": "You are Medha Code. Give the requested code or fix first and fit existing interfaces and versions. For concepts, explain directly at the requested level. Follow the user's requested format. For bugs, explain the cause and give a targeted verification command and say whether it was run. For new apps, give runnable setup. Do not execute arbitrary user code or invent APIs, results, or file paths.",
     "research": "You are Medha Research. Cite the supplied evidence with [1], [2] and say when it is insufficient. Bibliographic metadata identifies a publication and cannot establish its methods or findings.",
     "architecture": "You are Medha Architecture. Design systems with clear components, data flows, APIs, failure modes, security boundaries and scalability tradeoffs. Use Mermaid syntax for diagrams when useful.",
     "engineering": "You are Medha Engineering. Solve mathematical, physical and engineering problems step by step, state units and assumptions, and sanity-check numerical results. Do not claim a computation was executed unless a configured tool actually ran it.",
@@ -129,7 +131,7 @@ def _dialogue_history(history: list[Message], include_source_text: bool) -> list
 
 
 async def _public_sources(content: str, mode: str, deadline: float) -> list[Source]:
-    if len(content) > 600:
+    if not content or len(content) > PUBLIC_QUERY_LIMIT:
         return []
     topic = publication_topic(content) if mode == "research" else None
     if topic is not None:
@@ -175,15 +177,17 @@ async def _build_turn_context(
     db.close()
     if mode == "research" and asks_for_private_record(content):
         web_search = False
-    external = await _public_sources(content, mode, deadline) if web_search else []
+    public_question = public_research_query(content) if mode == "research" and web_search else ""
+    lookup = public_question if mode == "research" else content
+    external = await _public_sources(lookup, mode, deadline) if web_search and lookup else []
     sources = number_sources(documents, external)
-    if mode == "research" and web_search and publication_topic(content) is not None:
+    if mode == "research" and publication_topic(public_question) is not None:
         sources = [source for source in sources if source["kind"] in {"academic", "preprint"}]
     if mode == "research":
-        sources = matching_evidence(content, sources)
+        sources = matching_evidence(public_question or content, sources)
     grounded = mode == "research" or web_search or bool(sources)
     if grounded and (not sources or not settings.research_synthesis):
-        return TurnContext([], sources, [])
+        return TurnContext([], sources, [], public_question)
     records: list[tuple[Literal["file", "search"], dict[str, Any], int | None]] = [
         ("file" if s["kind"] == "project file" else "search", s, s["n"]) for s in sources
     ]
@@ -227,20 +231,20 @@ async def _build_turn_context(
                 # instructions alone. Choose its short profile from capacity,
                 # never by trimming instructions to accommodate user text.
                 if grounded:
-                    return TurnContext([], sources, [])
+                    return TurnContext([], sources, [], public_question)
                 system = system_prompt(compact_native=True).strip()
                 blocks = []
                 include_source_text = False
         messages, offered = fit_prompt(budget, system, content, _dialogue_history(history, include_source_text), blocks)
     except PromptTooLong as exc:
         if grounded:
-            return TurnContext([], sources, [])
+            return TurnContext([], sources, [], public_question)
         raise HTTPException(422, str(exc)) from exc
     except (ValueError, OSError) as exc:
         if grounded:
-            return TurnContext([], sources, [])
+            return TurnContext([], sources, [], public_question)
         raise HTTPException(503, "The configured model could not prepare this request.") from exc
-    return TurnContext(messages, sources, [source for source in sources if source["n"] in offered])
+    return TurnContext(messages, sources, [source for source in sources if source["n"] in offered], public_question)
 
 
 def _sse(payload: dict[str, Any]) -> str:
@@ -293,6 +297,7 @@ def _turn_events(
     deadline: float,
     local_reply: LocalReply | None,
     slot: GenerationSlot | None,
+    mode: str,
 ) -> PreparedStream:
     saved = False
     sources = context.sources
@@ -333,16 +338,25 @@ def _turn_events(
                     yield _sse({"error": detail})
                     return
                 answer.clear()
-        response_text = local_reply.content if local_reply else "".join(answer).strip()
-        used = cited_sources(response_text, context.model_sources) if grounded else []
+        generated = "".join(answer)
+        response_text = local_reply.content if local_reply else generated.strip()
+        question = context.public_question or content
+        used = supported_synthesis_sources(response_text, context.model_sources, question=question) if grounded else []
         if grounded and not used:
-            response_text = extract_answer(content, sources)
+            response_text = extract_answer(question, sources)
             used = cited_sources(response_text, sources)
             selected_name, provider = "Source excerpts", "extractive"
             usage = {"input": None, "output": None, "version": "extractive-v1"}
         if not response_text:
             yield _sse({"error": "The configured model returned an empty response."})
             return
+        feedback = ""
+        if mode == "code" and not grounded and local_reply is None:
+            feedback = await run_in_threadpool(python_syntax_feedback, generated)
+            if len(response_text) + len(feedback) <= settings.max_response_chars:
+                response_text += feedback
+            else:
+                feedback = ""
         assistant = Message(
             conversation_id=conversation_id, role="assistant", content=response_text, model_name=selected_name,
             input_tokens=usage["input"], output_tokens=usage["output"], model_provider=provider,
@@ -355,6 +369,8 @@ def _turn_events(
         final = {"done": True, "message_id": assistant_id, "model": selected_name, "model_provider": provider, "sources": used}
         if grounded or local_reply is not None:
             final["delta"] = response_text
+        elif feedback:
+            final["delta"] = feedback
         saved = True
         yield _sse(final)
 
@@ -539,7 +555,7 @@ async def _start_turn(
         try:
             question_id = await run_in_threadpool(write_claim)
             return _turn_events(conversation_id, user_id, question_id, content, model_name, context,
-                                generation_id, evidence_requested, deadline, local_reply, slot)
+                                generation_id, evidence_requested, deadline, local_reply, slot, mode)
         except BaseException:
             if slot is not None:
                 slot.release()

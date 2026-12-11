@@ -89,6 +89,10 @@ The complete current question and dated instructions are mandatory. Prefer compl
 
 The experimental native backend counts its own tokenizer's role markers and content exactly. When the normal instructions themselves exceed the available input window, it uses a short dated profile for ordinary dialogue and serves grounded requests from excerpts. Tiny checkpoints can still be too small for a particular question. The full conversation remains available in the workspace.
 
+## 2026-12-09 — Validate native sharded training before a cluster run
+
+Use the existing PyTorch dependency to shard the native decoder with FSDP2 and write distributed checkpoints. Keep the world size fixed on resume so the same step and rank always select the same training samples. Use two CPU ranks to test the real sharding and restart path before validating CUDA, mixed precision, memory and throughput on a cluster.
+
 ## Checking DC calculations in Engineering chat
 
 Engineering chat and Lab use the same equations for one ideal ohmic resistor at steady DC. Enter two distinct positive quantities from voltage, current, resistance and power. Chat accepts prompts such as “What is the voltage across a 4.7 kΩ resistor carrying 2 mA?” and shows the substitution in SI units. The solver checks both V = IR and P = I²R to a relative tolerance of 1e-12 before displaying the result. This checks arithmetic under the stated assumption. Physical validation needs measurements.
@@ -97,6 +101,26 @@ Safety runs first. With web search set to Off or Auto, the calculator handles se
 
 Chat saves the calculator name and version with its answer. Lab keeps the input snapshot and a hash of the calculator and its registry for review and replay. The existing four Lab tools retain their previous source fingerprints so pending runs still verify.
 
+## 2026-12-09 — Validate tensor and pipeline parallelism against the dense decoder
+
+Use PyTorch tensor parallelism and GPipe with complete attention heads per tensor rank. Keep the residual stream replicated and combine gradients for tied embedding copies at the first and last stages. Begin with zero dropout and compare logits, gradients and optimizer updates on four CPU ranks before testing the combined layout with FSDP2 on a GPU cluster.
+
+## 2026-12-09 — Require cited evidence for recognized measurements
+
+For model-generated research drafts, verify recognized numeric values and units against the passages cited next to them. Treat common unit names and their symbols as equivalent. If a recognized measurement has no matching cited value, use the existing extractive answer path. This check covers measurement strings. Scientific interpretation, calculations and claims expressed in words still require independent evaluation.
+
+## 2026-12-10 — Compare supported SI prefixes exactly
+
+Normalize supported SI prefixes using exact decimal exponents before matching measurements to citations. This accepts equivalent notation such as 10 Ω and 0.010 kΩ while preserving the existing fallback for different physical values.
+
+## 2026-12-10 — Focus public search on the last question in long research prompts
+
+When public search is enabled, use a bounded final question or research request for prompts above the provider limit. Keep the complete prompt in the conversation, and check for private observations before calling a public provider. Use the same focused question for publication routing and evidence selection.
+
+## 2026-12-10 — Preserve evidence for every named research subject
+
+When a comparison names multiple instruments or specimens by identifier, reserve cited excerpts for every subject or abstain if the excerpt budget cannot cover them. In model drafts, require each quantitative statement to name one subject and check its measurements against cited evidence for that subject. Use the extractive fallback when a statement lacks that attribution or has several named subjects.
+
 ## Six-skill coding curriculum
 
 The first coding pack uses original toy fixtures and the existing Data Factory promotion gates. The public smoke split covers all six skills. The demonstration trace records replayed commands and identifies its actor as a reference replay. Medha's future training traces require model-run provenance and independent isolated verification.
@@ -104,3 +128,11 @@ The first coding pack uses original toy fixtures and the existing Data Factory p
 ## Native coding pilot
 
 The coding catalogue is read at a pinned revision for provenance. The local experiment uses freshly generated arithmetic fixtures and records code-generation tests on held-out operator–constant combinations. Prompt variants belong to the same split as their underlying task. Generated snippets are scored through a restricted AST evaluator. The pilot remains separate from the approved corpus and production model registry.
+
+## 2026-12-11 — Audit the complete 1T layout without allocating weights
+
+Check every decoder tensor shape and the full-context cache path on the meta device. Pass grouped keys and values directly to CUDA SDPA and omit the redundant mask on a single-token continuation. Preserve the architecture layout and the portable CPU attention path. Coding chat asks for a direct deliverable, a targeted verification command and an honest account of what ran. The shared prompt asks Medha to use the user's language and technical level.
+
+## 2026-12-11 — Check Python replies and qualify grouped attention independently
+
+Parse bounded, complete Python code fences in ordinary Code replies. Preserve the answer and include an advisory if a fence has a syntax error. Use the same grouped attention function in the model and a synthetic probe with the 1T head geometry. The probe reports its actual device and requires CUDA when requested.

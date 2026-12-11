@@ -1,12 +1,31 @@
 import unittest
 
+import torch
+
 try:
-    from medha_local_llm.research_1t import describe, topology, trillion_config, verify_size
+    from medha_local_llm.attention_probe import run_probe
+    from medha_local_llm.research_1t import audit_layers, describe, topology, trillion_config, verify_size
 except ModuleNotFoundError:
-    from research_1t import describe, topology, trillion_config, verify_size
+    from attention_probe import run_probe
+    from research_1t import audit_layers, describe, topology, trillion_config, verify_size
 
 
 class TrillionArchitectureTests(unittest.TestCase):
+    def test_attention_probe_uses_tensor_parallel_head_geometry(self):
+        report = run_probe(torch.device("cpu"), torch.float32, tokens=12, tp=8)
+        self.assertEqual((report["query_heads_per_rank"], report["kv_heads_per_rank"], report["head_dim"]),
+                         (27, 3, 128))
+        self.assertEqual([row["case"] for row in report["checks"]], ["prefill", "cached_chunk", "cached_token"])
+
+    def test_audit_checks_every_layer_and_a_full_context_cache(self):
+        size = verify_size()
+        report = audit_layers(size)
+        self.assertEqual(report["layers"], [{"layer": index, "parameters": size.block} for index in range(128)])
+        self.assertEqual(len(report["tensors_per_layer"]), 9)
+        self.assertEqual(report["unique_weight_tensors"], 1154)
+        self.assertEqual(report["cache_shape_per_layer"], [1, 24, 4096, 128])
+        self.assertFalse(report["weight_values_allocated"])
+
     def test_native_dense_preset_counts_actual_unique_tensors(self):
         report = describe()
         self.assertEqual(report["config"]["n_layers"], 128)
@@ -35,3 +54,9 @@ class TrillionArchitectureTests(unittest.TestCase):
             topology(size, tp=0, pp=16, shard=8)
         report = topology(size, tp=1, pp=1, shard=1, gpu_gib=80)
         self.assertEqual(report["capacity_status"], "rejected_by_ideal_state_floor")
+
+    def test_trainer_replicas_can_exceed_the_ideal_floor(self):
+        report = topology(verify_size(), tp=8, pp=16, shard=2, gpu_gib=62)
+        self.assertLess(report["ideal_fp32_adamw_state_per_gpu_gib"], 62)
+        self.assertGreater(report["trainer_fp32_adamw_state_floor_per_gpu_gib"], 62)
+        self.assertEqual(report["capacity_status"], "rejected_by_trainer_state_floor")

@@ -88,6 +88,27 @@ class ModelTests(unittest.TestCase):
         all_logits, _ = self.model(tokens)
         torch.testing.assert_close(cached_logits[:, -1], all_logits[:, -1], atol=1e-5, rtol=1e-5)
 
+    def test_cached_multi_token_continuation_respects_offset_causal_mask(self):
+        tokens = torch.randint(0, self.config.vocab_size, (2, 8))
+        _, _, cache = self.model(tokens[:, :5], use_cache=True)
+        cached, _, extended = self.model(tokens[:, 5:], past_key_values=cache, use_cache=True)
+        expected, _ = self.model(tokens)
+        torch.testing.assert_close(cached, expected[:, 5:], atol=1e-5, rtol=1e-5)
+        self.assertEqual(tuple(extended[0][0].shape), (2, self.config.n_kv_heads, 8, self.config.head_dim))
+
+    @unittest.skipUnless(torch.cuda.is_available(), "requires CUDA grouped-query attention")
+    def test_cuda_native_gqa_matches_cpu_reference_for_prompt_and_cached_decode(self):
+        tokens = torch.randint(0, self.config.vocab_size, (1, 8))
+        expected, _ = self.model(tokens)
+        cuda = self.model.to("cuda")
+        ids = tokens.to("cuda")
+        logits, _, cache = cuda(ids[:, :5], use_cache=True)
+        torch.testing.assert_close(logits.cpu(), expected[:, :5], atol=1e-5, rtol=1e-4)
+        logits, _, cache = cuda(ids[:, 5:7], past_key_values=cache, use_cache=True)
+        torch.testing.assert_close(logits.cpu(), expected[:, 5:7], atol=1e-5, rtol=1e-4)
+        logits, _ = cuda(ids[:, 7:], past_key_values=cache)
+        torch.testing.assert_close(logits.cpu(), expected[:, 7:], atol=1e-5, rtol=1e-4)
+
     def test_generation_stops_at_eos_and_respects_zero_limit(self):
         tokens = torch.tensor([[self.tokenizer.bos_token_id]])
         self.assertIs(self.model.generate(tokens, max_new_tokens=0), tokens)

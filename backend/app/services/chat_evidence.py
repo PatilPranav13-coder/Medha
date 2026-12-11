@@ -6,6 +6,7 @@ import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from typing import Any
 from urllib.parse import urlsplit
@@ -18,6 +19,24 @@ Source = dict[str, Any]
 ABSTENTION = "I don't know from the available sources. Try a more specific question or add a relevant project document."
 _REFERENCE = re.compile(r"\[\s*[SD]?\s*\d+(?:[\s,;–-]+[SD]?\s*\d+)*\s*\]", re.I)
 _NUMBER = re.compile(r"\[([1-9][0-9]{0,3})\]")
+_MEASUREMENT = re.compile(
+    r"(?<![\w.])([+\-−]?(?:(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+\-]?[0-9]+)?)"
+    r"\s*([kM]?Ω|[munµμ]?[VAW]|[kM]?Pa|[kMG]?Hz|k?g|[kcm]?m|m?L|m?s|K|°C|%|"
+    r"(?i:ohms?|volts?|amperes?|watts?|pascals?|kelvins?|percent))(?![\w/])"
+)
+_UNIT_NAMES = {
+    "ohm": "Ω", "volt": "V", "ampere": "A", "watt": "W",
+    "pascal": "Pa", "kelvin": "K", "percent": "%",
+}
+_UNIT_PREFIXES = {
+    "Ω": {"k": 3, "M": 6}, "V": {"m": -3, "u": -6, "n": -9},
+    "A": {"m": -3, "u": -6, "n": -9}, "W": {"m": -3, "u": -6, "n": -9},
+    "Pa": {"k": 3, "M": 6}, "Hz": {"k": 3, "M": 6, "G": 9},
+    "g": {"k": 3}, "m": {"k": 3, "c": -2, "m": -3},
+    "L": {"m": -3}, "s": {"m": -3},
+}
+_SCALED_UNITS = {prefix + unit: (unit, power) for unit, prefixes in _UNIT_PREFIXES.items()
+                 for prefix, power in prefixes.items()}
 _PUBLICATIONS = re.compile(
     r"^\s*(?:(?:please|can you|could you)\s+)*(?:find|list|suggest|recommend|show(?: me)?|search(?: for)?|which|what)"
     r"\s+(?:(?:a|an|the|some|recent|latest|most|relevant|peer.reviewed|research|scientific|scholarly|journal|review|\d+)\s+)*"
@@ -27,6 +46,19 @@ _PUBLICATIONS = re.compile(
 _STOP = frozenset("a an and are as at be by can did do does explain find for from how in is it list me of on or please research show that the their this to was were what when where which who why with".split())
 _WORKERS = ThreadPoolExecutor(max_workers=4, thread_name_prefix="medha-web")
 _SLOTS = threading.BoundedSemaphore(4)
+PUBLIC_QUERY_LIMIT = 600
+_DIRECT_QUESTION = re.compile(r"^(?:please\s+)?(?:what|which|why|how|when|where|who|does|do|did|can|could|is|are|"
+                              r"find|search|compare|explain|list|summarize)\b", re.I)
+
+
+def public_research_query(content: str) -> str:
+    """For a long prompt, use only an explicit final public research question."""
+    if len(content) <= PUBLIC_QUERY_LIMIT:
+        return content
+    candidate = re.split(r"\n+|(?<=[.!?])\s+", content.strip())[-1].strip()
+    if len(candidate) <= PUBLIC_QUERY_LIMIT and _DIRECT_QUESTION.match(candidate):
+        return candidate
+    return ""
 
 
 def publication_topic(query: str) -> str | None:
@@ -93,6 +125,65 @@ def cited_sources(answer: str, sources: list[Source]) -> list[Source]:
     return [source for source in sources if f"[{source['n']}]" in used]
 
 
+def _measurements(text: str) -> set[tuple[Decimal, str]]:
+    found = set()
+    for value, unit in _MEASUREMENT.findall(text):
+        unit = _UNIT_NAMES.get(unit.lower().removesuffix("s"), unit).replace("µ", "u").replace("μ", "u")
+        base, power = _SCALED_UNITS.get(unit, (unit, 0))
+        try:
+            number = Decimal(value.replace("−", "-").replace(",", ""))
+            sign, digits, exponent = number.as_tuple()
+            number = Decimal((sign, digits, exponent + power))
+        except InvalidOperation:
+            continue
+        found.add((number, base))
+    return found
+
+
+def supported_synthesis_sources(answer: str, sources: list[Source], *, question: str = "") -> list[Source]:
+    """Require recognized measurements and units to occur in the cited passage."""
+    used = cited_sources(answer, sources)
+    identities = _identifier_patterns(question)
+    source_text = {str(s["n"]): s.get("title", "") + "\n" + s.get("snippet", "") for s in used}
+    if len(identities) > 1 and any(
+        not pattern.search(answer) or not any(pattern.search(text) for text in source_text.values())
+        for pattern in identities
+    ):
+        return []
+    values_by_source = {
+        number: _measurements(text) for number, text in source_text.items()
+    }
+    # Keep markers after sentence punctuation attached to that sentence.
+    for statement in re.split(r"\n+|(?<=[.!?])\s+(?!\[)|(?<=\])\s+(?!\[)", answer):
+        values = _measurements(statement)
+        if values:
+            candidates = _NUMBER.findall(statement)
+            subjects = [pattern for pattern in identities if pattern.search(statement)]
+            if len(identities) > 1 and len(subjects) != 1:
+                return []
+            if subjects:
+                # Keep a number attached to evidence for the instrument or
+                # specimen named in the same statement.
+                subject = subjects[0]
+                supported = set()
+                for number in candidates:
+                    text = source_text.get(number, "")
+                    if not subject.search(text):
+                        continue
+                    other_subjects = [pattern for pattern in identities if pattern != subject and pattern.search(text)]
+                    if not other_subjects:
+                        supported.update(values_by_source[number])
+                        continue
+                    for sentence in re.split(r"\n+|(?<=[.!?])\s+", text):
+                        if subject.search(sentence) and not any(pattern.search(sentence) for pattern in other_subjects):
+                            supported.update(_measurements(sentence))
+            else:
+                supported = set().union(*(values_by_source.get(n, set()) for n in candidates))
+            if not values <= supported:
+                return []
+    return used
+
+
 _IDENTIFIER = re.compile(r"\b([a-zA-Z][a-zA-Z0-9]{1,30})[-‐‑–](\d[\w-]{0,24})\b")
 _PRIVATE_RECORD = re.compile(
     r"\b(?:my|our)\s+(?:unpublished|unshared|private|uploaded|attached)\b|"
@@ -116,24 +207,56 @@ def asks_for_private_record(query: str) -> bool:
     )
 
 
+def _identifier_patterns(question: str) -> tuple[re.Pattern[str], ...]:
+    identifiers = dict.fromkeys((prefix.casefold(), suffix.casefold()) for prefix, suffix in _IDENTIFIER.findall(question))
+    # Publishers use different hyphens or a space for the same identifier.
+    return tuple(re.compile(r"(?<!\w)" + re.escape(prefix) + r"[-‐‑– ]?" + re.escape(suffix) + r"(?!\w)", re.I)
+                 for prefix, suffix in identifiers)
+
+
 def matching_evidence(question: str, sources: list[Source]) -> list[Source]:
     """Respect requested identities before an extract or synthesized draft uses the records."""
     exact_title = re.search(r'\b(?:exact title|titled|entitled)\s+["“]([^"”]{2,300})["”]', question, re.I)
     if exact_title and publication_topic(question) is not None:
         title = " ".join(exact_title[1].casefold().split())
         sources = [s for s in sources if " ".join(s["title"].casefold().split()) == title]
-    identifiers = set(_IDENTIFIER.findall(question))
-    if not identifiers:
+    identities = _identifier_patterns(question)
+    if not identities:
         return sources
     matched: set[int] = set()
-    for prefix, suffix in identifiers:
-        # Publishers use different hyphens or a space for the same identifier.
-        pattern = re.compile(r"(?<!\w)" + re.escape(prefix) + r"[-‐‑– ]?" + re.escape(suffix) + r"(?!\w)", re.I)
+    for pattern in identities:
         found = {source["n"] for source in sources if pattern.search(source["title"] + " " + source["snippet"])}
         if not found:
             return []
         matched.update(found)
     return [source for source in sources if source["n"] in matched]
+
+
+def _comparison_excerpts(
+    identities: tuple[re.Pattern[str], ...], query_terms: str, sources: list[Source], passages: list[Passage],
+) -> str:
+    by_source = {s["n"]: {p for p in identities if p.search(s["title"] + " " + s["snippet"])} for s in sources}
+    ranked = []
+    for score, passage in rank_passages(query_terms, passages, limit=len(passages)):
+        if score <= 0:
+            break
+        covered = {p for p in identities if p.search(passage.text)}
+        if not covered and len(by_source[passage.source_number]) == 1:
+            covered = by_source[passage.source_number]
+        ranked.append((passage, covered))
+    remaining = set(identities)
+    chosen = []
+    for _ in range(3):
+        if not ranked:
+            break
+        passage, covered = max(ranked, key=lambda row: len(row[1] & remaining))
+        if not covered & remaining:
+            break
+        chosen.append(f"{passage.text} [{passage.source_number}]")
+        remaining -= covered
+        if not remaining:
+            return "\n\n".join(chosen)
+    return ABSTENTION
 
 
 def extract_answer(query: str, sources: list[Source]) -> str:
@@ -170,6 +293,9 @@ def extract_answer(query: str, sources: list[Source]) -> str:
         for sentence in sentences:
             if not _REFERENCE.search(sentence):
                 passages.append(Passage(passage.source_number, passage.title, passage.url, sentence))
+    identities = _identifier_patterns(query)
+    if len(identities) > 1:
+        return _comparison_excerpts(identities, query_terms, sources, passages)
     chosen: list[str] = []
     seen: set[str] = set()
     if query_terms and introductions and not any(s["kind"] == "project file" for s in sources):
