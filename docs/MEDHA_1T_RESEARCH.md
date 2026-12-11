@@ -30,6 +30,14 @@ Run `python -m medha_local_llm.research_1t --audit-layers` to check all 128 deco
 
 The CUDA attention path now passes unrepeated grouped keys and values to PyTorch SDPA. Supported fused kernels can consume that layout directly. Cached single-token decoding can attend to every available key and skips constructing an all-true mask. CUDA numerical parity and throughput still need a GPU run. The model card tracks the separate question of which weights exist.
 
+One CUDA device can verify the attention operator before cluster access. The probe uses the actual head dimensions of one rank in the TP=8 layout, compares against explicitly repeated keys and values, and records maximum error for prefill, cached multi-token continuation, and cached single-token decode. It uses synthetic activations without loading or training any weights.
+
+```sh
+python -m medha_local_llm.attention_probe --device cuda --dtype bfloat16 --tokens 4096 --tp 8
+```
+
+Run with `--device cpu --dtype float32` to check the CPU path. The device is recorded in the output. CPU success leaves CUDA parity pending.
+
 ## What must exist before a 1T run
 
 1. Qualify the [distributed trainer](MEDHA_DISTRIBUTED_TRAINING.md) on a GPU cluster with tensor and pipeline parallelism, tied embeddings, and sharded model and optimizer state.

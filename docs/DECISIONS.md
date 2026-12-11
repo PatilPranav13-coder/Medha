@@ -132,3 +132,7 @@ The coding catalogue is read at a pinned revision for provenance. The local expe
 ## 2026-12-11 — Audit the complete 1T layout without allocating weights
 
 Check every decoder tensor shape and the full-context cache path on the meta device. Pass grouped keys and values directly to CUDA SDPA and omit the redundant mask on a single-token continuation. Preserve the architecture layout and the portable CPU attention path. Coding chat asks for a direct deliverable, a targeted verification command and an honest account of what ran. The shared prompt asks Medha to use the user's language and technical level.
+
+## 2026-12-11 — Check Python replies and qualify grouped attention independently
+
+Parse bounded, complete Python code fences in ordinary Code replies. Preserve the answer and include an advisory if a fence has a syntax error. Use the same grouped attention function in the model and a synthetic probe with the 1T head geometry. The probe reports its actual device and requires CUDA when requested.

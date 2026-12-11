@@ -1,12 +1,22 @@
 import unittest
 
+import torch
+
 try:
+    from medha_local_llm.attention_probe import run_probe
     from medha_local_llm.research_1t import audit_layers, describe, topology, trillion_config, verify_size
 except ModuleNotFoundError:
+    from attention_probe import run_probe
     from research_1t import audit_layers, describe, topology, trillion_config, verify_size
 
 
 class TrillionArchitectureTests(unittest.TestCase):
+    def test_attention_probe_uses_tensor_parallel_head_geometry(self):
+        report = run_probe(torch.device("cpu"), torch.float32, tokens=12, tp=8)
+        self.assertEqual((report["query_heads_per_rank"], report["kv_heads_per_rank"], report["head_dim"]),
+                         (27, 3, 128))
+        self.assertEqual([row["case"] for row in report["checks"]], ["prefill", "cached_chunk", "cached_token"])
+
     def test_audit_checks_every_layer_and_a_full_context_cache(self):
         size = verify_size()
         report = audit_layers(size)
