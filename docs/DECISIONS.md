@@ -1,5 +1,9 @@
 # Launch decisions
 
+## Public workspace login attempts
+
+Five consecutive failed passwords lock the account for one minute. Each subsequent failure after expiry doubles that delay up to one hour. Attempts during the lock leave its deadline unchanged. A successful login after expiry clears the count. The failure counts and deadlines survive process restarts. Existing sessions continue to work. Unknown addresses, incorrect passwords and locked accounts receive the same failure response. Per-IP rate limits also apply.
+
 ## Public identity for the native model
 
 One CPU chat and one research deployment can use the same workspace, Conversations API and native provider. Use one public model ID for a routed bundle. Each decoder keeps its tokenizer and weights so checkpoints with different hidden dimensions remain usable. Report the local prototype and the full-size research design separately. The scientific planner and arithmetic verifier came from Medha's own research branch at `81fa72f`. [Architecture, counts and assembly](UNIFIED_NATIVE_MODEL.md)
