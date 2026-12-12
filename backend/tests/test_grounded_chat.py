@@ -30,14 +30,19 @@ def forbid_model(*args, **kwargs):
     pytest.fail("Extractive research attempted model generation.")
 
 
-def test_private_observation_uses_only_uploaded_evidence_even_with_search_enabled(signed_in, monkeypatch):
+@pytest.mark.parametrize("mode", ["research", "code", "engineering", "architecture"])
+def test_private_observation_uses_only_uploaded_evidence_even_with_search_enabled(signed_in, monkeypatch, mode):
     offline(monkeypatch)
     monkeypatch.setattr(conversations, "stream_chat", forbid_model)
     project = signed_in.post("/api/projects", json={"name": "Measurements"}).json()["id"]
-    path = research(signed_in, project)
+    conversation = signed_in.post(
+        "/api/conversations", json={"mode": mode, "project_id": project},
+    ).raise_for_status().json()
+    path = f"/api/conversations/{conversation['id']}/messages"
     request = {"content": "What capacitor energy did we record in our lab notebook?", "search_mode": "always"}
     signed_in.post(path, json=request).raise_for_status()
     assert signed_in.get(path).json()[-1]["content"] == ABSTENTION
+    monkeypatch.setattr(ai, "settings", replace(ai.settings, ai_models=(), ai_model=""))
     signed_in.post(f"/api/projects/{project}/documents", files={"file": ("notes.txt", PASSAGE.encode())}).raise_for_status()
     signed_in.post(path, json=request).raise_for_status()
     final = signed_in.get(path).json()[-1]

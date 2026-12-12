@@ -58,6 +58,8 @@ New source-backed answers cite `[n]`. Each used source carries its turn-local `n
 
 Public search defaults to off for send, resend and regenerate. Explicit `web_search: false` takes precedence. Auto uses the factual/recency router. Always searches on that turn. Public lookups receive only the current question or its publication topic. Research uses the configured Brave/SearXNG/Wikipedia chain, technical references and scholarly discovery. A request to find papers uses scholarly catalogues and arXiv. The server returns an abstention if it cannot verify a matching publication.
 
+Questions recognized as asking for a private observation, such as a measurement from the user's unpublished lab notebook, use evidence from the active project in every chat mode. These questions bypass public search even when set to Always. Medha abstains when the project contains no supporting passage.
+
 Ordinary chat streams deltas immediately. For evidence-backed answers, clients receive a complete verified delta with the final SSE frame, its sources and `model_provider`. Extractive answers record `extractive` and null model-token counts. A deployment can set `MEDHA_RESEARCH_SYNTHESIS=true` after evaluating its model. The server checks references before displaying the draft and falls back to stored excerpts on an invalid or missing citation, provider failure or timeout. A valid identifier establishes where to check a claim; factual entailment requires separate evaluation.
 
 ## Modes

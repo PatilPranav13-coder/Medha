@@ -99,11 +99,11 @@ def _recent_history(db: Session, conversation_id: str, before: datetime | None =
     return rows
 
 
-def _turn_model(name: str | None, mode: str) -> str:
+def _turn_model(name: str | None, *, allow_unconfigured: bool) -> str:
     try:
         return require_model(name)
     except AIConfigurationError as exc:
-        if mode == "research":
+        if allow_unconfigured:
             return ""
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -161,6 +161,8 @@ async def _build_turn_context(
     history: list[Message],
     deadline: float,
     build_target: str = "auto",
+    *,
+    private_record: bool,
 ) -> TurnContext:
     project = conversation.project
     project_id = project.id if project and project.user_id == user.id else None
@@ -187,15 +189,13 @@ async def _build_turn_context(
     # The project, memories and history are already loaded. Remote lookup must
     # not pin a connection that another signed-in request needs.
     db.close()
-    if mode == "research" and asks_for_private_record(content):
-        web_search = False
     external = await _public_sources(content, mode, deadline) if web_search else []
     sources = number_sources(documents, external)
     if mode == "research" and web_search and publication_topic(content) is not None:
         sources = [source for source in sources if source["kind"] in {"academic", "preprint"}]
-    if mode == "research":
+    if mode == "research" or private_record:
         sources = matching_evidence(content, sources)
-    grounded = mode == "research" or web_search or bool(sources)
+    grounded = mode == "research" or private_record or web_search or bool(sources)
     if grounded and (not sources or not settings.research_synthesis):
         return TurnContext([], sources, [])
     records: list[tuple[Literal["file", "search"], dict[str, Any], int | None]] = [
@@ -538,6 +538,7 @@ async def _start_turn(
     deadline = time.monotonic() + 12
     category = classify_message(content)
     web_search = False
+    private_record = category is None and asks_for_private_record(content)
     local_reply = None
     model_name = conversation.model_name
     context = TurnContext([], [], [])
@@ -563,12 +564,17 @@ async def _start_turn(
         # The original text never goes to a search, embedding or inference service.
         reply = crisis_response() if category == "crisis" else refusal_response()
         local_reply = LocalReply(reply, "Medha safety", "safety", "safety-policy-v1")
-    elif mode == "engineering" and search_mode != "always" and (reply := resistor.chat_answer(content)) is not None:
+    elif (not private_record and mode == "engineering" and search_mode != "always"
+          and (reply := resistor.chat_answer(content)) is not None):
         local_reply = LocalReply(reply, resistor.NAME, "calculator", resistor.VERSION)
     else:
-        web_search = should_search(content, search_mode)
-        model_name = _turn_model(requested_model, mode)
-        context = await _build_turn_context(db, user, conversation, content, mode, web_search, history, deadline - 0.3, build_target)
+        # Private observations require project evidence in every mode.
+        web_search = not private_record and should_search(content, search_mode)
+        model_name = _turn_model(requested_model, allow_unconfigured=mode == "research" or private_record)
+        context = await _build_turn_context(
+            db, user, conversation, content, mode, web_search, history, deadline - 0.3, build_target,
+            private_record=private_record,
+        )
     eligible_contribution = contribute_to_pool and category is None and conversation.project_id is None
     conversation_id, user_id, prior_update = conversation.id, user.id, conversation.updated_at
     replaced_ids = tuple(message.id for message in replaced_messages)
@@ -577,7 +583,7 @@ async def _start_turn(
         title = "Private conversation" if category else content.strip().splitlines()[0][:120]
     db.close()
 
-    evidence_requested = mode == "research" or web_search
+    evidence_requested = mode == "research" or private_record or web_search
     grounded = evidence_requested or bool(context.sources)
 
     async def prepare(receive: Receive) -> PreparedStream:
