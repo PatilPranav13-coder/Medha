@@ -80,7 +80,7 @@ The older remote web service cannot override a requested TypeScript build.
 
 | Step | Gate |
 | --- | --- |
-| Prepare | Validate the bounded source tree, file ownership and exact JSON declarations in medha.build.json, package.json and package-lock.json. The reviewed compiler is the only external package. Nonempty Python requirements are denied |
+| Prepare | Validate the bounded source tree, file ownership and exact JSON declarations in medha.build.json, package.json and package-lock.json. WP1 uses the reviewed compiler and denies Python packages. WP2 adds one optional locked PDF runtime |
 | node_web@1 | Compile one self-contained strict ES2022 module, no project plugins or imports. Limit to 1 CPU, 512 MiB, 35 seconds per stage. Only client.js can be exported. Run tests/client.test.mjs against that output in a fresh Node container |
 | python_app@1 | Compile Python files in memory. Run unittest discovery with Ruff correctness checks and a separate Ruff security scan. Limit to 1 CPU, 256 MiB, 25 seconds per stage |
 | Independent probe | Start server.py on loopback port 8080 with a fresh snapshot. Require a title and module tag for /client.js, matching HTTP asset bytes, JavaScript media type and GET /api/health returning HTTP 200 JSON with ok equal to true |
@@ -112,3 +112,49 @@ SDK or hardware result follows from this gate. An app can still implement
 unhelpful tests or misrepresent its own health. The independent HTTP probe
 checks a bounded contract. The project's additional business requirements
 need separate acceptance tests.
+
+## WP2 locked dependency resolution
+
+Acceptance requires exact static declarations, an allowlisted origin, verified
+bytes on initial acquisition and cache reuse, fail-closed profile selection,
+an actual PDF round trip offline and two identical source and distribution
+digests when file order changes. CI records both runs in `pdf-replay/replay.json`.
+This is a repeatability test for the application ZIP under fixed toolchains.
+Docker image IDs can vary across rebuilds and must be reviewed separately.
+
+The optional `python_pdf@1` profile extends the Python image with the repository's
+pypdf 7.2.0. Start from the WP1 instructions, then run on the same builder.
+
+```sh
+docker build -f backend/app/sandbox/images/Dockerfile.pdf -t medha-sandbox-pdf:1 .
+export MEDHA_FACTORY_PYTHON_PDF_SHA256="$(docker image inspect --format '{{.Id}}' medha-sandbox-pdf:1)"
+PYTHONPATH=backend python -m app.factory.profiles.registry --with-pdf
+```
+
+Request a TypeScript and Python application with PDF support. Review the
+requirements.txt assignment before approving the plan. The resolver accepts
+one declaration of `pypdf==7.2.0`, either in requirements.txt or an equivalent
+static pyproject.toml project dependency. It rejects version ranges, extras,
+markers, install options, additional indexes, local files, custom backends,
+duplicate declarations, dependency shadowing and unrecognised packages.
+The coordinator generates requirements.lock with the approved SHA-256 and
+sets the selected profile in medha.build.json. The builder re-resolves the
+request and checks the lock, profile, runtime version and exact image ID before
+publishing. Standard-library projects keep their original profile.
+
+The build service fetches only the operator catalogue over HTTPS. Its
+content-addressed cache is private to the image builder. A corrupt entry stops
+the build. Operators must discard that entry before fetching a replacement.
+The execution worker never downloads packages. For a standalone download use
+the reviewed runtime or prepare an isolated Python 3.11 environment from an
+approved local wheelhouse before launching the app.
+
+```sh
+python -m pip install --no-index --find-links=/approved/wheels --require-hashes --no-deps -r requirements.lock
+python server.py
+```
+
+The supported packages have no required transitive runtime dependencies on
+the selected Python and Node versions. New releases, dependency graphs and
+scientific profiles require independent review, updated catalogue entries and
+negative tests. No general-purpose resolver or package mirror is exposed.

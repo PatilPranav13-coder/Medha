@@ -30,7 +30,7 @@ def test_immutable_policy_and_toolchain_match_the_existing_lock():
     lock = json.loads((Path(__file__).parents[2] / "frontend/package-lock.json").read_text())
     pinned = lock["packages"]["node_modules/typescript"]
     assert {k: pinned[k] for k in registry.APPROVED["typescript"]} == registry.APPROVED["typescript"]
-    assert set(registry.REGISTRY) == {"node_web@1", "python_app@1"}
+    assert set(registry.REGISTRY) == {"node_web@1", "python_app@1", "python_pdf@1"}
     with pytest.raises(TypeError):
         registry.REGISTRY["bad"] = registry.NODE
     with pytest.raises(FrozenInstanceError):

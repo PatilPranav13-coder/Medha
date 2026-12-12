@@ -251,8 +251,9 @@ def _archive_web(run: FactoryRun, attempt: FactoryAttempt, result: dict) -> None
     if not web:
         raise ValueError("invalid_verification_result")
     if web.get("status") == "passed":
-        registry.validate(run.files)
-        required = {stage.name for profile in registry.REGISTRY.values() for stage in profile.stages}
+        resolved = registry.validate(run.files)
+        profiles = (registry.NODE, registry.PDF if resolved.pdf else registry.PYTHON)
+        required = {stage.name for profile in profiles for stage in profile.stages}
         required.update({"Source package", "Dependency policy", "Security scan", "Static analysis"})
         passed = {c["name"]: c for c in result["checks"] if c["status"] == "passed"}
         if (web.get("provider") != "profiles" or web.get("source_sha256") != result["source_sha256"]
@@ -260,8 +261,12 @@ def _archive_web(run: FactoryRun, attempt: FactoryAttempt, result: dict) -> None
                 or passed["HTTP startup"].get("asset_sha256") != web.get("asset_sha256")
                 or passed["TypeScript compilation"].get("output_sha256") != web.get("asset_sha256")):
             raise ValueError("invalid_verification_result")
-        for profile in registry.REGISTRY.values():
-            if any(passed[stage.name].get("resources", {}).get("image_id") != profile.image_id()
+        if (passed["Dependency policy"].get("dependencies") != resolved.provenance()
+                or web.get("images") != {p.selector: p.image_id() for p in profiles}):
+            raise ValueError("invalid_verification_result")
+        for profile in profiles:
+            if any(passed[stage.name].get("profile") != profile.selector
+                   or passed[stage.name].get("resources", {}).get("image_id") != profile.image_id()
                    or passed[stage.name].get("exit_code") != 0 for stage in profile.stages):
                 raise ValueError("invalid_verification_result")
         distribution(web, run.files)

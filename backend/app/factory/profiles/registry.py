@@ -4,11 +4,12 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from types import MappingProxyType
 
 from app.factory.builds import BuildError, checked_files
 from app.factory.profiles.acquire import APPROVED
+from app.factory.profiles.resolver import PDF_REQUIREMENT, Resolution, resolve
 from app.sandbox.runner import PYTHON_IMAGE, DockerRunner, SandboxLimits
 
 
@@ -56,9 +57,11 @@ PYTHON = Profile("python_app", 1, PYTHON_IMAGE, "python", ("Python", "SQL"), "CP
                      Stage("Python compilation", ("python", "medha_factory_compile.py")),
                      Stage("Unit and integration tests", ("python", "-m", "unittest", "discover", "-s", "tests", "-t", "."), "review"),
                      Stage("HTTP startup", ("python", "medha_factory_smoke.py"))))
-REGISTRY = MappingProxyType({profile.selector: profile for profile in (NODE, PYTHON)})
+PDF = replace(PYTHON, name="python_pdf", image="medha-sandbox-pdf:1",
+              libraries=(*PYTHON.libraries, PDF_REQUIREMENT), allowed_dependencies=(PDF_REQUIREMENT,))
+REGISTRY = MappingProxyType({profile.selector: profile for profile in (NODE, PYTHON, PDF)})
 CLIENT = {"client.ts", "tests/client.test.mjs"}
-MANIFEST = {"version": 1, "profiles": list(REGISTRY), "entry": "server.py", "client": "client.ts",
+MANIFEST = {"version": 1, "profiles": [NODE.selector, PYTHON.selector], "entry": "server.py", "client": "client.ts",
             "asset": "client.js", "port": 8080, "health": "/api/health"}
 PACKAGE = {"private": True, "type": "module", "devDependencies": {"typescript": TS}}
 LOCK = {"lockfileVersion": 3, "requires": True, "packages": {
@@ -71,7 +74,8 @@ CONTRACT = (
     "(node:test importing ../client.js). The builder supplies medha.build.json, package.json, package-lock.json "
     'and compiled client.js. Never assign those files. Serve <script type="module" src="/client.js"></script> '
     'in the home page, the exact client.js as JavaScript and GET /api/health as JSON {"ok":true}. '
-    "Use only standard Python, HTML, CSS, JSON, Markdown and these client files. No additional packages."
+    "Use standard Python, HTML, CSS, JSON, Markdown and these client files. For PDF tasks only, assign "
+    f"requirements.txt with exactly {PDF_REQUIREMENT} to select {PDF.selector}. The builder owns requirements.lock."
 )
 
 
@@ -84,14 +88,28 @@ def uses_client(paths) -> bool:
                path.lower().split("/")[-1] in MANIFESTS or path == "tests/client.test.mjs" for path in paths)
 
 
+def manifests(resolution: Resolution) -> dict:
+    if not resolution.pdf:
+        return MANIFESTS
+    return {**MANIFESTS, "medha.build.json": {**MANIFEST, "profiles": [NODE.selector, PDF.selector]}}
+
+
 def prepare(files: dict[str, str], requested: str) -> dict[str, str]:
     if requested != "typescript" and not uses_client(files):
         return files
     # The coordinator owns these paths. Models never need to reproduce integrity strings.
-    if set(files) & (MANIFESTS.keys() | {"client.js"}):
+    if set(files) & (MANIFESTS.keys() | {"client.js", "requirements.lock"}):
         raise BuildError("reserved_file_path")
-    return checked_files({**files, **{path: json.dumps(data, sort_keys=True, indent=2) + "\n"
-                                      for path, data in MANIFESTS.items()}})
+    try:
+        resolved = resolve(files)
+    except BuildError:
+        # Preserve the invalid declaration in the snapshot. Validation returns
+        # a structured dependency error to the repair loop before any invocation.
+        resolved = Resolution(False)
+    generated = {path: json.dumps(data, sort_keys=True, indent=2) + "\n" for path, data in manifests(resolved).items()}
+    if resolved.pdf:
+        generated["requirements.lock"] = resolved.requirements_lock()
+    return checked_files({**files, **generated})
 
 
 def _unique(pairs: list[tuple]) -> dict:
@@ -101,10 +119,13 @@ def _unique(pairs: list[tuple]) -> dict:
     return obj
 
 
-def validate(files: dict[str, str]) -> None:
+def validate(files: dict[str, str]) -> Resolution:
     if not CLIENT <= files.keys():
         raise BuildError("Include client.ts and tests/client.test.mjs.")
-    for path, expected in MANIFESTS.items():
+    resolved = resolve(files)
+    if (files.get("requirements.lock") != (resolved.requirements_lock() if resolved.pdf else None)):
+        raise BuildError("Missing or changed Python dependency lock.")
+    for path, expected in manifests(resolved).items():
         try:
             value = json.loads(files[path], object_pairs_hook=_unique)
             if json.dumps(value, sort_keys=True, allow_nan=False) != json.dumps(expected, sort_keys=True):
@@ -112,17 +133,19 @@ def validate(files: dict[str, str]) -> None:
         except (KeyError, ValueError, RecursionError):
             raise BuildError("Missing or unapproved " + path + ". Restore the reviewed profile manifest.") from None
     for path in files:
-        if path in MANIFESTS or path in CLIENT or path in {"requirements.txt", "pyproject.toml"}:
+        if path in MANIFESTS or path in CLIENT or path in {"requirements.txt", "requirements.lock", "pyproject.toml"}:
             continue
         if (path.lower().split("/")[-1] in MANIFESTS.keys() | {"tsconfig.json", "jsconfig.json", "setup.py"}
                 or "node_modules" in path.lower().split("/")
                 or not path.endswith((".py", ".css", ".html", ".json", ".md"))):
             raise BuildError("Unsupported source type, dependency configuration or reserved output.")
+    return resolved
 
 
-async def health(runner: DockerRunner) -> dict:
+async def health(runner: DockerRunner, *, include_pdf: bool = False) -> dict:
     records = []
-    for profile in REGISTRY.values():
+    selected = REGISTRY.values() if include_pdf else (NODE, PYTHON)
+    for profile in selected:
         try:
             pin = profile.image_id()
             ready = await runner.available(profile.runtime, image_id=pin)
@@ -134,7 +157,11 @@ async def health(runner: DockerRunner) -> dict:
 
 if __name__ == "__main__":
     import asyncio
+    import argparse
     from app.core.config import settings
-    report = asyncio.run(health(DockerRunner(docker_host=settings.sandbox_docker_host)))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--with-pdf", action="store_true")
+    report = asyncio.run(health(DockerRunner(docker_host=settings.sandbox_docker_host),
+                                include_pdf=parser.parse_args().with_pdf))
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report["ready"] else 1)

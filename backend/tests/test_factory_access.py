@@ -126,7 +126,7 @@ def test_requested_full_stack_cannot_be_downgraded(signed_in, monkeypatch):
     project = signed_in.post("/api/projects", json={"name": "Required profile"}).json()["id"]
     path = f"/api/projects/{project}/factory"
     profiles = signed_in.get(path + "/catalog").json()["runtime_profiles"]
-    assert {p["selector"] for p in profiles} == {"node_web@1", "python_app@1"}
+    assert {p["selector"] for p in profiles} == {"node_web@1", "python_app@1", "python_pdf@1"}
     body = {"description": WEBSITE, "platforms": ["web"], "web_runtime": "typescript"}
     for invalid in ({"web_runtime": "custom"}, {"image": "local"}, {"platforms": ["ios"]}):
         assert signed_in.post(path, json={**body, **invalid}).status_code == 422

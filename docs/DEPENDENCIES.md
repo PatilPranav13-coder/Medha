@@ -88,3 +88,17 @@ socket. Tags are version-pinned but remain registry-mutable; production operator
 should resolve and review digests before building. No image pull or package
 installation happens during a job. Builds and actual Docker gates remain separate
 CI/owner operations when Docker is absent locally.
+
+### Locked worker releases and development audit
+
+- The PDF worker reuses pypdf 7.2.0 from backend/requirements.txt. Its pure
+  Python wheel and SHA-256 are pinned in the operator catalogue. No optional
+  crypto, image codecs or build backends are installed. The license is copied
+  into the image. The base Python and Node image digests and applicable Ruff
+  0.17.6 wheel hashes are fixed in the sandbox image recipes.
+- The frontend development lock upgrades cross-spawn to 7.1.2, the TypeScript
+  ESLint family to 8.75.0 and its nested minimatch to 11.0.12 to clear the
+  development audit. The approved indirect development-only package
+  @isaacs/nonrecursive-glob-match 1.1.0 supplies minimatch's nonrecursive glob
+  matcher. Its integrity is pinned in frontend/package-lock.json and it does
+  not become part of the candidate runtime.

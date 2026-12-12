@@ -3,5 +3,10 @@
     "version": "5.9.3",
     "resolved": "https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz",
     "integrity": "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="
+  },
+  "pypdf": {
+    "version": "7.2.0",
+    "resolved": "https://files.pythonhosted.org/packages/9d/b5/36b52010264f40f35fcd469f62586c0d88753c16682f2e156c42347f884b/pypdf-7.2.0-py3-none-any.whl",
+    "sha256": "5edb9b033dd55cecead9303370e6854c1a3b979669bde1c46024cde0228405b1"
   }
 }

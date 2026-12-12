@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Callable
 
 from app.factory.builds import BuildError, source_digest, source_zip
-from app.factory.profiles.registry import NODE, PYTHON, TS, Profile, Stage
+from app.factory.profiles.acquire import APPROVED
+from app.factory.profiles.registry import NODE, PDF, PYTHON, TS, Profile, Stage
 from app.sandbox.checks import COUNT_FIELDS
 from app.sandbox.runner import SandboxResult, SandboxRunner
 
@@ -47,6 +48,7 @@ class WebJob:
     files: dict[str, str]
     full: bool
     progress: Callable[[str], None] | None = None
+    python: Profile = PYTHON
     checks: list[dict] = field(default_factory=list)
     outputs: dict[str, str] = field(default_factory=dict)
     pins: dict[str, str] = field(default_factory=dict)
@@ -86,7 +88,8 @@ class WebJob:
         report = _object(result)
         diagnostics = _diagnostics(report, self.files, node)
         row.update(compiler=profile.compiler, diagnostics=diagnostics)
-        if report.get("version") != (TS if node else "3.11.18"):
+        expected_pdf = APPROVED["pypdf"]["version"] if profile == PDF else None
+        if (report.get("version") != (TS if node else "3.11.18") or report.get("pypdf") != expected_pdf):
             row.update(status="unavailable", detail="Compiler identity could not be verified.",
                        error={"category": "infrastructure", "code": "compiler_mismatch"})
             return False
@@ -125,7 +128,7 @@ class WebJob:
             row["status"] = "passed"
         else:
             row.update(error={"category": "tests"}, detail="Require a successful exit and nonempty suite without skips or failures.")
-        if profile == PYTHON:
+        if profile.runtime == "python":
             lint = (result.checks or {}).get("lint", {})
             passed = lint.get("status") == "pass"
             self.checks.append(check("Static analysis", "passed" if passed else "failed", "Pinned Ruff correctness rules.",
@@ -134,12 +137,12 @@ class WebJob:
         return ok and result.exit_code == 0
 
     async def probe(self) -> bool:
-        stage = PYTHON.stages[2]
+        stage = self.python.stages[2]
         script = Path(__file__).parents[1].joinpath("web_probe.py").read_text(encoding="utf-8")
         if self.full:
             script = script.replace("FULL_STACK = False", "FULL_STACK = True", 1)
         inputs = {**self.files, **self.outputs, stage.command[1]: script}
-        result, row = await self.invoke(PYTHON, stage, inputs)
+        result, row = await self.invoke(self.python, stage, inputs)
         if "error" in row:
             return False
         secure = result.exit_code in (0, 42, 43)
@@ -167,13 +170,13 @@ class WebJob:
     async def execute(self) -> bool:
         if self.full:
             try:
-                self.pins = {p.selector: p.image_id() for p in (NODE, PYTHON)}
+                self.pins = {p.selector: p.image_id() for p in (NODE, self.python)}
             except BuildError as error:
                 self.checks.append(check("Runtime images", "unavailable", str(error), error={"category": "infrastructure"}))
                 return False
-            if not (await self.compile(NODE) and await self.compile(PYTHON) and await self.tests(NODE)):
+            if not (await self.compile(NODE) and await self.compile(self.python) and await self.tests(NODE)):
                 return False
-        if not await self.tests(PYTHON):
+        if not await self.tests(self.python):
             self.checks.append(check("HTTP startup", "skipped", "A prerequisite did not pass."))
             return False
         return await self.probe()

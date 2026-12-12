@@ -15,12 +15,14 @@ from app.factory.profiles.execution import WebJob, check
 from app.sandbox.runner import DockerRunner, SandboxRunner
 
 
-def _portable_project(files: dict[str, str]) -> str | None:
+def _portable_project(files: dict[str, str], full: bool = False) -> str | None:
     if "server.py" not in files:
         return "The portable web runner requires server.py as its entry point."
     if "tests/__init__.py" not in files or not any(
             path.startswith("tests/") and Path(path).match("test_*.py") for path in files):
         return "Add tests/__init__.py and functional unittest cases in tests/test_*.py."
+    if full:
+        return None  # The strict profile resolver checks the Python declarations and lock.
     deps = files.get("requirements.txt", "").splitlines()
     if any(line.partition("#")[0].strip() for line in deps):
         return "The offline web runner supports Python standard-library applications."
@@ -30,18 +32,18 @@ def _portable_project(files: dict[str, str]) -> str | None:
         except (ValueError, RecursionError):
             return "Invalid pyproject.toml."
         project = manifest.get("project", {})
-        if (not isinstance(project, dict) or project.get("dependencies") or project.get("dynamic")
-                or registry.uses_client(files) and (project.get("optional-dependencies") or set(manifest) - {"project"})):
+        if not isinstance(project, dict) or project.get("dependencies") or project.get("dynamic"):
             return "A declared or dynamic runtime dependency requires a configured build worker."
     return None
 
 
 async def _verify_web(files: dict[str, str], package: bytes, runner: SandboxRunner | None, payload: dict):
     full = payload.get("web_runtime") == "typescript" or registry.uses_client(files)
-    issue = _portable_project(files)
+    issue = _portable_project(files, full)
+    resolved = registry.Resolution(False)
     if full:
         try:
-            registry.validate(files)
+            resolved = registry.validate(files)
         except BuildError as error:
             issue = str(error)
     if issue:
@@ -51,11 +53,11 @@ async def _verify_web(files: dict[str, str], package: bytes, runner: SandboxRunn
         detail = "Enable the isolated factory verification worker with the required runtime images."
         return [check("Web sandbox", "unavailable", detail)], {"platform": "web", "status": "unavailable", "detail": detail}
     runner = runner or DockerRunner(docker_host=settings.sandbox_docker_host)
-    job = WebJob(runner, files, full, payload.get("progress"))
+    job = WebJob(runner, files, full, payload.get("progress"), registry.PDF if resolved.pdf else registry.PYTHON)
     started = time.monotonic()
     if full:
         job.checks.append(check("Dependency policy", "passed", "Reviewed manifests and offline compiler lock.",
-                                dependencies=registry.APPROVED))
+                                dependencies=resolved.provenance()))
     if not await job.execute():
         status = "unavailable" if any(row["status"] == "unavailable" for row in job.checks) else "failed"
         return job.checks, {"platform": "web", "status": status, "detail": "The application was not verified."}
@@ -65,6 +67,8 @@ async def _verify_web(files: dict[str, str], package: bytes, runner: SandboxRunn
              "sha256": digest, "source_sha256": source_digest(package), "size_bytes": len(dist),
              "duration_seconds": round(time.monotonic() - started, 3),
              "detail": "Verified runnable distribution. Extract and run python server.py."}
+    if resolved.pdf:
+        build["detail"] = "Verified PDF distribution. Use the reviewed PDF image or install requirements.lock with hash checking."
     if full:
         revision = payload.get("revision", 1)
         build.update(provider="profiles", filename=f"web-r{revision}-{digest[:16]}.zip", revision=revision,
