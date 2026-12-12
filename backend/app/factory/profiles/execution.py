@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from app.factory.repair import test_failure
 from app.factory.builds import BuildError, source_digest, source_zip
 from app.factory.profiles.acquire import APPROVED
 from app.factory.profiles.registry import NODE, PDF, PYTHON, TS, Profile, Stage
@@ -127,7 +128,8 @@ class WebJob:
         if ok and result.exit_code == 0:
             row["status"] = "passed"
         else:
-            row.update(error={"category": "tests"}, detail="Require a successful exit and nonempty suite without skips or failures.")
+            row.update(error=test_failure(result.stderr, files, profile.runtime),
+                       detail="Require a successful exit and nonempty suite without skips or failures.")
         if profile.runtime == "python":
             lint = (result.checks or {}).get("lint", {})
             passed = lint.get("status") == "pass"

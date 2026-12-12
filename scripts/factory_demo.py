@@ -51,7 +51,8 @@ def run(args: argparse.Namespace) -> int:
         ident = str(args.run)
     else:
         state = request("", {"description": args.description, "platforms": ["web"],
-                             "max_parallel": args.max_parallel, "token_budget": args.token_budget})
+                             "max_parallel": args.max_parallel, "token_budget": args.token_budget,
+                             "web_runtime": args.web_runtime, **({"model": args.model} if args.model else {})})
         ident = str(UUID(state["id"]))
     path = "/" + ident
     print(f"Run {ident} in project {args.project}", flush=True)
@@ -91,6 +92,8 @@ def main() -> int:
     parser.add_argument("--project", type=UUID, required=True)
     parser.add_argument("--run", type=UUID)
     parser.add_argument("--description", default=EXAMPLE)
+    parser.add_argument("--model", help="An authorized gateway profile ID.")
+    parser.add_argument("--web-runtime", choices=("auto", "typescript"), default="auto")
     parser.add_argument("--approve-plan", action="store_true")
     parser.add_argument("--output", type=Path, help="Exclusive new path for the verified web ZIP.")
     parser.add_argument("--max-parallel", type=int, choices=range(1, 9), default=3)

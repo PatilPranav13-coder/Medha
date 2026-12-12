@@ -158,3 +158,62 @@ The supported packages have no required transitive runtime dependencies on
 the selected Python and Node versions. New releases, dependency graphs and
 scientific profiles require independent review, updated catalogue entries and
 negative tests. No general-purpose resolver or package mirror is exposed.
+
+## WP3 repair and live model gates
+
+The debugging fixture must reject a client type error, repair it, discover
+an independently observed unhealthy API, require a second approved repair and
+rerun the complete suite. The failed versions must remain inspectable. The
+final application must pass registration, task creation, editing, reload,
+logout, login and deletion in Chrome. A separate live-model gate requires
+an authorized planner and real specialist responses, without fixture substitution.
+
+### How a repair is constrained
+
+For the full-stack profile the coordinator seals the original test tree and
+file-to-task assignments. A repair plan identifies responsible tasks. Each
+specialist receives the structured error and excerpts limited to its own
+workspace. Compiler locations are measured. Python and Node traceback hints
+are untrusted, bounded and limited to existing paths. Hints never determine
+verification status. The verifier refuses unchanged source or altered tests
+before starting a job. Only an explicit owner revision can change the acceptance
+baseline. If the tests themselves were wrong, revise the brief and review the
+new plan. An infrastructure failure consumes no automatic repair round.
+
+The browser check runs only in CI. It pins the reviewed task-board ZIP by
+SHA-256 before opening Chrome. A temporary loopback bridge forwards a fixed
+set of routes to the server through an isolated Docker client by bounded JSON
+on stdin. The application still has no network interface beyond loopback, no
+host mounts, no credentials and no published port. A changed ZIP needs review
+before updating the digest. This is neither a general preview host nor permission
+to run arbitrary user JavaScript on the CI host. The debugging directory contains
+the versioned repair record and a separate browser result after success.
+
+### Check the live planner separately
+
+```sh
+PYTHONPATH=backend python -m app.factory.preflight
+```
+
+The operator sets MEDHA_NATIVE_CHECKPOINT to a trusted local checkpoint. The
+command measures a full-stack planning request with that tokenizer and the
+gateway's conservative admission estimate. It returns nonzero on load or
+context failure. A ready result only means the prompt fits.
+
+For a separately configured gateway, use an owner session and the existing
+authenticated demo client. Reopen the run in App Factory to review each plan.
+Do not pass secrets on the command line.
+
+```sh
+python scripts/factory_demo.py --origin "$MEDHA_ORIGIN" --project "$PROJECT_ID" \
+  --model "$MODEL_PROFILE" --web-runtime typescript
+```
+
+The two retained native pilots failed preflight. The science checkpoint needed
+1,880 input tokens in a 128-token window. The coding checkpoint needed 2,335
+in a 256-token window. The gateway estimate for this brief was 3,430 before
+reserving response space. Neither checkpoint generated this application.
+The next live gate needs an owner-authorized instruction model with context
+and output capacity for the planner, subsequent task prompts and repair
+context. Record the resulting run and evidence separately from CI. No such
+model is configured here, so live acceptance and advancement to WP4 remain open.

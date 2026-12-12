@@ -186,3 +186,12 @@ The coding catalogue is read at a pinned revision for provenance. The local expe
 Join the two schema histories with an Alembic merge revision. Both published revisions retain their original ancestry so existing databases can upgrade from either branch. Only the combined head is accepted at production startup.
 
 Apply the untrusted-record instructions whenever saved memories can enter the prompt, even when the turn has no citable evidence. The compact native profile omits saved memories with the other optional records to keep its shorter prompt within budget.
+
+## Full-stack repair evidence
+
+Bind automatic repairs to the original test contents and assignment boundaries.
+An owner revision can deliberately change requirements. Preserve failed sources
+and keep test output separate from trusted measurements. The CI browser may
+open only a reviewed, hash-pinned example and contacts the offline server via
+a temporary loopback bridge. Use the native checkpoint tokenizer before
+attempting a live planner call. A successful preflight is only a capacity check.

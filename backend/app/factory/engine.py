@@ -11,6 +11,7 @@ from datetime import timedelta
 from sqlalchemy import func, or_, select, update
 
 from app.core.config import settings
+from app.factory import repair
 from app.factory.builds import distribution, source_digest, source_zip
 from app.factory.profiles import registry
 from app.factory.graph import digest, integrate, validate_plan, validated_patch, verification_passed
@@ -136,6 +137,7 @@ def _prepare(factory, run_id, fence):
         elif run.status == "verifying":
             dispatches.append(_dispatch(db, run, "verify", "__verify", "verification", 0, {
                 "files": run.files, "plan": run.plan, "source_hash": digest(run.files),
+                "repair_guard": run.prior_verification.get("repair_guard"),
                 "tasks": [{**t.spec, "summary": t.result.get("summary", "")} for t in tasks]}))
         else:
             dispatches = _schedule_tasks(db, run, tasks, MAX_ATTEMPTS - count)
@@ -198,6 +200,7 @@ def _schedule_tasks(db, run, tasks, available_slots):
 
 
 def _apply_plan(db, run, plan, order):
+    repair.validate_replan(plan, run.prior_verification.get("repair_guard", {}))
     indexed = {spec["id"]: spec for spec in plan["tasks"]}
     old = {t.key: t for t in tasks_for(db, run)}
     retained = set()
@@ -251,11 +254,16 @@ def _archive_web(run: FactoryRun, attempt: FactoryAttempt, result: dict) -> None
     if not web:
         raise ValueError("invalid_verification_result")
     if web.get("status") == "passed":
+        baseline = run.prior_verification.get("repair_guard", {})
+        if repair.violation(baseline, run.files, result["source_sha256"]):
+            raise ValueError("invalid_verification_result")
         resolved = registry.validate(run.files)
         profiles = (registry.NODE, registry.PDF if resolved.pdf else registry.PYTHON)
         required = {stage.name for profile in profiles for stage in profile.stages}
         required.update({"Source package", "Dependency policy", "Security scan", "Static analysis"})
         passed = {c["name"]: c for c in result["checks"] if c["status"] == "passed"}
+        if baseline and passed.get("Regression protection", {}).get("tests_sha256") != baseline["tests_sha256"]:
+            raise ValueError("invalid_verification_result")
         if (web.get("provider") != "profiles" or web.get("source_sha256") != result["source_sha256"]
                 or web.get("revision") != run.revision or not required <= passed.keys()
                 or passed["HTTP startup"].get("asset_sha256") != web.get("asset_sha256")
@@ -332,7 +340,11 @@ def _finish(factory, dispatch, result, error, usage):
                 if digest(run.files) != dispatch.payload["source_hash"]:
                     raise ValueError("source_snapshot_changed")
                 if "web" in run.platforms and registry.uses_client(run.files):
+                    repair.diagnose(result, run.plan)
                     _archive_web(run, attempt, result)
+                baseline = run.prior_verification.get("repair_guard")
+                if baseline and not result.get("passed"):
+                    result["repair_guard"] = baseline
                 run.verification = result
                 if verification_passed(result, run.platforms):
                     run.status, run.error = "completed", ""
@@ -340,6 +352,9 @@ def _finish(factory, dispatch, result, error, usage):
                       and any(isinstance(c, dict) and c.get("status") == "failed" for c in result["checks"])
                       and not any(isinstance(c, dict) and c.get("status") == "unavailable" for c in result["checks"])
                       and run.repair_rounds < min(2, max(0, settings.factory_repair_limit)) and run.revision < 32 and _remaining(run) > 0):
+                    if registry.uses_client(run.files) and "web" in run.platforms:
+                        result["repair_guard"] = repair.guard(run.files, run.plan, run.prior_verification,
+                                                              result["source_sha256"])
                     run.repair_rounds += 1
                     run.revision += 1
                     run.base_files, run.files = dict(run.files), {}
