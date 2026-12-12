@@ -13,6 +13,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, or_, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
@@ -22,7 +23,7 @@ from app.api.dependencies import get_current_user
 from app.api.projects import get_owned_project
 from app.core.config import settings
 from app.db import SessionLocal, get_db
-from app.models import ChatPoolCandidate, Conversation, Message, User, new_id, utc_now
+from app.models import ChatPoolCandidate, Conversation, Memory, Message, User, new_id, utc_now
 from app.schemas import ConversationCreate, ConversationSearch, ConversationUpdate, ConversationView, MessageCreate, MessageEdit, MessageView, ResendOptions
 from app.services.chat_pool import queue_if_consented
 from app.services.ai import AIConfigurationError, AIProviderError, embed_texts, require_model, stream_chat
@@ -331,12 +332,15 @@ def _turn_events(
     deadline: float,
     local_reply: LocalReply | None,
     slot: GenerationSlot | None,
+    captured_memory: Memory | None,
 ) -> PreparedStream:
     saved = False
     sources = context.sources
 
     async def events() -> AsyncGenerator[str, None]:
         nonlocal saved
+        if captured_memory is not None:
+            await _index_chat_memory(captured_memory)
         started = time.monotonic()
         answer: list[str] = []
         answer_length = 0
@@ -501,14 +505,17 @@ def list_messages(conversation_id: str, db: Session = Depends(get_db), user: Use
 def _claim_turn(
     conversation_id: str, user_id: str, prior_update: datetime, generation_id: str, mode: str, model: str,
     title: str, question: str, question_id: str | None, replaced_ids: Sequence[str], contribute_to_pool: bool = False,
-) -> str:
+    remember: bool = False,
+) -> tuple[str, Memory | None]:
     with SessionLocal.begin() as db:
         # Context and replacement IDs describe the pre-queue history. A turn
         # that changed while we waited must be retried against its latest state.
         claim = db.execute(update(Conversation).where(
             Conversation.id == conversation_id, Conversation.user_id == user_id, Conversation.updated_at == prior_update,
-        ).values(active_generation_id=generation_id, updated_at=utc_now(), mode=mode, model_name=model, title=title))
-        if claim.rowcount != 1:
+        ).values(
+            active_generation_id=generation_id, updated_at=utc_now(), mode=mode, model_name=model, title=title,
+        ).returning(Conversation.project_id)).one_or_none()
+        if claim is None:
             raise HTTPException(409, "The conversation changed while preparing this response. Refresh and try again.")
         if replaced_ids:
             db.execute(delete(Message).where(Message.conversation_id == conversation_id, Message.id.in_(replaced_ids)))
@@ -518,7 +525,34 @@ def _claim_turn(
             if contribute_to_pool:
                 db.flush()
                 queue_if_consented(db, user_id, question_id)
-        return question_id
+        # A rejected turn must leave both chat history and memories unchanged.
+        memory = capture_explicit_memory(db, user_id, claim.project_id, question) if remember else None
+        return question_id, memory
+
+
+def _store_memory_embedding(memory: Memory, vector: list[float], model: str) -> None:
+    with SessionLocal.begin() as db:
+        # A newer turn may have replaced this memory during the provider call.
+        db.execute(update(Memory).where(
+            Memory.id == memory.id, Memory.created_at == memory.created_at, Memory.content == memory.content,
+        ).values(embedding=vector, embedding_model=model))
+
+
+async def _index_chat_memory(memory: Memory) -> None:
+    model = settings.embedding_model
+    if not settings.memory_semantic_enabled or not model or (memory.embedding and memory.embedding_model == model):
+        return
+    try:
+        async with asyncio.timeout(1.0):
+            vectors = await embed_texts([f"{memory.label}: {memory.content}"])
+    except Exception:
+        # The accepted memory remains available through lexical retrieval.
+        return
+    if len(vectors) == 1:
+        try:
+            await run_in_threadpool(_store_memory_embedding, memory, vectors[0], model)
+        except SQLAlchemyError:
+            pass
 
 
 async def _start_turn(
@@ -534,6 +568,7 @@ async def _start_turn(
     build_target: str = "auto",
     contribute_to_pool: bool = True,
     replaced_messages: Sequence[Message] = (),
+    remember: bool = True,
 ) -> StreamingResponse:
     deadline = time.monotonic() + 12
     category = classify_message(content)
@@ -541,23 +576,6 @@ async def _start_turn(
     local_reply = None
     model_name = conversation.model_name
     context = TurnContext([], [], [])
-    # Capture is local and requires an explicit "remember" request.
-    # Only the accepted memory record can enter the optional embedding path.
-    captured_memory = (
-        capture_explicit_memory(db, user.id, conversation.project_id, content)
-        if category is None else None
-    )
-    if captured_memory is not None:
-        if settings.memory_semantic_enabled and settings.embedding_model:
-            try:
-                vectors = await embed_texts([f"{captured_memory.label}: {captured_memory.content}"])
-                if len(vectors) == 1:
-                    captured_memory.embedding = vectors[0]
-                    captured_memory.embedding_model = settings.embedding_model
-            except Exception:
-                # Never fail the chat turn because optional memory indexing failed.
-                pass
-        db.commit()
     if category:
         # Crisis guidance and refusals must work even if no model is configured.
         # The original text never goes to a search, embedding or inference service.
@@ -598,18 +616,19 @@ async def _start_turn(
         generation_id = new_id()
         committed, cancelled = Event(), Event()
 
-        def write_claim() -> str:
-            question_id = _claim_turn(conversation_id, user_id, prior_update, generation_id, mode, model_name,
-                                      title, content, user_message_id, replaced_ids, eligible_contribution)
+        def write_claim() -> tuple[str, Memory | None]:
+            claim = _claim_turn(conversation_id, user_id, prior_update, generation_id, mode, model_name,
+                                title, content, user_message_id, replaced_ids, eligible_contribution,
+                                remember=remember and category is None)
             committed.set()
             if cancelled.is_set():
                 _abandon_turn(conversation_id, generation_id)
-            return question_id
+            return claim
 
         try:
-            question_id = await run_in_threadpool(write_claim)
+            question_id, captured_memory = await run_in_threadpool(write_claim)
             return _turn_events(conversation_id, user_id, question_id, content, model_name, context,
-                                generation_id, evidence_requested, deadline, local_reply, slot)
+                                generation_id, evidence_requested, deadline, local_reply, slot, captured_memory)
         except BaseException:
             if slot is not None:
                 slot.release()
@@ -707,5 +726,5 @@ async def regenerate_response(conversation_id: str, message_id: str, db: Session
     return await _start_turn(
         conversation, user, prompt, conversation.mode, requested_model,
         _web_mode(body),
-        history, db, user_message_id=user_message_id, replaced_messages=(assistant,),
+        history, db, user_message_id=user_message_id, replaced_messages=(assistant,), remember=False,
     )

@@ -39,10 +39,10 @@ def test_cancel_during_sql_claim_releases_the_eventual_commit(signed_in, monkeyp
     entered, finish, cleaned = Event(), Event(), Event()
     claim, abandon = conversations._claim_turn, conversations._abandon_turn
 
-    def slow_claim(*args):
+    def slow_claim(*args, **kwargs):
         entered.set()
         assert finish.wait(5)
-        return claim(*args)
+        return claim(*args, **kwargs)
 
     def observe_cleanup(*args):
         abandon(*args)
