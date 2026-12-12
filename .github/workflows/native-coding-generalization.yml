@@ -6,6 +6,9 @@ on:
     paths:
       - ".github/workflows/native-coding-generalization.yml"
       - "medha_local_llm/coding_generalization.py"
+      - "medha_local_llm/coding_pilot.py"
+      - "medha_local_llm/tokenizer.py"
+      - "medha_local_llm/model.py"
 
 permissions:
   contents: read
@@ -37,19 +40,39 @@ jobs:
           run_pilot(root / "prior-coding", prior["catalogue"], steps=1800, diverse_prompts=True)
           PY
           python -m medha_local_llm.coding_generalization \
-            --out "$RUNNER_TEMP/medha-coding/raw" --steps 2200 --threads 2 \
+            --out "$RUNNER_TEMP/medha-coding/raw" --mixed-wording --steps 2200 --threads 2 \
             --baseline-checkpoint "$RUNNER_TEMP/prior-coding/coding-pilot.pt"
           python -m medha_local_llm.coding_generalization \
             --out "$RUNNER_TEMP/medha-coding/number-binding" --steps 2200 --threads 2 --number-binding --mixed-wording \
             --baseline-checkpoint "$RUNNER_TEMP/prior-coding/coding-pilot.pt"
+          python -m medha_local_llm.coding_generalization \
+            --out "$RUNNER_TEMP/medha-coding/balanced" --steps 2200 --threads 2 --balanced \
+            --baseline-checkpoint "$RUNNER_TEMP/prior-coding/coding-pilot.pt"
+      - name: Compare raw decoders on identical inputs
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"]) / "medha-coding"
+          control, candidate = [json.loads((root / name / "report.json").read_text()) for name in ("raw", "balanced")]
+          for key in ("trained", "transfer"):
+              left, right = control[key], candidate[key]
+              if [x["prompt"] for x in left["cases"]] != [x["prompt"] for x in right["cases"]]:
+                  raise SystemExit("Mismatched prompts")
+              print(f"{key}: control {left['passed']}/{left['total']}, balanced {right['passed']}/{right['total']}")
+          if candidate["test_prompts_seen_in_training"] or candidate["test_prompts_seen_in_validation"]:
+              raise SystemExit("Candidate evaluation prompts overlap development data")
+          PY
       - name: Prepare the isolated scoring workers
         run: |
           docker pull python:3.11.18-slim-bookworm
           docker pull node:24.22.3-bookworm-slim
       - name: Measure the checkpoint on the exploratory capability bank
         run: |
-          MEDHA_EXPERIMENTAL_CHECKPOINT="$RUNNER_TEMP/medha-coding/raw/medha-coding-generalization.pt" \
-            python -m evals.capability --brain medha --model medha-native-coding-generalization \
+          MEDHA_EXPERIMENTAL_CHECKPOINT="$RUNNER_TEMP/medha-coding/balanced/medha-coding-generalization.pt" \
+            python -m evals.capability --brain medha --model medha-native-coding-balanced \
             --out "$RUNNER_TEMP/medha-coding/capability"
       - name: Upload the checkpoint and measured evidence
         if: always()

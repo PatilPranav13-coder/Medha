@@ -9,7 +9,10 @@ import torch
 
 from backend.medha_brain import MedhaExperimentalBrain
 from evals.capability.runner import run_suite
-from medha_local_llm.coding_generalization import abstract_example, abstract_prompt, bind_code, corpus, passes, train
+from medha_local_llm.coding_generalization import (
+    FAMILIES, abstract_example, abstract_prompt, balanced_corpus, bind_code, corpus, family_groups,
+    passes, train, transfer_panel,
+)
 
 
 class CodingGeneralizationTests(unittest.TestCase):
@@ -68,5 +71,49 @@ class CodingGeneralizationTests(unittest.TestCase):
                     {"id": "one", "category": "fixture", "checker": "exact_match", "prompt": "Hello", "expected": "Hello"},
                 ])
                 self.assertIsNone(score["results"][0]["error_type"])
+        finally:
+            torch.set_num_threads(threads)
+
+
+    def test_balanced_validation_covers_all_skills_without_changing_the_test_bank(self):
+        splits = balanced_corpus()
+        self.assertEqual(splits["test"], corpus(mixed_wording=True)["test"])
+        for name in ("train", "validation"):
+            groups = family_groups(splits[name])
+            self.assertEqual(sum(map(len, groups)), len(splits[name]))
+            for family, group in zip(FAMILIES, groups):
+                self.assertEqual({splits[name][int(i)].family for i in group}, {family})
+        with self.assertRaises(ValueError):
+            family_groups(splits["train"][:2])
+        keys = [{(x.family, x.arguments) for x in split} for split in splits.values()]
+        self.assertEqual(len(set.union(*keys)), sum(map(len, keys)))
+        prompts = [{row.prompt for row in split} for split in splits.values()]
+        self.assertEqual(len(set.union(*prompts)), sum(map(len, prompts)))
+        self.assertEqual(len(prompts[0]), len(splits["train"]))
+        self.assertTrue(all(passes(x, x.answer) for split in splits.values() for x in split))
+        extra = transfer_panel(splits["test"])
+        self.assertEqual(len(extra), 64)
+        self.assertTrue(all(passes(x, x.answer) and (x.family, x.arguments) not in keys[0] | keys[1]
+                            and x.prompt not in set.union(*prompts) for x in extra))
+        with self.assertRaisesRegex(ValueError, "without an adapter"):
+            train(Path("unused"), steps=1, threads=1, number_binding=True, balanced=True)
+
+    def test_baseline_evaluation_cannot_change_learned_weights(self):
+        # Even greedy decoding can advance PyTorch's random number generator.
+        threads = torch.get_num_threads()
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                fixture = {key: rows[:16] if key == "train" else rows[:2] for key, rows in corpus().items()}
+                with patch("medha_local_llm.coding_generalization.corpus", return_value=fixture):
+                    first = root / "a" / "medha-coding-generalization.pt"
+                    train(first.parent, steps=2, threads=1)
+                    second = root / "b" / first.name
+                    report = train(second.parent, steps=2, threads=1, baseline_path=first)
+                self.assertEqual(report["prior_checkpoint"]["total"], 2)
+                self.assertEqual(report["test_prompts_seen_in_training"], 0)
+                a, b = (torch.load(p, weights_only=True) for p in (first, second))
+                for name, tensor in a["model"].items():
+                    self.assertTrue(torch.equal(tensor, b["model"][name]), name)
         finally:
             torch.set_num_threads(threads)
