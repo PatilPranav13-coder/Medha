@@ -13,7 +13,7 @@ from app.api import conversations
 from app.db import SessionLocal
 from app.models import Message
 from app.services import ai
-from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt
+from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt, select_memory_blocks
 
 
 def chat_path(client):
@@ -180,3 +180,32 @@ def test_provider_wire_limits_and_8192_ceiling(monkeypatch, provider):
 def test_invalid_context_settings_fail_at_startup(window, output):
     with pytest.raises(ValueError):
         replace(ai.settings, model_context_tokens=window, max_output_tokens=output)
+
+
+def test_invalid_memory_context_budget_fails_at_startup():
+    with pytest.raises(ValueError):
+        replace(ai.settings, memory_context_tokens=-1)
+
+
+def test_invalid_native_kv_cache_dtype_fails_at_startup():
+    with pytest.raises(ValueError):
+        replace(ai.settings, native_kv_cache_dtype="int3")
+
+
+
+def test_memory_blocks_are_selected_by_priority_within_an_independent_budget():
+    budget = PromptBudget(window=1000, output=0, count_text=len, per_message=0, template=0)
+    selected = select_memory_blocks(
+        budget,
+        [("low-priority", 1), ("important", 10), ("oversized-memory-record", 5)],
+        token_limit=len("important") + len("low-priority"),
+    )
+    assert selected == ["important", "low-priority"]
+
+
+def test_memory_budget_can_be_disabled_without_affecting_prompt_fitting():
+    budget = PromptBudget(window=1000, output=100, count_text=len, per_message=0, template=0)
+    assert select_memory_blocks(budget, [("memory", 10)], token_limit=0) == []
+    messages, offered = fit_prompt(budget, "system", "question", [], [])
+    assert messages[-1] == {"role": "user", "content": "question"}
+    assert offered == set()

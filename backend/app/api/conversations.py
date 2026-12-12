@@ -25,9 +25,9 @@ from app.db import SessionLocal, get_db
 from app.models import ChatPoolCandidate, Conversation, Message, User, new_id, utc_now
 from app.schemas import ConversationCreate, ConversationSearch, ConversationUpdate, ConversationView, MessageCreate, MessageEdit, MessageView, ResendOptions
 from app.services.chat_pool import queue_if_consented
-from app.services.ai import AIConfigurationError, AIProviderError, require_model, stream_chat
+from app.services.ai import AIConfigurationError, AIProviderError, embed_texts, require_model, stream_chat
 from app.services.generation_capacity import GenerationCapacity, GenerationSlot, ModelBusy, wait_for_disconnect
-from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt
+from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt, select_memory_blocks
 from app.services.chat_evidence import (
     Source, asks_for_private_record, cited_sources, extract_answer, matching_evidence, number_sources,
     publication_topic, search_web,
@@ -35,6 +35,7 @@ from app.services.chat_evidence import (
 from app.services.public_search import search_public_docs
 from app.services.research import search_academic, search_preprints
 from app.services.retrieval import retrieve_context, retrieve_memories
+from app.services.memory_capture import capture_explicit_memory
 from app.workflows import resistor
 from websearch.answer import should_search
 from backend.medha_brain import system_prompt
@@ -169,7 +170,19 @@ async def _build_turn_context(
             doc_refs = await retrieve_context(db, user.id, project_id, content, limit=5)
     except TimeoutError:
         doc_refs = await retrieve_context(db, user.id, project_id, content, limit=5, use_semantic=False)
-    memories = retrieve_memories(db, user.id, project_id, content, limit=4)
+    memory_query_vector = None
+    if settings.memory_semantic_enabled and settings.embedding_model:
+        try:
+            async with asyncio.timeout(1.0):
+                vectors = await embed_texts([content])
+            if len(vectors) == 1:
+                memory_query_vector = vectors[0]
+        except Exception:
+            # Semantic memory is an optional accelerator; lexical retrieval is
+            # always available and must not delay a normal chat turn.
+            memory_query_vector = None
+    memories = retrieve_memories(db, user.id, project_id, content, limit=4,
+                                 query_embedding=memory_query_vector)
     documents = [{**ref, "kind": "project file"} for ref in doc_refs]
     # The project, memories and history are already loaded. Remote lookup must
     # not pin a connection that another signed-in request needs.
@@ -194,9 +207,17 @@ async def _build_turn_context(
     if user.display_name or user.response_preferences:
         preferences = {"preferred_name": user.display_name, "response_preferences": user.response_preferences}
         records.append(("file", {"account_preferences": preferences}, None))
+    # Memory is a separate context class: rank it independently and admit only
+    # complete, high-priority records within its own reserved token allowance.
+    memory_candidates: list[tuple[str, int]] = []
     for item in memories:
-        record = {"memory": {"label": item.label, "value": item.content}}
-        records.append(("file", record, None))
+        record = {"memory": {"kind": item.kind, "label": item.label, "value": item.content,
+                            "confidence": item.confidence, "source": item.source}}
+        raw = json.dumps(record, ensure_ascii=False)
+        if len(raw) <= 5_000:
+            wrapped = wrap_untrusted_content("file", raw, max_chars=len(raw))
+            priority = item.importance * 100 + int(item.confidence * 10)
+            memory_candidates.append((wrapped, priority))
     blocks: list[tuple[str, int | None]] = []
     for kind, record, number in records:
         raw = json.dumps(record, ensure_ascii=False)
@@ -235,6 +256,14 @@ async def _build_turn_context(
                 system = system_prompt(compact_native=True).strip()
                 blocks = []
                 include_source_text = False
+        available_for_memory = max(
+            0,
+            budget.window - budget.output - budget.template - budget.cost(system) - budget.cost(content),
+        )
+        memory_budget = min(settings.memory_context_tokens, max(0, int(available_for_memory)))
+        blocks.extend(
+            (block, None) for block in select_memory_blocks(budget, memory_candidates, memory_budget)
+        )
         messages, offered = fit_prompt(budget, system, content, _dialogue_history(history, include_source_text), blocks)
     except PromptTooLong as exc:
         if grounded:
@@ -507,6 +536,24 @@ async def _start_turn(
     local_reply = None
     model_name = conversation.model_name
     context = TurnContext([], [], [])
+    # Memory is written only when the user explicitly says "remember".
+    # The extractor rejects credentials/sensitive identifiers and never sends
+    # the text to an embedding or third-party service.
+    captured_memory = (
+        capture_explicit_memory(db, user.id, conversation.project_id, content)
+        if category is None else None
+    )
+    if captured_memory is not None:
+        if settings.memory_semantic_enabled and settings.embedding_model:
+            try:
+                vectors = await embed_texts([f"{captured_memory.label}: {captured_memory.content}"])
+                if len(vectors) == 1:
+                    captured_memory.embedding = vectors[0]
+                    captured_memory.embedding_model = settings.embedding_model
+            except Exception:
+                # Never fail the chat turn because optional memory indexing failed.
+                pass
+        db.commit()
     if category:
         # Crisis guidance and refusals must work even if no model is configured.
         # The original text never goes to a search, embedding or inference service.

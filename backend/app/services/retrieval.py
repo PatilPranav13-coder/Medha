@@ -6,10 +6,10 @@ import unicodedata
 from collections import Counter
 from urllib.parse import urlencode
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import Document, DocumentChunk, Memory
+from app.models import Document, DocumentChunk, Memory, utc_now
 from app.core.config import settings
 from app.services.ai import embed_texts
 
@@ -213,17 +213,65 @@ async def retrieve_context(db: Session, user_id: str, project_id: str | None, qu
     ]
 
 
-def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: str, limit: int = 4) -> list[Memory]:
-    statement = select(Memory).where(Memory.user_id == user_id)
+def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: str, limit: int = 6, query_embedding: list[float] | None = None) -> list[Memory]:
+    """Retrieve a bounded, relevant set without loading the user's entire memory store.
+
+    Global memories are visible in project conversations. Project memories are
+    visible only in that same project. Expired records are never injected.
+    """
+    limit = min(max(int(limit), 1), 12)
+    now = utc_now()
+    statement = select(Memory).where(
+        Memory.user_id == user_id,
+        or_(Memory.valid_until.is_(None), Memory.valid_until > now),
+    )
     if project_id:
         statement = statement.where((Memory.project_id == project_id) | (Memory.project_id.is_(None)))
     else:
         # A general conversation must not inherit another project's research context.
         statement = statement.where(Memory.project_id.is_(None))
-    memories = list(db.scalars(statement).all())
+
+    # SQL-side ordering and a hard candidate cap bound DB transfer and Python ranking.
+    candidates = list(db.scalars(
+        statement.order_by(Memory.importance.desc(), Memory.created_at.desc()).limit(300)
+    ).all())
     query_terms = _terms(query)
-    memories.sort(key=lambda item: _lexical_score(query_terms, f"{item.label} {item.content}"), reverse=True)
-    return memories[:limit]
+    if not query_terms:
+        return candidates[:limit]
+
+    normalized_query = unicodedata.normalize("NFKC", query).casefold().strip()
+    ranked: list[tuple[float, Memory]] = []
+    for item in candidates:
+        searchable = f"{item.label} {item.content}"
+        lexical = _lexical_score(query_terms, searchable)
+        semantic = 0.0
+        if (query_embedding and item.embedding and item.embedding_model == settings.embedding_model
+                and len(item.embedding) == len(query_embedding)):
+            dot = sum(float(a) * float(b) for a, b in zip(query_embedding, item.embedding))
+            qnorm = math.sqrt(sum(float(value) ** 2 for value in query_embedding))
+            enorm = math.sqrt(sum(float(value) ** 2 for value in item.embedding))
+            if qnorm > 0 and enorm > 0:
+                semantic = max(0.0, dot / (qnorm * enorm))
+        normalized_searchable = unicodedata.normalize("NFKC", searchable).casefold()
+        phrase_bonus = 0.2 if normalized_query and normalized_query in normalized_searchable else 0.0
+        # Semantic similarity supplements lexical relevance; it never bypasses
+        # the already-applied owner, project and expiry filters.
+        score = lexical + semantic * 0.75 + phrase_bonus + item.importance * 0.015 + item.confidence * 0.01
+        if lexical > 0 or semantic > 0:
+            ranked.append((score, item))
+    ranked.sort(key=lambda row: (row[0], row[1].importance, row[1].created_at, row[1].id), reverse=True)
+    # Keep high-priority global preferences/project facts available alongside
+    # query matches. Lexical ranking determines the leading records; remaining
+    # slots are filled from the already-authorized importance/recency ordering.
+    selected = [item for _, item in ranked[:limit]]
+    selected_ids = {item.id for item in selected}
+    for item in candidates:
+        if len(selected) >= limit:
+            break
+        if item.id not in selected_ids:
+            selected.append(item)
+            selected_ids.add(item.id)
+    return selected
 
 
 _EVIDENCE_STOP = frozenset("the for and was were from this that with what when where which does how can did".split())

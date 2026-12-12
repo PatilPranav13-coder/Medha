@@ -12,6 +12,7 @@ import sqlite3
 import subprocess
 import sys
 
+import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy.dialects import postgresql, sqlite
@@ -78,6 +79,21 @@ def test_initial_embedding_schema_is_fixed_across_database_dialects(monkeypatch)
     table = revision["metadata"].tables["document_chunks"]
     assert "embedding VECTOR(768)" in str(CreateTable(table).compile(dialect=postgresql.dialect()))
     assert "embedding JSON" in str(CreateTable(table).compile(dialect=sqlite.dialect()))
+
+
+@pytest.mark.parametrize("prior", ["0017_unify_public_workspaces", "0010_memory_embeddings"])
+def test_factory_and_memory_upgrade_from_either_pr(tmp_path, prior):
+    database = tmp_path / "prior.db"
+    migrate(database, "upgrade", prior)
+    with sqlite3.connect(database) as db:
+        db.execute("INSERT INTO users (id,email,password_hash,created_at) VALUES ('u','u@example.org','fixture','2026-01-01')")
+        db.execute("INSERT INTO memories (id,user_id,label,content,created_at) VALUES ('m','u','units','kelvin','2026-01-01')")
+    migrate(database, "upgrade", "head")
+    with sqlite3.connect(database) as db:
+        assert db.execute("SELECT version_num FROM alembic_version").fetchall() == [(HEAD,)]
+        assert db.execute("SELECT content,kind,embedding FROM memories WHERE id='m'").fetchone() == ("kelvin", "semantic", None)
+        assert db.execute("SELECT count(*) FROM factory_runs").fetchone() == (0,)
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
 def test_fresh_migration_round_trip(tmp_path):
