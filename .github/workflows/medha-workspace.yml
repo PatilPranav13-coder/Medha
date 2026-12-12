@@ -54,7 +54,7 @@ jobs:
         run: |
           createdb -h 127.0.0.1 -U medha_ci medha_accounts_ci
           psql -h 127.0.0.1 -U medha_ci -d medha_accounts_ci -c 'CREATE EXTENSION vector'
-          python -m pytest backend/tests/test_workspace_membership.py
+          python -m pytest backend/tests/test_workspace_membership.py backend/tests/test_login_lockout.py
       - name: Measure signed-in Free accounts on the streaming chat API
         timeout-minutes: 8
         env:

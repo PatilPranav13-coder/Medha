@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from secrets import token_urlsafe
+from time import time
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func, select, text, update
@@ -13,6 +16,9 @@ from app.models import AccountSession, User, WorkspaceInvitation, utc_now
 from app.schemas import UserCreate, UserLogin, UserView
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
+
+# Unknown addresses incur the same password verification work as existing accounts.
+_DUMMY_PASSWORD_HASH = hash_password(token_urlsafe(32))
 
 NOTICE_VERSION = "workspace-2026-12-04-v1"
 NOTICE = (
@@ -76,9 +82,32 @@ def register(body: UserCreate, response: Response, db: Session = Depends(get_db)
 @router.post("/login", response_model=UserView)
 def login(body: UserLogin, response: Response, db: Session = Depends(get_db)) -> User:
     email = str(body.email).lower()
-    user = db.scalar(select(User).where(User.email == email))
-    if not user or not verify_password(body.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Email or password is incorrect.")
+    denied = HTTPException(status_code=401, detail="Email or password is incorrect.")
+    record = db.execute(select(User.id, User.password_hash).where(User.email == email)).one_or_none()
+    db.rollback()
+    # Release the read transaction before running the expensive password verifier.
+    valid = verify_password(body.password, record.password_hash if record else _DUMMY_PASSWORD_HASH)
+    if not record:
+        raise denied
+
+    # Serialize the decision and session creation. Recheck the credential identity
+    # in case the account or its password changed during password verification.
+    if db.get_bind().dialect.name == "sqlite":
+        db.execute(text("BEGIN IMMEDIATE"))
+    user = db.scalar(select(User).where(User.id == record.id).with_for_update())
+    if not user or user.password_hash != record.password_hash:
+        raise denied
+    now = int(time())
+    if user.login_locked_until > now:
+        raise denied
+    if not valid:
+        user.failed_login_count = min(11, user.failed_login_count + 1)
+        if user.failed_login_count >= 5:
+            delay = min(3600, 60 * 2 ** (user.failed_login_count - 5))
+            user.login_locked_until = now + delay
+        db.commit()
+        raise denied
+    user.failed_login_count = user.login_locked_until = 0
     _set_session(response, user, db)
     return user
 
