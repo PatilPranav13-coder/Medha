@@ -118,8 +118,18 @@ def test_invalid_or_incompatible_vectors_report_lexical_fallback(signed_in, inde
     assert result["fallback_reason"] and result["passages"][0]["passage"] == "The impedance was 70 ohms."
 
 
-def test_pgvector_arrays_can_rank_memories_without_a_boolean_cast(signed_in, indexed):
+def test_memory_ranking_accepts_pgvector_results_without_a_boolean_cast(signed_in, indexed):
     from pgvector import Vector
+    from pgvector.sqlalchemy import Vector as VectorColumn
+    from sqlalchemy.dialects.postgresql import dialect
+
+    class NoTruthValue(list[float]):
+        def __bool__(self):
+            raise AssertionError("Check the vector length explicitly.")
+
+    # pgvector 0.5.1 returns a list. Also exercise array-like values that
+    # reject implicit truth tests, without requiring an optional math package.
+    decoded = VectorColumn(2).result_processor(dialect(), None)(Vector([1.0, 0.0]))
     project, _, _ = indexed
     with SessionLocal.begin() as db:
         user_id = db.scalars(select(Document)).one().user_id
@@ -127,9 +137,9 @@ def test_pgvector_arrays_can_rank_memories_without_a_boolean_cast(signed_in, ind
                         embedding_model="fixture")
         db.add(memory)
         db.flush()
-        # Use the array representation returned by the PostgreSQL adapter.
-        memory.embedding = Vector([1.0, 0.0]).to_numpy()
-        assert retrieval.retrieve_memories(db, user_id, project, "study", query_embedding=[1.0, 0.0]) == [memory]
+        for embedding in (decoded, NoTruthValue(decoded)):
+            memory.embedding = embedding
+            assert retrieval.retrieve_memories(db, user_id, project, "study", query_embedding=[1.0, 0.0]) == [memory]
         db.expunge(memory)
 
 
