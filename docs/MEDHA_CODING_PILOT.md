@@ -33,3 +33,5 @@ The two runs differ in prompt count and training steps, so the comparison does n
 This gate covers a narrow part of Python generation. The larger goals still require rights-cleared manifests and data volumes, verified tasks for the other skills, broader sealed tests, actual repository and tool-task completion, and evaluation of approved defensive coding tasks. The native 1B path requires CUDA and approved shards. The existing pretraining pipeline can prepare local approved shards with split and checksum verification.
 
 Treat the simple and paraphrased results as pilot diagnostics. They do not justify routing production coding requests to this checkpoint.
+
+The [follow-up coding generalization pilot](MEDHA_CODING_GENERALIZATION.md) keeps these arithmetic cases as a regression panel and trains separate composed numerical tasks.
