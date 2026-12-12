@@ -196,6 +196,8 @@ def control(db, run, action, task_id=None, instruction=None, platforms=None):
                     baseline.update(t.result.get("files", {}))
             run.base_files, run.files = validate_files(baseline), {}
             run.prior_verification, run.verification = run.verification or run.prior_verification, {}
+            # Only an explicit owner revision may replace the acceptance suite.
+            run.prior_verification = {k: v for k, v in run.prior_verification.items() if k != "repair_guard"}
             emit(db, run, "task_assigned", "queued", "Owner revised the requirements.", sender="owner")
         else:
             raise ValueError("invalid_transition")

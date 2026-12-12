@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.agent.context import wrap_untrusted
 from app.db import SessionLocal
-from app.factory import model_io
+from app.factory import model_io, repair
 from app.factory.profiles.registry import CONTRACT, uses_client
 from app.gateway.service import estimate_input_tokens
 from app.gateway.types import GatewayRequest
@@ -204,6 +204,9 @@ async def execute(payload: dict) -> dict:
         context["previous_error"] = str(payload["previous_error"])[:500]
     if payload.get("feedback"):
         context["feedback"] = payload["feedback"]
+        if isinstance(payload["feedback"], list):
+            context["repair_excerpts"] = repair.excerpts(payload.get("workspace", {}), payload["feedback"])
+            system += " Preserve all original tests. Inspect the owned source and correct the underlying defect."
     # Reviewers see actual source before reviewing. Larger files can be inspected
     # in bounded pages; no join with other owners, projects, or unrelated tasks.
     limit = min(payload["token_budget"], payload.get("max_call_tokens", payload["token_budget"]),

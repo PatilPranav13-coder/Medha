@@ -263,6 +263,8 @@ class FullStackModel(RecordedModel):
                 failure = next(item for item in payload["previous_verification"]["checks"]
                                if item["name"] == "TypeScript compilation")
                 assert failure["error"]["locations"][0]["code"] == 2322
+                assert failure["error"]["owners"] == ["dashboard"]
+                assert "declared type" in failure["error"]["hint"]
                 answer["repair_tasks"] = ["dashboard"]
         elif payload["task"]["id"] == "dashboard":
             files = answer["files"]
@@ -319,6 +321,7 @@ def test_full_stack_repair_and_versioned_download(factory_api, monkeypatch, reco
     assert len(final["build_history"]) == 2
     assert any(e["event_type"] == "build_stage" for e in final["events"])
     checks = {c["name"]: c for c in final["verification"]["checks"]}
+    assert checks["Regression protection"]["status"] == "passed"
     assert checks["Client tests"]["counts"]["passed"] == 2
     assert checks["Unit and integration tests"]["counts"]["passed"] >= 4
     assert checks["HTTP startup"]["api_status"] == 200
@@ -337,3 +340,47 @@ def test_full_stack_repair_and_versioned_download(factory_api, monkeypatch, reco
     assert client.post(run + "/control", json={"action": "revise", "instruction": "Add filters"}).status_code == 200
     assert client.get(run + "/builds/web").status_code == 404
     assert client.get(run + "/builds/web", params={"attempt_id": artifact["attempt_id"]}).content == dist
+
+
+@pytest.mark.skipif(not DOCKER_REQUIRED, reason="Requires the real isolated TypeScript and Python images.")
+def test_repair_two_independent_defects_without_weakening_tests(factory_api, monkeypatch):
+    class BrokenAPI(FullStackModel):
+        async def complete(self, payload, messages, task_type):
+            answer, usage = await super().complete(payload, messages, task_type)
+            step = payload.get("task")
+            if not step and payload["revision"] == 3:
+                checks = payload["previous_verification"]["checks"]
+                defect = next(c["error"] for c in checks if c["name"] == "HTTP startup")
+                assert defect["category"] == "api" and defect["owners"] == ["api"]
+                answer["repair_tasks"] = ["api"]
+            if step and step["id"] == "api" and payload["revision"] < 3:
+                code = answer["files"]["server.py"]
+                answer["files"]["server.py"] = code.replace('{"ok": True}', '{"ok": False}')
+            return answer, usage
+
+    client, path = factory_api
+    model = BrokenAPI()
+    monkeypatch.setattr(model_io, "complete_json", model.complete)
+    run = submit(client, path, TASK_MANAGER)
+    for revision in (1, 2, 3):
+        for _ in range(12):
+            if not wave(SessionLocal):
+                break
+        state = client.get(run).json()
+        assert state["status"] == "awaiting_approval" and state["revision"] == revision, (state["error"], state["build_history"])
+        assert client.get(run + "/builds/web").status_code == 404
+        assert client.post(run + "/control", json={"action": "approve"}).status_code == 200
+    for _ in range(12):
+        if not wave(SessionLocal):
+            break
+    final = client.get(run).json()
+    assert final["status"] == "completed" and final["revision"] == 3, final["build_history"]
+    first, second, third = final["build_history"]
+    assert [r["downloadable"] for r in (first, second, third)] == [False, False, True]
+    assert len({r["source_sha256"] for r in (first, second, third)}) == 3
+    assert model.calls["planner"] == 3 and model.calls["data"] == 1 and model.calls["dashboard"] == 2
+    assert second["checks"][1]["tests_sha256"] == third["checks"][1]["tests_sha256"]
+    assert all(c["status"] == "passed" for c in third["checks"])
+    assert client.get(run + "/builds/web").status_code == 200
+    retain_verified_demo("debugging", final, client.get(run + "/source").content,
+                         client.get(run + "/builds/web").content, model)

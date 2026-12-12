@@ -177,7 +177,7 @@ def test_archive_rejects_unbound_proofs_and_source_substitution(monkeypatch):
     from types import SimpleNamespace
     from app.factory.engine import _archive_web
     pins(monkeypatch)
-    run = SimpleNamespace(files=FILES, revision=1, archive_bytes=0)
+    run = SimpleNamespace(files=FILES, revision=1, archive_bytes=0, prior_verification={})
     proof = asyncio.run(verification.verify({"platforms": ["web"], "files": FILES}, runner=ProtocolRunner()))
     for mode in ("hash", "missing", "old", "image"):
         rejected = deepcopy(proof)

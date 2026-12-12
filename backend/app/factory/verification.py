@@ -10,6 +10,7 @@ import httpx
 
 from app.core.config import settings
 from app.factory.builds import BuildError, Endpoint, PLATFORMS, remote_build, source_digest, source_zip
+from app.factory import repair
 from app.factory.profiles import registry
 from app.factory.profiles.execution import WebJob, check
 from app.sandbox.runner import DockerRunner, SandboxRunner
@@ -86,6 +87,14 @@ async def verify(payload: dict, *, runner: SandboxRunner | None = None) -> dict:
     except (ValueError, TypeError, UnicodeError):
         return {"passed": False, "checks": [check("Source package", "failed", "Unsafe, oversized or empty source tree.")], "builds": []}
 
+    baseline = payload.get("repair_guard") or {}
+    sha256 = source_digest(package)
+    issue = repair.violation(baseline, files, sha256)
+    if issue:
+        return {"passed": False, "source_sha256": sha256,
+                "checks": [check("Regression protection", "failed", issue, error={"category": "regression"})],
+                "builds": [{"platform": p, "status": "failed", "detail": issue} for p in platforms]}
+
     async def target(platform: str):
         try:
             # An older remote web receipt cannot attest the compiled-client policy.
@@ -111,6 +120,9 @@ async def verify(payload: dict, *, runner: SandboxRunner | None = None) -> dict:
     results = await asyncio.gather(*(target(platform) for platform in platforms))
     checks = [check("Source package", "passed", "Created a bounded, deterministic ZIP of the integrated files."),
               *(item for items, _ in results for item in items)]
+    if baseline:
+        checks.insert(1, check("Regression protection", "passed", "Original tests preserved and source changed.",
+                               tests_sha256=baseline["tests_sha256"], failed_sha256=baseline["failed_sha256"]))
     builds = [build for _, build in results]
     return {"passed": all(build["status"] == "passed" for build in builds), "checks": checks,
             "builds": builds, "source_sha256": source_digest(package)}

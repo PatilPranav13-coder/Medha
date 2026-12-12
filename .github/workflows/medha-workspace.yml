@@ -140,6 +140,16 @@ jobs:
           MEDHA_REQUIRE_AGENT_DOCKER_TESTS: "1"
           MEDHA_FACTORY_DEMO_OUT: ${{ runner.temp }}/medha-factory-demo
         run: python -m pytest backend/tests/test_sandbox_docker.py backend/tests/test_factory_builds.py backend/tests/test_factory_demo.py backend/tests/test_factory_resolution.py -v -rs
+      - name: Exercise the reviewed task board through Chrome and its isolated API
+        timeout-minutes: 3
+        env:
+          MEDHA_FACTORY_DEMO_OUT: ${{ runner.temp }}/medha-factory-demo
+          PYTHONPATH: backend:.
+        run: |
+          chromedriver --port=9515 >"$RUNNER_TEMP/factory-driver.log" 2>&1 &
+          driver_pid=$!
+          trap 'kill "$driver_pid" 2>/dev/null || true' EXIT
+          python -m scripts.factory_browser
       - name: Publish verified App Factory examples
         uses: actions/upload-artifact@v4
         with:

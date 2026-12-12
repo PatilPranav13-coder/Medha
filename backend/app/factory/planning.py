@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 
 from app.agent.context import wrap_untrusted
 from app.factory.builds import MAX_SOURCE_FILES
-from app.factory import model_io
+from app.factory import model_io, repair
 from app.factory.profiles.registry import CLIENT, CONTRACT, MANIFESTS, uses_client
 from app.factory.specialists import PLATFORMS, ROLES, WEB_CONTRACT, artifact_path
 
@@ -115,7 +115,7 @@ def validate_plan(value: dict, platforms: list[str], web_runtime: str = "auto") 
     return plan.model_dump()
 
 
-async def plan(payload: dict) -> dict:
+def planning_messages(payload: dict) -> list[dict]:
     system = (
         "Act as Medha CTO. Produce a feasible working application from the owner's requirements. Identify missing "
         "requirements in questions. Document reasonable assumptions, interfaces, module ownership and acceptance tests. "
@@ -144,11 +144,18 @@ async def plan(payload: dict) -> dict:
         if payload.get(key):
             data[key] = payload[key]
     previous = payload.get("previous_verification") or {}
+    if previous.get("repair_guard"):
+        system += (" This is a bounded repair. Preserve all file assignments and existing tests. "
+                   "Select responsible task IDs in repair_tasks and describe the likely cause and correction.")
     if previous:
         data["previous_verification"] = {"passed": previous.get("passed"), "checks": [
             {key: str(row.get(key, ""))[:600] for key in ("name", "status", "detail", "error", "counts")}
             for row in previous.get("checks", [])[:32]]}
-    messages = [{"role": "system", "content": system}, {"role": "user", "content": wrap_untrusted("notes", data)}]
+    return [{"role": "system", "content": system}, {"role": "user", "content": wrap_untrusted("notes", data)}]
+
+
+async def plan(payload: dict) -> dict:
+    messages = planning_messages(payload)
     try:
         value, usage = await model_io.complete_json({**payload, "response_schema": response_schema()}, messages, "planning")
     except model_io.ModelFailure as err:
@@ -157,7 +164,9 @@ async def plan(payload: dict) -> dict:
         raise PlanCorrection("Return one complete JSON object. Use shorter descriptions and fewer tasks "
                              "so the response fits the output limit.", err.usage) from None
     try:
-        return {**validate_plan(value, payload["platforms"], payload.get("web_runtime", "auto")), "usage": usage}
+        checked = validate_plan(value, payload["platforms"], payload.get("web_runtime", "auto"))
+        repair.validate_replan(checked, (payload.get("previous_verification") or {}).get("repair_guard", {}))
+        return {**checked, "usage": usage}
     except ValidationError as err:
         # Unknown field names and input values can contain private model output.
         known = Plan.model_fields.keys() | TaskSpec.model_fields.keys() | Specialization.model_fields.keys()
