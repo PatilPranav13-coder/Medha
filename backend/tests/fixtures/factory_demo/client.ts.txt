@@ -1,0 +1,98 @@
+interface Task {
+  id: number;
+  title: string;
+  due: string;
+  priority: "high" | "normal" | "low";
+}
+
+export function label(task: Task): string {
+  return [task.title, task.due, task.priority].join(" · ");
+}
+
+export function route(id: number | null) {
+  return id === null ? {path: "/tasks", method: "POST"} : {path: "/tasks/" + id, method: "PUT"};
+}
+
+async function request(path: string, method = "GET", body?: unknown) {
+  const response = await fetch(path, {method, headers: {"Content-Type": "application/json"},
+    body: body === undefined ? undefined : JSON.stringify(body)});
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || "Request failed.");
+  return data;
+}
+
+function mount() {
+  const element = (id: string) => document.getElementById(id)!;
+  const field = (id: string) => element(id) as HTMLInputElement;
+  const editor = element("editor") as HTMLFormElement;
+  let editing: number | null = null;
+
+  function action(fn: (event: Event) => Promise<void>) {
+    return async (event: Event) => {
+      event.preventDefault();
+      element("message").textContent = "";
+      try { await fn(event); }
+      catch (err) { element("message").textContent = err instanceof Error ? err.message : "Unable to save."; }
+    };
+  }
+  function reset() {
+    editing = null;
+    editor.reset();
+    element("save").textContent = "Add task";
+    element("cancel").hidden = true;
+  }
+  async function refresh() {
+    const items: Task[] = await request("/tasks");
+    element("account").hidden = true;
+    element("dashboard").hidden = false;
+    element("tasks").replaceChildren();
+    for (const item of items) {
+      const row = document.createElement("li");
+      const text = document.createElement("span");
+      text.textContent = label(item);
+      const edit = document.createElement("button");
+      const remove = document.createElement("button");
+      edit.textContent = "Edit";
+      edit.onclick = () => {
+        editing = item.id;
+        for (const key of ["title", "due", "priority"] as const) field(key).value = item[key];
+        element("save").textContent = "Save changes";
+        element("cancel").hidden = false;
+      };
+      remove.textContent = "Delete";
+      remove.onclick = action(async () => {
+        await request("/tasks/" + item.id, "DELETE", {});
+        if (editing === item.id) reset();
+        await refresh();
+      });
+      row.append(text, edit, remove);
+      element("tasks").append(row);
+    }
+  }
+  element("credentials").onsubmit = action(async event => {
+    const credentials = {name: field("username").value, password: field("password").value};
+    const button = (event as SubmitEvent).submitter as HTMLButtonElement | null;
+    if (button?.value === "register") await request("/register", "POST", credentials);
+    await request("/login", "POST", credentials);
+    field("password").value = "";
+    await refresh();
+  });
+  editor.onsubmit = action(async () => {
+    const values = Object.fromEntries(["title", "due", "priority"].map(key => [key, field(key).value]));
+    const {path, method} = route(editing);
+    await request(path, method, values);
+    reset();
+    await refresh();
+  });
+  element("cancel").onclick = reset;
+  element("logout").onclick = action(async () => {
+    await request("/logout", "POST", {});
+    reset();
+    element("tasks").replaceChildren();
+    element("dashboard").hidden = true;
+    element("account").hidden = false;
+  });
+  refresh().catch(() => {});
+}
+
+if (typeof document !== "undefined") mount();

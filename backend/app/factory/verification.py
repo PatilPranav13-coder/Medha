@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import time
 import tomllib
 from pathlib import Path
@@ -11,11 +10,9 @@ import httpx
 
 from app.core.config import settings
 from app.factory.builds import BuildError, Endpoint, PLATFORMS, remote_build, source_digest, source_zip
-from app.sandbox.runner import DockerRunner, SandboxLimits, SandboxRunner
-
-
-def check(name: str, status: str, detail: str, **measurements) -> dict:
-    return {"name": name, "status": status, "detail": detail, **measurements}
+from app.factory.profiles import registry
+from app.factory.profiles.execution import WebJob, check
+from app.sandbox.runner import DockerRunner, SandboxRunner
 
 
 def _portable_project(files: dict[str, str]) -> str | None:
@@ -33,79 +30,46 @@ def _portable_project(files: dict[str, str]) -> str | None:
         except (ValueError, RecursionError):
             return "Invalid pyproject.toml."
         project = manifest.get("project", {})
-        if not isinstance(project, dict) or project.get("dependencies") or project.get("dynamic"):
+        if (not isinstance(project, dict) or project.get("dependencies") or project.get("dynamic")
+                or registry.uses_client(files) and (project.get("optional-dependencies") or set(manifest) - {"project"})):
             return "A declared or dynamic runtime dependency requires a configured build worker."
     return None
 
 
-def _run_failure(error_code: str | None) -> tuple[str, str]:
-    if error_code == "sandbox_unavailable":
-        return "unavailable", "The pinned Linux sandbox image and enforced Docker cgroups are required."
-    if error_code:
-        return "failed", f"The isolated worker reported {error_code}."
-    return "failed", "The isolated command exited unsuccessfully."
-
-
-async def _verify_web(files: dict[str, str], package: bytes, runner: SandboxRunner | None):
+async def _verify_web(files: dict[str, str], package: bytes, runner: SandboxRunner | None, payload: dict):
+    full = payload.get("web_runtime") == "typescript" or registry.uses_client(files)
     issue = _portable_project(files)
+    if full:
+        try:
+            registry.validate(files)
+        except BuildError as error:
+            issue = str(error)
     if issue:
-        return [check("Web project contract", "failed", issue)], {"platform": "web", "status": "failed", "detail": issue}
+        return [check("Web project contract", "failed", issue, error={"category": "dependency"})], {
+            "platform": "web", "status": "failed", "detail": issue}
     if runner is None and not settings.sandbox_enabled:
-        detail = "Enable the isolated factory verification worker or configure a remote web build service."
+        detail = "Enable the isolated factory verification worker with the required runtime images."
         return [check("Web sandbox", "unavailable", detail)], {"platform": "web", "status": "unavailable", "detail": detail}
     runner = runner or DockerRunner(docker_host=settings.sandbox_docker_host)
-    limits = SandboxLimits(timeout_seconds=35)
+    job = WebJob(runner, files, full, payload.get("progress"))
     started = time.monotonic()
-    result = await runner.run("python", files, ["python", "-m", "unittest", "discover", "-s", "tests", "-t", "."],
-                              limits, check_mode="review", discard_changes=True)
-    checks = []
-    if result.error_code or not result.checks:
-        status, detail = _run_failure(result.error_code)
-        checks.append(check("Unit and integration tests", status, detail))
-    else:
-        tests = result.checks["tests"]
-        success = (tests["status"] == "pass" and tests["total"] > 0 and tests["passed"] == tests["total"] and
-                   not any(tests[k] for k in ("errors", "failed", "skipped", "expected_failures",
-                                               "unexpected_successes", "cancelled", "todo")))
-        checks.append(check("Unit and integration tests", "passed" if success else "failed",
-                            "Measured by the sandbox unittest runner.", counts=tests, seconds=result.duration_seconds))
-        lint = result.checks["lint"]
-        checks.append(check("Static analysis", "passed" if lint["status"] == "pass" else "failed",
-                            "Pinned Ruff correctness rules.", files=lint["checked_files"]))
-    if result.exit_code or any(item["status"] != "passed" for item in checks):
-        status = "unavailable" if checks[0]["status"] == "unavailable" else "failed"
-        checks.append(check("HTTP startup", "skipped", "A prerequisite did not pass."))
-        return checks, {"platform": "web", "status": status, "detail": "The integrated application was not verified."}
-
-    probe = "medha_factory_smoke.py"
-    smoke_files = {**files, probe: Path(__file__).with_name("web_probe.py").read_text(encoding="utf-8")}
-    measured = await runner.run("python", smoke_files, ["python", probe], limits, discard_changes=True)
-    if measured.error_code:
-        status, detail = _run_failure(measured.error_code)
-        checks.append(check("Security and HTTP startup", status, detail))
-    else:
-        secure = measured.exit_code in (0, 42)
-        checks.append(check("Security scan", "passed" if secure else "failed",
-                            "Pinned Ruff checks for unsafe evaluation, shell, TLS, deserialization, SQL and templating."))
-        record = None
-        if measured.exit_code == 0:
-            try:
-                sample = json.loads(measured.stdout)
-                if (isinstance(sample, dict) and sample.get("observed_http") == 200 and
-                        type(sample.get("startup_ms")) is int and 0 <= sample["startup_ms"] <= 10_000):
-                    record = sample
-            except (ValueError, RecursionError):
-                pass
-        checks.append(check("HTTP startup", "passed" if record else "failed" if secure else "skipped",
-                            "Started server.py and observed HTML with a title at GET /." if record else
-                            "The expected HTTP startup measurement was unavailable.", **(record or {})))
-    if any(item["status"] != "passed" for item in checks):
-        return checks, {"platform": "web", "status": "failed", "detail": "Verification was incomplete."}
-    digest = source_digest(package)
-    return checks, {"platform": "web", "status": "passed", "provider": "local", "filename": "web-source.zip",
-                    "sha256": digest, "source_sha256": digest, "size_bytes": len(package),
-                    "duration_seconds": round(time.monotonic() - started, 3),
-                    "detail": "Verified runnable distribution. Extract and run python server.py."}
+    if full:
+        job.checks.append(check("Dependency policy", "passed", "Reviewed manifests and offline compiler lock.",
+                                dependencies=registry.APPROVED))
+    if not await job.execute():
+        status = "unavailable" if any(row["status"] == "unavailable" for row in job.checks) else "failed"
+        return job.checks, {"platform": "web", "status": status, "detail": "The application was not verified."}
+    dist = source_zip({**files, **job.outputs}) if full else package
+    digest = source_digest(dist)
+    build = {"platform": "web", "status": "passed", "provider": "local", "filename": "web-source.zip",
+             "sha256": digest, "source_sha256": source_digest(package), "size_bytes": len(dist),
+             "duration_seconds": round(time.monotonic() - started, 3),
+             "detail": "Verified runnable distribution. Extract and run python server.py."}
+    if full:
+        revision = payload.get("revision", 1)
+        build.update(provider="profiles", filename=f"web-r{revision}-{digest[:16]}.zip", revision=revision,
+                     images=job.pins, outputs=job.outputs, asset_sha256=source_digest(job.outputs["client.js"].encode()))
+    return job.checks, build
 
 
 async def verify(payload: dict, *, runner: SandboxRunner | None = None) -> dict:
@@ -120,9 +84,12 @@ async def verify(payload: dict, *, runner: SandboxRunner | None = None) -> dict:
 
     async def target(platform: str):
         try:
+            # An older remote web receipt cannot attest the compiled-client policy.
+            if platform == "web" and (payload.get("web_runtime") == "typescript" or registry.uses_client(files)):
+                return await _verify_web(files, package, runner, payload)
             endpoint = Endpoint.for_platform(platform)
             if endpoint is None and platform == "web":
-                return await _verify_web(files, package, runner)
+                return await _verify_web(files, package, runner, payload)
             if endpoint is None:
                 detail = f"No {platform} build service is configured."
                 return [check(platform + " worker", "unavailable", detail)], {"platform": platform, "status": "unavailable", "detail": detail}

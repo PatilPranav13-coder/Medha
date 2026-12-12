@@ -42,7 +42,8 @@ def test_factory_endpoints_enforce_owner_and_project_identity(signed_in, monkeyp
     assert anonymous.get(path).status_code == 401
     assert anonymous.post("/api/auth/register", json=signup_details("outsider@example.org", "local-fixture-password")).status_code == 201
     assert anonymous.get(prefix).status_code == 404
-    for suffix in ["", "/source", "/events", "/builds/web", "/attempts/" + attempt + "/patch"]:
+    for suffix in ["", "/source", "/events", "/builds/web", "/attempts/" + attempt + "/source",
+                   "/builds/web?attempt_id=" + attempt, "/attempts/" + attempt + "/patch"]:
         assert anonymous.get(path + suffix).status_code == 404
     assert anonymous.post(path + "/control", json={"action": "retry"}).status_code == 404
     assert anonymous.get(prefix + "/catalog").status_code == 404
@@ -114,3 +115,24 @@ def test_run_list_and_downloads_do_not_read_agent_history(signed_in):
         assert not any(table in sql for sql in statements for table in ("factory_attempts", "factory_events", "factory_tasks"))
     finally:
         event.remove(database, "before_cursor_execute", record)
+
+
+def test_requested_full_stack_cannot_be_downgraded(signed_in, monkeypatch):
+    from app.factory import planning
+    from .test_factory_demo import fixture_plan, WEBSITE
+    import pytest
+
+    monkeypatch.setattr(router, "settings", replace(router.settings, agent_enabled=True))
+    project = signed_in.post("/api/projects", json={"name": "Required profile"}).json()["id"]
+    path = f"/api/projects/{project}/factory"
+    profiles = signed_in.get(path + "/catalog").json()["runtime_profiles"]
+    assert {p["selector"] for p in profiles} == {"node_web@1", "python_app@1"}
+    body = {"description": WEBSITE, "platforms": ["web"], "web_runtime": "typescript"}
+    for invalid in ({"web_runtime": "custom"}, {"image": "local"}, {"platforms": ["ios"]}):
+        assert signed_in.post(path, json={**body, **invalid}).status_code == 422
+    with pytest.raises(ValueError, match="client.ts"):
+        planning.validate_plan(fixture_plan(WEBSITE), ["web"], "typescript")
+    run = signed_in.post(path, json=body).json()
+    assert run["web_runtime"] == "typescript"
+    change = {"action": "revise", "instruction": "Change platform", "platforms": ["ios"]}
+    assert signed_in.post(path + "/" + run["id"] + "/control", json=change).status_code == 409

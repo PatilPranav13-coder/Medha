@@ -10,6 +10,9 @@ from datetime import timedelta
 
 from sqlalchemy import func, or_, select, update
 
+from app.core.config import settings
+from app.factory.builds import distribution, source_digest, source_zip
+from app.factory.profiles import registry
 from app.factory.graph import digest, integrate, validate_plan, validated_patch, verification_passed
 from app.factory.models import FactoryAttempt, FactoryRun, FactoryTask
 from app.factory.planning import PlanCorrection
@@ -85,7 +88,7 @@ def _remaining(run) -> int:
 
 def _application(run):
     return {"user_id": run.user_id, "project_id": run.project_id, "run_id": run.id, "revision": run.revision,
-            "description": run.description, "platforms": run.platforms, "model": run.model,
+            "description": run.description, "platforms": run.platforms, "web_runtime": run.web_runtime, "model": run.model,
             "token_budget": run.token_budget, "max_parallel": run.max_parallel}
 
 
@@ -160,7 +163,8 @@ def _schedule_tasks(db, run, tasks, available_slots):
                 ready.append(t)
     if all(t.status == "completed" for t in tasks):
         try:
-            run.files = integrate(tasks)
+            files = integrate(tasks)
+            run.files = registry.prepare(files, run.web_runtime) if "web" in run.platforms else files
             run.status, run.error = "verifying", ""
             emit(db, run, "integration_requested", "verifying", "Integrated all owned patches for verification.",
                  artifacts=sorted(run.files))
@@ -183,7 +187,9 @@ def _schedule_tasks(db, run, tasks, available_slots):
         workspace = {path: run.base_files[path] for path in t.spec["paths"] if path in run.base_files}
         payload = {"task": t.spec, "plan": run.plan, "workspace": workspace, "base_hash": digest(workspace),
                    "dependencies": {p: by_key[p].result for p in t.spec["dependencies"]},
-                   "previous_error": t.error, "previous_result": t.result}
+                   "previous_error": t.error, "previous_result": t.result,
+                   "feedback": [c.get("error") for c in run.prior_verification.get("checks", [])
+                                if c.get("error") and c.get("status") == "failed"][:8]}
         work = _dispatch(db, run, "task", t.key, t.spec["role"], reservation, payload)
         t.agent_id, t.status, t.started_at, t.completed_at = work.attempt, "running", utc_now(), None
         t.attempts += 1
@@ -237,6 +243,39 @@ def _code(exc):
     return value if value in safe else "worker_failed"
 
 
+def _archive_web(run: FactoryRun, attempt: FactoryAttempt, result: dict) -> None:
+    """Keep source and compiled output private, with a separate bounded receipt per attempt."""
+    if result.get("source_sha256") != source_digest(source_zip(run.files)):
+        raise ValueError("source_snapshot_changed")
+    web = next((b for b in result["builds"] if b.get("platform") == "web"), None)
+    if not web:
+        raise ValueError("invalid_verification_result")
+    if web.get("status") == "passed":
+        registry.validate(run.files)
+        required = {stage.name for profile in registry.REGISTRY.values() for stage in profile.stages}
+        required.update({"Source package", "Dependency policy", "Security scan", "Static analysis"})
+        passed = {c["name"]: c for c in result["checks"] if c["status"] == "passed"}
+        if (web.get("provider") != "profiles" or web.get("source_sha256") != result["source_sha256"]
+                or web.get("revision") != run.revision or not required <= passed.keys()
+                or passed["HTTP startup"].get("asset_sha256") != web.get("asset_sha256")
+                or passed["TypeScript compilation"].get("output_sha256") != web.get("asset_sha256")):
+            raise ValueError("invalid_verification_result")
+        for profile in registry.REGISTRY.values():
+            if any(passed[stage.name].get("resources", {}).get("image_id") != profile.image_id()
+                   or passed[stage.name].get("exit_code") != 0 for stage in profile.stages):
+                raise ValueError("invalid_verification_result")
+        distribution(web, run.files)
+        web["attempt_id"] = attempt.id
+    archived = {"snapshot": run.files, "receipt": copy.deepcopy(result)}
+    # Never send compiled assets to a planner as repair context or in event logs.
+    web.pop("outputs", None)
+    size = len(json.dumps(archived, ensure_ascii=False, separators=(",", ":")).encode())
+    if run.archive_bytes + size > ARCHIVE_LIMIT:
+        raise ValueError("workspace_quota")
+    run.archive_bytes += size
+    attempt.result = archived
+
+
 def _finish(factory, dispatch, result, error, usage):
     with factory() as db:
         run = _active(db, dispatch.run_id, dispatch.fence)
@@ -285,13 +324,17 @@ def _finish(factory, dispatch, result, error, usage):
             else:
                 if len(json.dumps(result, allow_nan=False).encode()) > 16_000_000:
                     raise ValueError("invalid_verification_result")
+                if digest(run.files) != dispatch.payload["source_hash"]:
+                    raise ValueError("source_snapshot_changed")
+                if "web" in run.platforms and registry.uses_client(run.files):
+                    _archive_web(run, attempt, result)
                 run.verification = result
                 if verification_passed(result, run.platforms):
                     run.status, run.error = "completed", ""
                 elif (not result.get("passed") and isinstance(result.get("checks"), list)
                       and any(isinstance(c, dict) and c.get("status") == "failed" for c in result["checks"])
                       and not any(isinstance(c, dict) and c.get("status") == "unavailable" for c in result["checks"])
-                      and run.repair_rounds < 2 and run.revision < 32 and _remaining(run) > 0):
+                      and run.repair_rounds < min(2, max(0, settings.factory_repair_limit)) and run.revision < 32 and _remaining(run) > 0):
                     run.repair_rounds += 1
                     run.revision += 1
                     run.base_files, run.files = dict(run.files), {}
@@ -350,7 +393,16 @@ async def run_once(session_factory, planner: Callback, specialist: Callback, ver
     async def perform(d):
         result = error = usage = None
         try:
-            result = await asyncio.wait_for(callbacks[d.phase](d.payload), timeout_seconds)
+            def progress(stage: str) -> None:
+                with session_factory() as db:
+                    run = _active(db, d.run_id, d.fence)
+                    if not run or run.status != "verifying":
+                        raise asyncio.CancelledError
+                    emit(db, run, "build_stage", "running", stage, task=d.task_key, sender=d.attempt)
+                    db.commit()
+
+            inputs = {**d.payload, "progress": progress} if d.phase == "verify" else d.payload
+            result = await asyncio.wait_for(callbacks[d.phase](inputs), timeout_seconds)
             if isinstance(result, dict):
                 usage = result.get("usage", {"tokens": 0} if d.phase == "verify" else None)
         except TimeoutError:

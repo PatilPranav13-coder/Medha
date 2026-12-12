@@ -13,8 +13,9 @@ from app.api.projects import get_owned_project
 from app.core.config import settings
 from app.db import get_db
 from app.factory import engine
-from app.factory.builds import artifact_bytes, source_zip
+from app.factory.builds import artifact_bytes, source_digest, source_zip
 from app.factory.models import FactoryAttempt, FactoryRun
+from app.factory.profiles import registry as profiles
 from app.factory.specialists import registry
 from app.factory.telemetry import run_metrics, worker_status
 from app.gateway.profiles import profiles_for
@@ -30,6 +31,7 @@ class RunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=12000)]
     platforms: list[Platform] = Field(min_length=1, max_length=5)
+    web_runtime: Literal["auto", "typescript"] = "auto"
     max_parallel: int = Field(default=3, ge=1, le=8)
     token_budget: int = Field(default=32000, ge=1024, le=200000)
     model: str | None = Field(default=None, max_length=120)
@@ -79,7 +81,7 @@ def presentation(db: Session, run: FactoryRun) -> dict:
 @router.get("/catalog")
 def catalog(project_id: str, db: Db, user: Owner):
     get_owned_project(db, project_id, user.id)
-    return {"enabled": settings.agent_enabled, "roles": registry(), "workers": worker_status(db),
+    return {"enabled": settings.agent_enabled, "roles": registry(), "runtime_profiles": profiles.catalog(), "workers": worker_status(db),
             "models": [{"id": p.id, "model": p.model} for p in profiles_for(db, user.id)]}
 
 
@@ -100,8 +102,10 @@ def create(project_id: str, body: RunRequest, db: Db, user: Owner):
         raise HTTPException(503, "Enable MEDHA_AGENT_ENABLED and start the factory workers on this deployment.")
     if body.model and body.model not in {p.id for p in profiles_for(db, user.id)}:
         raise HTTPException(422, "Select an enabled model profile available to this account.")
+    if body.web_runtime == "typescript" and "web" not in body.platforms:
+        raise HTTPException(422, "The TypeScript runtime requires the web platform.")
     run = engine.create_run(db, project_id, user.id, body.description, list(dict.fromkeys(body.platforms)),
-                            body.max_parallel, body.token_budget, body.model)
+                            body.max_parallel, body.token_budget, body.model, body.web_runtime)
     return presentation(db, run)
 
 
@@ -143,14 +147,45 @@ def source(project_id: str, run_id: str, db: Db, user: Owner):
     return attachment(content, f"medha-{run_id}-source.zip", "application/zip")
 
 
+def archived(db: Session, run_id: str, attempt_id: str) -> dict:
+    row = db.scalar(select(FactoryAttempt).where(FactoryAttempt.run_id == run_id,
+                    FactoryAttempt.id == attempt_id, FactoryAttempt.task_key == "__verify"))
+    if not row or not row.result.get("receipt") or not row.result.get("snapshot"):
+        raise HTTPException(404, "Build attempt not found.")
+    return row.result
+
+
+@router.get("/{run_id}/attempts/{attempt_id}/source")
+def revision_source(project_id: str, run_id: str, attempt_id: str, db: Db, user: Owner):
+    _limit(user.id, "read")
+    owned(db, project_id, run_id, user.id, FactoryRun.id)
+    saved = archived(db, run_id, attempt_id)
+    content = source_zip(saved["snapshot"])
+    if source_digest(content) != saved["receipt"].get("source_sha256"):
+        raise HTTPException(409, "The source snapshot changed.")
+    return attachment(content, f"source-{attempt_id}.zip", "application/zip")
+
+
 @router.get("/{run_id}/builds/{platform}")
-async def download_build(project_id: str, run_id: str, platform: Platform, db: Db, user: Owner):
+async def download_build(project_id: str, run_id: str, platform: Platform, db: Db, user: Owner,
+                         attempt_id: str | None = Query(None, max_length=36)):
     _limit(user.id, "read")
     owner_id = user.id
     run = owned(db, project_id, run_id, owner_id, FactoryRun.files, FactoryRun.verification)
     files = run.files
     build = next((b for b in run.verification.get("builds", []) if b.get("platform") == platform
                   and downloadable(b, files)), None)
+    if attempt_id or (build and build.get("provider") == "profiles"):
+        if platform != "web":
+            raise HTTPException(404, "No saved build for this platform.")
+        saved = archived(db, run_id, attempt_id or build["attempt_id"])
+        if attempt_id:
+            files = saved["snapshot"]
+        current = build
+        build = next((b for b in saved["receipt"]["builds"] if b.get("provider") == "profiles"
+                      and b.get("platform") == "web" and downloadable(b, files)), None)
+        if not attempt_id and build and current.get("sha256") != build["sha256"]:
+            raise HTTPException(409, "The current build changed.")
     db.close()  # A remote artifact download should not hold a connection to the database.
     if not build:
         raise HTTPException(404, "No verified build is available for this platform.")

@@ -148,6 +148,7 @@ def retain_verified_demo(slug, state, source, build, model):
         "roles": sorted({task["role"] for task in state["tasks"]}), "model_calls_by_task": dict(model.calls),
         "tasks": [{key: t[key] for key in ("id", "role", "dependencies", "status", "attempts", "workspace_id")}
                   for t in state["tasks"]],
+        "benchmark_version": 1, "build_history": state.get("build_history", []),
         "verification": state["verification"], "source_sha256": hashlib.sha256(source).hexdigest(),
         "build_sha256": hashlib.sha256(build).hexdigest(),
     }
@@ -247,3 +248,92 @@ def test_website_only_plans_no_mobile_or_desktop_agents(factory_api, monkeypatch
     assert build.status_code == (200 if DOCKER_REQUIRED else 404)
     if DOCKER_REQUIRED:
         retain_verified_demo("science-club", final, source.content, build.content, model)
+
+class FullStackModel(RecordedModel):
+    async def complete(self, payload, messages, task_type):
+        answer, usage = await super().complete(payload, messages, task_type)
+        if not payload.get("task"):
+            answer["stack"].append("TypeScript")
+            for spec in answer["tasks"]:
+                if spec["id"] == "dashboard":
+                    spec["paths"].append("client.ts")
+                if spec["id"] == "test":
+                    spec["paths"].append("tests/client.test.mjs")
+            if payload["revision"] == 2:
+                failure = next(item for item in payload["previous_verification"]["checks"]
+                               if item["name"] == "TypeScript compilation")
+                assert failure["error"]["locations"][0]["code"] == 2322
+                answer["repair_tasks"] = ["dashboard"]
+        elif payload["task"]["id"] == "dashboard":
+            files = answer["files"]
+            html = files["dashboard.html"].partition("<script>")[0]
+            files["dashboard.html"] = html + '<script type="module" src="/client.js"></script></body></html>'
+            if payload["revision"] == 1:
+                files["client.ts"] += '\nexport const broken: number = "string";\n'
+            else:
+                assert "broken" in payload["workspace"]["client.ts"]
+                assert payload["feedback"][0]["category"] == "compilation"
+        return answer, usage
+
+
+@pytest.mark.parametrize("recorded_worker", [True, False], ids=["protocol-fixture", "deployment-gate"])
+def test_full_stack_repair_and_versioned_download(factory_api, monkeypatch, recorded_worker):
+    if recorded_worker:
+        from .test_factory_profiles import ProtocolRunner, pins
+        pins(monkeypatch)
+        monkeypatch.setattr(verification, "settings", replace(verification.settings, sandbox_enabled=True))
+        monkeypatch.setattr(verification, "DockerRunner", lambda **kwargs: ProtocolRunner())
+    client, path = factory_api
+    model = FullStackModel()
+    monkeypatch.setattr(model_io, "complete_json", model.complete)
+    response = client.post(path, json={"description": TASK_MANAGER, "web_runtime": "typescript",
+                                       "platforms": ["web"], "max_parallel": 3, "token_budget": 100_000})
+    assert response.status_code == 201
+    run = path + "/" + response.json()["id"]
+    assert wave(SessionLocal)
+    assert client.post(run + "/control", json={"action": "approve"}).status_code == 200
+    for _ in range(12):
+        if not wave(SessionLocal):
+            break
+    first = client.get(run).json()
+    assert first["web_runtime"] == "typescript"
+    assert client.get(run + "/builds/web").status_code == 404
+    if not recorded_worker and not DOCKER_REQUIRED:
+        assert first["status"] == "blocked" and first["verification"]["builds"][0]["status"] == "unavailable"
+        assert model.calls["planner"] == 1
+        return
+    assert first["status"] == "awaiting_approval", (first["status"], first["error"], first["build_history"])
+    failed, = first["build_history"]
+    assert not failed["downloadable"]
+    old = run + "/attempts/" + failed["attempt_id"] + "/source"
+    with ZipFile(BytesIO(client.get(old).content)) as archive:
+        assert b"broken" in archive.read("client.ts")
+    assert client.get(run + "/builds/web", params={"attempt_id": failed["attempt_id"]}).status_code == 404
+    assert client.post(run + "/control", json={"action": "approve"}).status_code == 200
+    for _ in range(12):
+        if not wave(SessionLocal):
+            break
+    final = client.get(run).json()
+    assert final["status"] == "completed", (final["status"], final["error"], final["build_history"])
+    assert final["revision"] == 2 and model.calls["dashboard"] == 2 and model.calls["data"] == 1
+    assert len(final["build_history"]) == 2
+    assert any(e["event_type"] == "build_stage" for e in final["events"])
+    checks = {c["name"]: c for c in final["verification"]["checks"]}
+    assert checks["Client tests"]["counts"]["passed"] == 2
+    assert checks["Unit and integration tests"]["counts"]["passed"] >= 4
+    assert checks["HTTP startup"]["api_status"] == 200
+    artifact, = final["verification"]["builds"]
+    assert "outputs" not in artifact and artifact["revision"] == 2
+    source = client.get(run + "/source").content
+    dist = client.get(run + "/builds/web").content
+    assert hashlib.sha256(dist).hexdigest() == artifact["sha256"]
+    assert hashlib.sha256(source).hexdigest() == artifact["source_sha256"] != artifact["sha256"]
+    with ZipFile(BytesIO(dist)) as archive:
+        assert b"broken" not in archive.read("client.ts")
+        assert hashlib.sha256(archive.read("client.js")).hexdigest() == checks["HTTP startup"]["asset_sha256"]
+        assert "medha.build.json" in archive.namelist()
+    if not recorded_worker:
+        retain_verified_demo("typescript-task-board", final, source, dist, model)
+    assert client.post(run + "/control", json={"action": "revise", "instruction": "Add filters"}).status_code == 200
+    assert client.get(run + "/builds/web").status_code == 404
+    assert client.get(run + "/builds/web", params={"attempt_id": artifact["attempt_id"]}).content == dist

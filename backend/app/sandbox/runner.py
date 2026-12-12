@@ -73,7 +73,7 @@ class SandboxRunner(Protocol):
     async def run(self, language: str, files: dict[str, str], command: list[str], limits: SandboxLimits,
                   *, workspace: Path | None = None, job_id: str | None = None,
                   cancel_event: asyncio.Event | None = None, check_mode: str | None = None,
-                  discard_changes: bool = False) -> SandboxResult: ...
+                  discard_changes: bool = False, image_id: str | None = None) -> SandboxResult: ...
 
     async def cancel(self, job_id: str) -> None: ...
 
@@ -307,28 +307,36 @@ class DockerRunner:
         return await _bounded_process([self.docker, *args], environment=environment, timeout=timeout,
             max_bytes=max_bytes, payload=payload, cancel_event=cancel_event, stdout_max_bytes=stdout_max_bytes)
 
-    async def _available(self, language: str, environment: dict[str, str], cancel_event: asyncio.Event | None = None) -> bool:
+    async def _resolve(self, language: str, environment: dict[str, str], cancel_event: asyncio.Event | None = None,
+                       image_id: str | None = None) -> str | None:
         image, _ = _runtime(language)
+        if image_id is not None:
+            if not re.fullmatch(r"sha256:[a-f0-9]{64}", image_id):
+                return None
+            image = image_id
         # Host support must be proven; rootless setups may silently ignore flags.
         info = await self._call(["info", "--format", '{{json .}}'], environment, max_bytes=262144, cancel_event=cancel_event)
         if info.code != 0 or info.error:
-            return False
+            return None
         try:
             facts = json.loads(info.stdout)
             required = ("MemoryLimit", "SwapLimit", "CpuCfsPeriod", "CpuCfsQuota", "PidsLimit")
             if facts.get("OSType") != "linux" or any(facts.get(key) is not True for key in required):
-                return False
+                return None
         except (ValueError, AttributeError, TypeError):
-            return False
+            return None
         present = await self._call(["image", "inspect", "--format", "{{.Id}}", image], environment, cancel_event=cancel_event)
-        return present.code == 0 and not present.error and bool(re.fullmatch(rb"sha256:[a-f0-9]{64}\s*", present.stdout))
+        if present.code or present.error or not re.fullmatch(rb"sha256:[a-f0-9]{64}\s*", present.stdout):
+            return None
+        resolved = present.stdout.strip().decode("ascii")
+        return resolved if image_id is None or resolved == image_id else None
 
-    async def available(self, language: str = "python") -> bool:
+    async def available(self, language: str = "python", *, image_id: str | None = None) -> bool:
         if not self.docker:
             return False
         try:
             with tempfile.TemporaryDirectory(prefix="medha-docker-config-") as configuration:
-                return await self._available(language, self._environment(configuration))
+                return bool(await self._resolve(language, self._environment(configuration), image_id=image_id))
         except ValueError:
             return False
 
@@ -384,7 +392,7 @@ class DockerRunner:
     async def run(self, language: str, files: dict[str, str], command: list[str], limits: SandboxLimits,
                   *, workspace: Path | None = None, job_id: str | None = None,
                   cancel_event: asyncio.Event | None = None, check_mode: str | None = None,
-                  discard_changes: bool = False) -> SandboxResult:
+                  discard_changes: bool = False, image_id: str | None = None) -> SandboxResult:
         started = time.monotonic()
         initial: dict[str, str]
         try:
@@ -392,7 +400,7 @@ class DockerRunner:
                 raise ValueError("invalid_sandbox_limits")
             argv = validate_command(language, command)
             validate_check_mode(language, argv, check_mode)
-            image, helper = _runtime(language)
+            _, helper = _runtime(language)
             initial = Workspace(workspace, limits, create=False).snapshot() if workspace is not None else {}
             initial.update(validate_files(files, limits))
             initial = validate_files(initial, limits)
@@ -422,9 +430,12 @@ class DockerRunner:
         with tempfile.TemporaryDirectory(prefix="medha-docker-config-") as configuration:
             environment = self._environment(configuration)
             try:
-                if not await self._available(language, environment, cancel_event):
+                # Launch the inspected immutable image, even if a tag changes during preflight.
+                image = await self._resolve(language, environment, cancel_event, image_id)
+                if not image:
                     cancelled = cancel_event is not None and cancel_event.is_set()
                     return SandboxResult(130 if cancelled else 125, error_code="cancelled" if cancelled else "sandbox_unavailable", duration_seconds=time.monotonic() - started, resource_use=resources)
+                resources["image_id"] = image
                 launched = True  # Cleanup even if the client loses the start reply.
                 launch = await self._call(self._launch_args(name, image, helper, limits), environment, cancel_event=cancel_event)
                 if launch.code != 0 or launch.error:

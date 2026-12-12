@@ -1,5 +1,13 @@
 # Dependency decisions
 
+The optional node_web@1 image reuses TypeScript 5.9.3 (Apache-2.0) for strict
+client compilation. The registry URL and SHA-512 integrity in
+`backend/app/factory/profiles/approved.json` must match the frontend lock.
+The isolated supply stage verifies the archive before extraction and never
+runs package scripts. The execution image has no npm, npx or registry
+access. Python applications use the standard library and the existing Ruff
+0.17.6 checker. See [worker setup](ENGINEERING_EXECUTION.md).
+
 The web server uses the repository's existing FastAPI/Uvicorn dependencies. Search networking, model-compatible streaming, password hashing, and SQLite use the Python standard library. CPU model code uses the repository's existing PyTorch dependency.
 
 | Package | Pin | Purpose | Trade-off |

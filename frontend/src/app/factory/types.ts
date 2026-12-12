@@ -84,6 +84,14 @@ export interface Catalog {
 }
 
 export interface Check {
+  profile?: string;
+  seconds?: number;
+  error?: unknown;
+  counts?: unknown;
+  resources?: unknown;
+  diagnostics?: unknown;
+  output_sha256?: string;
+  command?: string[];
   name: string;
   status: string;
   detail?: string;
@@ -104,6 +112,8 @@ export interface RunSummary {
 }
 
 export interface FactoryRun extends RunSummary {
+  web_runtime?: "auto" | "typescript";
+  build_history?: {attempt_id: string; revision: number; status: string; source_sha256: string; checks: Check[]; downloadable: boolean}[];
   project_id: string;
   platforms: Platform[];
   model?: string | null;
@@ -126,6 +136,7 @@ export interface FactoryRun extends RunSummary {
 }
 
 export interface Brief {
+  web_runtime?: "auto" | "typescript";
   description: string;
   platforms: Platform[];
   max_parallel: number;

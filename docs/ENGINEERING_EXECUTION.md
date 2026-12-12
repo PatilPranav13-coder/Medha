@@ -42,3 +42,73 @@ The dedicated GitHub Actions container job must run the strict gates. A local
 skip, coordinator heartbeat or successful download is insufficient proof of execution.
 See also [sandbox boundaries](SANDBOX_THREAT_MODEL.md), [App Factory](APP_FACTORY.md)
 and [validation](VALIDATION.md).
+
+## WP1 operator guide
+
+The new workflow is part of the existing web target. In App Factory select
+**TypeScript client and Python API**, or use `web_runtime: "typescript"` with a
+web target when creating a run. The default `auto` preserves portable Python
+projects and recognises TypeScript plans. The profile choice survives restarts.
+The CTO must assign client.ts and tests/client.test.mjs alongside server.py
+and the Python tests. The coordinator generates the three reserved manifests
+from the reviewed catalogue. It never asks the model to copy integrity strings.
+
+### Installation on an isolated Linux builder
+
+Review the images on the machine that runs the Docker daemon. Docker BuildKit
+is required. Prepare images before processing any user input.
+
+```sh
+python -m alembic -c backend/alembic.ini upgrade head
+docker build -f backend/app/sandbox/images/Dockerfile.python -t medha-sandbox-python:3.11.18-v2 .
+docker build -f backend/app/sandbox/images/Dockerfile.node -t medha-sandbox-node:24.22.3-v2 .
+docker build -f backend/app/sandbox/images/Dockerfile.web -t medha-sandbox-web:1 .
+export MEDHA_FACTORY_NODE_WEB_SHA256="$(docker image inspect --format '{{.Id}}' medha-sandbox-web:1)"
+export MEDHA_FACTORY_PYTHON_APP_SHA256="$(docker image inspect --format '{{.Id}}' medha-sandbox-python:3.11.18-v2)"
+PYTHONPATH=backend python -m app.factory.profiles.registry
+```
+
+Keep the approved IDs in the builder configuration. The health command exits
+nonzero on missing pins, missing images or inadequate limits. A matching ID
+is a local trust decision, not a signature. Keep previous image IDs to replay
+older builds. The coordinator and web process need no Docker socket. Use the
+[worker instructions](APP_FACTORY.md) with MEDHA_AGENT_ENABLED and
+MEDHA_SANDBOX_ENABLED. Only the trusted builder should have socket access.
+The older remote web service cannot override a requested TypeScript build.
+
+### Contract and verification
+
+| Step | Gate |
+| --- | --- |
+| Prepare | Validate the bounded source tree, file ownership and exact JSON declarations in medha.build.json, package.json and package-lock.json. The reviewed compiler is the only external package. Nonempty Python requirements are denied |
+| node_web@1 | Compile one self-contained strict ES2022 module, no project plugins or imports. Limit to 1 CPU, 512 MiB, 35 seconds per stage. Only client.js can be exported. Run tests/client.test.mjs against that output in a fresh Node container |
+| python_app@1 | Compile Python files in memory. Run unittest discovery with Ruff correctness checks and a separate Ruff security scan. Limit to 1 CPU, 256 MiB, 25 seconds per stage |
+| Independent probe | Start server.py on loopback port 8080 with a fresh snapshot. Require a title and module tag for /client.js, matching HTTP asset bytes, JavaScript media type and GET /api/health returning HTTP 200 JSON with ok equal to true |
+| Publish | Require positive test counts, no failures or skips, expected image IDs, current revision and matching source, asset and ZIP hashes. Recompute on download |
+
+Each stage has 32 PIDs, 8 MiB temporary storage and 64 KiB diagnostic bounds.
+Resource peaks are sampled when available. The existing 180-second builder
+deadline, lease fencing, cancellation, owner approval, token budget and 16 MiB
+per-run archive budget apply. MEDHA_FACTORY_REPAIR_LIMIT can lower the default
+two repair rounds to one or zero. Missing tools block the run. Structured
+diagnostics contain codes and locations, never raw process output. The Build
+centre shows the current evidence and saved versions. Owners can download
+failed source via `/attempts/{attempt_id}/source` and verified distributions via
+`/builds/web?attempt_id={attempt_id}` under the existing run URL. Review generated
+code before running it. Keep execution isolated even after a passing build.
+
+### Permanent regression and limits
+
+The deployment test in backend/tests/test_factory_demo.py uses recorded
+model responses. It introduces TS2322, requires a second owner approval, tests
+the corrected client and the Python/SQLite registration, session, task CRUD
+and ownership flows, then compares the served asset with the downloaded ZIP.
+The strict CI job sets MEDHA_REQUIRE_AGENT_DOCKER_TESTS=1. Its versioned evidence
+and ZIPs are in the typescript-task-board directory of medha-app-factory-demos.
+Locally, the protocol fixture and unavailable-worker path exercise orchestration
+only. No live provider, browser interaction with the generated app, universal
+package installer, arbitrary domain acceptance, security certification, native
+SDK or hardware result follows from this gate. An app can still implement
+unhelpful tests or misrepresent its own health. The independent HTTP probe
+checks a bounded contract. The project's additional business requirements
+need separate acceptance tests.

@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 from app.agent.context import wrap_untrusted
 from app.factory.builds import MAX_SOURCE_FILES
 from app.factory import model_io
+from app.factory.profiles.registry import CLIENT, CONTRACT, MANIFESTS, uses_client
 from app.factory.specialists import PLATFORMS, ROLES, WEB_CONTRACT, artifact_path
 
 Identifier = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,63}$")]
@@ -64,7 +65,7 @@ def response_schema() -> dict:
     return compact(Plan.model_json_schema())
 
 
-def validate_plan(value: dict, platforms: list[str]) -> dict:
+def validate_plan(value: dict, platforms: list[str], web_runtime: str = "auto") -> dict:
     plan = Plan.model_validate(value)
     platform_set = set(platforms)
     if not platform_set or platform_set - PLATFORMS:
@@ -105,6 +106,9 @@ def validate_plan(value: dict, platforms: list[str]) -> dict:
             raise ValueError("The plan needs independent QA and security reviews covering integrated source.")
     if "web" in platform_set:
         exact = {path for t in tasks.values() for path in t.paths}
+        if web_runtime == "typescript" or uses_client(exact):
+            if not CLIENT <= exact or exact & (MANIFESTS.keys() | {"client.js"}):
+                raise ValueError("Assign client.ts and tests/client.test.mjs. The builder owns the manifests and client.js.")
         if not {"server.py", "tests/__init__.py"} <= exact or not any(
                 path.startswith("tests/test_") and path.endswith(".py") for path in exact):
             raise ValueError("The web plan does not meet the startup and unittest contracts.")
@@ -132,7 +136,9 @@ async def plan(payload: dict) -> dict:
         "On failed verification select responsible task IDs in repair_tasks and state corrective requirements. "
         "Available roles: " + ", ".join(ROLES) + ".")
     if "web" in payload["platforms"]:
-        system += " " + WEB_CONTRACT
+        system += " " + WEB_CONTRACT + " " + CONTRACT
+        if payload.get("web_runtime") == "typescript":
+            system += " The owner requires this full TypeScript and Python profile."
     data = {"description": payload["description"], "platforms": payload["platforms"]}
     for key in ("instruction", "instructions", "previous_plan", "previous_tasks", "feedback", "revision", "completed_tasks"):
         if payload.get(key):
@@ -140,7 +146,7 @@ async def plan(payload: dict) -> dict:
     previous = payload.get("previous_verification") or {}
     if previous:
         data["previous_verification"] = {"passed": previous.get("passed"), "checks": [
-            {key: str(row.get(key, ""))[:600] for key in ("name", "status", "detail")}
+            {key: str(row.get(key, ""))[:600] for key in ("name", "status", "detail", "error", "counts")}
             for row in previous.get("checks", [])[:32]]}
     messages = [{"role": "system", "content": system}, {"role": "user", "content": wrap_untrusted("notes", data)}]
     try:
@@ -151,7 +157,7 @@ async def plan(payload: dict) -> dict:
         raise PlanCorrection("Return one complete JSON object. Use shorter descriptions and fewer tasks "
                              "so the response fits the output limit.", err.usage) from None
     try:
-        return {**validate_plan(value, payload["platforms"]), "usage": usage}
+        return {**validate_plan(value, payload["platforms"], payload.get("web_runtime", "auto")), "usage": usage}
     except ValidationError as err:
         # Unknown field names and input values can contain private model output.
         known = Plan.model_fields.keys() | TaskSpec.model_fields.keys() | Specialization.model_fields.keys()

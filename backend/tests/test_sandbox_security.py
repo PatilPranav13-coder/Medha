@@ -78,7 +78,11 @@ def test_sandbox_worker_does_not_receive_web_environment_or_provider_credentials
     environment = _field(worker, "environment")
     assert environment is not None
     names = set(re.findall(r"^      ([A-Z][A-Z0-9_]*):", environment, re.MULTILINE))
-    assert names == {"MEDHA_DATABASE_URL", "MEDHA_AGENT_ENABLED", "MEDHA_SANDBOX_ENABLED", "MEDHA_SANDBOX_STORAGE_DIR"}
+    assert names == {"MEDHA_DATABASE_URL", "MEDHA_AGENT_ENABLED", "MEDHA_SANDBOX_ENABLED", "MEDHA_SANDBOX_STORAGE_DIR",
+                     "MEDHA_FACTORY_NODE_WEB_SHA256", "MEDHA_FACTORY_PYTHON_APP_SHA256", "MEDHA_FACTORY_REPAIR_LIMIT"}
+    for setting, default in (("NODE_WEB_SHA256", ""), ("PYTHON_APP_SHA256", ""), ("REPAIR_LIMIT", "2")):
+        key = "MEDHA_FACTORY_" + setting
+        assert f"{key}: ${{{key}:-{default}}}" in environment
     assert "MEDHA_AGENT_ENABLED: ${MEDHA_AGENT_ENABLED:-false}" in environment
     assert "MEDHA_SANDBOX_ENABLED: ${MEDHA_SANDBOX_ENABLED:-false}" in environment
     assert not re.search(r"API_KEY|AUTH_SECRET|TOKEN|PASSWORD_FILE", environment)

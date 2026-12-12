@@ -90,6 +90,9 @@ services:
       MEDHA_AGENT_ENABLED: ${MEDHA_AGENT_ENABLED:-false}
       MEDHA_SANDBOX_ENABLED: ${MEDHA_SANDBOX_ENABLED:-false}
       MEDHA_SANDBOX_STORAGE_DIR: /data/agent-workspaces
+      MEDHA_FACTORY_REPAIR_LIMIT: ${MEDHA_FACTORY_REPAIR_LIMIT:-2}
+      MEDHA_FACTORY_NODE_WEB_SHA256: ${MEDHA_FACTORY_NODE_WEB_SHA256:-}
+      MEDHA_FACTORY_PYTHON_APP_SHA256: ${MEDHA_FACTORY_PYTHON_APP_SHA256:-}
     volumes:
       - medha_agent_workspaces:/data/agent-workspaces
       - /var/run/docker.sock:/var/run/docker.sock
