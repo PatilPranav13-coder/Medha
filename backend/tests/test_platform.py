@@ -201,6 +201,10 @@ def test_regeneration_configuration_error_preserves_existing_answer(signed_in, m
     ("ollama", []),
     ("ollama", "valid JSON with the wrong shape"),
     ("ollama", {"embeddings": [None]}),
+    ("ollama", {"embeddings": [[0, 0]]}),
+    ("ollama", {"embeddings": [[10**500, 1]]}),
+    ("ollama", {"embeddings": [[1e40, 1]]}),
+    ("openai-compatible", {"data": [{"index": False, "embedding": [1, 2]}]}),
     ("openai-compatible", {"data": [None]}),
     ("openai-compatible", {"data": [{"index": "wrong", "embedding": [1, 2]}]}),
 ])

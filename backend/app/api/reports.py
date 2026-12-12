@@ -9,6 +9,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
+from pydantic import StrictBool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -16,7 +17,7 @@ from app.api.dependencies import get_current_user
 from app.api.projects import EvidenceRequest, get_owned_project
 from app.db import get_db
 from app.models import Artifact, Document, User, utc_now
-from app.services.retrieval import search_evidence
+from app.services.retrieval import EvidenceIntegrityError, search_evidence
 
 router = APIRouter(prefix="/api/projects/{project_id}/research", tags=["research-reports"])
 Db = Annotated[Session, Depends(get_db)]
@@ -24,16 +25,13 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 class ResearchSearch(EvidenceRequest):
-    use_semantic: bool = False
+    use_semantic: StrictBool = False
 
 
 @router.post("/search")
 async def search(project_id: str, body: ResearchSearch, db: Db, user: CurrentUser) -> dict:
     get_owned_project(db, project_id, user.id)
-    try:
-        return await search_evidence(db, user.id, project_id, body.query, use_semantic=body.use_semantic)
-    except ValueError as exc:
-        raise HTTPException(413, str(exc)) from exc
+    return await search_evidence(db, user.id, project_id, body.query, use_semantic=body.use_semantic)
 
 
 def report_view(row: Artifact) -> dict:
@@ -65,15 +63,17 @@ def list_reports(project_id: str, db: Db, user: CurrentUser) -> list[dict]:
 
 @router.post("/reports", status_code=201)
 async def create_report(project_id: str, body: ResearchSearch, db: Db, user: CurrentUser) -> dict:
-    project = get_owned_project(db, project_id, user.id)
     result = await search(project_id, body, db, user)
+    project = get_owned_project(db, project_id, user.id)
     documents = {doc.id: doc for doc in db.scalars(select(Document).where(
         Document.id.in_([passage["document_id"] for passage in result["passages"]]),
         Document.user_id == user.id, Document.project_id == project_id,
     ))}
     evidence = []
     for index, passage in enumerate(result["passages"], 1):
-        document = documents[passage["document_id"]]
+        document = documents.get(passage["document_id"])
+        if document is None:
+            raise EvidenceIntegrityError()
         retrieved_at = document.retrieved_at
         if retrieved_at is not None and retrieved_at.tzinfo is None:
             retrieved_at = retrieved_at.replace(tzinfo=timezone.utc)
@@ -83,7 +83,7 @@ async def create_report(project_id: str, body: ResearchSearch, db: Db, user: Cur
             "source_url": document.source_url, "license_label": document.license_label,
             "retrieved_at": retrieved_at.isoformat() if retrieved_at else None,
             "citation_path": f"/api/projects/{project_id}/research/citations/{document.id}/{passage['chunk']}",
-            "reader_path": f"/papers/reader?project={project_id}&document={document.id}&page={passage['page'] or 1}",
+            "reader_path": f"/papers/reader?project={project_id}&document={document.id}&chunk={passage['chunk']}&page={passage['page'] or 1}",
         })
     payload = {
         "title": body.query, "project_name": project.name, "query": body.query,

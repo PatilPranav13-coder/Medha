@@ -288,3 +288,14 @@ On 8 December 2026, the same eleven-turn conversation was sent to two disposable
 A separate synthetic account/database was migrated with Alembic, then served by real Uvicorn and the production Next.js server. Twelve HTTP end-to-end checks passed: registration/project persistence; origin rejection; PDF/text original hashes; evidence/report/export/comparison; two-page reader and exact original bytes; approval gate and identical replay; Studio edits/revisions/restoration and all ZIP hashes; sanitized static preview response; model/audit status; seven cross-account access denials; six frontend route responses; revoked cookie rejection.
 
 These were HTTP-level checks, not browser interaction tests. Rendered screenshots, click flows, mobile overflow and browser enforcement of the iframe sandbox remain unverified. The installed Chromium launcher had no browser binary, and automatic approval review rejected a browser download for the locally scoped QA task. No alternate download workaround was attempted after that rejection.
+
+## Scientific evidence regression panel
+
+Run `python -m pytest backend/tests/test_evidence_integrity.py` from the repository root. This offline panel covers query consent, deletion during inference, provenance, malformed vectors, exact reader positions and project isolation. It also uses two synthetic sets to compare the search path with revision `5204cce`.
+
+| Check | Original | Revised |
+| --- | ---: | ---: |
+| First result for a signed temperature, with both signs of each magnitude present | 17/50 | 50/50 |
+| Quote the correct instrument reading while excluding an adjacent instrument with a similar ID | 0/25 | 25/25 |
+
+The temperature set covers magnitudes 1 through 25, uses a Unicode minus sign in documents and an ASCII sign in queries, and fixes document order to break ties. The extraction set pairs each XR identifier with another that has a trailing zero. These are regression checks for specific failures. Real-world ranking, semantic model quality, and the research release gate require independent evaluation.

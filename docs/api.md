@@ -83,3 +83,9 @@ Every endpoint below requires the authenticated owner's project. The OpenAPI sch
 - `PATCH .../apps/{id}/files`, `POST .../apps/{id}/restore`, `GET .../apps/{id}/export` and `/preview`: optimistic file revisions, restore, source ZIP and restricted static preview.
 
 Semantic indexing requires `use_semantic=true` in an upload's multipart form. Default uploads never send extracted text to an embedding provider. API route paths retain compatibility with the existing workspace; the application and tool/report schema versions are separately recorded.
+
+### Research evidence and privacy
+
+Chat searches project files locally, including on resend and regeneration. To send a query to the configured embedding provider, supply the JSON boolean `"use_semantic": true` in a project Research search or report request. This option is independent of upload indexing and the operator's memory embedding setting. Missing or unusable vectors return local keyword results with a fallback reason.
+
+A search that encounters conflicting document ownership or duplicate passage numbers returns 409. A direct citation to an unavailable or ambiguous passage returns 404. Search is limited to 5,000 passages and returns 413 above that size. Saved reports preserve their original snapshots. New report reader links include the exact passage number.

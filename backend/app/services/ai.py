@@ -264,6 +264,10 @@ async def warm_default_model() -> None:
         raise AIProviderError("The configured chat model produced no tokens during startup.")
 
 
+# pgvector stores IEEE 754 single-precision coordinates.
+_FLOAT32_MAX = float.fromhex("0x1.fffffep+127")
+
+
 async def embed_texts(texts: list[str]) -> list[list[float]]:
     if not texts or not settings.embedding_model or not settings.ai_base_url:
         return []
@@ -288,17 +292,19 @@ async def embed_texts(texts: list[str]) -> list[list[float]]:
             data = payload.get("data", [])
             if not isinstance(data, list) or len(data) != len(texts) or any(not isinstance(item, dict) for item in data):
                 return []
-            if sorted(item.get("index", -1) for item in data) != list(range(len(texts))):
+            if (any(type(item.get("index")) is not int for item in data) or
+                    sorted(item["index"] for item in data) != list(range(len(texts)))):
                 return []
             vectors = [item.get("embedding") for item in sorted(data, key=lambda item: item["index"])]
         # Never compact invalid vectors: that would attach the next document's embedding
         # to the wrong passage. Reject the whole batch, preserving lexical fallback.
-        if len(vectors) != len(texts):
+        if not isinstance(vectors, list) or len(vectors) != len(texts):
             return []
         if any(not isinstance(vector, list) or len(vector) != settings.embedding_dimension or
-               any(type(value) not in {int, float} or not math.isfinite(value) for value in vector)
+               any(type(value) not in {int, float} or not math.isfinite(value) or abs(value) > _FLOAT32_MAX
+                   for value in vector) or not any(vector)
                for vector in vectors):
             return []
         return vectors
-    except (httpx.HTTPError, ValueError, TypeError):
+    except (httpx.HTTPError, ValueError, TypeError, OverflowError):
         return []

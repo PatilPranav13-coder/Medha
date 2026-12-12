@@ -20,6 +20,7 @@ from app.core.middleware import RequestSizeLimitMiddleware
 from app.db import SessionLocal, get_db, init_db
 from app.models import AuditEvent, User
 from app.services.ai import ChatReadiness, model_catalog, warm_default_model
+from app.services.retrieval import EvidenceIntegrityError, EvidenceLimitError
 from app.workflows.router import catalog_router, router as runs_router
 from app.studio.router import router as studio_router
 from app.factory.events import router as factory_events_router
@@ -89,6 +90,16 @@ app.include_router(factory_router)
 app.include_router(factory_events_router)
 app.include_router(agent_router)
 app.include_router(agent_tools_router)
+
+@app.exception_handler(EvidenceIntegrityError)
+async def invalid_evidence(_request: Request, _error: EvidenceIntegrityError) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": "Cannot verify the indexed passages. Re-index the files."})
+
+
+@app.exception_handler(EvidenceLimitError)
+async def evidence_limit(_request: Request, error: EvidenceLimitError) -> JSONResponse:
+    return JSONResponse(status_code=413, content={"detail": str(error)})
+
 
 @app.exception_handler(RateLimitExceeded)
 async def rate_limited(_request: Request, error: RateLimitExceeded) -> JSONResponse:
