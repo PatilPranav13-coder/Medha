@@ -107,6 +107,20 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(extractive_answer("observation", passages),
                          "This separate observation is usable verbatim. [1]")
 
+    def test_numeric_footnotes_and_empty_answers_cannot_pass_as_issued_citations(self) -> None:
+        for draft in ("[1]", "[1] [1]", "Claim [1] [+8]", "Claim [1] [9, p. 2]", "Claim [1](https://other.test)"):
+            with self.subTest(draft=draft):
+                self.assertFalse(citations_are_valid(draft, [1]))
+        self.assertTrue(citations_are_valid("Result [1] and further evidence [2].", [1, 2]))
+
+    def test_synthesis_requires_citations_in_visible_prose(self) -> None:
+        self.assertTrue(citations_are_valid("Call `test()` after setup [1].", [1]))
+        self.assertTrue(citations_are_valid("~~~python\nprint(42)\n~~~\nSee [1].", [1]))
+        self.assertTrue(citations_are_valid("    Literal quote [1]", [1], markdown=False))
+        for draft in ("Claim ``code ` [1]``", "Claim\n```\n[1]\n```", "[claim [1]](https://example.org)"):
+            with self.subTest(draft=draft):
+                self.assertFalse(citations_are_valid(draft, [1]))
+
     def test_synthesis_cannot_cite_a_result_excluded_from_its_context(self):
         passages = [Passage(3, "Note", "https://example.org/note",
                             "A sensor measured the temperature every second.")]
@@ -164,6 +178,17 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlsplit(captured["url"]).query)["q"], ["orbit facts"])
         self.assertEqual(results[0].title, "Orbit")
         self.assertEqual(captured["timeout"], 0.5)
+
+    def test_provider_discards_local_links_even_when_the_snippet_is_usable(self) -> None:
+        def opener(request, timeout):
+            links = ["https://127.0.0.1/", "http://10.0.0.1/", "http://127.1/",
+                     "https://office.local/", "https://lab.example/experiment"]
+            rows = [{"title": "Measurements", "url": link, "content": "The recorded voltage was 7 V."}
+                    for link in links]
+            return FakeResponse(json.dumps({"results": rows}).encode(), "application/json", request.full_url)
+
+        results = SearXNGProvider("https://search.example", opener).search("voltage", 0.5)
+        self.assertEqual([record.url for record in results], ["https://lab.example/experiment"])
 
     def test_searxng_and_wikipedia_adapters_parse_fixture_responses(self):
         def opener(request, timeout):

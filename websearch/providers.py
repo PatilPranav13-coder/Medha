@@ -1,8 +1,9 @@
 """Standard-library search provider adapters and fallback ordering."""
 from __future__ import annotations
 
-import json
 import html
+import ipaddress
+import json
 import os
 import re
 import urllib.error
@@ -70,22 +71,45 @@ def _fetch_json(
     return data
 
 
-def _clean_result(title: object, url: object, snippet: object, provider: str) -> SearchResult | None:
-    if not isinstance(url, str):
-        return None
+def public_source_host(url: object) -> str:
+    """Check a display link without DNS. The fetcher separately validates every resolved address."""
+    if not isinstance(url, str) or len(url) > 2048 or re.search(r"[\s\x00-\x1f\x7f\\]", url):
+        return ""
     try:
         parsed = urllib.parse.urlsplit(url)
-        hostname = parsed.hostname
+        if (parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.port == 0
+                or parsed.username is not None or parsed.password is not None):
+            return ""
+        host = parsed.hostname.encode("idna").decode("ascii").lower().removesuffix(".")
     except ValueError:
-        return None
-    if parsed.scheme not in {"http", "https"} or not hostname or parsed.username is not None or parsed.password is not None:
+        return ""
+    if "%" in host:
+        return ""
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        # Browsers interpret shortened, octal and hexadecimal IPv4 forms as
+        # numbers. Reject numeric endings that were not canonical IP literals.
+        labels = host.split(".")
+        if (len(labels) < 2 or len(host) > 253 or host.endswith((".localhost", ".local", ".localdomain"))
+                or re.fullmatch(r"[0-9]+|0x[0-9a-f]*", labels[-1])
+                or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in labels)):
+            return ""
+        return host
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+        address = address.ipv4_mapped
+    return host if address.is_global and not address.is_multicast else ""
+
+
+def _clean_result(title: object, url: object, snippet: object, provider: str) -> SearchResult | None:
+    if not isinstance(url, str) or not public_source_host(url):
         return None
     from websearch.ranking import extract_html
 
     snippet_text, _ = extract_html(html.unescape(str(snippet or "")))
     return SearchResult(
         title=" ".join(html.unescape(str(title or "Untitled result")).split())[:300],
-        url=url[:2048],
+        url=url,
         snippet=" ".join(snippet_text.split())[:1200],
         provider=provider,
     )

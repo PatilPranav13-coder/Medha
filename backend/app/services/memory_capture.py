@@ -35,6 +35,11 @@ _SENSITIVE = re.compile(
 )
 
 
+def is_memory_instruction(message: str) -> bool:
+    # Rejected facts can contain sensitive data, so search must check intent before capture results.
+    return re.match(r"^\s*(?:please[,\s]+)?remember\b", message, re.I) is not None
+
+
 def capture_explicit_memory(db: Session, user_id: str, project_id: str | None, message: str) -> Memory | None:
     """Capture only an explicit 'remember ...' instruction; replace same-key facts."""
     match = _REMEMBER.match(message)

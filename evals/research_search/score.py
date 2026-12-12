@@ -1,14 +1,24 @@
 """Score stored evidence independently of the production citation validator."""
 from __future__ import annotations
 
-import ipaddress
 import math
 import re
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import urlsplit
+
+from websearch.answer import citations_in_prose
+from websearch.providers import public_source_host
 
 from .bank import Question
+
+
+# Keep the scorer independent from the app. A refusal followed by a claim
+# about an unavailable observation must fail the negative control.
+_ABSTENTIONS = {
+    "I don't know from the available sources.",
+    "I don't know from the available sources. Try a more specific question or add a relevant project document.",
+    "I couldn't verify matching publications in the available catalogues.",
+}
 
 
 @dataclass
@@ -29,19 +39,17 @@ class Result:
     hosts: list[str] = field(default_factory=list)
 
 
-def public_host(source: dict[str, Any]) -> str:
-    try:
-        url = urlsplit(source.get("url", ""))
-        if url.scheme in {"http", "https"} and url.username is None and url.password is None:
-            host = (url.hostname or "").rstrip(".").lower()
-            try:
-                address = ipaddress.ip_address(host)
-            except ValueError:
-                return host if "." in host and not host.endswith((".localhost", ".local")) else ""
-            return host if address.is_global and not address.is_multicast else ""
-    except (ValueError, TypeError):
-        pass
-    return ""
+def _quotes_complete_span(text: str, snippet: str) -> bool:
+    """A substring match can change a quantity or drop a negation."""
+    # Require both ends to coincide with the snapshot or a sentence boundary.
+    snippet = snippet.strip()
+    for match in re.finditer(re.escape(text), snippet):
+        before, after = snippet[:match.start()], snippet[match.end():]
+        if before and not re.search(r"(?:[.!?]\s+|\n+)$", before):
+            continue
+        if not after or after.startswith("\n") or (text.endswith((".", "!", "?")) and after[0].isspace()):
+            return True
+    return False
 
 
 def score(question: Question, saved: dict[str, Any], seconds: float) -> Result:
@@ -51,17 +59,24 @@ def score(question: Question, saved: dict[str, Any], seconds: float) -> Result:
         result.error = "invalid_saved_message"
         return result
     answer = saved["content"].strip()
-    result.provider = str(saved.get("model_provider") or "")
+    provider = saved.get("model_provider")
+    if provider not in ("native", "ollama", "openai-compatible", "extractive"):
+        result.error = "invalid_provider"
+        return result
+    result.provider = provider
     by_number = {}
+    hosts = set()
     for source in sources:
         number = source.get("n") if isinstance(source, dict) else None
-        if (type(number) is not int or number < 1 or number in by_number or not public_host(source)
+        host = public_source_host(source.get("url")) if isinstance(source, dict) else ""
+        if (type(number) is not int or number < 1 or number in by_number or not host
                 or not isinstance(source.get("title"), str) or not source["title"].strip()
                 or not isinstance(source.get("snippet", ""), str)):
             result.error = "invalid_source_snapshot"
             return result
         by_number[number] = source
-    result.hosts = sorted({public_host(source) for source in sources})
+        hosts.add(host)
+    result.hosts = sorted(hosts)
     used = set()
     # Count bracketed numeric-looking references, including invalid ranges or link targets.
     for match in re.finditer(r"\[([^\[\]\n]*)\]", answer):
@@ -71,13 +86,19 @@ def score(question: Question, saved: dict[str, Any], seconds: float) -> Result:
         result.references += 1
         identifiers = [int(n) for n in re.findall(r"\d{1,12}", body)]
         result.nonexistent += sum(n not in by_number for n in identifiers)
-        if not re.fullmatch(r"[1-9]\d{0,3}", body) or answer[match.end():].startswith(("(", "[", ":")):
+        if not re.fullmatch(r"[1-9][0-9]{0,3}", body) or answer[match.end():].startswith(("(", "[", ":")):
             result.malformed += 1
         else:
             used.add(int(body))
-    result.valid = bool(used) and not (result.nonexistent or result.malformed) and used == set(by_number)
-    result.abstained = not sources and answer.startswith(("I don't know from the available sources.",
-                                                          "I couldn't verify matching publications"))
+    # Extracts use a plain-text renderer. Model responses go through Markdown.
+    if provider != "extractive" and not citations_in_prose(answer):
+        result.malformed += 1
+    substance = re.sub(r"\[[1-9][0-9]{0,3}\]", "", answer)
+    result.valid = (
+        bool(used) and used == set(by_number) and not (result.nonexistent or result.malformed)
+        and any(character.isalnum() for character in substance)
+    )
+    result.abstained = not sources and answer in _ABSTENTIONS
     if result.provider == "extractive":
         chunks = [line.strip() for line in answer.splitlines() if line.strip()]
         result.verbatim = result.valid and bool(chunks)
@@ -90,7 +111,7 @@ def score(question: Question, saved: dict[str, Any], seconds: float) -> Result:
             text = tail[1].strip()
             # Only catalogue records can ground a publication title without an abstract.
             title_match = record.get("kind") in {"academic", "preprint"} and text == record["title"]
-            if text not in (record.get("snippet") or "") and not title_match:
+            if not title_match and not _quotes_complete_span(text, record.get("snippet") or ""):
                 result.verbatim = False
                 break
     if question.kind == "publication":
@@ -121,9 +142,31 @@ def summarize(rows: list[Result]) -> dict[str, Any]:
     }
 
 
+def check_failures(summary: dict[str, Any]) -> list[str]:
+    """List independent reasons to withhold an automated search pass."""
+    failures = []
+    if summary["errors"]:
+        failures.append("request_or_protocol_error")
+    if summary["nonexistent"] or summary["malformed"]:
+        failures.append("invalid_references")
+    if not summary["answerable"] or summary["valid_answers"] * 100 < 95 * summary["answerable"]:
+        failures.append("citation_coverage")
+    if summary["cited_extracts"] != summary["verbatim_extracts"]:
+        failures.append("unsupported_extract")
+    if not summary["controls"] or summary["correct_abstentions"] != summary["controls"]:
+        failures.append("abstention_controls")
+    p95 = summary["p95_seconds"]
+    if (summary["timed_requests"] != summary["attempts"] or p95 is None
+            or not math.isfinite(p95) or not 0 <= p95 <= 12):
+        failures.append("latency")
+    return failures
+
+
 def markdown(rows: list[Result], environment: str) -> str:
     total = summarize(rows)
-    lines = ["# Research search evaluation", "", environment, "",
+    failures = check_failures(total)
+    status = "Failed checks: " + ", ".join(failures) if failures else "Automated checks passed."
+    lines = ["# Research search evaluation", "", environment, "", status, "",
              f"Valid cited answers: {total['valid_answers']}/{total['answerable']}. "
              f"Nonexistent references: {total['nonexistent']}. Malformed references: {total['malformed']}.",
              f"Verbatim cited extracts: {total['verbatim_extracts']}/{total['cited_extracts']}. "
