@@ -10,6 +10,14 @@ python -m evals.capability --brain openai_compat --model <local-model-tag> --out
 
 Set `MEDHA_BRAIN_BASE_URL` (for example an Ollama OpenAI-compatible endpoint), and keep the model server running. The model-specific `metrics.json`, `report.md`, 30-row `human_review.csv`, and cross-model `comparison.md` are written under `reports/`. A stub run only validates the harness and is not capability evidence.
 
+For the public beta acceptance run, point `MEDHA_BRAIN_BASE_URL` to the same private, OpenAI-compatible endpoint used by the staged workspace and use a fresh output directory.
+
+```sh
+python -m evals.capability --release-gate --brain openai_compat --model "$MODEL_TAG" --out "$MODEL_REPORT_DIR"
+```
+
+The release command checks both pinned Docker workers before contacting the model. It returns 2 for blocked preflight and 1 when a measured run falls below [the category thresholds](bar.json), lacks a scored category, or encounters a provider or checker error. For a completed run, `metrics.json` and `report.md` retain the gate outcome. A pass covers the automated capability thresholds. The owner still reviews the human samples and verifies signed-in generation and capacity on the target host.
+
 The Python and JavaScript checkers require a local Linux Docker worker. Prepare the versioned images before running the suite:
 
 ```sh
