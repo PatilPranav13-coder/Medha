@@ -15,6 +15,7 @@ from backend.config import Settings
 from backend.medha_brain import Brain, GenerationParams, OpenAICompatBrain, build_brain
 from evals.capability.bank import load_tasks
 from evals.capability.checkers import check_answer
+from evals.capability.gate import below_bar, thresholds, validated_scores
 
 SYSTEM = "You are a helpful, honest assistant. Follow the user instructions. Do not invent facts."
 GENERATION = GenerationParams(max_tokens=512, temperature=0.0, top_p=1.0)
@@ -61,7 +62,7 @@ def run_suite(brain: Brain, tasks: list[dict] | None = None) -> dict[str, Any]:
             del generation["temperature"], generation["top_p"]
     scoring = {
         name: Path(__file__).with_name(name).read_text(encoding="utf-8")
-        for name in ("runner.py", "checkers.py", "sandbox.py", "bar.json")
+        for name in ("runner.py", "checkers.py", "sandbox.py", "gate.py", "bar.json")
     }
     benchmark = {"tasks": task_list, "system": SYSTEM, "generation": generation, "scoring": scoring}
     benchmark_sha256 = hashlib.sha256(json.dumps(benchmark, sort_keys=True).encode("utf-8")).hexdigest()
@@ -143,20 +144,15 @@ def _markdown(model: str, report: dict[str, Any], category_bar: dict[str, float]
 def write_report(model: str, output_dir: str | Path, report: dict[str, Any], *, release_gate: bool = False) -> Path:
     directory = Path(output_dir)
     directory.mkdir(parents=True, exist_ok=True)
-    bar = json.loads(Path(__file__).with_name("bar.json").read_text(encoding="utf-8"))
+    bar = thresholds()
     report["model"] = model
     report["thresholds"] = bar
     if release_gate:
-        failures = []
-        for category, threshold in bar.items():
-            score = report["categories"].get(category)
-            if not score or not score["total"]:
-                failures.append(f"{category} has no scored tasks")
-            elif score["rate"] < threshold:
-                failures.append(f"{category} scored {score['rate']:.1%} (required {threshold:.1%})")
-        errors = sum(row["error_type"] is not None for row in report["results"])
-        if errors:
-            failures.append(f"{errors} task(s) had provider or checker errors")
+        try:
+            validated_scores(report)
+            failures = below_bar(report, bar)
+        except ValueError as exc:
+            failures = [str(exc)]
         report["release_gate"] = {"passed": not failures, "failures": failures}
     (directory / "metrics.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     (directory / "report.md").write_text(_markdown(model, report, bar), encoding="utf-8")
