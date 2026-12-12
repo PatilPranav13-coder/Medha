@@ -1,4 +1,4 @@
-> Historical branch document. The unified entry point and current status are in [WORKSPACE_SETUP.md](WORKSPACE_SETUP.md) and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+> The original build order and milestone stops below still apply. The [current beta checkpoint](BETA_CHECKPOINT.md) evaluates them against the unified Next.js and FastAPI application.
 
 # MedhaAI public beta launch plan
 
@@ -25,4 +25,4 @@ Target date: 1 January 2027. The launch is a public beta for students and engine
 - 25 Dec: run and report gates, docs, and staging verification. Stop for owner review.
 - 26–31 Dec: fixes only, then waitlist soft launch and owner go/no-go.
 
-Milestone 1 (WP1–WP4) is complete in commit `87bcc62`. The current work session is implementing milestone 2 (WP5–WP7); stop for owner review after that package. No capability-parity or production-readiness claim is made until the later gates have actually run on the selected model and target host.
+Milestone 1 (WP1–WP4) was completed for the original launch branch in commit `87bcc62`. The unified application now supplies the corresponding product paths. The current checkpoint stops after WP5–WP7 for owner review and the selected-model harness run. The acceptance evidence for the unified application is tracked in [the beta checkpoint](BETA_CHECKPOINT.md).
