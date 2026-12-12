@@ -175,3 +175,9 @@ The coding catalogue is read at a pinned revision for provenance. The local expe
 Join the two schema histories with an Alembic merge revision. Both published revisions retain their original ancestry so existing databases can upgrade from either branch. Only the combined head is accepted at production startup.
 
 Apply the untrusted-record instructions whenever saved memories can enter the prompt, even when the turn has no citable evidence. The compact native profile omits saved memories with the other optional records to keep its shorter prompt within budget.
+
+## Evidence integrity and query consent
+
+An upload's semantic indexing choice applies to that file. Chat uses local file retrieval. The explicit semantic query option in Research still enables hybrid retrieval when compatible vectors exist. The independent memory embedding setting is unchanged.
+
+Verify project, document and passage ownership together and read a fresh snapshot after embedding I/O. Reject ambiguous citation positions and malformed indexes. Preserve signed numeric terms and scientific identifiers when matching project files. A matching excerpt establishes a source for review. Its scientific interpretation still needs verification.

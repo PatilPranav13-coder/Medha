@@ -326,7 +326,4 @@ def project_evidence(
     db: Session = Depends(get_db), user: User = Depends(get_current_user),
 ) -> list[dict]:
     get_owned_project(db, project_id, user.id)
-    try:
-        return find_evidence(db, user.id, project_id, body.query)
-    except ValueError as exc:
-        raise HTTPException(413, str(exc)) from exc
+    return find_evidence(db, user.id, project_id, body.query)

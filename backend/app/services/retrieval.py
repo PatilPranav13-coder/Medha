@@ -4,17 +4,21 @@ import re
 import math
 import unicodedata
 from collections import Counter
+from collections.abc import Sequence
+from numbers import Real
 from urllib.parse import urlencode
 
-from sqlalchemy import or_, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import Select, or_, select
+from sqlalchemy.orm import Session, joinedload
 
-from app.models import Document, DocumentChunk, Memory, utc_now
+from app.models import Document, DocumentChunk, Memory, Project, utc_now
 from app.core.config import settings
 from app.services.ai import embed_texts
 
 
 def split_into_chunks(text: str, size: int = 1200, overlap: int = 160) -> list[str]:
+    if size < 1 or not 0 <= overlap < size:
+        raise ValueError("Invalid passage size or overlap.")
     cleaned = re.sub(r"\r\n?", "\n", text).strip()
     if not cleaned:
         return []
@@ -35,6 +39,9 @@ def split_into_chunks(text: str, size: int = 1200, overlap: int = 160) -> list[s
     return chunks
 
 
+_SCIENTIFIC_DASHES = str.maketrans({"−": "-", "‐": "-", "‑": "-", "–": "-"})
+
+
 def _terms(value: str) -> Counter[str]:
     # Unicode-aware lexical matching: Indic vowel signs belong to their word.
     # Keep internal code/science punctuation but strip sentence delimiters.
@@ -42,12 +49,18 @@ def _terms(value: str) -> Counter[str]:
     token: list[str] = []
 
     def finish() -> None:
-        word = "".join(token).strip("_.-")
-        if len(word) >= 2:
+        # Sentence punctuation can be discarded, the sign of a temperature
+        # or voltage cannot. Preserve fractional values and single digits.
+        word = "".join(token).strip("_").rstrip(".-")
+        if not re.match(r"^[+-]?(?:\d|\.\d)", word):
+            word = word.lstrip(".-")
+        elif word.startswith("+"):
+            word = word[1:]
+        if len(word) >= 2 or word.isdecimal():
             words[word] += 1
         token.clear()
 
-    for character in unicodedata.normalize("NFKC", value).casefold():
+    for character in unicodedata.normalize("NFKC", value).casefold().translate(_SCIENTIFIC_DASHES):
         if unicodedata.category(character)[0] in "LN" or character in "_+#.-":
             token.append(character)
         elif unicodedata.category(character)[0] == "M" and token:
@@ -99,21 +112,45 @@ async def index_document(
     return len(chunks)
 
 
+class EvidenceIntegrityError(ValueError):
+    """A stored reference is ambiguous or disagrees with its parent document."""
+
+    def __init__(self) -> None:
+        super().__init__("evidence_integrity_error")
+
+
+class EvidenceLimitError(ValueError):
+    """An evidence request exceeds the bounded search size."""
+
+
+def passage_query(user_id: str, project_id: str) -> Select[tuple[DocumentChunk]]:
+    # The three owner fields are independent foreign keys. A legacy or
+    # inconsistent chunk must never lend its scope to a different document.
+    parent = DocumentChunk.document.and_(Document.user_id == user_id, Document.project_id == project_id)
+    return (select(DocumentChunk)
+            .join(Project, Project.id == DocumentChunk.project_id)
+            .where(DocumentChunk.user_id == user_id, DocumentChunk.project_id == project_id,
+                   Project.user_id == user_id)
+            .options(joinedload(parent).load_only(Document.filename))
+            .execution_options(populate_existing=True))
+
+
 def _project_chunks(
     db: Session, user_id: str, project_id: str, document_id: str | None = None,
 ) -> list[DocumentChunk]:
-    statement = (
-        select(DocumentChunk)
-        .where(DocumentChunk.user_id == user_id, DocumentChunk.project_id == project_id)
-        .options(selectinload(DocumentChunk.document))
-        .order_by(DocumentChunk.document_id, DocumentChunk.chunk_index)
-        .limit(5001)
-    )
+    statement = (passage_query(user_id, project_id)
+                 .order_by(DocumentChunk.document_id, DocumentChunk.chunk_index).limit(5001))
     if document_id is not None:
         statement = statement.where(DocumentChunk.document_id == document_id)
     chunks = list(db.scalars(statement))
     if len(chunks) > 5000:
-        raise ValueError("The project exceeds the current evidence search limit of 5,000 passages.")
+        raise EvidenceLimitError("The project exceeds the current evidence search limit of 5,000 passages.")
+    previous = None
+    for item in chunks:
+        key = (item.document_id, item.chunk_index)
+        if item.document is None or key == previous or not 0 <= item.chunk_index < 1_000_000:
+            raise EvidenceIntegrityError()
+        previous = key
     return chunks
 
 
@@ -126,60 +163,80 @@ def _rank_lexical(chunks: list[DocumentChunk], query: str) -> list[tuple[float, 
     counters = [_terms(item.content) for item in chunks]
     lengths = [sum(counter.values()) for counter in counters]
     average = sum(lengths) / max(1, len(lengths)) or 1
-    frequencies = {term: sum(term in counter for counter in counters) for term in terms}
+    # Many technical queries contain thousands of terms. Visit only matches
+    # in each short chunk, preserving query order for deterministic ties.
+    order = {term: index for index, term in enumerate(terms)}
+    matches = [sorted(order.keys() & counter.keys(), key=order.__getitem__) for counter in counters]
+    frequencies = Counter(term for matched in matches for term in matched)
+    idfs = {term: math.log(1 + (len(chunks) - count + 0.5) / (count + 0.5))
+            for term, count in frequencies.items()}
     ranked = []
     # BM25 rewards distinctive terms and avoids favouring large repeated passages.
-    for item, counter, length in zip(chunks, counters, lengths):
+    for item, counter, length, matched in zip(chunks, counters, lengths, matches):
         score = 0.0
-        for term in terms:
+        for term in matched:
             count = counter[term]
-            if count:
-                idf = math.log(1 + (len(chunks) - frequencies[term] + 0.5) / (frequencies[term] + 0.5))
-                score += idf * count * 2.2 / (count + 1.2 * (0.25 + 0.75 * length / average))
+            score += idfs[term] * count * 2.2 / (count + 1.2 * (0.25 + 0.75 * length / average))
         if score > 0:
             ranked.append((score, item))
     return sorted(ranked, key=lambda row: (-row[0], row[1].document_id, row[1].chunk_index))
 
 
-def _cosine(left: list[float], right: list[float]) -> float | None:
-    if len(left) != len(right) or not left:
-        return None
+def _cosine(left: Sequence[float], right: Sequence[float]) -> float | None:
+    """Handle PostgreSQL float32 arrays and reject unusable vectors from older indexes."""
     try:
-        if not all(math.isfinite(value) for value in [*left, *right]):
+        if len(left) != len(right) or not len(left):
             return None
-        numerator = sum(a * b for a, b in zip(left, right))
-        denominator = math.sqrt(sum(a * a for a in left) * sum(b * b for b in right))
-        return numerator / denominator if denominator else None
-    except (ValueError, TypeError):
+        if any(isinstance(v, bool) or not isinstance(v, Real) or not math.isfinite(v)
+               for vector in (left, right) for v in vector):
+            return None
+        # Python floats avoid float32 multiplication overflow and underflow.
+        a, b = math.hypot(*left), math.hypot(*right)
+        if not a or not b or not math.isfinite(a) or not math.isfinite(b):
+            return None
+        return math.fsum((float(x) / a) * (float(y) / b) for x, y in zip(left, right))
+    except (ValueError, TypeError, OverflowError):
         return None
+
+
+def _eligible(chunks: list[DocumentChunk]) -> list[DocumentChunk]:
+    return [item for item in chunks if settings.embedding_model and item.embedding is not None
+            and item.embedding_model == settings.embedding_model]
 
 
 async def search_evidence(
     db: Session, user_id: str, project_id: str, query: str, *, use_semantic: bool = False, limit: int = 8,
 ) -> dict:
+    if type(use_semantic) is not bool or type(limit) is not int or not 1 <= limit <= 64:
+        raise ValueError("Invalid evidence search options.")
     chunks = _project_chunks(db, user_id, project_id)
-    lexical = _rank_lexical(chunks, query)
     semantic: list[tuple[float, DocumentChunk]] = []
     fallback = None
-    eligible = [item for item in chunks if item.embedding is not None and
-                item.embedding_model == settings.embedding_model and settings.embedding_model]
-    if use_semantic:
-        if not eligible:
-            fallback = "No passages have embeddings for the configured model; using local keyword search."
-        else:
-            # This read-only search has loaded each chunk and its document. A
-            # slow embedding provider should never occupy a database connection.
-            db.close()
-            vectors = await embed_texts([query])
-            if len(vectors) != 1:
-                fallback = "The embedding provider is unavailable; using local keyword search."
-            else:
-                for item in eligible:
-                    similarity = _cosine(vectors[0], list(item.embedding))
-                    # This is a retrieval threshold, never a confidence in a scientific claim.
-                    if similarity is not None and similarity >= 0.2:
+    eligible = _eligible(chunks)
+    if use_semantic and eligible:
+        # Release the connection during I/O. Rebuild both rankings from a fresh
+        # snapshot even on provider failure. Sources may have changed or vanished.
+        db.close()
+        del chunks, eligible
+        vectors = await embed_texts([query])
+        chunks = _project_chunks(db, user_id, project_id)
+        eligible = _eligible(chunks)
+        if len(vectors) != 1:
+            fallback = "The embedding provider is unavailable. Using local keyword search."
+        elif eligible:
+            comparable = False
+            for item in eligible:
+                similarity = _cosine(vectors[0], item.embedding)
+                if similarity is not None:
+                    comparable = True
+                    if similarity >= 0.2:
                         semantic.append((similarity, item))
-                semantic.sort(key=lambda row: (-row[0], row[1].document_id, row[1].chunk_index))
+            if not comparable:
+                fallback = "No compatible embedding vectors. Using local keyword search."
+            semantic.sort(key=lambda row: (-row[0], row[1].document_id, row[1].chunk_index))
+    if use_semantic and not eligible:
+        fallback = "No passages have embeddings for the configured model. Using local keyword search."
+    lexical = _rank_lexical(chunks, query)
     if use_semantic and eligible and fallback is None:
         scores: dict[str, float] = {}
         by_id: dict[str, DocumentChunk] = {}
@@ -199,7 +256,7 @@ async def search_evidence(
 
 
 async def retrieve_context(db: Session, user_id: str, project_id: str | None, query: str, limit: int = 5,
-                           *, use_semantic: bool = True) -> list[dict[str, str]]:
+                           *, use_semantic: bool = False) -> list[dict[str, str]]:
     if not project_id:
         return []
     results = await search_evidence(db, user_id, project_id, query, use_semantic=use_semantic, limit=limit)
@@ -245,13 +302,9 @@ def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: 
         searchable = f"{item.label} {item.content}"
         lexical = _lexical_score(query_terms, searchable)
         semantic = 0.0
-        if (query_embedding and item.embedding and item.embedding_model == settings.embedding_model
-                and len(item.embedding) == len(query_embedding)):
-            dot = sum(float(a) * float(b) for a, b in zip(query_embedding, item.embedding))
-            qnorm = math.sqrt(sum(float(value) ** 2 for value in query_embedding))
-            enorm = math.sqrt(sum(float(value) ** 2 for value in item.embedding))
-            if qnorm > 0 and enorm > 0:
-                semantic = max(0.0, dot / (qnorm * enorm))
+        if (query_embedding is not None and item.embedding is not None
+                and item.embedding_model == settings.embedding_model):
+            semantic = max(0.0, _cosine(query_embedding, item.embedding) or 0.0)
         normalized_searchable = unicodedata.normalize("NFKC", searchable).casefold()
         phrase_bonus = 0.2 if normalized_query and normalized_query in normalized_searchable else 0.0
         # Semantic similarity supplements lexical relevance; it never bypasses

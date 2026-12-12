@@ -116,19 +116,23 @@ def asks_for_private_record(query: str) -> bool:
     )
 
 
+def _requested_identifiers(question: str) -> list[re.Pattern[str]]:
+    # Publishers use different hyphens or a space for the same identifier.
+    return [re.compile(r"(?<!\w)" + re.escape(prefix) + r"[-‐‑– ]?" + re.escape(suffix) + r"(?!\w)", re.I)
+            for prefix, suffix in sorted(set(_IDENTIFIER.findall(question)))]
+
+
 def matching_evidence(question: str, sources: list[Source]) -> list[Source]:
     """Respect requested identities before an extract or synthesized draft uses the records."""
     exact_title = re.search(r'\b(?:exact title|titled|entitled)\s+["“]([^"”]{2,300})["”]', question, re.I)
     if exact_title and publication_topic(question) is not None:
         title = " ".join(exact_title[1].casefold().split())
         sources = [s for s in sources if " ".join(s["title"].casefold().split()) == title]
-    identifiers = set(_IDENTIFIER.findall(question))
+    identifiers = _requested_identifiers(question)
     if not identifiers:
         return sources
     matched: set[int] = set()
-    for prefix, suffix in identifiers:
-        # Publishers use different hyphens or a space for the same identifier.
-        pattern = re.compile(r"(?<!\w)" + re.escape(prefix) + r"[-‐‑– ]?" + re.escape(suffix) + r"(?!\w)", re.I)
+    for pattern in identifiers:
         found = {source["n"] for source in sources if pattern.search(source["title"] + " " + source["snippet"])}
         if not found:
             return []
@@ -147,12 +151,18 @@ def extract_answer(query: str, sources: list[Source]) -> str:
         results = [f"{p.title} [{p.source_number}]" for score, p in rank_passages(terms, titles, limit=5) if score > 0]
         return "\n\n".join(results) or "I couldn't verify matching publications in the available catalogues."
     query_terms = " ".join(term for term in re.findall(r"\w+", query.casefold()) if term not in _STOP)
+    identifiers = _requested_identifiers(query)
     introductions: list[Passage] = []
     subjects: set[int] = set()
     for source in sources:
         passage = Passage(source["n"], source["title"], source["url"], source["snippet"])
         sentences = sentence_candidates(passage) or [passage.text.strip()]
-        if source.get("matched_topic") and source["kind"] == "encyclopedia" and sentences:
+        if identifiers:
+            # One notebook passage can report several instruments. A matching
+            # title or neighbouring sentence cannot validate a different ID.
+            sentences = [text for text in sentences if any(p.search(text) for p in identifiers)
+                         or (not _IDENTIFIER.search(text) and any(p.search(passage.title) for p in identifiers))]
+        if not identifiers and source.get("matched_topic") and source["kind"] == "encyclopedia" and sentences:
             # An opening definition often names the subject before explaining
             # the mechanism. Preserve consecutive complete sentences as one quote.
             lead = ""

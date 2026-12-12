@@ -8,13 +8,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.api.projects import EvidencePassage, EvidenceRequest, get_owned_project
 from app.db import get_db
 from app.models import Document, DocumentChunk, SavedSearch, User
-from app.services.retrieval import evidence_payload, find_evidence
+from app.services.retrieval import evidence_payload, find_evidence, passage_query
 
 router = APIRouter(prefix="/api/projects/{project_id}/research", tags=["research"])
 Db = Annotated[Session, Depends(get_db)]
@@ -105,18 +105,15 @@ def compare(project_id: str, body: CompareRequest, db: Db, user: CurrentUser) ->
     ))}
     if len(docs) != len(body.document_ids):
         raise HTTPException(404, "One or more documents were not found in this project.")
-    try:
-        return Comparison(
-            query=body.query, method="Local lexical matching; excerpts are not conclusions.",
-            documents=[ComparisonDocument(
-                document_id=doc_id, filename=docs[doc_id].filename,
-                passages=[EvidencePassage.model_validate(item) for item in find_evidence(
-                    db, user.id, project_id, body.query, limit=2, document_id=doc_id,
-                )],
-            ) for doc_id in body.document_ids],
-        )
-    except ValueError as exc:
-        raise HTTPException(413, str(exc)) from exc
+    return Comparison(
+        query=body.query, method="Local lexical matching; excerpts are not conclusions.",
+        documents=[ComparisonDocument(
+            document_id=doc_id, filename=docs[doc_id].filename,
+            passages=[EvidencePassage.model_validate(item) for item in find_evidence(
+                db, user.id, project_id, body.query, limit=2, document_id=doc_id,
+            )],
+        ) for doc_id in body.document_ids],
+    )
 
 
 @router.get("/citations/{document_id}/{chunk_number}", response_model=EvidencePassage)
@@ -124,10 +121,9 @@ def citation(project_id: str, document_id: str, chunk_number: int, db: Db, user:
     get_owned_project(db, project_id, user.id)
     if not 1 <= chunk_number <= 1_000_000:
         raise HTTPException(404, "Passage not found.")
-    row = db.scalar(select(DocumentChunk).where(
-        DocumentChunk.document_id == document_id, DocumentChunk.project_id == project_id,
-        DocumentChunk.user_id == user.id, DocumentChunk.chunk_index == chunk_number - 1,
-    ).options(selectinload(DocumentChunk.document)))
-    if row is None:
+    rows = list(db.scalars(passage_query(user.id, project_id).where(
+        DocumentChunk.document_id == document_id, DocumentChunk.chunk_index == chunk_number - 1,
+    ).limit(2)))
+    if len(rows) != 1 or rows[0].document is None:
         raise HTTPException(404, "Passage not found.")
-    return evidence_payload(row)
+    return evidence_payload(rows[0])
