@@ -133,7 +133,7 @@ class UnifiedMedha(nn.Module):
         name, prompt = self.prompt_for(messages, tokenizers, limit)
         model, tokenizer = self.experts[name], tokenizers[name]
         tokens = model.generate(prompt, max_new_tokens=limit, top_k=1, eos_token_id=tokenizer.eos_token_id)
-        draft = tokenizer.decode(tokens[0, prompt.shape[1]:].tolist(), skip_special_tokens=True).strip()
+        draft = tokenizer.decode_reply(tokens[0, prompt.shape[1]:].tolist())
         return name, self.checked_answer(messages[-1]["content"], draft)
 
 

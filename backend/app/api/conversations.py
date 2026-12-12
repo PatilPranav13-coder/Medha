@@ -333,14 +333,14 @@ def _turn_events(
                     yield _sse({"error": detail})
                     return
                 answer.clear()
-        response_text = local_reply.content if local_reply else "".join(answer).strip()
+        response_text = local_reply.content if local_reply else "".join(answer)
         used = cited_sources(response_text, context.model_sources) if grounded else []
         if grounded and not used:
             response_text = extract_answer(content, sources)
             used = cited_sources(response_text, sources)
             selected_name, provider = "Source excerpts", "extractive"
             usage = {"input": None, "output": None, "version": "extractive-v1"}
-        if not response_text:
+        if not response_text.strip():
             yield _sse({"error": "The configured model returned an empty response."})
             return
         assistant = Message(

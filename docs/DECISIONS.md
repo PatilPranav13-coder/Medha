@@ -1,5 +1,9 @@
 # Launch decisions
 
+## Dense 1T inference and chat formatting
+
+Generation projects the final prompt position into the vocabulary. Every decoder block processes the complete prompt. Normal forward calls retain all logits for scoring and loss. Native chat decodes one assistant turn and preserves meaningful whitespace. Use `python -m medha_local_llm.research_1t --audit-layers` to inspect the full dense design without allocating weights. `--check-weights PATH` memory-maps a trusted native version-2 checkpoint, checks every weight shape, counts non-finite and zero values, and checks the tied output weights. It requires the native dense file format. Coding correctness and conversation quality require evaluation of a trained checkpoint.
+
 ## Public identity for the native model
 
 One CPU chat and one research deployment can use the same workspace, Conversations API and native provider. Use one public model ID for a routed bundle. Each decoder keeps its tokenizer and weights so checkpoints with different hidden dimensions remain usable. Report the local prototype and the full-size research design separately. The scientific planner and arithmetic verifier came from Medha's own research branch at `81fa72f`. [Architecture, counts and assembly](UNIFIED_NATIVE_MODEL.md)

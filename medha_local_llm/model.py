@@ -203,6 +203,8 @@ class MedhaTransformer(nn.Module):
         targets: Tensor | None = None,
         past_key_values: KVCache | None = None,
         use_cache: bool = False,
+        *,
+        last_logits_only: bool = False,
     ) -> tuple[Tensor, Tensor | None] | tuple[Tensor, Tensor | None, KVCache]:
         if tokens.ndim != 2 or tokens.shape[1] == 0:
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
@@ -222,6 +224,11 @@ class MedhaTransformer(nn.Module):
                 hidden, present = block(hidden, past, use_cache)
             if present is not None:
                 presents.append(present)
+        if last_logits_only:
+            if targets is not None:
+                raise ValueError("All sequence positions are required when computing loss.")
+            # All blocks see the full context. Only the last position predicts the next token.
+            hidden = hidden[:, -1:, :]
         logits = self.lm_head(self.norm(hidden))
         loss = None
         if targets is not None:
@@ -278,7 +285,7 @@ class MedhaTransformer(nn.Module):
             max_new_tokens = min(max_new_tokens, self.config.block_size - context.shape[1])
             if max_new_tokens == 0:
                 return tokens
-            result = self(context, use_cache=use_cache)
+            result = self(context, use_cache=use_cache, last_logits_only=True)
             logits, _, cache = result if use_cache else (*result, None)
             finished = torch.zeros(tokens.shape[0], dtype=torch.bool, device=tokens.device)
 
@@ -297,7 +304,7 @@ class MedhaTransformer(nn.Module):
                         logits, _, cache = self(next_token, past_key_values=cache, use_cache=True)
                     else:
                         context = output[:, -self.config.block_size:]
-                        logits, _ = self(context)
+                        logits, _ = self(context, last_logits_only=True)
         finally:
             self.train(original_mode)
         return output

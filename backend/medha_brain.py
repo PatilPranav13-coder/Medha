@@ -265,7 +265,7 @@ class MedhaExperimentalBrain:
             top_p=params.top_p,
             eos_token_id=tokenizer.eos_token_id,
         )
-        text = tokenizer.decode(generated[0, prompt.shape[1]:].tolist(), skip_special_tokens=True)
+        text = tokenizer.decode_reply(generated[0, prompt.shape[1]:].tolist())
         if text:
             yield text
 

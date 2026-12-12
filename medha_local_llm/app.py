@@ -61,7 +61,7 @@ def chat(request: ChatRequest) -> dict[str, str]:
         eos_token_id=vocab.eos_token_id,
     )
     answer_tokens = generated[0, input_ids.shape[1]:].tolist()
-    answer = vocab.decode(answer_tokens, skip_special_tokens=True).strip()
+    answer = vocab.decode_reply(answer_tokens)
     return {"reply": answer or "I do not know enough to answer that reliably yet."}
 
 

@@ -45,6 +45,16 @@ trillion unique dense parameters without allocating weights and estimates a
 sharded state floor. No 1T checkpoint or distributed training runtime is
 included.
 
+From the repository root, inspect all 128 decoder blocks and the next-token output shape:
+
+```sh
+python -m medha_local_llm.research_1t --audit-layers
+```
+
+With the actual dense native checkpoint on a machine with enough local storage, add `--check-weights PATH` to check shapes, tied weights, and finite values across every tensor. This command reads the weights without updating them. Separate shards require reconstruction into the supported native file first.
+
+Once that same checkpoint is served at the configured OpenAI-compatible endpoint, measure it with `python -m evals.capability --brain openai_compat --model <served-1t-model-id> --out reports/1t-capability`. Inspect the coding unit-test results, instruction-following checks and multi-turn results. Have human reviewers score clarity and helpfulness on the generated review sheet. Record the served checkpoint identity with the report. The layer audit provides no coding or conversation score.
+
 ### Coding pilot
 
 The native CPU coding pilot trains on original fixtures and records functional baseline and post-training scores. See [reproduction, catalogue provenance and acceptance limits](../docs/MEDHA_CODING_PILOT.md).
