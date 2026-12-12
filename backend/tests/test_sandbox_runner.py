@@ -156,7 +156,7 @@ def test_launch_includes_every_isolation_boundary_and_no_host_mounts(monkeypatch
     tmpfs = launch[launch.index("--tmpfs") + 1]
     assert "size=8388608" in tmpfs and "noexec,nosuid,nodev" in tmpfs and "uid=65534,gid=65534" in tmpfs
     assert "--volume" not in launch and "--mount" not in launch and "-v" not in launch
-    assert PYTHON_IMAGE in launch and container_name("attempt-1") in launch
+    assert "sha256:" + "a" * 64 in launch and PYTHON_IMAGE not in launch and container_name("attempt-1") in launch
     assert launch[-2:] == ["idle", "45"]
     for _, environment, _ in runner.calls:
         assert set(environment) == {"PATH", "LANG", "DOCKER_HOST", "DOCKER_CONFIG"}
@@ -169,7 +169,7 @@ def test_node_uses_its_pinned_image_and_fixed_runtime_flags():
     result = asyncio.run(runner.run("node", {"main.js": "console.log('done')"}, ["node", "main.js"], SandboxLimits()))
     assert result.exit_code == 0
     launch = next(args for args, _, _ in runner.calls if args[0] == "run")
-    assert NODE_IMAGE in launch
+    assert "sha256:" + "a" * 64 in launch and NODE_IMAGE not in launch
     executed = next(args for args, _, _ in runner.calls if args[0] == "exec" and "--workdir=/workspace" in args)
     assert "--jitless" in executed and "--v8-pool-size=1" in executed and "/workspace/main.js" in executed
 

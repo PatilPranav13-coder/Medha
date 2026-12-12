@@ -10,6 +10,7 @@ from sqlalchemy import select
 from app.agent.context import wrap_untrusted
 from app.db import SessionLocal
 from app.factory import model_io
+from app.factory.profiles.registry import CONTRACT, uses_client
 from app.gateway.service import estimate_input_tokens
 from app.gateway.types import GatewayRequest
 from app.models import Project
@@ -191,6 +192,8 @@ async def execute(payload: dict) -> dict:
         system += " Public topics: " + ", ".join(PUBLIC_TOPICS) + ". Use a source tool before making research claims."
     if "web" in payload["platforms"]:
         system += " " + WEB_CONTRACT
+        if payload.get("web_runtime") == "typescript" or uses_client(p for t in plan["tasks"] for p in t["paths"]):
+            system += " " + CONTRACT
     context = {"owner_request": payload["description"], "task": task, "platforms": payload["platforms"],
                "architecture": plan["architecture"], "features": plan["features"], "stack": plan["stack"],
                "dependencies": _dependency_context(payload.get("dependencies", {}))}

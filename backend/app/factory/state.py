@@ -20,7 +20,7 @@ def tasks_for(db, run) -> list[FactoryTask]:
     return list(db.scalars(select(FactoryTask).where(FactoryTask.run_id == run.id).order_by(FactoryTask.key)))
 
 
-def create_run(db, project_id, user_id, description, platforms, max_parallel, token_budget, model=None):
+def create_run(db, project_id, user_id, description, platforms, max_parallel, token_budget, model=None, web_runtime="auto"):
     if not db.scalar(select(Project.id).where(Project.id == project_id, Project.user_id == user_id)):
         raise ValueError("project_not_found")
     if not isinstance(description, str) or not 1 <= len(description.strip()) <= 24000:
@@ -33,7 +33,9 @@ def create_run(db, project_id, user_id, description, platforms, max_parallel, to
         raise ValueError("invalid_budget")
     if model is not None and (not isinstance(model, str) or len(model) > 160):
         raise ValueError("invalid_model")
-    run = FactoryRun(project_id=project_id, user_id=user_id, description=description.strip(),
+    if web_runtime not in {"auto", "typescript"} or web_runtime == "typescript" and "web" not in platforms:
+        raise ValueError("invalid_web_runtime")
+    run = FactoryRun(project_id=project_id, web_runtime=web_runtime, user_id=user_id, description=description.strip(),
                      platforms=list(dict.fromkeys(platforms)), max_parallel=max_parallel,
                      token_budget=token_budget, model=model)
     db.add(run)
@@ -75,10 +77,16 @@ def view(db, run):
                         "result": t.result})
     events = db.scalars(select(FactoryEvent).where(FactoryEvent.run_id == run.id).order_by(FactoryEvent.id))
     return {"id": run.id, "project_id": run.project_id, "description": run.description, "platforms": run.platforms,
-            "max_parallel": run.max_parallel, "token_budget": run.token_budget, "model": run.model,
+            "max_parallel": run.max_parallel, "token_budget": run.token_budget, "model": run.model, "web_runtime": run.web_runtime,
             "tokens_used": run.tokens_used, "tokens_reserved": run.reserved_tokens,
             "unconfirmed_tokens": run.unconfirmed_tokens, "revision": run.revision, "plan": run.plan,
             "status": run.status, "error": run.error, "files": run.files, "tasks": reports,
+            "build_history": [{"attempt_id": a.id, "revision": a.revision, "status": a.status,
+                               "source_sha256": a.result["receipt"].get("source_sha256"),
+                               "checks": a.result["receipt"]["checks"],
+                               "downloadable": any(b.get("platform") == "web" and b.get("status") == "passed"
+                                                   for b in a.result["receipt"]["builds"])}
+                              for a in attempts if a.task_key == "__verify" and a.result.get("receipt")],
             "verification": run.verification, "created_at": timestamp(run.created_at), "updated_at": timestamp(run.updated_at),
             "events": [event_view(e, run.project_id) for e in events],
             "agents": [{"id": a.id, "role": a.role, "task_id": a.task_key, "model": a.model,
@@ -171,7 +179,8 @@ def control(db, run, action, task_id=None, instruction=None, platforms=None):
             if len(description) > 24000:
                 raise ValueError("description_limit")
             if platforms is not None:
-                if not isinstance(platforms, list) or not platforms or not set(platforms).issubset(PLATFORMS):
+                if (not isinstance(platforms, list) or not platforms or not set(platforms).issubset(PLATFORMS)
+                        or run.web_runtime == "typescript" and "web" not in platforms):
                     raise ValueError("invalid_platforms")
                 run.platforms = list(dict.fromkeys(platforms))
             abandon(db, run, "Owner requested replanning.")

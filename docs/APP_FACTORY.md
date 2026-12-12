@@ -1,5 +1,7 @@
 # Medha App Factory
 
+For the optional TypeScript client and Python API runtime, see the [build guide and acceptance gates](ENGINEERING_EXECUTION.md#wp1-operator-guide). The portable web path below still applies to Python-only projects.
+
 ## Architecture assessment
 
 The canonical workspace uses the Next.js App Router and a cookie-authenticated FastAPI server. PostgreSQL stores accounts, private projects, conversations, memories and research records. SQLite supports local development and offline tests. Alembic manages database changes. The existing Studio produces a fixed scaffold. The agent harness adds operator-controlled model profiles, usage accounting, tool grants, evidence records and a Docker sandbox. Its runs each have one agent. The missing layer is coordination of multiple specialists over the same product requirements.

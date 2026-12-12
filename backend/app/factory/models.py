@@ -17,6 +17,7 @@ class FactoryRun(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     description: Mapped[str] = mapped_column(Text)
     platforms: Mapped[list] = mapped_column(JSON)
+    web_runtime: Mapped[str] = mapped_column(String(20), default="auto", server_default="auto")
     model: Mapped[str | None] = mapped_column(String(160))
     max_parallel: Mapped[int] = mapped_column(Integer)
     token_budget: Mapped[int] = mapped_column(Integer)

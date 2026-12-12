@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {label, route} from '../client.js';
+
+test('render the due date and priority', () => {
+  assert.equal(label({id: 12, title: 'Lab', due: '2027-01-10', priority: 'high'}), 'Lab · 2027-01-10 · high');
+});
+test('choose creation and editing endpoints independently', () => {
+  assert.deepEqual(route(null), {path: '/tasks', method: 'POST'});
+  assert.deepEqual(route(12), {path: '/tasks/12', method: 'PUT'});
+});

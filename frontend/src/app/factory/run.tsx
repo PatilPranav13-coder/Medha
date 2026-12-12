@@ -29,6 +29,7 @@ function Overview({ run }: { run: FactoryRun }) {
     <section className={styles.panel}><h2>Application brief</h2><p className={styles.multiline}>{run.description}</p>
       <dl className={styles.details}>
         <div><dt>Target platforms</dt><dd>{run.platforms.map(platform => platformNames[platform]).join(", ")}</dd></div>
+        {run.web_runtime === "typescript" && <div><dt>Required runtime</dt><dd>TypeScript client and Python API</dd></div>}
         <div><dt>Concurrency limit</dt><dd>{number(run.max_parallel)}</dd></div>
         {run.model && <div><dt>Selected model</dt><dd>{run.model}</dd></div>}
         <div><dt>Run ID</dt><dd><code>{run.id}</code></dd></div>
@@ -75,9 +76,21 @@ function Builds({ run, url }: { run: FactoryRun; url: string }) {
       <div className={styles.results}>{checks.map((check, index) => <div key={`${check.name}-${index}`}>
         <div><strong>{check.name}</strong><Status value={check.status} /></div>
         {check.detail && <p>{check.detail}</p>}
+        {check.profile && <small>{check.profile} · {check.seconds?.toFixed(2)} s</small>}
+        {(check.error || check.profile) != null && <details><summary>Evidence</summary><Content value={check} /></details>}
       </div>)}</div>
       {run.verification?.error && <p className={styles.error}>{run.verification.error}</p>}
     </section>
+    {!!run.build_history?.length && <section className={styles.panel}><h2>Build history</h2>
+      {[...run.build_history].reverse().map(item => <details key={item.attempt_id} className={styles.options}>
+        <summary>Revision {item.revision} · {human(item.status)} · {item.source_sha256.slice(0, 12)}</summary>
+        <div className={styles.actions}>
+          <a className="secondary-button" href={apiBase + url + "/attempts/" + encodeURIComponent(item.attempt_id) + "/source"} download>Source ZIP</a>
+          {item.downloadable && <a className="secondary-button" href={apiBase + url + "/builds/web?attempt_id=" + encodeURIComponent(item.attempt_id)} download>Verified web build</a>}
+        </div>
+        <Content value={item.checks} />
+      </details>)}
+    </section>}
   </div>;
 }
 

@@ -167,3 +167,24 @@ def test_factory_and_public_workspace_upgrade_paths_converge(tmp_path):
             schemas.append({table: columns(connection, table) for table in tables})
             assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
     assert schemas[0] == schemas[1]
+
+
+def test_worker_profile_migration_matches_production_startup(tmp_path, monkeypatch):
+    from dataclasses import replace
+    from sqlalchemy import create_engine
+    from app import db
+
+    database = tmp_path / "profiles.db"
+    migrate(database, "upgrade", "head")
+    engine = create_engine(f"sqlite:///{database}")
+    monkeypatch.setattr(db, "engine", engine)
+    monkeypatch.setattr(db, "settings", replace(db.settings, environment="production"))
+    try:
+        db.init_db()
+        with sqlite3.connect(database) as connection:
+            assert "web_runtime" in columns(connection, "factory_runs")
+    finally:
+        engine.dispose()
+    migrate(database, "downgrade", "0019_login_lockout")
+    with sqlite3.connect(database) as connection:
+        assert "web_runtime" not in columns(connection, "factory_runs")

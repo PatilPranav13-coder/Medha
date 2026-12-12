@@ -54,6 +54,7 @@ class Settings:
     memory_semantic_enabled: bool = os.getenv("MEDHA_MEMORY_SEMANTIC_ENABLED", "false").lower() == "true"
 
     # Match the scheduler's bounded worker deadline. Chat and sandbox workers use their own defaults.
+    factory_repair_limit: int = int(os.getenv("MEDHA_FACTORY_REPAIR_LIMIT", "2"))
     factory_model_timeout_seconds: int = int(os.getenv("MEDHA_FACTORY_MODEL_TIMEOUT_SECONDS", "180"))
     agent_enabled: bool = os.getenv("MEDHA_AGENT_ENABLED", "false").lower() == "true"
     frontier_enabled: bool = os.getenv("MEDHA_FRONTIER_ENABLED", "false").lower() == "true"

@@ -191,6 +191,18 @@ async def remote_build(endpoint: Endpoint, platform: str, source: bytes, project
             "provider": "remote", "checks": checks, "duration_seconds": round(time.monotonic() - started, 3)}
 
 
+def distribution(build: dict, files: dict[str, str]) -> bytes:
+    outputs = build.get("outputs")
+    if (not isinstance(outputs, dict) or set(outputs) != {"client.js"} or "client.js" in files
+            or not isinstance(outputs["client.js"], str) or not outputs["client.js"].strip()
+            or source_digest(outputs["client.js"].encode()) != build.get("asset_sha256")):
+        raise BuildError("Compiled output is missing or changed.")
+    data = source_zip({**files, **outputs})
+    if source_digest(data) != build.get("sha256") or len(data) != build.get("size_bytes"):
+        raise BuildError("The compiled distribution failed its integrity check.")
+    return data
+
+
 async def artifact_bytes(build: dict, files: dict[str, str], project_id: str, user_id: str) -> bytes:
     if build.get("status") != "passed":
         raise BuildError("This build has no verified artifact.")
@@ -199,6 +211,8 @@ async def artifact_bytes(build: dict, files: dict[str, str], project_id: str, us
     if build.get("source_sha256") != digest:
         raise BuildError("The artifact belongs to a different source revision.")
     platform = build.get("platform")
+    if platform == "web" and build.get("provider") == "profiles":
+        return distribution(build, files)
     if platform == "web" and build.get("provider") == "local":
         if len(source) != build.get("size_bytes") or digest != build.get("sha256"):
             raise BuildError("The web distribution failed its integrity check.")
