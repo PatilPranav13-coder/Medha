@@ -62,3 +62,27 @@ def fit_prompt(
         remaining -= cost
         kept.extend((assistant, user))
     return [{"role": "system", "content": system}, *reversed(kept), {"role": "user", "content": user_text}], offered
+
+
+
+def select_memory_blocks(
+    budget: PromptBudget,
+    blocks: Sequence[tuple[str, int]],
+    token_limit: int,
+) -> list[str]:
+    """Select whole memory records within a separate deterministic token budget.
+
+    Blocks carry an integer priority and are considered highest-priority first.
+    The caller must apply user and project authorization before selection.
+    """
+    if token_limit <= 0:
+        return []
+    selected: list[str] = []
+    used = 0
+    for text, _priority in sorted(blocks, key=lambda item: item[1], reverse=True):
+        cost = budget.cost(text)
+        if used + cost > token_limit:
+            continue
+        selected.append(text)
+        used += cost
+    return selected

@@ -165,3 +165,9 @@ The first coding pack uses original toy fixtures and the existing Data Factory p
 ## Native coding pilot
 
 The coding catalogue is read at a pinned revision for provenance. The local experiment uses freshly generated arithmetic fixtures and records code-generation tests on held-out operator–constant combinations. Prompt variants belong to the same split as their underlying task. Generated snippets are scored through a restricted AST evaluator. The pilot remains separate from the approved corpus and production model registry.
+
+## App Factory and hierarchical memory integration
+
+Join the two schema histories with an Alembic merge revision. Both published revisions retain their original ancestry so existing databases can upgrade from either branch. Only the combined head is accepted at production startup.
+
+Apply the untrusted-record instructions whenever saved memories can enter the prompt, even when the turn has no citable evidence. The compact native profile omits saved memories with the other optional records to keep its shorter prompt within budget.

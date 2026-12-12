@@ -39,6 +39,7 @@ class Settings:
     native_checkpoint: str = os.getenv("MEDHA_NATIVE_CHECKPOINT", "")
     native_format: str = os.getenv("MEDHA_NATIVE_FORMAT", "decoder")
     native_device: str = os.getenv("MEDHA_NATIVE_DEVICE", "cpu")
+    native_kv_cache_dtype: str = os.getenv("MEDHA_NATIVE_KV_CACHE_DTYPE", "none").strip().lower()
     native_max_tokens: int = int(os.getenv("MEDHA_NATIVE_MAX_TOKENS", "128"))
     registration_enabled: bool = os.getenv("MEDHA_REGISTRATION_ENABLED", "true").lower() == "true"
     require_chat: bool = os.getenv("MEDHA_REQUIRE_CHAT", "false").lower() == "true"
@@ -48,6 +49,9 @@ class Settings:
     max_response_chars: int = int(os.getenv("MEDHA_MAX_RESPONSE_CHARS", "80000"))
     model_context_tokens: int = int(os.getenv("MEDHA_MODEL_CONTEXT_TOKENS", "4096"))
     max_output_tokens: int = int(os.getenv("MEDHA_MAX_OUTPUT_TOKENS", "512"))
+
+    memory_context_tokens: int = int(os.getenv("MEDHA_MEMORY_CONTEXT_TOKENS", "384"))
+    memory_semantic_enabled: bool = os.getenv("MEDHA_MEMORY_SEMANTIC_ENABLED", "false").lower() == "true"
 
     # Match the scheduler's bounded worker deadline. Chat and sandbox workers use their own defaults.
     factory_model_timeout_seconds: int = int(os.getenv("MEDHA_FACTORY_MODEL_TIMEOUT_SECONDS", "180"))
@@ -87,6 +91,10 @@ class Settings:
                 raise ValueError(f"MEDHA_{name.upper()} must be positive.")
         if self.max_queued_generations < 0:
             raise ValueError("MEDHA_MAX_QUEUED_GENERATIONS must be zero or greater.")
+        if self.memory_context_tokens < 0:
+            raise ValueError("MEDHA_MEMORY_CONTEXT_TOKENS must be zero or greater.")
+        if self.native_kv_cache_dtype not in {"none", "fp16", "bf16"}:
+            raise ValueError("MEDHA_NATIVE_KV_CACHE_DTYPE must be none, fp16, or bf16.")
         if not math.isfinite(self.generation_queue_seconds) or self.generation_queue_seconds <= 0:
             raise ValueError("MEDHA_GENERATION_QUEUE_SECONDS must be positive and finite.")
 

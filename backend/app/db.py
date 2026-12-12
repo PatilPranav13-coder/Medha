@@ -57,7 +57,7 @@ def init_db() -> None:
             raise RuntimeError("Apply the Alembic migrations before starting a production workspace.")
         with engine.connect() as connection:
             revisions = set(connection.execute(text("SELECT version_num FROM alembic_version")).scalars())
-        if revisions != {"0017_unify_public_workspaces"}:
+        if revisions != {"0018_unify_factory_memory"}:
             raise RuntimeError("Apply all database migrations before starting the production workspace.")
 
 
