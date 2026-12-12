@@ -25,7 +25,7 @@ from app.db import SessionLocal, get_db
 from app.models import ChatPoolCandidate, Conversation, Message, User, new_id, utc_now
 from app.schemas import ConversationCreate, ConversationSearch, ConversationUpdate, ConversationView, MessageCreate, MessageEdit, MessageView, ResendOptions
 from app.services.chat_pool import queue_if_consented
-from app.services.ai import AIConfigurationError, AIProviderError, embed_texts, require_model, stream_chat
+from app.services.ai import AIConfigurationError, AIProviderError, embed_texts, model_catalog, require_model, stream_chat
 from app.services.generation_capacity import GenerationCapacity, GenerationSlot, ModelBusy, wait_for_disconnect
 from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt, select_memory_blocks
 from app.services.chat_evidence import (
@@ -35,7 +35,7 @@ from app.services.chat_evidence import (
 from app.services.public_search import search_public_docs
 from app.services.research import search_academic, search_preprints
 from app.services.retrieval import retrieve_context, retrieve_memories
-from app.services.memory_capture import capture_explicit_memory
+from app.services.memory_capture import capture_explicit_memory, is_memory_instruction
 from app.workflows import resistor
 from websearch.answer import should_search
 from backend.medha_brain import system_prompt
@@ -99,11 +99,15 @@ def _recent_history(db: Session, conversation_id: str, before: datetime | None =
     return rows
 
 
-def _turn_model(name: str | None, *, allow_unconfigured: bool) -> str:
+def _turn_model(name: str | None, *, allow_unconfigured: bool, web_search: bool) -> str:
     try:
         return require_model(name)
     except AIConfigurationError as exc:
         if allow_unconfigured:
+            return ""
+        # The UI preselects the native model even when its checkpoint is missing.
+        # Keep explicit unknown selections from silently triggering a public query.
+        if web_search and (not name or any(model["id"] == name for model in model_catalog()["models"])):
             return ""
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -133,11 +137,13 @@ def _dialogue_history(history: list[Message], include_source_text: bool) -> list
 async def _public_sources(content: str, mode: str, deadline: float) -> list[Source]:
     if len(content) > 600:
         return []
-    topic = publication_topic(content) if mode == "research" else None
+    topic = publication_topic(content)
     if topic is not None:
         lookups = [search_academic(topic), search_preprints(topic)]
     else:
-        lookups = [search_web(content), search_academic(content)] if mode == "research" else []
+        lookups = [search_web(content)]
+        if mode == "research":
+            lookups.append(search_academic(content))
         lookups.append(search_public_docs(content))
     tasks = [asyncio.create_task(lookup) for lookup in lookups]
     try:
@@ -163,6 +169,7 @@ async def _build_turn_context(
     build_target: str = "auto",
     *,
     private_record: bool,
+    model_available: bool,
 ) -> TurnContext:
     project = conversation.project
     project_id = project.id if project and project.user_id == user.id else None
@@ -191,12 +198,12 @@ async def _build_turn_context(
     db.close()
     external = await _public_sources(content, mode, deadline) if web_search else []
     sources = number_sources(documents, external)
-    if mode == "research" and web_search and publication_topic(content) is not None:
+    if web_search and publication_topic(content) is not None:
         sources = [source for source in sources if source["kind"] in {"academic", "preprint"}]
-    if mode == "research" or private_record:
+    if mode == "research" or private_record or web_search:
         sources = matching_evidence(content, sources)
     grounded = mode == "research" or private_record or web_search or bool(sources)
-    if grounded and (not sources or not settings.research_synthesis):
+    if grounded and (not sources or not model_available or not settings.research_synthesis):
         return TurnContext([], sources, [])
     records: list[tuple[Literal["file", "search"], dict[str, Any], int | None]] = [
         ("file" if s["kind"] == "project file" else "search", s, s["n"]) for s in sources
@@ -375,7 +382,7 @@ def _turn_events(
         used = cited_sources(response_text, context.model_sources) if grounded else []
         if grounded and not used:
             response_text = extract_answer(content, sources)
-            used = cited_sources(response_text, sources)
+            used = cited_sources(response_text, sources, markdown=False)
             selected_name, provider = "Source excerpts", "extractive"
             usage = {"input": None, "output": None, "version": "extractive-v1"}
         if not response_text:
@@ -569,11 +576,16 @@ async def _start_turn(
         local_reply = LocalReply(reply, resistor.NAME, "calculator", resistor.VERSION)
     else:
         # Private observations require project evidence in every mode.
-        web_search = not private_record and should_search(content, search_mode)
-        model_name = _turn_model(requested_model, allow_unconfigured=mode == "research" or private_record)
+        if not private_record and not is_memory_instruction(content):
+            web_search = should_search(content, search_mode) or (
+                search_mode == "auto" and publication_topic(content) is not None
+            )
+        model_name = _turn_model(
+            requested_model, allow_unconfigured=mode == "research" or private_record, web_search=web_search,
+        )
         context = await _build_turn_context(
             db, user, conversation, content, mode, web_search, history, deadline - 0.3, build_target,
-            private_record=private_record,
+            private_record=private_record, model_available=bool(model_name),
         )
     eligible_contribution = contribute_to_pool and category is None and conversation.project_id is None
     conversation_id, user_id, prior_update = conversation.id, user.id, conversation.updated_at
