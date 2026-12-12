@@ -198,6 +198,16 @@ class ByteBPETokenizer:
                 raise ValueError(f"Token id {token} is outside this vocabulary.")
         return b"".join(chunks).decode("utf-8", errors="replace")
 
+    def decode_reply(self, token_ids: Iterable[int]) -> str:
+        """Read one assistant turn, preserving significant source-code whitespace."""
+        content: list[int] = []
+        for token in token_ids:
+            if token in self._special_by_id:
+                break
+            content.append(token)
+        text = self.decode(content)
+        return text if text.strip() else ""
+
     def state(self) -> dict[str, object]:
         return {
             "version": TOKENIZER_VERSION,

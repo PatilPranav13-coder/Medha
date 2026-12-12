@@ -41,15 +41,17 @@ def test_one_public_model_and_real_checkpoint_generation(signed_in: TestClient, 
     # Random fixture decoders may emit arbitrary bytes. Replace only token
     # sampling, keeping routing, tokenizer, load and signed-in persistence real.
     selected = []
+    expected = "    return 2\n"
     def deterministic(self, ids, **_kwargs):
         selected.append(self.config.n_embed)
-        suffix = torch.tensor([vocab.encode("ok")], device=ids.device)
+        suffix = torch.tensor([[*vocab.encode(expected), vocab.special_token_ids["<user>"]]], device=ids.device)
         return torch.cat((ids, suffix), dim=1)
     monkeypatch.setattr(MedhaTransformer, "generate", deterministic)
     path = "/api/conversations/" + signed_in.post("/api/conversations", json={"mode": "engineering"}).json()["id"] + "/messages"
     for question in questions:
         text, event = completed(signed_in.post(path, json={"content": question}))
-        assert text == "ok" and event["model"] == "Medha" and event["model_provider"] == "native"
+        assert text == expected and event["model"] == "Medha" and event["model_provider"] == "native"
+    assert all(m["content"] == expected for m in signed_in.get(path).json() if m["role"] == "assistant")
     assert selected == [16, 24, 32]
     status = native_model.verify_native()
     assert status["profile"] == "local-prototype" and set(status["expert_parameters"]) == set(EXPERTS)

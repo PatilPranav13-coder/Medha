@@ -22,6 +22,14 @@ except ModuleNotFoundError:  # The project's documented tests run from medha_loc
 
 
 class TokenizerTests(unittest.TestCase):
+    def test_code_and_conversation_stop_at_structural_markers_only(self):
+        vocab = ByteBPETokenizer()
+        text = "    return '<user>'  # cafÃ©\n"
+        for boundary in vocab.special_token_ids.values():
+            output = [*vocab.encode(text), boundary, *vocab.encode("fabricated next turn")]
+            self.assertEqual(vocab.decode_reply(output), text)
+        self.assertEqual(vocab.decode_reply(vocab.encode("  \n")), "")
+
     def test_byte_tokens_round_trip_unicode(self):
         tokenizer = ByteBPETokenizer()
         text = "Medha नमस्ते 🚀"
@@ -73,6 +81,16 @@ class ModelTests(unittest.TestCase):
     def test_config_exposes_grouped_query_head_count(self):
         self.assertEqual(self.config.n_kv_heads, 2)
         self.assertEqual(CHECKPOINT_VERSION, 2)
+
+    def test_generation_projection_preserves_logits_and_full_cache(self):
+        tokens = torch.randint(0, self.config.vocab_size, (2, 11))
+        full, _, cache = self.model(tokens, use_cache=True)
+        last, _, optimized = self.model(tokens, use_cache=True, last_logits_only=True)
+        torch.testing.assert_close(last, full[:, -1:, :])
+        for old, new in zip(cache, optimized, strict=True):
+            torch.testing.assert_close(old, new)
+        with self.assertRaisesRegex(ValueError, "computing loss"):
+            self.model(tokens, targets=tokens, last_logits_only=True)
 
     def test_forward_shape_and_training_loss(self):
         tokens = torch.randint(0, self.config.vocab_size, (2, 8))

@@ -169,7 +169,7 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
             sampling = {"top_k": 1} if unified is not None and unified.science_planner else {"temperature": 0.7, "top_p": 0.9}
             output = net.generate(tokens, max_new_tokens=limit, eos_token_id=tokenizer.eos_token_id, **sampling)
         generated = output[0, len(ids):].tolist()
-        answer = tokenizer.decode(generated, skip_special_tokens=True).strip()
+        answer = tokenizer.decode_reply(generated)
         if unified is not None:
             answer = unified.checked_answer(messages[-1]["content"], answer)
         return answer, len(ids), len(generated), _metadata["checkpoint_sha256"]

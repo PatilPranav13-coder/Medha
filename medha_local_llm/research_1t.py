@@ -3,14 +3,15 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 from dataclasses import asdict, dataclass
 
 import torch
 
 try:
-    from .model import MedhaTransformer, ModelConfig
+    from .model import CHECKPOINT_VERSION, MedhaTransformer, ModelConfig
 except ImportError:  # Support unittest discovery from the model folder.
-    from model import MedhaTransformer, ModelConfig
+    from model import CHECKPOINT_VERSION, MedhaTransformer, ModelConfig
 
 
 def trillion_config() -> ModelConfig:
@@ -51,6 +52,68 @@ def verify_size() -> ModelSize:
     if size.unique_parameters != sum(p.numel() for p in model.parameters()):
         raise RuntimeError("The component counts do not match Medha's actual parameters.")
     return size
+
+
+def audit_layers() -> dict:
+    """Check all weight shapes and run a shape-only prefill through every block."""
+    config = trillion_config()
+    with torch.device("meta"), torch.inference_mode():
+        model = MedhaTransformer(config).eval()
+        prompt = torch.zeros((1, config.block_size), dtype=torch.long)
+        logits, _, cache = model(prompt, use_cache=True, last_logits_only=True)
+        layers = []
+        for index, (block, (key, value)) in enumerate(zip(model.blocks, cache, strict=True)):
+            expected = (1, config.n_kv_heads, config.block_size, config.head_dim)
+            if tuple(key.shape) != expected or key.shape != value.shape:
+                raise RuntimeError(f"Inconsistent attention cache at block {index}.")
+            layers.append({"block": index, "weights": {n: list(p.shape) for n, p in block.named_parameters()},
+                           "parameters": sum(p.numel() for p in block.parameters())})
+        return {"scope": "metadata only", "layers": layers,
+                "unique_parameters": sum(p.numel() for p in model.parameters()),
+                "shared_embedding_shape": list(model.token_embedding.weight.shape),
+                "final_norm_shape": list(model.norm.weight.shape),
+                "bf16_full_prefill_logits_bytes": config.block_size * config.vocab_size * 2,
+                "bf16_generation_prefill_logits_bytes": logits.numel() * 2}
+
+
+@torch.inference_mode()
+def audit_checkpoint(path: Path) -> dict:
+    """Inspect a native dense 1T checkpoint read-only, in bounded tensor slices."""
+    payload = torch.load(path, weights_only=True, mmap=True, map_location="cpu")
+    config = trillion_config()
+    if payload.get("checkpoint_version") != CHECKPOINT_VERSION or payload.get("config") != asdict(config):
+        raise ValueError("Expected a native version-2 checkpoint for the exact dense 1T preset.")
+    with torch.device("meta"):
+        reference = MedhaTransformer(config)
+    weights = payload["model"]
+    if weights.keys() != reference.state_dict().keys():
+        raise ValueError("Checkpoint weight names differ from the 1T architecture.")
+    for name, expected in reference.state_dict().items():
+        tensor = weights[name]
+        if not (isinstance(tensor, torch.Tensor) and tensor.device.type == "cpu" and
+                tensor.shape == expected.shape and tensor.is_floating_point() and tensor.is_contiguous()):
+            raise ValueError(f"Incompatible native weight tensor: {name}")
+
+    embedding, head = weights["token_embedding.weight"], weights["lm_head.weight"]
+    if embedding.dtype != head.dtype:
+        raise ValueError("Tied embedding and output weights must use the same dtype.")
+    chunk = 1 << 20
+    if embedding.data_ptr() != head.data_ptr():
+        for left, right in zip(embedding.view(-1).split(chunk), head.view(-1).split(chunk), strict=True):
+            if not torch.equal(left, right):
+                raise ValueError("The declared tied embedding and output weights disagree.")
+    details = {}
+    bad = 0
+    for name, _ in reference.named_parameters():
+        tensor = weights[name]
+        nonfinite = zeros = 0
+        for part in tensor.view(-1).split(chunk):
+            nonfinite += part.numel() - int(torch.isfinite(part).sum())
+            zeros += int((part == 0).sum())
+        details[name] = {"parameters": tensor.numel(), "nonfinite": nonfinite, "zeros": zeros}
+        bad += nonfinite
+    return {"scope": "checkpoint values", "unique_parameters": sum(r["parameters"] for r in details.values()),
+            "nonfinite": bad, "weights": details}
 
 
 def topology(size: ModelSize, *, tp: int, pp: int, shard: int, gpu_gib: int | None = None) -> dict:
@@ -116,9 +179,16 @@ def main() -> int:
     parser.add_argument("--pp", type=int, help="Pipeline parallel degree for the planning estimate")
     parser.add_argument("--shard", type=int, help="Fully sharded data-parallel degree")
     parser.add_argument("--gpu-gib", type=int, help="Per-GPU memory capacity for a necessary-condition check")
+    parser.add_argument("--audit-layers", action="store_true", help="Inspect every block on the metadata device")
+    parser.add_argument("--check-weights", type=Path, help="Read every weight from a native dense 1T checkpoint")
     args = parser.parse_args()
     size = verify_size()
     report = describe(size)
+    if args.audit_layers:
+        report["audit"] = audit_layers()
+    if args.check_weights:
+        report["weight_audit"] = audit_checkpoint(args.check_weights)
+        report["status"] = "checkpoint_inspected_capability_unmeasured"
     if any(arg is not None for arg in (args.tp, args.pp, args.shard, args.gpu_gib)):
         if None in (args.tp, args.pp, args.shard):
             parser.error("--tp, --pp and --shard must be supplied together.")
@@ -127,6 +197,8 @@ def main() -> int:
         except ValueError as exc:
             parser.error(str(exc))
     print(json.dumps(report, indent=2))
+    if report.get("weight_audit", {}).get("nonfinite", 0):
+        return 2
     return 2 if report.get("topology", {}).get("capacity_status") == "rejected_by_ideal_state_floor" else 0
 
 
