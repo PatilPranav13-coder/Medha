@@ -1,21 +1,23 @@
 """Run original capability tasks against the configured replaceable brain."""
 from __future__ import annotations
 
-import json
 import csv
+import hashlib
+import json
 import math
 import statistics
 import time
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
 from backend.config import Settings
-from backend.medha_brain import Brain, GenerationParams, build_brain
+from backend.medha_brain import Brain, GenerationParams, OpenAICompatBrain, build_brain
 from evals.capability.bank import load_tasks
 from evals.capability.checkers import check_answer
 
-SYSTEM = "You are Medha, a helpful, honest assistant. Follow the user instructions. Do not invent facts."
+SYSTEM = "You are a helpful, honest assistant. Follow the user instructions. Do not invent facts."
+GENERATION = GenerationParams(max_tokens=512, temperature=0.0, top_p=1.0)
 
 
 def _wilson(passed: int, total: int) -> tuple[float, float]:
@@ -33,7 +35,7 @@ def _generate(brain: Brain, messages: list[dict[str, str]]) -> tuple[str, float,
     started = time.perf_counter()
     first_token: float | None = None
     chunks = []
-    for chunk in brain.generate_stream(messages, GenerationParams(max_tokens=512, temperature=0.0, top_p=1.0)):
+    for chunk in brain.generate_stream(messages, GENERATION):
         if first_token is None:
             first_token = time.perf_counter() - started
         chunks.append(chunk)
@@ -52,6 +54,17 @@ def _rss_peak_mb() -> float | None:
 
 def run_suite(brain: Brain, tasks: list[dict] | None = None) -> dict[str, Any]:
     task_list = tasks or load_tasks()
+    generation = asdict(GENERATION)
+    if isinstance(brain, OpenAICompatBrain):
+        generation["max_tokens"] = min(GENERATION.max_tokens, brain.max_output_tokens)
+        if not brain.send_sampling_parameters:
+            del generation["temperature"], generation["top_p"]
+    scoring = {
+        name: Path(__file__).with_name(name).read_text(encoding="utf-8")
+        for name in ("runner.py", "checkers.py", "sandbox.py", "bar.json")
+    }
+    benchmark = {"tasks": task_list, "system": SYSTEM, "generation": generation, "scoring": scoring}
+    benchmark_sha256 = hashlib.sha256(json.dumps(benchmark, sort_keys=True).encode("utf-8")).hexdigest()
     results = []
     review_samples = []
     latencies: list[float] = []
@@ -102,6 +115,8 @@ def run_suite(brain: Brain, tasks: list[dict] | None = None) -> dict[str, Any]:
         index = max(0, math.ceil(p * len(ordered)) - 1)
         return ordered[index]
     return {
+        "benchmark_sha256": benchmark_sha256,
+        "generation": generation,
         "task_count": len(results), "categories": summary, "latency_seconds": {
             "p50": percentile(0.50), "p95": percentile(0.95), "mean": statistics.mean(latencies) if latencies else 0.0,
         },
@@ -165,10 +180,10 @@ def write_report(model: str, output_dir: str | Path, report: dict[str, Any], *, 
     return directory
 
 
-def make_brain(provider: str, model: str | None) -> Brain:
+def make_brain(provider: str, model: str | None, *, send_sampling_parameters: bool = True) -> Brain:
     settings = Settings.from_env()
     settings = replace(settings, brain_provider=provider, brain_model=model or settings.brain_model)
     if provider == "stub":
         settings = replace(settings, brain_model="stub")
     settings.validate()
-    return build_brain(settings)
+    return build_brain(settings, send_sampling_parameters=send_sampling_parameters)
