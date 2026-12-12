@@ -7,6 +7,7 @@ locally served open-weights instruct model.
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TypeAlias
@@ -23,6 +24,11 @@ except ImportError:  # pragma: no cover - exercised only when run from this fold
 
 CHECKPOINT_VERSION = 2
 KVCache: TypeAlias = tuple[tuple[Tensor, Tensor], ...]
+
+
+def kv_cache_nbytes(cache: KVCache) -> int:
+    """Return retained K/V storage bytes (not temporary attention workspace)."""
+    return sum(tensor.numel() * tensor.element_size() for layer in cache for tensor in layer)
 
 
 @dataclass
@@ -108,35 +114,60 @@ class GroupedQueryAttention(nn.Module):
         x: Tensor,
         past_key_value: tuple[Tensor, Tensor] | None = None,
         use_cache: bool = False,
+        cache_position: int | None = None,
     ) -> tuple[Tensor, tuple[Tensor, Tensor] | None]:
         batch, query_len, _ = x.shape
         q = self.q_proj(x).view(batch, query_len, self.n_heads, self.head_dim).transpose(1, 2)
         k = self.k_proj(x).view(batch, query_len, self.n_kv_heads, self.head_dim).transpose(1, 2)
         v = self.v_proj(x).view(batch, query_len, self.n_kv_heads, self.head_dim).transpose(1, 2)
 
-        past_len = 0 if past_key_value is None else past_key_value[0].shape[-2]
+        past_len = cache_position if cache_position is not None else (
+            0 if past_key_value is None else past_key_value[0].shape[-2]
+        )
         positions = torch.arange(past_len, past_len + query_len, device=x.device)
         q, k = _apply_rope(q, k, positions, self.rotary_base)
-        if past_key_value is not None:
+        if past_key_value is not None and cache_position is not None:
+            end = cache_position + query_len
+            if end > past_key_value[0].shape[-2]:
+                raise ValueError("Static KV cache capacity exceeded.")
+            past_key_value[0][..., cache_position:end, :].copy_(k)
+            past_key_value[1][..., cache_position:end, :].copy_(v)
+            k = past_key_value[0][..., :end, :]
+            v = past_key_value[1][..., :end, :]
+        elif past_key_value is not None:
             k = torch.cat((past_key_value[0], k), dim=-2)
             v = torch.cat((past_key_value[1], v), dim=-2)
-        present = (k, v) if use_cache else None
+        present = (past_key_value if cache_position is not None and past_key_value is not None
+                   else (k, v)) if use_cache else None
 
         group_size = self.n_heads // self.n_kv_heads
-        if group_size != 1:
-            k = k.repeat_interleave(group_size, dim=1)
-            v = v.repeat_interleave(group_size, dim=1)
-
         dropout = self.dropout if self.training else 0.0
         if past_len == 0:
-            # Let PyTorch choose a fused causal kernel on suitable accelerators.
-            attended = F.scaled_dot_product_attention(q, k, v, is_causal=True, dropout_p=dropout)
+            # Newer PyTorch SDPA kernels can consume grouped KV heads directly,
+            # avoiding a temporary n_heads-sized copy during prefill.
+            try:
+                attended = F.scaled_dot_product_attention(
+                    q, k, v, is_causal=True, dropout_p=dropout, enable_gqa=group_size != 1
+                )
+            except TypeError:  # PyTorch versions before enable_gqa support.
+                if group_size != 1:
+                    k = k.repeat_interleave(group_size, dim=1)
+                    v = v.repeat_interleave(group_size, dim=1)
+                attended = F.scaled_dot_product_attention(q, k, v, is_causal=True, dropout_p=dropout)
         else:
             # Cached decoding uses an offset query window, not a top-left causal mask.
             key_positions = torch.arange(k.shape[-2], device=x.device)
             query_positions = past_len + torch.arange(query_len, device=x.device)
             causal = key_positions[None, :] <= query_positions[:, None]
-            attended = F.scaled_dot_product_attention(q, k, v, attn_mask=causal, dropout_p=dropout)
+            try:
+                attended = F.scaled_dot_product_attention(
+                    q, k, v, attn_mask=causal, dropout_p=dropout, enable_gqa=group_size != 1
+                )
+            except TypeError:  # Compatibility with older PyTorch releases.
+                if group_size != 1:
+                    k = k.repeat_interleave(group_size, dim=1)
+                    v = v.repeat_interleave(group_size, dim=1)
+                attended = F.scaled_dot_product_attention(q, k, v, attn_mask=causal, dropout_p=dropout)
         attended = attended.transpose(1, 2).contiguous().view(batch, query_len, -1)
         return self.out_proj(attended), present
 
@@ -169,8 +200,11 @@ class TransformerBlock(nn.Module):
         x: Tensor,
         past_key_value: tuple[Tensor, Tensor] | None = None,
         use_cache: bool = False,
+        cache_position: int | None = None,
     ) -> tuple[Tensor, tuple[Tensor, Tensor] | None]:
-        attended, present = self.attention(self.attention_norm(x), past_key_value, use_cache)
+        attended, present = self.attention(
+            self.attention_norm(x), past_key_value, use_cache, cache_position
+        )
         x = x + attended
         return x + self.feed_forward(self.feed_forward_norm(x)), present
 
@@ -203,12 +237,15 @@ class MedhaTransformer(nn.Module):
         targets: Tensor | None = None,
         past_key_values: KVCache | None = None,
         use_cache: bool = False,
+        cache_position: int | None = None,
     ) -> tuple[Tensor, Tensor | None] | tuple[Tensor, Tensor | None, KVCache]:
         if tokens.ndim != 2 or tokens.shape[1] == 0:
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
         if past_key_values is not None and len(past_key_values) != len(self.blocks):
             raise ValueError("past_key_values must contain one key/value pair per layer.")
-        past_len = 0 if past_key_values is None else past_key_values[0][0].shape[-2]
+        past_len = cache_position if cache_position is not None else (
+            0 if past_key_values is None else past_key_values[0][0].shape[-2]
+        )
         if past_len + tokens.shape[1] > self.config.block_size:
             raise ValueError(f"Context exceeds the configured {self.config.block_size}-token window.")
 
@@ -219,7 +256,7 @@ class MedhaTransformer(nn.Module):
             if self.training and self.gradient_checkpointing and past is None and not use_cache:
                 hidden, present = checkpoint(block, hidden, use_reentrant=False)
             else:
-                hidden, present = block(hidden, past, use_cache)
+                hidden, present = block(hidden, past, use_cache, cache_position)
             if present is not None:
                 presents.append(present)
         logits = self.lm_head(self.norm(hidden))
@@ -257,6 +294,10 @@ class MedhaTransformer(nn.Module):
         top_p: float = 0.95,
         eos_token_id: int | None = None,
         use_cache: bool = True,
+        cancelled: Callable[[], bool] | None = None,
+        cache_dtype: torch.dtype | None = None,
+        prefix_key_values: KVCache | None = None,
+        prefix_length: int = 0,
     ) -> Tensor:
         if tokens.ndim != 2 or tokens.shape[1] == 0:
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
@@ -278,11 +319,65 @@ class MedhaTransformer(nn.Module):
             max_new_tokens = min(max_new_tokens, self.config.block_size - context.shape[1])
             if max_new_tokens == 0:
                 return tokens
-            result = self(context, use_cache=use_cache)
-            logits, _, cache = result if use_cache else (*result, None)
+            if prefix_key_values is not None:
+                if not use_cache or cache_dtype is not None:
+                    raise ValueError("Prefix KV reuse requires the default-precision cache path.")
+                if prefix_length <= 0 or prefix_length >= context.shape[1]:
+                    raise ValueError("prefix_length must be inside the prompt.")
+                if len(prefix_key_values) != len(self.blocks) or any(
+                    key.shape[-2] != prefix_length or value.shape[-2] != prefix_length
+                    for key, value in prefix_key_values
+                ):
+                    raise ValueError("Prefix KV cache length does not match prefix_length.")
+                cache = tuple(
+                    (
+                        torch.empty((key.shape[0], key.shape[1], self.config.block_size, key.shape[3]),
+                                    dtype=key.dtype, device=key.device),
+                        torch.empty((value.shape[0], value.shape[1], self.config.block_size, value.shape[3]),
+                                    dtype=value.dtype, device=value.device),
+                    )
+                    for key, value in prefix_key_values
+                )
+                for (key_buffer, value_buffer), (key, value) in zip(cache, prefix_key_values):
+                    key_buffer[..., :prefix_length, :].copy_(key)
+                    value_buffer[..., :prefix_length, :].copy_(value)
+                logits, _, cache = self(
+                    context[:, prefix_length:], past_key_values=cache, use_cache=True,
+                    cache_position=prefix_length,
+                )
+            else:
+                result = self(context, use_cache=use_cache)
+                logits, _, cache = result if use_cache else (*result, None)
+            static_cache = bool(use_cache and cache_dtype is None)
+            cache_position = context.shape[1]
+            if use_cache and cache_dtype is not None:
+                if cache_dtype not in {torch.float16, torch.bfloat16, torch.float32}:
+                    raise ValueError("cache_dtype must be float16, bfloat16, float32, or None.")
+                # Keep model weights and logits at their native precision. Only the
+                # retained K/V tensors are stored in the requested cache precision.
+                cache = tuple((key.to(dtype=cache_dtype), value.to(dtype=cache_dtype))
+                              for key, value in cache)
+            elif static_cache and prefix_key_values is None:
+                # Allocate each layer's cache once at the context-window capacity.
+                # Decode writes new K/V rows in-place instead of torch.cat copying
+                # the entire history on every generated token.
+                cache = tuple(
+                    (
+                        torch.empty((key.shape[0], key.shape[1], self.config.block_size, key.shape[3]),
+                                    dtype=key.dtype, device=key.device),
+                        torch.empty((value.shape[0], value.shape[1], self.config.block_size, value.shape[3]),
+                                    dtype=value.dtype, device=value.device),
+                    )
+                    for key, value in cache
+                )
+                for (key_buffer, value_buffer), (key, value) in zip(cache, result[2]):
+                    key_buffer[..., :cache_position, :].copy_(key)
+                    value_buffer[..., :cache_position, :].copy_(value)
             finished = torch.zeros(tokens.shape[0], dtype=torch.bool, device=tokens.device)
 
             for step in range(max_new_tokens):
+                if cancelled and cancelled():
+                    break
                 next_logits = logits[:, -1, :] / temperature
                 next_logits = self._filter_logits(next_logits, top_k, top_p)
                 next_token = torch.multinomial(F.softmax(next_logits, dim=-1), num_samples=1)
@@ -294,7 +389,25 @@ class MedhaTransformer(nn.Module):
                     break
                 if step + 1 < max_new_tokens:
                     if use_cache:
-                        logits, _, cache = self(next_token, past_key_values=cache, use_cache=True)
+                        # Attention consumes cache tensors in its projection dtype.
+                        # Cast only the tensors used for this step; retain compressed
+                        # tensors in the cache between decoding steps.
+                        compute_cache = cache
+                        if cache_dtype is not None:
+                            compute_dtype = self.token_embedding.weight.dtype
+                            compute_cache = tuple((key.to(dtype=compute_dtype), value.to(dtype=compute_dtype))
+                                                   for key, value in cache)
+                        if static_cache:
+                            logits, _, cache = self(
+                                next_token, past_key_values=cache, use_cache=True,
+                                cache_position=cache_position,
+                            )
+                            cache_position += 1
+                        else:
+                            logits, _, cache = self(next_token, past_key_values=compute_cache, use_cache=True)
+                        if cache_dtype is not None:
+                            cache = tuple((key.to(dtype=cache_dtype), value.to(dtype=cache_dtype))
+                                          for key, value in cache)
                     else:
                         context = output[:, -self.config.block_size:]
                         logits, _ = self(context)

@@ -4,6 +4,8 @@ export type BuildTarget = "auto" | "apple" | "android" | "windows" | "cross_plat
 export interface User {
   id: string;
   email: string;
+  display_name: string;
+  share_new_messages: boolean;
   plan: string;
   created_at: string;
 }
@@ -80,6 +82,7 @@ export interface ModelCatalog {
   provider: string;
   configured: boolean;
   models: { id: string; name: string }[];
+  gateway?: { enabled: boolean; frontier_enabled: boolean; profiles: { id: string; model: string; tier: string }[] };
   native?: { status: string; configured: boolean; checkpoint_present: boolean; runtime_available: boolean; capability_evaluated: boolean; notice: string; checkpoint_sha256?: string; parameters?: number; context_tokens?: number; device?: string; format?: "unified"; profile?: "local-prototype" | "100m-1b-1t"; expert_parameters?: Record<string, number>; planner_parameters?: number };
 }
 

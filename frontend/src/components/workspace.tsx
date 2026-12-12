@@ -14,7 +14,9 @@ import {
   FilePlus2,
   FileText,
   FolderKanban,
+  GitBranch,
   Layers3,
+  Library,
   LoaderCircle,
   LogOut,
   Menu,
@@ -32,7 +34,8 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import React, { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { supportedFiles } from "../app/library/types";
+import React, { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
@@ -101,11 +104,14 @@ export function Workspace() {
   const [catalog, setCatalog] = useState<ModelCatalog>({ provider: "", configured: false, models: [] });
   const [modelName, setModelName] = useState("");
   const [prompt, setPrompt] = useState("");
+  const [includeInPool, setIncludeInPool] = useState(true);
   const [searchMode, setSearchMode] = useState<"off" | "auto" | "always">("off");
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamError, setStreamError] = useState("");
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [searchText, setSearchText] = useState("");
+  const [historyPage, setHistoryPage] = useState(0);
+  const [historyResult, setHistoryResult] = useState<{ key: string; items: Conversation[]; error: string } | null>(null);
   const [documents, setDocuments] = useState<DocumentFile[]>([]);
   const [memories, setMemories] = useState<Memory[]>([]);
   const [memoryDraft, setMemoryDraft] = useState("");
@@ -124,13 +130,29 @@ export function Workspace() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const activeProject = projects.find((project) => project.id === activeProjectId) || null;
   const activeConversation = conversations.find((item) => item.id === activeConversationId) || null;
-  const visibleConversations = useMemo(() => {
-    const query = searchText.toLowerCase().trim();
-    return conversations.filter((item) => {
-      const belongsToProject = !activeProjectId || item.project_id === activeProjectId;
-      return belongsToProject && (!query || item.title.toLowerCase().includes(query));
-    });
-  }, [conversations, searchText, activeProjectId]);
+  const pageSize = 30;
+  const term = searchText.trim();
+  const historyKey = JSON.stringify([user?.id, activeProjectId, term, historyPage]);
+  const isRecent = !term && !activeProjectId && historyPage === 0;
+  const matchingHistory = historyResult?.key === historyKey ? historyResult : null;
+  const historyItems = isRecent ? conversations : matchingHistory?.items || [];
+  const visibleConversations = historyItems.slice(0, pageSize);
+
+  useEffect(() => {
+    if (!user || isRecent) return;
+    const controller = new AbortController();
+    const filters = { q: term, limit: pageSize + 1, offset: historyPage * pageSize, project_id: activeProjectId };
+    const timer = window.setTimeout(() => {
+      api<Conversation[]>("/api/conversations/search", {
+        method: "POST", signal: controller.signal, body: JSON.stringify(filters),
+      })
+        .then(items => setHistoryResult({ key: historyKey, items, error: "" }))
+        .catch(error => {
+          if (!controller.signal.aborted) setHistoryResult({ key: historyKey, items: [], error: error.message });
+        });
+    }, term ? 180 : 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [user, isRecent, activeProjectId, term, historyPage, historyKey, conversations]);
 
   const refreshWorkspace = useCallback(async () => {
     try {
@@ -198,6 +220,9 @@ export function Workspace() {
 
   const openConversation = async (conversation: Conversation) => {
     setActiveConversationId(conversation.id);
+    setIncludeInPool(true);
+    setConversations(current => current.some(item => item.id === conversation.id) ? current : [...current, conversation]);
+    if (activeProjectId !== conversation.project_id) setHistoryPage(0);
     setActiveProjectId(conversation.project_id);
     setDocuments([]);
     setMode(conversation.mode);
@@ -215,6 +240,7 @@ export function Workspace() {
   };
 
   const startNewChat = () => {
+    setIncludeInPool(true);
     setActiveConversationId(null);
     setMessages([]);
     setMode("code");
@@ -289,7 +315,11 @@ export function Workspace() {
         { id: `local-${crypto.randomUUID()}`, role: "user", content, model_name: modelName, input_tokens: null, output_tokens: null, sources: [], created_at: now },
         { id: assistantId, role: "assistant", content: "", model_name: modelName, input_tokens: null, output_tokens: null, sources: [], created_at: now },
       ]);
-      await runStream(`/api/conversations/${conversationId}/messages`, { content, mode, model_name: modelName || null, search_mode: searchMode, build_target: buildTarget }, conversationId, assistantId);
+      await runStream(`/api/conversations/${conversationId}/messages`, {
+        content, mode, model_name: modelName || null, search_mode: searchMode, build_target: buildTarget,
+        contribute_to_pool: Boolean(user?.share_new_messages && !activeProjectId && includeInPool),
+      }, conversationId, assistantId);
+      setIncludeInPool(true);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not create the conversation.";
       setStreamError(message);
@@ -398,11 +428,12 @@ export function Workspace() {
   };
 
   const logout = async () => {
-    await api("/api/auth/logout", { method: "POST" }).catch(() => undefined);
-    setUser(null);
-    setConversations([]);
-    setProjects([]);
-    setMessages([]);
+    try {
+      await api("/api/auth/logout", { method: "POST" });
+      window.location.replace("/");
+    } catch (error) {
+      setSidebarError(error instanceof Error ? error.message : "Sign-out failed.");
+    }
   };
 
   useEffect(() => {
@@ -483,7 +514,7 @@ export function Workspace() {
           <button className="icon-button sidebar-close" onClick={() => setMobileSidebarOpen(false)} aria-label="Close sidebar"><X size={17} /></button>
         </div>
         <button className="new-chat-button" onClick={startNewChat}><Plus size={16} /><span>New conversation</span><kbd>⌘ K</kbd></button>
-        <label className="sidebar-search"><Search size={15} /><input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search conversations" aria-label="Search conversations" /><kbd>/</kbd></label>
+        <label className="sidebar-search"><Search size={15} /><input value={searchText} maxLength={160} onChange={(event) => { setHistoryPage(0); setSearchText(event.target.value); }} placeholder="Search titles and messages" aria-label="Search conversations" /><kbd>/</kbd></label>
         <div className="sidebar-section-head"><span>MODES</span></div>
         <nav className="mode-nav" aria-label="Technical modes">
           {MODE_INFO.map((item) => {
@@ -493,12 +524,15 @@ export function Workspace() {
         </nav>
         <Link href="/papers" className="mode-nav-item"><BookOpenText size={16} /><span>Paper Finder</span></Link>
         <Link href="/lab" className="mode-nav-item"><Atom size={16} /><span>Computational Lab</span></Link>
+        <Link href={activeProjectId ? `/library?project=${activeProjectId}` : "/library"} className="mode-nav-item"><Library size={16} /><span>Project library</span></Link>
+        <Link href={activeProjectId ? `/factory?project=${encodeURIComponent(activeProjectId)}` : "/factory"} className="mode-nav-item"><GitBranch size={16} /><span>App Factory</span></Link>
         <Link href="/studio" className="mode-nav-item"><Code2 size={16} /><span>Studio</span></Link>
         <Link href="/models" className="mode-nav-item"><Activity size={16} /><span>Model Lab & activity</span></Link>
+        {catalog.gateway?.enabled && <Link href="/agent" className="mode-nav-item"><Activity size={16} /><span>Agent runs</span></Link>}
         <div className="sidebar-section-head projects-head"><span>PROJECTS</span><button onClick={() => setProjectDialog(true)} aria-label="Create project"><Plus size={15} /></button></div>
         <div className="project-list">
-          <button className={`project-row ${activeProjectId === null ? "selected" : ""}`} onClick={() => { setActiveProjectId(null); setDocuments([]); }}><FolderKanban size={15} /><span>All conversations</span></button>
-          {projects.map((project) => <button key={project.id} className={`project-row ${activeProjectId === project.id ? "selected" : ""}`} onClick={() => { setActiveProjectId(project.id); setDocuments([]); setActiveConversationId(null); setMessages([]); }}><span className="project-dot" /> <span>{project.name}</span><span className="project-count">{conversations.filter((item) => item.project_id === project.id).length}</span></button>)}
+          <button className={`project-row ${activeProjectId === null ? "selected" : ""}`} onClick={() => { setHistoryPage(0); setActiveProjectId(null); setDocuments([]); }}><FolderKanban size={15} /><span>All conversations</span></button>
+          {projects.map((project) => <button key={project.id} className={`project-row ${activeProjectId === project.id ? "selected" : ""}`} onClick={() => { setHistoryPage(0); setActiveProjectId(project.id); setDocuments([]); setActiveConversationId(null); setMessages([]); }}><span className="project-dot" /> <span>{project.name}</span><span className="project-count">{conversations.filter((item) => item.project_id === project.id).length}</span></button>)}
           {!projects.length && <p className="sidebar-empty">Create a project to keep files and conversations together.</p>}
         </div>
         <div className="sidebar-section-head recent-head"><span>RECENT</span><button aria-label="Refresh conversations" onClick={() => refreshWorkspace()}><MoreHorizontal size={16} /></button></div>
@@ -507,12 +541,22 @@ export function Workspace() {
             <button onClick={() => void openConversation(conversation)}><MessageSquareText size={14} /><span>{conversation.title}</span></button>
             <button className="row-delete" aria-label={`Delete ${conversation.title}`} onClick={() => void deleteConversation(conversation)}><Trash2 size={13} /></button>
           </div>)}
-          {!visibleConversations.length && <p className="sidebar-empty">{searchText ? "No conversations match your search." : "Your recent work will appear here."}</p>}
+          {!visibleConversations.length && <p role="status" className="sidebar-empty">{(!isRecent && !matchingHistory) ? "Searching history…" : matchingHistory?.error || (term ? "No conversations match your search." : "No saved conversations on this page.")}</p>}
+          {(historyPage > 0 || historyItems.length > pageSize) && <div className="history-pager">
+            <button type="button" disabled={historyPage === 0} onClick={() => setHistoryPage(page => page - 1)}>Previous</button>
+            <span>Page {historyPage + 1}</span>
+            <button type="button" disabled={historyItems.length <= pageSize} onClick={() => setHistoryPage(page => page + 1)}>Next</button>
+          </div>}
         </div>
         {sidebarError && <p className="sidebar-error" role="status">{sidebarError}</p>}
         <div className="sidebar-footer">
-          <Link className="profile-row" href="/workspaces" aria-label="Manage workspace memberships"><span className="profile-avatar">{user.email.slice(0, 1).toUpperCase()}</span><span className="profile-details"><strong>{user.plan === "free" ? "Free" : user.plan} · Workspaces</strong><small>{user.email}</small></span><ChevronRight size={14} /></Link>
-          <div className="footer-tools"><button className="icon-button" title="Settings" onClick={() => setAuthNotice(`AI provider: ${catalog.provider || "not configured"}. Set provider details in the server environment.`)}><Settings2 size={16} /></button><button className="icon-button" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button><button className="icon-button" title="Sign out" onClick={() => void logout()}><LogOut size={16} /></button></div>
+          <Link className="account-identity" href="/settings" aria-label="Account settings"><span className="profile-avatar">{(user.display_name || user.email).slice(0, 1).toUpperCase()}</span><span className="profile-details"><strong>{user.display_name || user.email.split("@")[0]}</strong><small>{user.email}</small></span><ChevronRight size={14} /></Link>
+          <div className="footer-tools">
+            <Link className="profile-row" href="/workspaces" aria-label="Manage workspace memberships"><span>{user.plan === "free" ? "Free" : user.plan} · Workspaces</span><ChevronRight size={13} /></Link>
+            <Link className="icon-button" title="Account settings" aria-label="Open settings" href="/settings"><Settings2 size={16} /></Link>
+            <button className="icon-button" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
+            <button className="icon-button" title="Sign out" onClick={() => void logout()}><LogOut size={16} /></button>
+          </div>
         </div>
       </aside>
 
@@ -546,7 +590,7 @@ export function Workspace() {
             )}
             {isLoadingMessages && <div className="loading-thread"><LoaderCircle className="spin" size={18} /> Loading conversation…</div>}
             <div className="message-stack">
-              {messages.map((message) => <MessageRow key={message.id} message={message} streaming={isStreaming && message.id.startsWith("stream-")} disabled={isStreaming} onRegenerate={() => void regenerate(message)} onResend={(content) => void resendEdited(message, content)} />)}
+              {messages.map((message) => <MessageRow key={message.id} message={message} projectId={activeConversation?.project_id ?? null} streaming={isStreaming && message.id.startsWith("stream-")} disabled={isStreaming} onRegenerate={() => void regenerate(message)} onResend={(content) => void resendEdited(message, content)} />)}
             </div>
             {streamError && <div className="stream-status" role="status"><span />{streamError}</div>}
             {authNotice && <div className="notice-banner"><span>{authNotice}</span><button onClick={() => setAuthNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
@@ -557,12 +601,16 @@ export function Workspace() {
         <div className="composer-area">
           {!catalog.configured && <div className="provider-callout"><Settings2 size={14} /><span>Research can quote project files and web sources. Engineering can calculate values for a DC resistor. Open-ended chat needs a configured model.</span></div>}
           {catalog.native && <div className="provider-callout"><Activity size={14} /><span>{catalog.native.notice}</span></div>}
+          {user.share_new_messages && !activeProjectId && <label className="message-pool-choice">
+            <input type="checkbox" checked={includeInPool} disabled={isStreaming} onChange={event => setIncludeInPool(event.target.checked)} />
+            Include this message in the data pool for review
+          </label>}
           <form className="composer" onSubmit={(event) => void sendMessage(event)}>
             <textarea ref={inputRef} value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder={`Ask Medha ${currentMode.name.toLowerCase()}…`} rows={1} aria-label="Message Medha" />
             <div className="composer-bottom">
               <div className="composer-tools">
                 <button className="tool-button" type="button" onClick={() => activeProjectId ? fileInput.current?.click() : setAuthNotice("Select or create a project before adding files.")} title={activeProjectId ? "Attach a project file" : "Choose a project before attaching files"}><FilePlus2 size={15} /><span>Attach</span></button>
-                <input ref={fileInput} type="file" className="visually-hidden" accept=".pdf,.txt,.md,.py,.js,.ts,.tsx,.jsx,.html,.css,.json,.csv" onChange={(event) => void uploadFile(event)} />
+                <input ref={fileInput} type="file" className="visually-hidden" accept={supportedFiles} onChange={(event) => void uploadFile(event)} />
                 <label>Web sources <select aria-label="Web sources" value={searchMode} onChange={(event) => setSearchMode(event.target.value as typeof searchMode)}><option value="off">Off</option><option value="auto">Auto</option><option value="always">Always</option></select></label>
                 <span className="composer-divider" />
                 <select aria-label="Technical mode" value={mode} onChange={(event) => setMode(event.target.value as Mode)}>
@@ -586,7 +634,7 @@ export function Workspace() {
       {rightOpen && <aside className="context-panel" id="workspace-context">
         <div className="context-head"><div><span className="eyebrow">WORKSPACE CONTEXT</span><h2>{activeProject ? activeProject.name : "Project context"}</h2></div><button className="icon-button context-close" onClick={() => setRightOpen(false)} aria-label="Close context panel"><X size={16} /></button></div>
         <section className="context-section">
-          <div className="context-section-head"><div><span>PROJECT FILES</span><small>{documents.length} indexed</small></div><button className="small-icon-button" onClick={() => activeProjectId ? fileInput.current?.click() : setProjectDialog(true)} aria-label={activeProjectId ? "Add project file" : "Create a project to add files"}><Plus size={15} /></button></div>
+          <div className="context-section-head"><div><span>PROJECT FILES</span><small>{documents.length} saved</small></div><button className="small-icon-button" onClick={() => activeProjectId ? fileInput.current?.click() : setProjectDialog(true)} aria-label={activeProjectId ? "Add project file" : "Create a project to add files"}><Plus size={15} /></button></div>
           {!activeProject && <div className="context-empty"><FileCode2 size={18} /><p>Choose a project to keep files, conversations and instructions together.</p><button onClick={() => setProjectDialog(true)}>Create project</button></div>}
           {activeProject && documents.length === 0 && <div className="context-empty"><FileText size={18} /><p>Upload code or research files for Medha to use as project context.</p><button onClick={() => fileInput.current?.click()}>Add a file</button></div>}
           <div className="document-list">{documents.map((file) => <div className="document-row" key={file.id}><span className="file-type"><FileText size={15} /></span><span className="document-meta"><strong title={file.filename}>{file.filename}</strong><small>{shortSize(file.size_bytes)} · {file.chunk_count} passages</small></span><button onClick={() => void removeDocument(file.id)} className="small-icon-button" title={`Remove ${file.filename}`}><Trash2 size={14} /></button></div>)}</div>
@@ -607,12 +655,14 @@ export function Workspace() {
 
 function MessageRow({
   message,
+  projectId,
   streaming,
   disabled,
   onRegenerate,
   onResend,
 }: {
   message: Message;
+  projectId: string | null;
   streaming: boolean;
   disabled: boolean;
   onRegenerate: () => void;
@@ -647,6 +697,7 @@ function MessageRow({
         {!isUser && message.sources?.length > 0 && <div className="source-grid">{message.sources.map((source, index) => <SourceCard key={`${source.url}-${index}`} source={source} messageId={message.id} />)}</div>}
         {!editing && <div className="message-actions">
           <button onClick={() => void copy()} title="Copy message">{copied ? <Check size={13} /> : <Copy size={13} />}<span>{copied ? "Copied" : "Copy"}</span></button>
+          {message.role === "assistant" && !disabled && !message.id.startsWith("stream-") && <Link className="save-reply" href={`/library?reply=${encodeURIComponent(message.id)}${projectId ? "&project=" + encodeURIComponent(projectId) : ""}`}><Library size={13} />Save to library</Link>}
           {isUser && <button onClick={() => { setDraft(message.content); setEditing(true); }} disabled={disabled} title="Edit and resend"><Pencil size={13} /><span>Edit</span></button>}
           {!isUser && !streaming && <button onClick={onRegenerate} disabled={disabled} title="Regenerate response"><Activity size={13} /><span>Regenerate</span></button>}
         </div>}

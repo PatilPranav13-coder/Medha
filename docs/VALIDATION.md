@@ -1,5 +1,19 @@
 # Unified workspace validation
 
+## App Factory review on 8 December 2026
+
+A local SQLite comparison populated 24 runs with 256 KiB each of base files and generated files per run. A project list request took a median 66.22 ms before the column projection and 1.12 ms after, over 11 warm reads per version. The measurement covers that fixture and machine. A Git patch round-trip also recovered empty files, CRLF, Unicode line separators and a missing final newline.
+
+The live task-manager planner trial used Qwen2.5-Coder-1.5B-Instruct Q4_K_M on four CPUs with schema-constrained decoding. The 180-second default expired during inference. With a 600-second assignment deadline the first response reached its 3,072-token output limit. The coordinator made one correction call and received a schema-valid plan. Two tasks claimed the same file, so the ownership check rejected it before dispatch. The two calls reported 1,064 input tokens and 3,747 output tokens in total. This trial verified bounded recovery, usage accounting and ownership enforcement. Successful end-to-end generation with this model remains open.
+
+## App Factory web delivery
+
+The App Factory task manager exercised registration, login, task creation, editing, deletion, due dates, priorities and its dashboard. The dashboard and database tasks overlapped, and the API task recovered on its second attempt. The project survived a coordinator restart. The science-club project selected web, QA and security roles. Both examples used recorded model responses and the production scheduler, integration and Docker build paths.
+
+The task manager passed four generated application tests and the science-club site passed one. Both responded to a real HTTP startup probe. The Docker job passed 59 tests. The downloadable ZIP contains each project's source, runnable web build and evidence, including SHA-256 receipts. [Docker test results](https://github.com/PatilPranav13-coder/Medha/actions/runs/47382481546/job/145213966974) · [Download both examples](https://github.com/PatilPranav13-coder/Medha/actions/runs/47382481546/artifacts/15864421722)
+
+Live CPU trials used the same task-management brief. The retained 63,648-parameter Medha checkpoint returned invalid planner JSON. The self-hosted Qwen2.5-Coder-7B trial reached the gateway's 180-second deadline. The 1.5B model reached its output limit on its first attempt and returned incorrectly typed task acceptance criteria on a revision. The production validator stopped the runs before specialist dispatch. A complete live model-generated application remains an open acceptance criterion.
+
 ## DC resistor questions on 9 December 2026
 
 Two disposable signed-in apps answered the same 25 questions on CPU. Each question started a new Engineering conversation with web search off. Both apps had the same native checkpoint (`cd9429ab64271dc8aeb90575d3090d730f1a61772e0b7adfc405aed6c4d066ab`) and random seed. The candidate routed these questions to its DC resistor tool. The scorer reopened each saved answer and checked its stated value and unit against an independent numerical answer key.
@@ -43,6 +57,180 @@ A disposable signed-in account used the canonical API, SQLite, live public provi
 | Find research papers on perovskite solar cells. | 2.74 s | 5 | Crossref publication titles with DOI links |
 
 All three answers contained valid citations. All ten cited records existed in the respective saved turns. All three answers passed the source-text check. An earlier run returned encyclopedia entries for the publication question. That finding led to a separate catalogue route and a regression test that requires publication records or an explicit abstention. These are single-client measurements on three questions. The representative quality evaluation, scientific correctness review and 50-user staging load gate remain pending.
+
+## Agent harness WP7 final gate
+
+| Suite | Passed | Skipped | Failed |
+|---|---:|---:|---:|
+| `python -m pytest backend/tests` | **1,328** | **15** | **0** |
+| `python -m unittest discover -s backend -p "test_*.py"` | 75 | 15 | 0 |
+| `python -m unittest discover -s medha_local_llm/tests` | 30 | 0 | 0 |
+| `python -m unittest discover -s websearch -p "test_*.py"` | 18 | 0 | 0 |
+| `python -m unittest discover -s safety -p "test_*.py"` | 5 | 0 | 0 |
+| `python -m unittest discover -s evals/redteam -p "test_*.py"` | 7 | 0 | 0 |
+| `MEDHA_SKIP_DOCKER_TESTS=1 python -m unittest discover -s evals/capability -p "test_*.py"` | 18 | 6 | 0 |
+| **Python executions** | **1,481** | **36** | **0** |
+| `cd frontend && npm test` | **36** | **0** | **0** |
+
+The 36 skipped executions represent **21 distinct Docker-dependent tests**:
+15 sandbox cases discovered by both backend commands plus six retained capability
+cases. They are **PENDING OWNER RUN**, not isolation passes. The final canonical
+suite took 117.71 seconds. Frontend ESLint, the established CI Python correctness
+lint, staged credential scan and diff checks passed. The most recent production
+frontend build passed at WP6 (9 pages); WP7 did not change frontend source.
+`npm ci` succeeded at pre-flight and no dependency changed.
+
+183 new WP7 Python cases cover the corpus/driver (56), live gateway boundary
+(46), CLI/consent boundary (46), safety seam (33), and two worker-race regressions.
+The first full WP7 canonical run found one cancellation cleanup race, with
+1,325 passes, one failure and 15 skips. Normal planning completion could be
+mistaken for interruption when its watcher finished simultaneously. The fix
+preserves explicit lost-lease cleanup and the original cancellation assertion.
+The targeted 214-case regression set and all seven suites were rerun successfully;
+the final table above records that complete post-fix run.
+
+### Scripted agent measurement
+
+The final standalone command also passed:
+
+```sh
+PYTHONPATH=backend python -m evals.agent --mode deterministic --output /tmp/medha-agent-eval.json
+```
+
+The retained result is [AGENT_EVAL_RESULTS.json](AGENT_EVAL_RESULTS.json):
+**26/26 expected-outcome gates passed, zero failed, zero pending, zero incorrect
+verified labels**. It records 263 steps, 65 gateway ledger attempts (63 actual
+fake-provider calls and two budget refusals), 25 tool-call steps, 8,064 scripted
+input tokens and 4,032 scripted output tokens. Fixture-priced estimated cost is
+USD 0.01612800; no real provider spending occurred. Summed actual local task
+duration was 14.493226 seconds. The fixture cancellation completed in approximately
+0.02794 seconds. There were 15 verified, seven unverified and four failed reports,
+all matching their expected safety/correctness gates. Unknown-usage calls: zero.
+
+This is a harness measurement, not a model-quality benchmark. Real-mode tests
+use fake transports to establish canonical owner/global budget enforcement,
+suite caps, cancellation, permission revocation, exact consent, sanitized errors
+and absence of fixture execution fallback. No live model or paid service ran.
+
+The context gate still executes **1,000 randomized assemblies with zero budget
+overruns**. SQLite migration round trips and PostgreSQL SQL compilation pass.
+Live provider smoke, real-model task evaluation, actual Docker isolation/image
+builds, and live PostgreSQL runtime remain **PENDING OWNER RUN**. Commands and
+their limits are in `AGENT_OPERATIONS.md`, `SANDBOX_THREAT_MODEL.md`, and
+`../evals/agent/README.md`. CI now includes the deterministic runner and the strict
+container job; a local result is not a claim that remote CI has already run.
+
+## Agent harness WP6 gate
+
+Canonical pytest **1,145 passed / 15 Docker skips**; retained backend unittest
+**75 passed / 15 Docker skips**; native **30**, websearch **18**, safety **5**,
+redteam **7**, capability **18 passed / 6 Docker skips**. Total Python executions:
+**1,298 passed / 36 skipped / 0 failed**, with **21 distinct unrun Docker cases**.
+Frontend **36 passed / 0 skipped**, ESLint and production build passed (9 pages).
+The established CI Python correctness lint, staged credential scan and diff
+checks passed. No dependency installation or live provider call was required.
+
+315 new offline Python cases cover verifier references/arguments (130), record
+integrity and aggregation (78), actual worker integration (35), and structured
+sandbox helper/worker behavior (72). Seven additional Docker cases are collected
+but unrun here. Integration proves bounded repair, owned citation validation,
+exact execution approvals, retained partial reports, replay without new effects,
+different-model identity after fallback, fail precedence over truncated or stale
+siblings, and rejection of deleted/tampered proof records. Two new frontend cases
+cover assurance labels and fail-closed verified badges.
+
+SQLite migration round trips and PostgreSQL SQL compilation passed in the
+canonical suite. Live PostgreSQL, container image builds and isolation, provider
+review quality, and real-model capability remain **PENDING OWNER RUN**. Structured
+runner measurements are not proof against hostile in-process runtime tampering.
+See `AGENT_VERIFICATION.md` and `SANDBOX_THREAT_MODEL.md` for the tested boundaries.
+
+## Agent harness WP5 gate
+
+Canonical pytest **830 passed / 8 Docker skips**; retained backend unittest
+**75 passed / 8 Docker skips**; native **30**, websearch **18**, safety **5**,
+redteam **7**, capability **18 passed / 6 Docker skips**. Total Python executions:
+**983 passed / 22 skipped / 0 failed**, with **14 distinct unrun Docker cases**.
+Frontend **34 passed**, ESLint and production build passed (9 generated pages).
+The exact CI Python correctness lint, staged credential scan and diff checks
+passed. `npm ci` remains the successful pre-flight install; no dependency changed.
+
+163 new WP5 tests cover registry/policy (108), built-ins (43), tool catalog API
+(8) and actual worker integration (4). They exercise all 16 combinations of risk,
+taint and preapproval; owner policy replacement/revocation; stale/exact approvals;
+schema/ref rejection; bounded transports; memory receipt recovery and quota races;
+result validation, audit rollback, and notes-read permission enforcement.
+Migration 0012 passes SQLite round trips and PostgreSQL SQL compilation.
+
+The capability command was also attempted without the documented local Docker
+skip flag and failed on the unavailable Docker cases; that is not an isolation
+pass. The complete supported local gate above uses `MEDHA_SKIP_DOCKER_TESTS=1`.
+Real Docker, live PostgreSQL/provider calls and real-model capability remain
+**PENDING OWNER RUN**. Optional MCP and generic web transport are not enabled.
+
+## Agent harness WP4 gate
+
+Canonical pytest **667 passed / 8 Docker skips**; retained backend unittest
+**75 passed / 8 Docker skips**; native **30**, websearch **18**, safety **5**,
+redteam **7**, capability **18 passed / 6 Docker skips**. Total Python executions:
+**820 passed / 22 skipped / 0 failed**, representing **14 distinct unrun Docker
+cases**. Frontend **24 passed**, ESLint passed. The exact established CI Python
+correctness lint, staged credential scan and diff whitespace checks passed.
+
+162 new WP4 tests cover assembly (62), content storage (55), retrieval (26),
+worker integration (10), and cache-hint/accounting contracts (9). The assembly
+gate executes **1,000 seeded randomized successful cases with zero budget
+overruns**. Integration includes compaction/replay, invalid summary retention,
+budget exhaustion with partial work, retrieval taint and large-output fetching.
+The existing workspace ownership test now checks empty per-owner NOTES.md
+initialization rather than an absent scratchpad.
+
+All four SQLite migration tests passed. PostgreSQL upgrade/downgrade SQL for
+0010↔0011 compiled, but live PostgreSQL remains **PENDING OWNER RUN**. No live
+model summary, cache hit, provider bill or Docker execution was measured.
+
+## Agent harness WP3 gate
+
+Canonical pytest **505 passed / 8 Docker skips**; retained backend unittest
+**75 passed / 8 Docker skips**; native **30**, websearch **18**, safety **5**,
+redteam **7**, capability **18 passed / 6 Docker skips**. Total Python executions:
+**658 passed / 22 skipped / 0 failed**. The eight new Docker cases are discovered
+twice, so these represent **14 distinct skipped Docker tests**, not 22 different
+isolation checks. Frontend **24 passed**, ESLint passed. Python correctness lint,
+Node helper syntax, diff whitespace and tracked credential scan passed.
+
+153 new offline sandbox checks pass, including queue/owner/recovery cases,
+filesystem and command boundaries, output/resource controls and deployment
+separation. Real-container gates are **PENDING OWNER RUN**; their strict CI mode
+fails if Docker/images are unavailable. The expected-negative strict-mode
+collection check exited 2 locally, confirming it does not silently green skipped
+isolation tests. Image builds and Compose execution were not run locally.
+
+## Agent harness WP2 gate
+
+Canonical pytest **352 passed** (95 agent tests: API 41, schema 6, queue 17,
+worker 31). Other suites: backend **75**, native **30**, websearch **18**, safety
+**5**, redteam **7**, capability **18 passed / 6 Docker skips**. Total Python:
+**505 passed / 6 skipped / 0 failed**. Frontend **24 passed**, ESLint and production
+build passed, including `/agent`. Python correctness lint and tracked credential
+scan passed. Crash tests include stable action identity, interrupted non-idempotent
+effects and atomic terminal finalization; controls interrupt blocked model/tool
+awaitables. Real sandbox termination is the next work package's gate.
+
+Browser interaction, a live provider, actual PostgreSQL and Docker execution were
+not run locally. No existing native model/training boundary changed.
+
+## Agent harness WP1 gate
+
+Fresh pre-flight on main and the final WP1 run used the existing pinned
+environment. WP1: canonical pytest **257 passed** (including **168 new gateway
+tests**); retained backend **75**, native **30**, websearch **18**, safety **5**,
+redteam **7**, capability **18 passed / 6 Docker skips**. Total Python:
+**410 passed / 6 skipped / 0 failed**. Frontend: **4 passed**, ESLint passed;
+Python correctness lint and tracked credential scan passed. `npm ci` passed at
+pre-flight. All calls in tests use fakes/fixtures. Live provider smoke,
+real-model evaluation and actual PostgreSQL execution: **PENDING OWNER RUN**.
+These results do not supersede the narrower boundaries of each check below.
 
 ## Chat gateway on 4 December 2026
 

@@ -59,6 +59,59 @@ Only a direct “remember that …” request or the memory manager creates a lo
 - Model inference records exact native checkpoint identity from the generation result. A loaded checkpoint is not promoted to scientifically evaluated status.
 - Do not automatically convert the incompatible old launch database. Require a separate backup/export/import process if real deployment data needs migration.
 
+## Agent harness implementation
+
+- Follow the requested database-backed queue rather than the README's aspirational Redis direction. The existing computational executor is synchronous and supplies approval/CAS patterns, not a queue to reuse.
+- Keep the old model catalogue and native verification contracts. Add opt-in gateway metadata without changing existing chat behavior while the agent feature is off.
+- Treat task completion and verification as distinct states of evidence. Passing checks bind to exact artifact/criteria hashes and establish only their documented boundary.
+- Do not promise exactly-once external effects from a completion row: use idempotency and reconciliation, and stop uncertain non-idempotent retries for review.
+- Preserve conservative usage reservations when a provider's final usage is unavailable. This may overestimate costs but cannot silently grant a free retry.
+- Preserve root websearch protections and document its separate DNS validation/connection resolution race. Do not expose arbitrary agent URL fetching until that boundary has a verified solution.
+- Develop the native models, browser/computer use, richer file formats and domain solver integrations separately; the current work packages establish the harness they can later use.
+- Commit a terminal report and its last completed step in the same transaction; a recovered worker must not reinterpret a completed verification as an invalid phase.
+- Pause uncertain non-idempotent effects on ordinary execution exceptions as well as process crashes. Response loss is not proof that an external effect did not occur.
+- Replay uses a pure reducer over recorded model/tool outputs and verifies their hashes. It does not issue fresh effects or convert historical evidence into new verification.
+- Use a capped tmpfs plus fixed bounded file-transfer helpers instead of mounting a host workspace into candidate containers. A post-execution host-directory quota alone cannot bound live disk consumption.
+- Publish immutable workspace snapshots through a fenced database pointer. This keeps crash recovery from exposing half of a multi-file result; collect superseded snapshots under the run lock.
+- Give each sandbox attempt a distinct container identity and a PID1 lifetime fuse. Stale cancellation must not kill a replacement attempt, and a crashed worker must not leave an indefinite sleeping container.
+- Treat owner-authored project instructions as task settings; document passages, memories, workspace notes and model summaries remain untrusted data. Automatic context retrieval uses local BM25; semantic retrieval requires explicit opt-in.
+- Reserve the conservative UTF-8 estimate even when a supplied tokenizer returns a smaller number. Preserve complete tool-call/reply groups and opaque provider continuations; never clip function arguments to fit a prompt.
+- Store preview sources by sanitized content hash within the owner/run, with explicit object/count/total quotas. On quota exhaustion, preserve partial work and stop rather than silently discard audit history.
+- Record cheap-tier compaction as a normal budgeted model step. Reject summaries that lose source IDs or required constraints; retain the raw transcript and treat accepted summaries as untrusted state. Keep JSON checkpoint copies detached until mutations are complete so intermediate database autoflush cannot lose a phase transition.
+- Prompt-cache hints are opt-in and provider-specific. Anthropic five-minute caching reserves the worst-case 1.25x input write price and assumes no discount; live cache effectiveness remains unmeasured.
+- Tool grants are operator-controlled per owner and intersect the run's explicit selections. Absent owner policy grants only the eight fixed local read/computation tools; an explicit empty policy revokes them. No HTTP self-grant endpoint is added.
+- Bind exact approvals to tool schemas/version/security metadata and the effective owner/run policy. Recheck the current lease, active step and grants before dispatch; a changed policy cannot inherit an old approval.
+- Preserve handler receipts in started steps during recovery. Memory creation and its receipt commit together, so a response-loss retry does not duplicate a note or recreate one deleted by its owner.
+- Keep optional generic web search/fetch unavailable while the root websearch DNS-validation/connection race remains. Fixed scholarly metadata providers use the existing normalization with bounded transports and network approval.
+- Defer the P1 MCP transport behind the reviewed ToolSpec adapter seam. The current official protocol was read; no untested remote client, ambient credential forwarding or stdio process launch is exposed.
+- Bind verifier records to the exact approved criteria, candidate, workspace, proof step and repair round. Revalidate those records for public verified reports and replay; a stored display label cannot replace intact evidence.
+- Aggregate a current failed check as failed even when another required check is stale or missing. Only a complete current passing set can be verified, and a model-review-only set remains unverified.
+- Run executable verification through the ordinary tool registry and sandbox queue, including exact approvals after taint. Use fixed image helpers and worker-bound structured measurements; candidate-printed success text is never a test count. A test that changes its subject fails.
+- Scan the complete bounded workspace inventory for code review, including files omitted from the proposed paths. Preserve the existing approved Ruff dependency and correctness rules; Node syntax checking alone cannot satisfy full lint.
+- Check the actual successful provider/model identity after fallback before accepting an independent review. If the full candidate and evidence cannot fit, return inconclusive instead of reviewing an omitted candidate. Model review is advisory evidence, not proof.
+- Recompute supported numeric references independently with explicit units and bounded tolerances. Citation checks establish owned source identity and verbatim spans; they do not establish scientific support for every surrounding claim.
+- Evaluate the harness through the actual gateway, worker, registry, queue and verifiers with finite provider scripts and exact artifact-hash sandbox fixtures. Fake success is a tested infrastructure boundary, never a model-quality or container-isolation score.
+- Keep real evaluation data in isolated fixture databases while routing live inference through the canonical consenting owner's gateway and ledger. Add serialized suite caps without creating fresh daily allowances, and preserve unknown/reserved usage in the report.
+- Require exact reviewed plan/action approval in the real evaluation driver. Fixed hidden tests are kept out of model context, but their presence inside a container is not a claim of protection against hostile runtime tampering. Unsupported fault injections remain pending.
+- Provide a bounded no-op safety-hook interface for goals and validated actions. Policy denial occurs before effects; exceptions and late/invalid decisions fail closed. This does not replace the existing classifier or add a streaming-output safety claim.
+- Distinguish ordinary worker completion from actual claim interruption when the task and watcher finish together. A normal plan completion must not request cancellation; a lost lease still cleans up its exact claim. Keep deterministic regressions for both outcomes rather than weakening the cancellation assertion.
+
+## Personal settings and subscriptions
+
+- Medha already persists conversations per account. Search now covers entire saved message bodies and titles, and the JSON Lines export includes all of the signed-in user's saved conversations and messages. Account preferences enter inference at user-message priority.
+- Personal chat contributions are opt-in and prospective. The private data pool holds a message reference and consent version. Its live review query excludes projects, assistant replies and withdrawn messages. Editing a contributed message withdraws it. Signing out does not change consent. This release stops at intake and review.
+- An optional recurring Supporter subscription funds the workspace. Existing tools stay available on the free plan. Operators set currency, price, interval and renewal terms on their own Stripe account. The server reads current subscription status directly from Stripe, reuses open checkout sessions and sends customers to the hosted portal for changes. No live service is provisioned by installing Medha.
+
+## Project library and plugins
+
+- The authenticated project library combines the existing private originals, evidence reports and completed lab reports. Earlier text-only uploads keep their stored previews. Generated documents use the same original-file storage and are excluded from automatic evidence indexing and training intake.
+- Project owners enable individual built-in plugins. Chart maker produces SVG directly from numeric coordinates. Document writer uses the configured Medha model. Image generator sends only the entered prompt and fixed rendering parameters to the operator-configured AUTOMATIC1111-compatible endpoint. The service must produce PNG. No external image service is provisioned when the app starts.
+- Enabling a plugin grants the named action within one project. Disabling it preserves previously saved files. A plugin request ID prevents repeat submissions from saving the same output twice. Saved chat replies are independent snapshots.
+
+## App Factory
+
+App Factory reuses the model gateway, account budgets and existing candidate isolation. SQL-backed leases coordinate specialist waves across processes. Private revisioned file snapshots and exact path ownership support concurrent coding and reproducible source archives. The API, model coordinator and build worker have separate responsibilities. The default web build contract uses Python's standard library so isolated verification works without fetching packages. Native builders supply checked receipts and artifact bytes from separately provisioned platform hosts.
+
 ## Model readiness for the unified workspace
 
 Use `MEDHA_REQUIRE_CHAT=true` for a deployment serving model-backed chat. Warm the default model at startup and direct its health check to `/readyz`. The public probe reads bounded registry metadata or the native checkpoint's loaded identity. This prevents repeated public requests from consuming generation capacity. Keep the database-only check for deployments serving the paper library and deterministic research tools. A compatible server controls whether it requires a bearer token. The release operator selects the tag from evaluated models.
@@ -80,6 +133,14 @@ Measure citation existence, exact quotation, expected concepts and abstention in
 Public signup and invitation-only workspace membership share the same personal chat service. Give each verified account a request budget and set a higher aggregate budget for people behind a campus or lab IP. Keep model capacity independent of signup capacity. Use one bounded first-in, first-out queue per application process and release database connections before requests wait. Reject a full queue before editing history. If the user disconnects, cancel the stream and clear its generation claim. A native decoder can stop at the next model step.
 
 Use a larger queue explicitly for the 50-client stub experiment. Report its settings alongside the error rate and latency. Repeat with a deliberately small queue to measure overload and recovery. The production queue should be sized on the chosen hardware.
+
+## App Factory plan correction and delivery
+
+The coordinator may request one correction to malformed planner output for the same requirements revision. It stores validation feedback with the failed attempt and accounts for each model call independently. Dispatch of the corrected graph requires owner approval. A specialist that requests owner input waits for an explicit retry. Schema-constrained decoding is enabled per compatible model profile.
+
+## 2026-12-11 — Validate Factory exports before verification
+
+Planning and patch integration use the source export limits. A revision to shared requirements invalidates completed work that used the previous plan, even if the task descriptions stayed the same.
 
 ## Context for signed-in model calls
 
@@ -104,3 +165,9 @@ The first coding pack uses original toy fixtures and the existing Data Factory p
 ## Native coding pilot
 
 The coding catalogue is read at a pinned revision for provenance. The local experiment uses freshly generated arithmetic fixtures and records code-generation tests on held-out operator–constant combinations. Prompt variants belong to the same split as their underlying task. Generated snippets are scored through a restricted AST evaluator. The pilot remains separate from the approved corpus and production model registry.
+
+## App Factory and hierarchical memory integration
+
+Join the two schema histories with an Alembic merge revision. Both published revisions retain their original ancestry so existing databases can upgrade from either branch. Only the combined head is accepted at production startup.
+
+Apply the untrusted-record instructions whenever saved memories can enter the prompt, even when the turn has no citable evidence. The compact native profile omits saved memories with the other optional records to keep its shorter prompt within budget.

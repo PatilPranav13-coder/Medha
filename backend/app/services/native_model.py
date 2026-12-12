@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 import importlib.util
+from collections import OrderedDict
 from contextlib import nullcontext
 from pathlib import Path
 from threading import Event, Lock
@@ -14,6 +16,10 @@ _lock = Lock()
 _loaded: tuple | None = None
 _identity: tuple | None = None
 _metadata: dict = {}
+_prefix_cache: OrderedDict[tuple[str, str, str], tuple[tuple[object, object], ...]] = OrderedDict()
+_prefix_cache_bytes = 0
+_PREFIX_CACHE_MAX_BYTES = 64 * 1024 * 1024
+_PREFIX_CACHE_MAX_ENTRIES = 4
 
 
 def native_status() -> dict:
@@ -34,6 +40,7 @@ def native_status() -> dict:
         "checkpoint_present": present,
         "runtime_available": available,
         "capability_evaluated": False,
+        "kv_cache_storage_dtype": settings.native_kv_cache_dtype,
         "evidence_level": "experimental_checkpoint",
         "notice": ("Medha automatically selects an internal decoder for each question. The installed bundle is experimental."
                    if settings.native_format == "unified" else
@@ -102,6 +109,45 @@ def _load() -> tuple:
     return _loaded
 
 
+def _cached_system_prefix(net, tokenizer, device, messages, checkpoint_sha256: str):
+    """Return an LRU-cached system-prefix KV state, bounded by retained tensor bytes."""
+    global _prefix_cache_bytes
+    if not messages or messages[0].get("role") != "system":
+        return None, 0
+    import torch
+
+    prefix_ids = [
+        tokenizer.bos_token_id,
+        tokenizer.special_token_ids["<system>"],
+        *tokenizer.encode(messages[0]["content"]),
+    ]
+    if not prefix_ids:
+        return None, 0
+    key_hash = hashlib.sha256(",".join(map(str, prefix_ids)).encode("ascii")).hexdigest()
+    cache_key = (checkpoint_sha256, key_hash, str(device))
+    cached = _prefix_cache.get(cache_key)
+    if cached is not None:
+        _prefix_cache.move_to_end(cache_key)
+        return cached, len(prefix_ids)
+
+    prefix_tensor = torch.tensor([prefix_ids], dtype=torch.long, device=device)
+    with torch.inference_mode():
+        _, _, computed = net(prefix_tensor, use_cache=True)
+    retained = tuple((key.detach(), value.detach()) for key, value in computed)
+    size = sum(t.numel() * t.element_size() for layer in retained for t in layer)
+    if size > _PREFIX_CACHE_MAX_BYTES:
+        return None, 0
+    while _prefix_cache and (
+        len(_prefix_cache) >= _PREFIX_CACHE_MAX_ENTRIES
+        or _prefix_cache_bytes + size > _PREFIX_CACHE_MAX_BYTES
+    ):
+        _, evicted = _prefix_cache.popitem(last=False)
+        _prefix_cache_bytes -= sum(t.numel() * t.element_size() for layer in evicted for t in layer)
+    _prefix_cache[cache_key] = retained
+    _prefix_cache_bytes += size
+    return retained, len(prefix_ids)
+
+
 def verify_native() -> dict:
     """An explicit operator/user request may load weights; catalog reads never do."""
     with _lock:
@@ -133,22 +179,28 @@ def native_prompt_budget() -> PromptBudget:
     return PromptBudget(window, output, lambda text: len(tokenizer.encode(text)), per_message=1, template=2)
 
 
-def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *, max_tokens: int | None = None) -> tuple[str, int, int, str]:
+def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *, max_tokens: int | None = None,
+                    cancelled: Callable[[], bool] | None = None,
+                    max_new_tokens: int | None = None) -> tuple[str, int, int, str]:
     def check_for_disconnect(*_: object) -> None:
         if stop is not None and stop.is_set():
             raise InterruptedError("Native generation cancelled.")
 
     with _lock:
         check_for_disconnect()
+        if cancelled and cancelled():
+            raise RuntimeError("Native request cancelled.")
         net, tokenizer, device = _load()
         import torch
 
         unified = net if settings.native_format == "unified" else None
         window, limit = _native_limits(_metadata["context_tokens"] if unified is not None else net.config.block_size)
-        if max_tokens is not None:
-            if max_tokens < 1:
+        # The Factory gateway and workspace chat use different keyword names.
+        requested_limit = max_tokens if max_tokens is not None else max_new_tokens
+        if requested_limit is not None:
+            if requested_limit < 1:
                 raise ValueError("The requested output limit must be positive.")
-            limit = min(limit, max_tokens)
+            limit = min(limit, requested_limit)
         if unified is not None:
             name, tokens = unified.prompt_for(messages, tokenizer, limit)
             tokenizer, net = tokenizer[name], unified.experts[name]
@@ -163,11 +215,28 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
         # Each decode step calls the module. A per-call hook lets a disconnected
         # client stop at the next forward pass while preserving the model's KV cache.
         hook = net.register_forward_pre_hook(check_for_disconnect) if stop is not None else nullcontext()
+        cache_dtype = {
+            "none": None,
+            "fp16": torch.float16,
+            "bf16": torch.bfloat16,
+        }[settings.native_kv_cache_dtype]
         with hook, torch.inference_mode():
-            # The calibrated prototype verifies its classifier's prediction, so
-            # use the same greedy decode as the standalone checkpoint evaluator.
+            # Unified experts share a checkpoint hash and use their own prompt
+            # framing. Only reuse KV from the decoder chat serialization.
+            prefix_cache, prefix_length = (None, 0)
+            checkpoint_sha256 = _metadata.get("checkpoint_sha256")
+            if cache_dtype is None and unified is None and checkpoint_sha256:
+                prefix_cache, prefix_length = _cached_system_prefix(
+                    net, tokenizer, device, messages, checkpoint_sha256
+                )
+            # Use the verified decoder settings for the science planner.
             sampling = {"top_k": 1} if unified is not None and unified.science_planner else {"temperature": 0.7, "top_p": 0.9}
-            output = net.generate(tokens, max_new_tokens=limit, eos_token_id=tokenizer.eos_token_id, **sampling)
+            output = net.generate(
+                tokens, max_new_tokens=limit,
+                eos_token_id=tokenizer.eos_token_id, cache_dtype=cache_dtype,
+                prefix_key_values=prefix_cache, prefix_length=prefix_length,
+                cancelled=cancelled, **sampling,
+            )
         generated = output[0, len(ids):].tolist()
         answer = tokenizer.decode(generated, skip_special_tokens=True).strip()
         if unified is not None:

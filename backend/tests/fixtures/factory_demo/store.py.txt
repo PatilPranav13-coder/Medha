@@ -1,0 +1,91 @@
+"""Task-management demo storage used by the App Factory acceptance fixture."""
+import datetime
+import hashlib
+import hmac
+import secrets
+import sqlite3
+from contextlib import closing
+
+
+class Store:
+    def __init__(self, path):
+        self.path = path
+        with closing(self.connect()) as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL,
+                    salt BLOB NOT NULL, digest BLOB NOT NULL);
+                CREATE TABLE IF NOT EXISTS sessions (
+                    token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id));
+                CREATE TABLE IF NOT EXISTS tasks (
+                    id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
+                    title TEXT NOT NULL, due TEXT NOT NULL, priority TEXT NOT NULL);
+            """)
+
+    def connect(self):
+        db = sqlite3.connect(self.path)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        return db
+
+    def register(self, name, password):
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80:
+            raise ValueError("Choose a username.")
+        if not isinstance(password, str) or not 10 <= len(password) <= 160:
+            raise ValueError("Use a password between 10 and 160 characters.")
+        salt = secrets.token_bytes(16)
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 120_000)
+        with closing(self.connect()) as db, db:
+            db.execute("INSERT INTO users(name,salt,digest) VALUES(?,?,?)", (name.strip(), salt, digest))
+
+    def login(self, name, password):
+        if not isinstance(name, str) or not isinstance(password, str) or len(password) > 160:
+            return None
+        with closing(self.connect()) as db, db:
+            user = db.execute("SELECT * FROM users WHERE name=?", (name.strip(),)).fetchone()
+            if user is None:
+                return None
+            digest = hashlib.pbkdf2_hmac("sha256", password.encode(), user["salt"], 120_000)
+            if not hmac.compare_digest(user["digest"], digest):
+                return None
+            token = secrets.token_urlsafe(32)
+            db.execute("INSERT INTO sessions VALUES(?,?)", (self.session_key(token), user["id"]))
+            return token
+
+    @staticmethod
+    def session_key(token):
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    def owner(self, token):
+        with closing(self.connect()) as db:
+            row = db.execute("SELECT user_id FROM sessions WHERE token=?", (self.session_key(token),)).fetchone()
+            return row["user_id"] if row else None
+
+    def logout(self, token):
+        with closing(self.connect()) as db, db:
+            db.execute("DELETE FROM sessions WHERE token=?", (self.session_key(token),))
+
+    def tasks(self, owner):
+        with closing(self.connect()) as db:
+            rows = db.execute("SELECT id,title,due,priority FROM tasks WHERE user_id=? ORDER BY due,id", (owner,))
+            return [dict(row) for row in rows]
+
+    def write(self, owner, body, task=None):
+        title, due, priority = (body.get(key) for key in ("title", "due", "priority"))
+        if not isinstance(title, str) or not 1 <= len(title.strip()) <= 150:
+            raise ValueError("Choose a task title.")
+        if not isinstance(due, str) or datetime.date.fromisoformat(due).isoformat() != due:
+            raise ValueError("Choose a valid due date.")
+        if priority not in ("low", "normal", "high"):
+            raise ValueError("Choose a valid priority.")
+        with closing(self.connect()) as db, db:
+            if task is None:
+                return db.execute("INSERT INTO tasks(user_id,title,due,priority) VALUES(?,?,?,?)",
+                                  (owner, title.strip(), due, priority)).lastrowid
+            changed = db.execute("UPDATE tasks SET title=?,due=?,priority=? WHERE id=? AND user_id=?",
+                                 (title.strip(), due, priority, task, owner)).rowcount
+            return task if changed else None
+
+    def remove(self, owner, task):
+        with closing(self.connect()) as db, db:
+            return bool(db.execute("DELETE FROM tasks WHERE id=? AND user_id=?", (task, owner)).rowcount)
