@@ -53,22 +53,25 @@ class ByteBPETokenizer:
         else:
             corpus = [text for text in texts if isinstance(text, str)]
 
-        sequences: list[list[int]] = []
+        # Repeated words always undergo identical merges. Count each distinct
+        # piece once and preserve its multiplicity, including overlapping pairs.
+        sequences: Counter[tuple[int, ...]] = Counter()
         for text in corpus:
             # BPE merges stay inside simple lexical pieces so merges do not span
             # arbitrary whitespace or punctuation boundaries.
             for piece in _PRETOKEN.findall(text):
-                encoded = list(piece.encode("utf-8"))
+                encoded = tuple(piece.encode("utf-8"))
                 if encoded:
-                    sequences.append(encoded)
+                    sequences[encoded] += 1
 
         merges: list[tuple[int, int]] = []
         token_bytes = [bytes((value,)) for value in range(BYTE_VOCAB_SIZE)]
         merge_limit = vocab_size - BYTE_VOCAB_SIZE - len(SPECIAL_TOKENS)
         for _ in range(merge_limit):
             counts: Counter[tuple[int, int]] = Counter()
-            for sequence in sequences:
-                counts.update(zip(sequence, sequence[1:]))
+            for sequence, frequency in sequences.items():
+                for pair in zip(sequence, sequence[1:]):
+                    counts[pair] += frequency
             if not counts:
                 break
             best = min(
@@ -80,8 +83,8 @@ class ByteBPETokenizer:
 
             merged_id = len(token_bytes)
             merged_bytes = token_bytes[best[0]] + token_bytes[best[1]]
-            updated: list[list[int]] = []
-            for sequence in sequences:
+            updated: Counter[tuple[int, ...]] = Counter()
+            for sequence, frequency in sequences.items():
                 output: list[int] = []
                 index = 0
                 while index < len(sequence):
@@ -91,7 +94,7 @@ class ByteBPETokenizer:
                     else:
                         output.append(sequence[index])
                         index += 1
-                updated.append(output)
+                updated[tuple(output)] += frequency
             sequences = updated
             merges.append(best)
             token_bytes.append(merged_bytes)
