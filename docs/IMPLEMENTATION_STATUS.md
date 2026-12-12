@@ -24,6 +24,21 @@ The [v1 integration map](V1_INTEGRATION.md) traces each of the 15 release requir
 | 9 — Infrastructure | Local non-root Docker services, persistent volumes, database migrations, live/ready health endpoints, cookie/origin protections and CI | Hosted service, managed PostgreSQL/S3, GPU inference service, TLS/secret operations, tested backup restoration, distributed limits, load testing, regions/data residency, incident response drill and independent security assessment |
 | 10 — R&D pilots | Testable synthetic workflows and reviewable artifacts for a narrow research loop | Real expert-reviewed literature/research projects, aircraft/chip/materials/quantum demonstrations, external research teams, measured benefits, reliable institutional onboarding |
 
+## Coding-model training goal and canonical data pool
+
+The coding model's canonical data-pool catalogue is maintained at `data-pools/coding/`:
+
+- `data-pools/coding/Medha_Coding_Data_Pool.xlsx` — source catalogue workbook.
+- `data-pools/coding/MEDHA_CODING_DATA_POOL_SPEC.md` — acquisition, rights, quality and pipeline specification.
+- `data-pools/coding/SOURCES.json` — machine-readable discovery registry for models and workers.
+- `data-pools/coding/README.md` — consumption instructions.
+- `docs/goals/CODING_MODEL_TRAINING_GOALS.md` — detailed coding-model goals.
+
+Remote machine-readable discovery URL after merge to main:
+`https://raw.githubusercontent.com/PatilPranav13-coder/Medha/main/data-pools/coding/SOURCES.json`
+
+Other models must discover the pool from these repository paths rather than undocumented local paths or chat context. They must not automatically train on every linked source. Source links are catalogues, not downloaded datasets or permission grants. Large raw sources, quarantine and approved training shards must live in configured object storage/data volumes, outside Git. Configure `MEDHA_DATA_POOL_STORAGE_URI`, `MEDHA_DATA_POOL_RAW_URI`, `MEDHA_DATA_POOL_APPROVED_URI` and `MEDHA_DATA_POOL_HOLDOUT_URI`; these are configuration requirements until provisioned. Training workers must consume immutable approved manifests only, with checksums, licence evidence, source revisions and data-card versions recorded for every checkpoint.
+
 ## What works without a model
 
 1. Create an account and private project.
