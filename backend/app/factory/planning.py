@@ -107,7 +107,7 @@ def validate_plan(value: dict, platforms: list[str], web_runtime: str = "auto") 
     if "web" in platform_set:
         exact = {path for t in tasks.values() for path in t.paths}
         if web_runtime == "typescript" or uses_client(exact):
-            if not CLIENT <= exact or exact & (MANIFESTS.keys() | {"client.js"}):
+            if not CLIENT <= exact or exact & (MANIFESTS.keys() | {"client.js", "requirements.lock"}):
                 raise ValueError("Assign client.ts and tests/client.test.mjs. The builder owns the manifests and client.js.")
         if not {"server.py", "tests/__init__.py"} <= exact or not any(
                 path.startswith("tests/test_") and path.endswith(".py") for path in exact):

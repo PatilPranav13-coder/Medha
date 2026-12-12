@@ -127,17 +127,19 @@ jobs:
           docker build -f backend/app/sandbox/images/Dockerfile.python -t medha-sandbox-python:3.11.18-v2 .
           docker build -f backend/app/sandbox/images/Dockerfile.node -t medha-sandbox-node:24.22.3-v2 .
           docker build -f backend/app/sandbox/images/Dockerfile.web -t medha-sandbox-web:1 .
+          docker build -f backend/app/sandbox/images/Dockerfile.pdf -t medha-sandbox-pdf:1 .
+          echo "MEDHA_FACTORY_PYTHON_PDF_SHA256=$(docker image inspect --format '{{.Id}}' medha-sandbox-pdf:1)" >> "$GITHUB_ENV"
           echo "MEDHA_FACTORY_NODE_WEB_SHA256=$(docker image inspect --format '{{.Id}}' medha-sandbox-web:1)" >> "$GITHUB_ENV"
           echo "MEDHA_FACTORY_PYTHON_APP_SHA256=$(docker image inspect --format '{{.Id}}' medha-sandbox-python:3.11.18-v2)" >> "$GITHUB_ENV"
           docker info
           docker image inspect medha-sandbox-python:3.11.18-v2 medha-sandbox-node:24.22.3-v2
-      - name: Require both pinned full-stack profiles and enforced cgroups
-        run: PYTHONPATH=backend python -m app.factory.profiles.registry
+      - name: Require all three pinned profiles and enforced cgroups
+        run: PYTHONPATH=backend python -m app.factory.profiles.registry --with-pdf
       - name: Run real container isolation gates
         env:
           MEDHA_REQUIRE_AGENT_DOCKER_TESTS: "1"
           MEDHA_FACTORY_DEMO_OUT: ${{ runner.temp }}/medha-factory-demo
-        run: python -m pytest backend/tests/test_sandbox_docker.py backend/tests/test_factory_builds.py backend/tests/test_factory_demo.py -v -rs
+        run: python -m pytest backend/tests/test_sandbox_docker.py backend/tests/test_factory_builds.py backend/tests/test_factory_demo.py backend/tests/test_factory_resolution.py -v -rs
       - name: Publish verified App Factory examples
         uses: actions/upload-artifact@v4
         with:

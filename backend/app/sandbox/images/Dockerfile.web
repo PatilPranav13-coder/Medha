@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # The acquisition stage sees only the reviewed catalogue and fetcher.
-FROM python:3.11.18-slim-bookworm AS supply
+FROM python:3.11.18-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1 AS supply
 COPY backend/app/factory/profiles/acquire.py backend/app/factory/profiles/approved.json /supply/
 RUN --mount=type=cache,target=/cache,sharing=locked python -I -S /supply/acquire.py
 RUN --network=none mkdir /compiler && tar -xzf /compiler.tgz --strip-components=1 --no-same-owner -C /compiler
