@@ -119,15 +119,30 @@ def _markdown(model: str, report: dict[str, Any], category_bar: dict[str, float]
         lines.append(f"| {category} | {values['passed']}/{values['total']} ({values['rate']:.1%}) | {low:.1%}–{high:.1%} | {gate} |")
     latency = report["latency_seconds"]
     lines += ["", f"Latency: p50 {latency['p50']:.3f}s, p95 {latency['p95']:.3f}s; estimated output {report['estimated_tokens_per_second_mean']:.2f} tokens/s.", f"Peak process RSS: {report['peak_rss_mb']} MB (null means unavailable).", "", "Scores are measured only for the run represented by this report. The 95% Wilson interval is descriptive and does not establish parity with another product."]
+    if gate := report.get("release_gate"):
+        lines.extend(["", "Automated capability gate: " + ("PASS" if gate["passed"] else "FAIL")])
+        lines.extend(f"- {failure}" for failure in gate["failures"])
     return "\n".join(lines) + "\n"
 
 
-def write_report(model: str, output_dir: str | Path, report: dict[str, Any]) -> Path:
+def write_report(model: str, output_dir: str | Path, report: dict[str, Any], *, release_gate: bool = False) -> Path:
     directory = Path(output_dir)
     directory.mkdir(parents=True, exist_ok=True)
     bar = json.loads(Path(__file__).with_name("bar.json").read_text(encoding="utf-8"))
     report["model"] = model
     report["thresholds"] = bar
+    if release_gate:
+        failures = []
+        for category, threshold in bar.items():
+            score = report["categories"].get(category)
+            if not score or not score["total"]:
+                failures.append(f"{category} has no scored tasks")
+            elif score["rate"] < threshold:
+                failures.append(f"{category} scored {score['rate']:.1%} (required {threshold:.1%})")
+        errors = sum(row["error_type"] is not None for row in report["results"])
+        if errors:
+            failures.append(f"{errors} task(s) had provider or checker errors")
+        report["release_gate"] = {"passed": not failures, "failures": failures}
     (directory / "metrics.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     (directory / "report.md").write_text(_markdown(model, report, bar), encoding="utf-8")
     with (directory / "human_review.csv").open("w", encoding="utf-8", newline="") as handle:
