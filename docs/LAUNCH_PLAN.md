@@ -1,4 +1,4 @@
-> The original build order and milestone stops below still apply. The [current beta checkpoint](BETA_CHECKPOINT.md) evaluates them against the unified Next.js and FastAPI application.
+> The owner has changed the release goal to a [full public launch](PUBLIC_RELEASE.md). The build order and technical milestone gates below still apply. The [WP5–WP7 checkpoint](BETA_CHECKPOINT.md) records the evidence from the original beta plan.
 
 # MedhaAI public beta launch plan
 

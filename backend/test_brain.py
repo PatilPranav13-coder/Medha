@@ -73,7 +73,18 @@ class OpenAICompatTests(unittest.TestCase):
         self.assertEqual(authorization, "Bearer test-secret")
         self.assertEqual(body["model"], "local-tag")
         self.assertEqual(body["max_tokens"], 12)
+        self.assertEqual(body["temperature"], 0.4)
+        self.assertEqual(body["top_p"], 0.8)
         self.assertTrue(body["stream"])
+
+    def test_provider_sampling_defaults_omit_fields_during_warmup_and_generation(self):
+        brain = OpenAICompatBrain(self.base_url, "served-model", send_sampling_parameters=False)
+        brain.warmup()
+        self.assertEqual("".join(brain.generate_stream([], GenerationParams())), "Hello from Medha")
+        self.assertEqual(len(self.server_state["requests"]), 2)
+        for _, _, body in self.server_state["requests"]:
+            self.assertNotIn("temperature", body)
+            self.assertNotIn("top_p", body)
 
     def test_remote_failure_retries_before_any_token(self):
         self.server_state["failures"] = 1

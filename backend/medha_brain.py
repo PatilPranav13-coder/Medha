@@ -120,6 +120,8 @@ class OpenAICompatBrain:
         supports_search_synthesis: bool = False,
         opener: Callable[..., object] = urllib.request.urlopen,
         sleeper: Callable[[float], None] = time.sleep,
+        *,
+        send_sampling_parameters: bool = True,
     ) -> None:
         if not model:
             raise ValueError("A model name is required for the OpenAI-compatible brain.")
@@ -129,6 +131,7 @@ class OpenAICompatBrain:
         self.timeout = timeout
         self.retries = retries
         self.max_output_tokens = max_output_tokens
+        self.send_sampling_parameters = send_sampling_parameters
         # Synthesis is opt-in because a compatible endpoint is not automatically capable enough.
         self.supports_search_synthesis = supports_search_synthesis
         self._opener = opener
@@ -139,14 +142,15 @@ class OpenAICompatBrain:
         return self.base_url + "/chat/completions"
 
     def _request(self, messages: Sequence[Message], params: GenerationParams) -> urllib.request.Request:
-        body = json.dumps({
+        payload: dict[str, object] = {
             "model": self.model,
             "messages": list(messages),
             "stream": True,
-            "temperature": params.temperature,
-            "top_p": params.top_p,
             "max_tokens": min(params.max_tokens, self.max_output_tokens),
-        }).encode("utf-8")
+        }
+        if self.send_sampling_parameters:
+            payload.update(temperature=params.temperature, top_p=params.top_p)
+        body = json.dumps(payload).encode("utf-8")
         headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
         if self.api_key:
             headers["Authorization"] = "Bearer " + self.api_key
@@ -276,7 +280,7 @@ class MedhaExperimentalBrain:
         self._load()
 
 
-def build_brain(settings: Settings) -> Brain:
+def build_brain(settings: Settings, *, send_sampling_parameters: bool = True) -> Brain:
     settings.validate()
     if settings.brain_provider == "stub":
         return StubBrain()
@@ -290,6 +294,7 @@ def build_brain(settings: Settings) -> Brain:
         retries=settings.brain_retries,
         max_output_tokens=settings.max_output_tokens,
         supports_search_synthesis=settings.search_synthesis_enabled,
+        send_sampling_parameters=send_sampling_parameters,
     )
 
 

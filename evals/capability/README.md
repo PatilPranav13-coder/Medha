@@ -18,6 +18,16 @@ python -m evals.capability --release-gate --brain openai_compat --model "$MODEL_
 
 The release command checks both pinned Docker workers before contacting the model. It returns 2 for blocked preflight and 1 when a measured run falls below [the category thresholds](bar.json), lacks a scored category, or encounters a provider or checker error. For a completed run, `metrics.json` and `report.md` retain the gate outcome. A pass covers the automated capability thresholds. The owner still reviews the human samples and verifies signed-in generation and capacity on the target host.
 
+## Compare two served models
+
+Run both models with `--release-gate` at the same Git revision. For a baseline that requires provider sampling defaults, add `--provider-sampling-defaults` to both runs. This omits temperature and top-p during warmup and generation. The report records the request settings and a fingerprint of the tasks, prompt, and scoring code. Record the deployed model versions and actual provider defaults separately.
+
+```sh
+python -m evals.capability.compare reports/medha/metrics.json reports/claude/metrics.json
+```
+
+The offline comparator pairs tasks by ID and rejects fixture, mismatched, or unscorable runs. It prints the paired counts and a one-sided exact sign-test result. Exit 0 requires a candidate capability-gate pass, a statistically significant win at 0.05, and no observed category losses in aggregate. Exit 1 means these criteria were not met. Exit 2 means the inputs could not be compared. The result applies to this task bank. See the [full public launch plan](../../docs/PUBLIC_RELEASE.md) for held-out workflows and deployment gates.
+
 The Python and JavaScript checkers require a local Linux Docker worker. Prepare the versioned images before running the suite:
 
 ```sh

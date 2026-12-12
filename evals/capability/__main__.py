@@ -22,7 +22,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", required=True, help="Output directory, for example reports/qwen3-8b/")
     parser.add_argument("--release-gate", action="store_true",
                         help="Require the served beta model, both Docker workers and all capability thresholds.")
+    parser.add_argument("--provider-sampling-defaults", action="store_true",
+                        help="Omit temperature and top_p on OpenAI-compatible requests.")
     args = parser.parse_args(argv)
+    if args.provider_sampling_defaults and args.brain != "openai_compat":
+        parser.error("--provider-sampling-defaults requires --brain openai_compat")
     if args.release_gate:
         if args.brain != "openai_compat":
             parser.error("--release-gate requires --brain openai_compat for the served beta model")
@@ -31,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
             for failure in failures:
                 print(f"Capability gate blocked: {failure}", file=sys.stderr)
             return 2
-    brain = make_brain(args.brain, args.model)
+    brain = make_brain(args.brain, args.model, send_sampling_parameters=not args.provider_sampling_defaults)
     brain.warmup()
     report = run_suite(brain)
     report["provider"] = args.brain
