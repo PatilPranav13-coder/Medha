@@ -195,3 +195,13 @@ and keep test output separate from trusted measurements. The CI browser may
 open only a reviewed, hash-pinned example and contacts the offline server via
 a temporary loopback bridge. Use the native checkpoint tokenizer before
 attempting a live planner call. A successful preflight is only a capacity check.
+
+## Native web planning experiment
+
+Preserve the coding checkpoint and fine-tune a separate, versioned tagger on
+original synthetic briefs. The model proposes features. Trusted code assigns
+roles, dependencies, tests and file paths, then runs both Factory validators.
+Use the planner only in an offline preview and isolated scheduler tests until
+unfamiliar wording, omissions and negation have stronger evidence. Keep the
+default coordinator, model gateway and owner approval unchanged. Publish
+weights as expiring CI artifacts. See [model measurements and reproduction](WEB_PLANNER.md).
