@@ -261,7 +261,8 @@ def test_complete_plan_requires_exactly_one_receipt_per_target():
         assert not verification_passed({**success, "builds": invalid}, ["web", "ios"])
 
 
-def test_download_rechecks_archived_evidence_without_builder_environment(signed_in, monkeypatch):
+@pytest.mark.parametrize("damage", ["http", "missing_checks", "malformed_checks", "malformed_receipt", "missing_outputs_legacy"])
+def test_download_rechecks_archived_evidence_without_builder_environment(signed_in, monkeypatch, damage):
     from app.db import SessionLocal
     from app.factory import engine, graph
     from app.factory.models import FactoryAttempt
@@ -290,7 +291,20 @@ def test_download_rechecks_archived_evidence_without_builder_environment(signed_
     with SessionLocal() as db:
         attempt = db.get(FactoryAttempt, attempt_id)
         saved = deepcopy(attempt.result)
-        next(c for c in saved["receipt"]["checks"] if c["name"] == "HTTP startup")["api_status"] = 503
+        if damage == "http":
+            next(c for c in saved["receipt"]["checks"] if c["name"] == "HTTP startup")["api_status"] = 503
+        elif damage == "missing_checks":
+            del saved["receipt"]["checks"]
+        elif damage == "malformed_checks":
+            saved["receipt"]["checks"] = ["bad stage"]
+        elif damage == "malformed_receipt":
+            saved["receipt"] = ["invalid"]
+        else:
+            from app.factory.profiles.evidence import saved_web
+            del saved["receipt_sha256"]
+            attempt.result = deepcopy(saved)
+            assert saved_web(attempt)
+            del saved["receipt"]["builds"][0]["outputs"]
         attempt.result = saved
         db.commit()
     assert signed_in.get(url).status_code == 404
@@ -298,6 +312,9 @@ def test_download_rechecks_archived_evidence_without_builder_environment(signed_
     state = signed_in.get(path).json()
     assert state["status"] == "blocked" and not state["verification"]["passed"]
     assert not state["build_history"][0]["downloadable"]
+    if damage in {"missing_checks", "malformed_checks", "malformed_receipt"}:
+        assert state["build_history"][0]["checks"] == []
     assert not state["verification"]["builds"][0]["downloadable"]
     # Source remains available for debugging independently of the compiled package.
-    assert signed_in.get(f"{path}/attempts/{attempt_id}/source").status_code == 200
+    source_status = 404 if damage == "malformed_receipt" else 200
+    assert signed_in.get(f"{path}/attempts/{attempt_id}/source").status_code == source_status

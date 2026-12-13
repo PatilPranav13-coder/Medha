@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 from app.factory import repair
+from app.factory.builds import distribution
 from app.factory.graph import digest
 from app.factory.models import FactoryAttempt
 from app.factory.profiles import registry
@@ -89,6 +90,9 @@ def saved_web(attempt: FactoryAttempt) -> bool:
         # Older receipts predate the checksum. Still validate their measurements.
         if "receipt_sha256" in result:
             _require(digest(receipt) == result["receipt_sha256"])
+        else:
+            # Legacy receipts have no aggregate checksum covering compiled bytes.
+            distribution(web, result["snapshot"])
         validate(result["snapshot"], receipt, web, attempt.revision, publishing=False)
         return True
     except (AttributeError, KeyError, TypeError, ValueError):

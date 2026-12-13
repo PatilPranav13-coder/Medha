@@ -161,7 +161,7 @@ def source(project_id: str, run_id: str, db: Db, user: Owner):
 def archived(db: Session, run_id: str, attempt_id: str, *, require_build: bool = False) -> dict:
     row = db.scalar(select(FactoryAttempt).where(FactoryAttempt.run_id == run_id,
                     FactoryAttempt.id == attempt_id, FactoryAttempt.task_key == "__verify"))
-    if not row or not row.result.get("receipt") or not row.result.get("snapshot"):
+    if not row or not isinstance(row.result.get("receipt"), dict) or not row.result.get("snapshot"):
         raise HTTPException(404, "Build attempt not found.")
     if require_build and not saved_web(row):
         raise HTTPException(404, "No verified build is available for this attempt.")
