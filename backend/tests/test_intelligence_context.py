@@ -350,6 +350,21 @@ def test_verified_build_recalls_declared_stack_and_repair_without_copying_plan(s
     assert any(ref["origin"] == "factory" and ref["kind"] == "episode" for ref in result["context"]["items"])
 
 
+def test_legacy_note_stays_in_project_chat_and_out_of_unrelated_builds(signed_in, gateway):
+    pid = project(signed_in)
+    note = signed_in.post("/api/memories", json={
+        "label": "Preferred language", "content": "Use Python for backend examples.", "project_id": pid,
+    }).raise_for_status().json()
+    _memory(signed_in, "Unrelated tolerances", kind="technical", label="Electrical spec", project_id=pid)
+    item = preview(signed_in, CHAT, project_id=pid)
+    assert item["context"]["memory_ids"] == [note["id"]]
+    result = submit(signed_in, item, CHAT)
+    assert result["context"]["memory_ids"] == [note["id"]]
+    assert "Preferred language" in gateway.requests[0].messages[-1]["content"]
+    assert not preview(signed_in, BUILD, project_id=pid)["context"]["memory_ids"]
+    assert not preview(signed_in, CHAT)["context"]["memory_ids"]
+
+
 def test_backward_compatible_receipt():
     old = Context.model_validate({"project_id": None, "memory_ids": ["old"], "document_ids": []})
     assert old.memory_ids == ["old"] and not old.items

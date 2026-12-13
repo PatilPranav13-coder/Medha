@@ -319,9 +319,15 @@ def ranked_memories(
     for item in candidates:
         if len(selected) >= limit:
             break
-        # General preferences and project decisions may be useful across
-        # topics. Don't fill spare prompt space with unrelated private notes.
-        if focused and not (item.kind == "preference" or item.project_id and item.kind in {"decision", "project_fact"}):
+        # The original workspace saved every project preference as a
+        # semantic note. Keep that chat fallback within its own project.
+        # The planner still needs a match for such untyped notes.
+        standing = item.kind == "preference" or (
+            item.project_id is not None and (
+                item.kind in {"decision", "project_fact"} or (item.kind == "semantic" and not project_only)
+            )
+        )
+        if focused and not standing:
             continue
         if item.id not in selected_ids:
             selected.append(item)
