@@ -115,7 +115,10 @@ async def verify(payload: dict, *, runner: SandboxRunner | None = None) -> dict:
             return [{**item, "name": platform + " " + item["name"]} for item in evidence], build
         except (BuildError, httpx.HTTPError, TimeoutError) as exc:
             detail = str(exc) if isinstance(exc, BuildError) else "The configured build service was unavailable or timed out."
-            return [check(platform + " build", "failed", detail)], {"platform": platform, "status": "failed", "detail": detail}
+            # An unreachable worker or unverifiable receipt is not evidence of a
+            # source defect. Only explicit failed checks can spend a repair round.
+            return [check(platform + " build", "unavailable", detail, error={"category": "infrastructure"})], {
+                "platform": platform, "status": "unavailable", "detail": detail}
 
     results = await asyncio.gather(*(target(platform) for platform in platforms))
     checks = [check("Source package", "passed", "Created a bounded, deterministic ZIP of the integrated files."),

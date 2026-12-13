@@ -7,6 +7,7 @@ from sqlalchemy import select, update
 
 from app.factory.graph import PLATFORMS
 from app.factory.models import FactoryAttempt, FactoryEvent, FactoryRun, FactoryTask
+from app.factory.profiles.evidence import saved_web
 from app.models import Project, utc_now
 from app.sandbox.workspace import validate_files
 
@@ -84,8 +85,7 @@ def view(db, run):
             "build_history": [{"attempt_id": a.id, "revision": a.revision, "status": a.status,
                                "source_sha256": a.result["receipt"].get("source_sha256"),
                                "checks": a.result["receipt"]["checks"],
-                               "downloadable": any(b.get("platform") == "web" and b.get("status") == "passed"
-                                                   for b in a.result["receipt"]["builds"])}
+                               "downloadable": saved_web(a)}
                               for a in attempts if a.task_key == "__verify" and a.result.get("receipt")],
             "verification": run.verification, "created_at": timestamp(run.created_at), "updated_at": timestamp(run.updated_at),
             "events": [event_view(e, run.project_id) for e in events],

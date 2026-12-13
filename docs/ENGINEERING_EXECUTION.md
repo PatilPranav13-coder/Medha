@@ -43,6 +43,27 @@ skip, coordinator heartbeat or successful download is insufficient proof of exec
 See also [sandbox boundaries](SANDBOX_THREAT_MODEL.md), [App Factory](APP_FACTORY.md)
 and [validation](VALIDATION.md).
 
+## WP0 review of main at 8f0bc6d
+
+The audit above describes an earlier baseline. The current web path uses
+the existing ownership graph, SQL attempts and owner review. The builder
+selects a reviewed profile in `factory/profiles/registry.py` and executes
+fixed stages in `profiles/execution.py`. The separate agent tool registry
+does not acquire compiler permissions. The resolver and build-time cache
+implement WP2 for the reviewed TypeScript and optional PDF package pins.
+The CI task board uses recorded specialist responses and real Docker and
+Chrome execution. A live, owner-authorized coding model is still required
+for the remaining WP3 gate. Native SDKs and later labs remain gated.
+
+The review found that a passing stage label could conceal missing test
+counts or contradictory measurements. The coordinator now verifies
+commands, compilers, image IDs, zero exit codes, test counts, lint coverage,
+asset hash, HTTP and API status, and any repair baseline before publishing.
+New receipts include a checksum. Existing receipts still undergo measurement
+checks. The API rechecks the saved attempt and source when serving a build.
+A checksum detects accidental changes and cannot authenticate an untrusted
+builder. Source remains inspectable after a failed build.
+
 ## WP1 operator guide
 
 The new workflow is part of the existing web target. In App Factory select

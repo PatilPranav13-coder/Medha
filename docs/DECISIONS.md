@@ -177,6 +177,15 @@ containers. Preserve failed evidence, separate source from distribution hashes
 and require fresh checks after repairs. Leave the existing portable Python and
 remote native contracts available. See [WP0 and acceptance gates](ENGINEERING_EXECUTION.md).
 
+## Recheck build measurements on publication and retrieval
+
+Reject missing, duplicate and contradictory stage evidence. The verifier
+must use pinned images on the builder. A download rechecks the recorded
+image IDs, profile contract and receipt, so the web API needs no Docker
+socket or builder configuration. A worker outage or an unverifiable remote
+receipt blocks publication without spending a source repair round. Only
+an explicit failed build is evidence for an automatic repair.
+
 ## Native coding pilot
 
 The coding catalogue is read at a pinned revision for provenance. The local experiment uses freshly generated arithmetic fixtures and records code-generation tests on held-out operator–constant combinations. Prompt variants belong to the same split as their underlying task. Generated snippets are scored through a restricted AST evaluator. The pilot remains separate from the approved corpus and production model registry.

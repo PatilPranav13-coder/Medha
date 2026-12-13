@@ -10,7 +10,7 @@ from app.factory.repair import test_failure
 from app.factory.builds import BuildError, source_digest, source_zip
 from app.factory.profiles.acquire import APPROVED
 from app.factory.profiles.registry import NODE, PDF, PYTHON, TS, Profile, Stage
-from app.sandbox.checks import COUNT_FIELDS
+from app.factory.profiles.evidence import complete_suite
 from app.sandbox.runner import SandboxResult, SandboxRunner
 
 
@@ -122,8 +122,7 @@ class WebJob:
         if "error" in row:
             return False
         tests = (result.checks or {}).get("tests", {})
-        ok = (tests.get("status") == "pass" and tests.get("total", 0) > 0 and tests.get("total") == tests.get("passed")
-              and all(tests.get(k) == 0 for k in COUNT_FIELDS[2:]))
+        ok = complete_suite(tests)
         row.update(counts=tests, detail="Measured by " + ("node:test." if profile == NODE else "unittest."))
         if ok and result.exit_code == 0:
             row["status"] = "passed"
@@ -132,7 +131,8 @@ class WebJob:
                        detail="Require a successful exit and nonempty suite without skips or failures.")
         if profile.runtime == "python":
             lint = (result.checks or {}).get("lint", {})
-            passed = lint.get("status") == "pass"
+            passed = (lint.get("status") == "pass" and type(lint.get("checked_files")) is int
+                      and lint["checked_files"] > 0)
             self.checks.append(check("Static analysis", "passed" if passed else "failed", "Pinned Ruff correctness rules.",
                                      files=lint.get("checked_files", 0), **({} if passed else {"error": {"category": "lint"}})))
             ok = ok and passed

@@ -148,7 +148,7 @@ class ProtocolRunner:
             counts.update(total=count, passed=count, status="pass")
             if self.mode == "skips" and language == "node":
                 counts["skipped"] = 1
-            return SandboxResult(0, checks={"tests": counts, "lint": {"status": "pass"}}, **options)
+            return SandboxResult(0, checks={"tests": counts, "lint": {"status": "pass", "checked_files": 3}}, **options)
         record = {"observed_http": 200, "startup_ms": 34, "api_status": 200,
                   "asset_sha256": builds.source_digest(b"compiled"), "untrusted": "private"}
         if self.mode in record:
@@ -192,3 +192,112 @@ def test_archive_rejects_unbound_proofs_and_source_substitution(monkeypatch):
         with pytest.raises(ValueError):
             _archive_web(run, SimpleNamespace(id="v"), rejected)
     assert run.archive_bytes == 0
+
+
+@pytest.mark.parametrize("defect", [
+    "missing_counts", "empty_suite", "boolean_count", "skipped", "failed", "missing_api", "startup_status",
+    "bad_latency", "wrong_command", "compiler", "compiler_diagnostics", "oom", "duplicate_check",
+    "duplicate_build", "empty_lint", "false_exit", "stale_repair",
+])
+def test_reject_inconsistent_web_measurements_before_archiving(monkeypatch, defect):
+    from types import SimpleNamespace
+    from app.factory import engine, repair
+
+    pins(monkeypatch)
+    run = SimpleNamespace(files=FILES, revision=1, archive_bytes=0, prior_verification={})
+    if defect == "stale_repair":
+        run.prior_verification["repair_guard"] = {"tests_sha256": repair.test_fingerprint(FILES),
+                                                  "failed_sha256": "0" * 64}
+    proof = asyncio.run(verification.verify({"platforms": ["web"], "files": FILES, **run.prior_verification},
+                                            runner=ProtocolRunner()))
+    assert proof["passed"]
+    checks = {c["name"]: c for c in proof["checks"]}
+    counts = checks["Client tests"]["counts"]
+    if defect == "missing_counts":
+        del checks["Unit and integration tests"]["counts"]
+    elif defect == "empty_suite":
+        counts.update(total=0, passed=0)
+    elif defect == "boolean_count":
+        counts.update(total=True, passed=True)
+    elif defect in ("skipped", "failed"):
+        counts[defect] = 1
+    elif defect == "missing_api":
+        del checks["HTTP startup"]["api_status"]
+    elif defect == "startup_status":
+        checks["HTTP startup"]["observed_http"] = 503
+    elif defect == "bad_latency":
+        checks["HTTP startup"]["startup_ms"] = -1
+    elif defect == "wrong_command":
+        checks["Client tests"]["command"] = ["node", "--version"]
+    elif defect == "compiler":
+        checks["Python compilation"]["compiler"] = "other"
+    elif defect == "compiler_diagnostics":
+        checks["TypeScript compilation"]["diagnostics"] = [{"code": 2322}]
+    elif defect == "oom":
+        checks["Client tests"]["resources"]["oom_killed"] = True
+    elif defect == "duplicate_check":
+        proof["checks"].append(dict(checks["Client tests"]))
+    elif defect == "duplicate_build":
+        proof["builds"].append(dict(proof["builds"][0]))
+    elif defect == "empty_lint":
+        checks["Static analysis"]["files"] = 0
+    elif defect == "false_exit":
+        checks["Client tests"]["exit_code"] = False
+    elif defect == "stale_repair":
+        checks["Regression protection"]["failed_sha256"] = "1" * 64
+    attempt = SimpleNamespace(id="test", result={})
+    with pytest.raises(ValueError, match="invalid_verification_result"):
+        engine._archive_web(run, attempt, proof)
+    assert not attempt.result and not run.archive_bytes
+
+
+def test_complete_plan_requires_exactly_one_receipt_per_target():
+    from app.factory.graph import verification_passed
+    web = {"platform": "web", "status": "passed"}
+    ios = {"platform": "ios", "status": "passed"}
+    success = {"passed": True, "checks": [{"status": "passed"}]}
+    assert verification_passed({**success, "builds": [ios, web]}, ["web", "ios"])
+    for invalid in ([web, web], [web], [ios, web, {**web, "status": "failed"}], [web, ios, ios]):
+        assert not verification_passed({**success, "builds": invalid}, ["web", "ios"])
+
+
+def test_download_rechecks_archived_evidence_without_builder_environment(signed_in, monkeypatch):
+    from app.db import SessionLocal
+    from app.factory import engine, graph
+    from app.factory.models import FactoryAttempt
+
+    pins(monkeypatch)
+    project = signed_in.post("/api/projects", json={"name": "Build receipts"}).json()["id"]
+    owner = signed_in.get("/api/auth/me").json()["id"]
+    with SessionLocal() as db:
+        run = engine.create_run(db, project, owner, "Create a sample web application", ["web"], 1, 5000)
+        run.files = FILES
+        proof = asyncio.run(verification.verify({"platforms": ["web"], "files": FILES}, runner=ProtocolRunner()))
+        attempt = FactoryAttempt(run_id=run.id, task_key="__verify", role="verification", revision=1,
+                                 status="completed", reserved=0, digest=graph.digest(FILES))
+        db.add(attempt)
+        db.flush()
+        engine._archive_web(run, attempt, proof)
+        run.verification = proof
+        run.status = "completed"
+        db.commit()
+        path = f"/api/projects/{project}/factory/{run.id}"
+        attempt_id = attempt.id
+    for profile in registry.REGISTRY.values():
+        monkeypatch.delenv(f"MEDHA_FACTORY_{profile.name.upper()}_SHA256")
+    url = path + "/builds/web"
+    assert signed_in.get(url).status_code == 200
+    with SessionLocal() as db:
+        attempt = db.get(FactoryAttempt, attempt_id)
+        saved = deepcopy(attempt.result)
+        next(c for c in saved["receipt"]["checks"] if c["name"] == "HTTP startup")["api_status"] = 503
+        attempt.result = saved
+        db.commit()
+    assert signed_in.get(url).status_code == 404
+    assert signed_in.get(url, params={"attempt_id": attempt_id}).status_code == 404
+    state = signed_in.get(path).json()
+    assert state["status"] == "blocked" and not state["verification"]["passed"]
+    assert not state["build_history"][0]["downloadable"]
+    assert not state["verification"]["builds"][0]["downloadable"]
+    # Source remains available for debugging independently of the compiled package.
+    assert signed_in.get(f"{path}/attempts/{attempt_id}/source").status_code == 200

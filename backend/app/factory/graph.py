@@ -118,5 +118,7 @@ def verification_passed(result: dict, platforms: list[str]) -> bool:
         return False
     if not isinstance(builds, list) or any(not isinstance(b, dict) for b in builds):
         return False
-    return all(any(b.get("platform") == platform and b.get("status") == "passed" for b in builds)
-               for platform in platforms)
+    # A second (possibly failing) receipt must not be hidden by a passing one.
+    return (bool(platforms) and len(builds) == len(platforms)
+            and all(b.get("status") == "passed" and b.get("platform") in platforms for b in builds)
+            and {b["platform"] for b in builds} == set(platforms))
