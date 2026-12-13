@@ -4,6 +4,8 @@ The [unified native model](../docs/UNIFIED_NATIVE_MODEL.md) combines three nativ
 
 This folder contains an experimental decoder-only Transformer trained from random initialization. Its byte-level BPE tokenizer, RoPE, RMSNorm, SwiGLU, grouped-query attention, KV cache, and versioned checkpoint format are learning and research code. The small model is not Medha's production assistant brain and is not retrained as part of the public-beta work.
 
+See [native skill measurements and training commands](../docs/NATIVE_SKILLS.md) for the CPU coding, conversation, source selection and flowchart experiments.
+
 ## Development
 
 Use Python 3.11+ and install `requirements.txt` from the repository root. To run this folder's tests exactly as CI does:

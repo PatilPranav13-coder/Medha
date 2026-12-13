@@ -229,8 +229,13 @@ def test_cache_write_premium_is_reserved_in_preflight(db: Session, monkeypatch: 
 
 def report_fixture(directory: Path, model: str, miss: str) -> dict:
     """Use the actual 210-task report writer with fake generation and offline checks."""
+    # The last prompt deliberately contains no answers. Key the fake provider
+    # by the complete user history so it exercises the conversation runner.
+    replies = {tuple(t["turns"]): t["expected"] for t in runner.load_tasks() if t["checker"] == "multi_turn"}
+
     def generate(_brain, messages):
-        return messages[-1]["content"].split("Return exactly: ")[-1], 0.01, 0.02
+        history = tuple(m["content"] for m in messages if m["role"] == "user")
+        return replies.get(history, "fixture reply"), 0.01, 0.02
 
     def check(task, _generated):
         return task["id"] != miss, ""

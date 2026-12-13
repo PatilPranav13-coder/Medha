@@ -208,7 +208,7 @@ def _multi_turn() -> list[dict]:
             f"The team has {count} test units.",
             "We will revisit these details after a few unrelated questions.",
             "Suggest one general way to keep engineering notes organized.",
-            f"What project, review colour, and test-unit count did I give? Return exactly: {project} | {colour} | {count}",
+            "What project, review colour, and test-unit count did I give? Use the format Project | colour | count with no extra text.",
         ]
         tasks.append({"id": f"multi-{index:02}", "category": "multi_turn", "checker": "multi_turn", "turns": turns, "expected": f"{project} | {colour} | {count}"})
     return tasks

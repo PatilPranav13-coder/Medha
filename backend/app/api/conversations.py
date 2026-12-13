@@ -29,7 +29,7 @@ from app.services.ai import AIConfigurationError, AIProviderError, embed_texts, 
 from app.services.generation_capacity import GenerationCapacity, GenerationSlot, ModelBusy, wait_for_disconnect
 from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt, select_memory_blocks
 from app.services.chat_evidence import (
-    Source, asks_for_private_record, cited_sources, extract_answer, matching_evidence, number_sources,
+    Source, asks_for_private_record, cited_sources, extract_answer, matching_evidence, measurements_supported, number_sources,
     publication_topic, search_web,
 )
 from app.services.public_search import search_public_docs
@@ -388,7 +388,7 @@ def _turn_events(
                 answer.clear()
         response_text = local_reply.content if local_reply else "".join(answer).strip()
         used = cited_sources(response_text, context.model_sources) if grounded else []
-        if grounded and not used:
+        if grounded and (not used or not measurements_supported(response_text, used)):
             response_text = extract_answer(content, sources)
             used = cited_sources(response_text, sources)
             selected_name, provider = "Source excerpts", "extractive"

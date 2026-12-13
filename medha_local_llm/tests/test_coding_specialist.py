@@ -25,6 +25,14 @@ class CodingSpecialistTests(unittest.TestCase):
         self.assertEqual({t.repair for t in held_out}, {False, True})
         self.assertEqual({t.language for t in held_out}, {"Python", "TypeScript"})
 
+    def test_adaptation_uses_new_phrasings_on_training_intervals_only(self):
+        training, held = coding.examples()
+        varied = coding.varied_training(training)
+        self.assertGreater(len(varied), len(training))
+        self.assertEqual({(t.low, t.high) for t in varied}, {(t.low, t.high) for t in training})
+        self.assertEqual(len({t.prompt for t in varied + held}), len(varied) + len(held))
+        self.assertNotIn(3, {t.wording for t in varied})
+
     def test_reference_passes_and_every_seeded_defect_fails_the_behavior_check(self):
         for split in coding.examples():
             for task in split:
@@ -67,6 +75,8 @@ class CodingSpecialistTests(unittest.TestCase):
                 for key, filename in (("checkpoint", "coding-specialist.pt"),
                                       ("predictions", "predictions.json"), ("dataset", "original.json")):
                     self.assertEqual(report[key + "_sha256"], hashlib.sha256((folder / filename).read_bytes()).hexdigest())
+                adapted = coding.train(Path(directory) / "adapted", steps=1, adapt_steps=1)
+                self.assertEqual(adapted["before_adaptation"], report["after"])
                 with self.assertRaises(FileExistsError):
                     coding.train(folder, steps=1)
                 with self.assertRaises(ValueError):

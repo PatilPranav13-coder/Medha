@@ -35,6 +35,9 @@ def split_into_chunks(text: str, size: int = 1200, overlap: int = 160) -> list[s
     return chunks
 
 
+_NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?")
+
+
 def _terms(value: str) -> Counter[str]:
     # Unicode-aware lexical matching: Indic vowel signs belong to their word.
     # Keep internal code/science punctuation but strip sentence delimiters.
@@ -42,12 +45,15 @@ def _terms(value: str) -> Counter[str]:
     token: list[str] = []
 
     def finish() -> None:
-        word = "".join(token).strip("_.-")
-        if len(word) >= 2:
+        word = "".join(token).rstrip(".")
+        # A sign or leading decimal point is part of the measurement.
+        if _NUMBER.fullmatch(word):
+            words[word.removeprefix("+")] += 1
+        elif len(word := word.strip("_.-")) >= 2:
             words[word] += 1
         token.clear()
 
-    for character in unicodedata.normalize("NFKC", value).casefold():
+    for character in unicodedata.normalize("NFKC", value).casefold().replace("−", "-"):
         if unicodedata.category(character)[0] in "LN" or character in "_+#.-":
             token.append(character)
         elif unicodedata.category(character)[0] == "M" and token:
@@ -147,10 +153,14 @@ def _cosine(left: list[float], right: list[float]) -> float | None:
     try:
         if not all(math.isfinite(value) for value in [*left, *right]):
             return None
-        numerator = sum(a * b for a, b in zip(left, right))
-        denominator = math.sqrt(sum(a * a for a in left) * sum(b * b for b in right))
-        return numerator / denominator if denominator else None
-    except (ValueError, TypeError):
+        # Rescale first so even finite vectors near float limits have valid norms.
+        amax, bmax = max(map(abs, left)), max(map(abs, right))
+        if not amax or not bmax:
+            return None
+        a, b = [v / amax for v in left], [v / bmax for v in right]
+        dot = math.fsum(x * y for x, y in zip(a, b))
+        return max(-1., min(1., dot / (math.hypot(*a) * math.hypot(*b))))
+    except (ValueError, TypeError, OverflowError):
         return None
 
 

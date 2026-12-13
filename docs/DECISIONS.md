@@ -1,5 +1,13 @@
 # Launch decisions
 
+## 13 December 2026 — Native skill trials
+
+Keep the small decoders out of the launch router. They need separate scores for task-specific behavior, wording changes, new numerical ranges and general conversation. The six-turn test now withholds the target values from the last question. Prior task fingerprints are incompatible. Native temperature zero selects deterministic greedy decoding.
+
+Use a separate, optional local flowchart plugin for six centered outline classes. The operator selects the checkpoint and pins its hash. The browser submits a bounded grayscale crop on explicit request. Recognition results are tentative and transient. General text-to-image service selection stays separate. No new dependencies or paid services were added.
+
+Use conservative fallback to source excerpts when a synthesized research sentence reports a supported unit but the literal measurement is absent from its cited snippets. This protects against some changes of sign, scale and unit. It can also discard valid derived quantities. See [the native skill measurements](NATIVE_SKILLS.md) for limits and reproduction.
+
 ## Public workspace login attempts
 
 Five consecutive failed passwords lock the account for one minute. Each subsequent failure after expiry doubles that delay up to one hour. Attempts during the lock leave its deadline unchanged. A successful login after expiry clears the count. The failure counts and deadlines survive process restarts. Existing sessions continue to work. Unknown addresses, incorrect passwords and locked accounts receive the same failure response. Per-IP rate limits also apply.
