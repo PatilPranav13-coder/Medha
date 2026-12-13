@@ -89,3 +89,10 @@ hash verification and tensor-only loading. It does not echo the brief.
 `report.json` contains individual predictions indexed by case hash.
 `tourism.json` and `tasks.json` record the approval boundary.
 No weights enter Git or the production image.
+
+## Continuing training with a third Transformer block
+
+The [context experiment](WEB_PLANNER_CONTEXT.md) fine-tunes the v1 checkpoint
+with a learned character network and a bidirectional final block. It compares
+two attention modes with identical training batches and keeps both checkpoints
+in a separate Actions artifact.

@@ -115,8 +115,15 @@ class GroupedQueryAttention(nn.Module):
         past_key_value: tuple[Tensor, Tensor] | None = None,
         use_cache: bool = False,
         cache_position: int | None = None,
+        *,
+        encoder_mask: Tensor | None = None,
     ) -> tuple[Tensor, tuple[Tensor, Tensor] | None]:
         batch, query_len, _ = x.shape
+        if encoder_mask is not None:
+            if use_cache or past_key_value is not None or cache_position is not None:
+                raise ValueError("Bidirectional attention cannot use a decoder cache.")
+            if encoder_mask.dtype != torch.bool or encoder_mask.shape != (batch, query_len):
+                raise ValueError("Expected a boolean encoder mask of shape [batch, sequence].")
         q = self.q_proj(x).view(batch, query_len, self.n_heads, self.head_dim).transpose(1, 2)
         k = self.k_proj(x).view(batch, query_len, self.n_kv_heads, self.head_dim).transpose(1, 2)
         v = self.v_proj(x).view(batch, query_len, self.n_kv_heads, self.head_dim).transpose(1, 2)
@@ -142,7 +149,16 @@ class GroupedQueryAttention(nn.Module):
 
         group_size = self.n_heads // self.n_kv_heads
         dropout = self.dropout if self.training else 0.0
-        if past_len == 0:
+        if encoder_mask is not None:
+            # Only the standalone tagger uses both directions. Padding is never
+            # visible as a key. The generative decoder has no mask override.
+            if group_size != 1:
+                k = k.repeat_interleave(group_size, dim=1)
+                v = v.repeat_interleave(group_size, dim=1)
+            attended = F.scaled_dot_product_attention(
+                q, k, v, attn_mask=encoder_mask[:, None, None, :], dropout_p=dropout
+            )
+        elif past_len == 0:
             # Newer PyTorch SDPA kernels can consume grouped KV heads directly,
             # avoiding a temporary n_heads-sized copy during prefill.
             try:
@@ -201,9 +217,11 @@ class TransformerBlock(nn.Module):
         past_key_value: tuple[Tensor, Tensor] | None = None,
         use_cache: bool = False,
         cache_position: int | None = None,
+        *,
+        encoder_mask: Tensor | None = None,
     ) -> tuple[Tensor, tuple[Tensor, Tensor] | None]:
         attended, present = self.attention(
-            self.attention_norm(x), past_key_value, use_cache, cache_position
+            self.attention_norm(x), past_key_value, use_cache, cache_position, encoder_mask=encoder_mask
         )
         x = x + attended
         return x + self.feed_forward(self.feed_forward_norm(x)), present

@@ -70,7 +70,7 @@ def scores(model: MedhaTransformer, ids: torch.Tensor) -> torch.Tensor:
 
 
 class WebRequirements:
-    def __init__(self, model: MedhaTransformer, lexicon: list[str], digest: str):
+    def __init__(self, model: torch.nn.Module, lexicon: list[str], digest: str):
         self.model = model.eval()
         self.lexicon = lexicon
         self.digest = digest
@@ -83,11 +83,24 @@ class WebRequirements:
         if len(data) > MAX_BYTES or hashlib.sha256(data).hexdigest() != expected_sha256:
             raise ValueError("Planner checkpoint failed integrity verification.")
         saved = torch.load(io.BytesIO(data), map_location="cpu", weights_only=True)
-        if saved.get("format") != FORMAT or saved.get("tags") != TAGS:
+        from .web_context import CONTEXT_FORMAT, ContextRequirements
+
+        if (
+            not isinstance(saved, dict)
+            or saved.get("format") not in (FORMAT, CONTEXT_FORMAT)
+            or saved.get("tags") != TAGS
+        ):
             raise ValueError("Incompatible planner checkpoint.")
-        lexicon = saved["lexicon"]
-        if not isinstance(lexicon, list) or not 1 <= len(lexicon) <= 2048 or lexicon != sorted(set(lexicon)):
+        lexicon = saved.get("lexicon")
+        if (
+            not isinstance(lexicon, list)
+            or not 1 <= len(lexicon) <= 2048
+            or not all(isinstance(w, str) and 1 <= len(w) <= 128 for w in lexicon)
+            or lexicon != sorted(set(lexicon))
+        ):
             raise ValueError("Incompatible planner vocabulary.")
+        if saved["format"] == CONTEXT_FORMAT:
+            return ContextRequirements.restore(saved, expected_sha256)
         model = MedhaTransformer(replace(pilot_config(), vocab_size=pilot_config().vocab_size + len(lexicon)))
         model.load_state_dict(saved["model"], strict=True)
         return cls(model, lexicon, expected_sha256)

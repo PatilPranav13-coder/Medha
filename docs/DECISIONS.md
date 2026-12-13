@@ -206,6 +206,16 @@ unfamiliar wording, omissions and negation have stronger evidence. Keep the
 default coordinator, model gateway and owner approval unchanged. Publish
 weights as expiring CI artifacts. See [model measurements and reproduction](WEB_PLANNER.md).
 
+## Use bidirectional attention only for complete web briefs
+
+A requirement can be withdrawn after it is named. Give the web planner a
+third block that can read the whole brief. Keep the language model causal
+and reject decoder caches in encoder mode. Compare against the same network
+trained with left-to-right attention using a common parent and batch order.
+Keep both checkpoints offline and retain owner approval. Measurements vary
+with starting weights and the planner still misses indirect requirements.
+See [training and comparison](WEB_PLANNER_CONTEXT.md).
+
 ## ChromeDriver startup in acceptance tests
 
 A GitHub runner refused the Factory browser connection about 1.5 seconds
