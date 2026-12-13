@@ -1,7 +1,7 @@
 """Explicit, user-directed memory capture and deterministic consolidation.
 
 Only messages that begin with an unambiguous remember request are captured.
-No background transcript mining or external embedding/provider transfer occurs.
+This module parses and persists them locally.
 """
 from __future__ import annotations
 
@@ -72,6 +72,9 @@ def capture_explicit_memory(db: Session, user_id: str, project_id: str | None, m
         .limit(1)
     )
     if existing:
+        if existing.content != value:
+            existing.embedding = None
+            existing.embedding_model = None
         existing.content = value
         existing.importance = importance
         existing.confidence = 1.0
