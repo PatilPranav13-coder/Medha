@@ -26,6 +26,7 @@ from app.factory.events import router as factory_events_router
 from app.factory.router import router as factory_router
 from app.gateway.profiles import profile_view, profiles_for
 from app.agent.router import router as agent_router
+from app.intelligence.router import router as intelligence_router
 from app.agent.tools.router import router as agent_tools_router
 from app.agent.tools import models as agent_tool_models  # noqa: F401
 from app.agent.verify import models as verification_models  # noqa: F401
@@ -88,6 +89,7 @@ app.include_router(studio_router)
 app.include_router(factory_router)
 app.include_router(factory_events_router)
 app.include_router(agent_router)
+app.include_router(intelligence_router)
 app.include_router(agent_tools_router)
 
 @app.exception_handler(RateLimitExceeded)
@@ -138,6 +140,7 @@ async def request_guards(request: Request, call_next):
         else "generation" if path.startswith("/api/projects/") and path.endswith("/library/generate")
         else "papers" if path == "/api/papers/search"
         else "chat" if "/messages" in path and path.startswith("/api/conversations/")
+        else "chat" if path.startswith("/api/intelligence/tasks") and not path.rstrip("/").endswith("/cancel")
         else None
     )
     if request.method == "POST" and scope:

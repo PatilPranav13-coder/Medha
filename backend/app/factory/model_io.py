@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from app.core.config import settings
 from app.db import SessionLocal
-from app.gateway.models import UsageEntry
+from app.gateway.models import ModelProfile, UsageEntry
 from app.gateway.profiles import TIERS, allowance_for, profiles_for
 from app.gateway.service import Gateway, TASK_TIERS, estimate_input_tokens
 from app.gateway.types import GatewayRequest
@@ -22,7 +22,7 @@ class ModelFailure(ValueError):
         self.usage = usage or {"tokens": 0}
 
 
-def _auto_profile(profile) -> bool:
+def auto_profile(profile: ModelProfile) -> bool:
     selected = {name.strip() for name in os.getenv("MEDHA_FACTORY_AUTO_PROFILES", "").split(",") if name.strip()}
     if selected:
         return profile.id in selected
@@ -35,6 +35,22 @@ def _auto_profile(profile) -> bool:
         return ipaddress.ip_address(host).is_loopback or ipaddress.ip_address(host).is_private
     except ValueError:
         return host in {"localhost", "ollama", "vllm"}
+
+
+def planning_limit(token_budget: int) -> int:
+    """The scheduler grants at most one quarter of a run to each planning attempt."""
+    return max(1, token_budget // 4)
+
+
+def call_limits(
+    profile: ModelProfile, estimated: int, schema_size: int, remaining: int,
+) -> tuple[int, int, bool]:
+    """Profile-specific request size and output ceiling shared by preview and execution."""
+    schema_ids = {name.strip() for name in os.getenv("MEDHA_FACTORY_SCHEMA_PROFILES", "").split(",")}
+    use_schema = profile.provider == "openai_compat" and profile.id in schema_ids
+    size = schema_size if use_schema else estimated
+    output = min(8192, remaining - size, profile.max_output_tokens, profile.context_window - size - 256)
+    return size, output, use_schema
 
 
 def _unique_keys(pairs):
@@ -73,21 +89,19 @@ async def complete_json(payload: dict, messages: list[dict], task_type: str) -> 
             profiles = [p for p in profiles if p.id == preferred]
         else:
             ceiling = TIERS[TASK_TIERS[task_type]]
-            profiles = [p for p in profiles if _auto_profile(p) and TIERS[p.tier] <= ceiling]
+            profiles = [p for p in profiles if auto_profile(p) and TIERS[p.tier] <= ceiling]
         profiles.sort(key=lambda p: (-TIERS[p.tier], -p.max_output_tokens, p.id))
-        schema_ids = {name.strip() for name in os.getenv("MEDHA_FACTORY_SCHEMA_PROFILES", "").split(",")}
         plan_schema = payload.get("response_schema")
         schema_size = estimate_input_tokens(GatewayRequest(messages, response_schema=plan_schema)) if plan_schema else estimated
         budget_limited = False
         for profile in profiles:
-            schema = plan_schema if profile.provider == "openai_compat" and profile.id in schema_ids else None
-            input_size = schema_size if schema else estimated
+            input_size, output, use_schema = call_limits(profile, estimated, schema_size, remaining)
             if profile.context_window <= input_size + 256 or profile.max_output_tokens < 1:
                 continue
             if remaining <= input_size:
                 budget_limited = True
                 continue
-            output = min(8192, remaining - input_size, profile.max_output_tokens, profile.context_window - input_size - 256)
+            schema = plan_schema if use_schema else None
             break
         else:
             if budget_limited:

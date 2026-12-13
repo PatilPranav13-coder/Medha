@@ -31,11 +31,13 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  Waypoints,
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { conversationModel, isRecordId } from "@/lib/intelligence";
 import { supportedFiles } from "../app/library/types";
-import React, { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import React, { FormEvent, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
@@ -226,7 +228,7 @@ export function Workspace() {
     setActiveProjectId(conversation.project_id);
     setDocuments([]);
     setMode(conversation.mode);
-    setModelName(conversation.model_name || catalog.models[0]?.id || "");
+    setModelName(conversationModel(conversation.model_name, catalog.models));
     setMobileSidebarOpen(false);
     setStreamError("");
     setIsLoadingMessages(true);
@@ -238,6 +240,19 @@ export function Workspace() {
       setIsLoadingMessages(false);
     }
   };
+
+  const openLinkedConversation = useEffectEvent(openConversation);
+  useEffect(() => {
+    if (!user || checkingSession) return;
+    const id = new URLSearchParams(window.location.search).get("conversation");
+    if (!isRecordId(id)) return;
+    const controller = new AbortController();
+    // The linked conversation may be older than the first page of recent chats.
+    api<Conversation>(`/api/conversations/${id}`, { signal: controller.signal })
+      .then(item => { if (!controller.signal.aborted) return openLinkedConversation(item); })
+      .catch(() => { if (!controller.signal.aborted) setSidebarError("This conversation is unavailable."); });
+    return () => controller.abort();
+  }, [checkingSession, user]);
 
   const startNewChat = () => {
     setIncludeInPool(true);
@@ -522,6 +537,7 @@ export function Workspace() {
             return <button key={item.id} className={`mode-nav-item ${mode === item.id ? "active" : ""}`} onClick={() => setMode(item.id)}><Icon size={16} /><span>{item.name}</span>{mode === item.id && <span className="nav-current" />}</button>;
           })}
         </nav>
+        <Link href={activeProjectId ? `/intelligence?project=${encodeURIComponent(activeProjectId)}` : "/intelligence"} className="mode-nav-item"><Waypoints size={16} /><span>Medha Intelligence</span></Link>
         <Link href="/papers" className="mode-nav-item"><BookOpenText size={16} /><span>Paper Finder</span></Link>
         <Link href="/lab" className="mode-nav-item"><Atom size={16} /><span>Computational Lab</span></Link>
         <Link href={activeProjectId ? `/library?project=${activeProjectId}` : "/library"} className="mode-nav-item"><Library size={16} /><span>Project library</span></Link>

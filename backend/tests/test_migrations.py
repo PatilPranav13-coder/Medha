@@ -184,9 +184,11 @@ def test_worker_profile_migration_matches_production_startup(tmp_path, monkeypat
         with sqlite3.connect(database) as connection:
             assert {"web_runtime", "resume_status"} <= columns(connection, "factory_runs")
             assert "runtimes" in columns(connection, "factory_worker_heartbeats")
+            assert {"user_id", "factory_id", "lab_id", "message_id"} <= columns(connection, "intelligence_tasks")
     finally:
         engine.dispose()
     migrate(database, "downgrade", "0019_login_lockout")
     with sqlite3.connect(database) as connection:
         assert not {"web_runtime", "resume_status"} & columns(connection, "factory_runs")
         assert "runtimes" not in columns(connection, "factory_worker_heartbeats")
+        assert not columns(connection, "intelligence_tasks")

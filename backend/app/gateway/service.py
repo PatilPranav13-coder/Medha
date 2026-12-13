@@ -79,6 +79,17 @@ def estimate_input_tokens(request: GatewayRequest) -> int:
     return len(encoded) + 32 * len(request.messages) + 64
 
 
+def fits_context(profile: ModelProfile, input_tokens: int, output_tokens: int) -> bool:
+    return profile.max_output_tokens >= output_tokens and input_tokens + output_tokens + 256 <= profile.context_window
+
+
+def input_price_for(profile: ModelProfile, cache_prefix: bool) -> Decimal:
+    # Five-minute Anthropic cache writes can cost 1.25x base input. Never
+    # count an assumed cache hit as spare budget.
+    price = Decimal(profile.input_price_per_million)
+    return price * Decimal("1.25") if cache_prefix and profile.provider == "anthropic_messages" else price
+
+
 class Gateway:
     def __init__(self, db: Session, adapter=None, clock=time.monotonic,
                  sleep: Callable[[float], Awaitable] = asyncio.sleep,
@@ -133,8 +144,7 @@ class Gateway:
         eligible = [p for p in all_profiles if permitted(p, allowance, frontier_enabled=settings.frontier_enabled)
                     and (safe_request.response_schema is None or p.provider == "openai_compat")
                     and (not safe_request.tools or p.supports_tools)
-                    and p.max_output_tokens >= safe_request.max_output_tokens
-                    and input_tokens + safe_request.max_output_tokens + 256 <= p.context_window]
+                    and fits_context(p, input_tokens, safe_request.max_output_tokens)]
         selected_id = profile_id or allowance.preferred_profile_id
         selected = next((p for p in eligible if p.id == selected_id), None)
         if selected_id and selected is None:
@@ -159,11 +169,7 @@ class Gateway:
                 continue
             if attempted:
                 await self.sleep(min(0.25 * (2 ** (attempted - 1)), 2.0))
-            # Explicit five-minute Anthropic cache writes can cost 1.25x base input.
-            # Reserve/settle every input token at that worst-case rate; never count
-            # an assumed cache hit as spare budget. Other adapters omit this hint.
-            input_price = Decimal(profile.input_price_per_million) * (
-                Decimal("1.25") if safe_request.cache_prefix and profile.provider == "anthropic_messages" else Decimal(1))
+            input_price = input_price_for(profile, safe_request.cache_prefix)
             try:
                 entry = reserve_call(self.db, user_id=user_id, run_id=run_id, profile_id=profile.id,
                     task_type=task_type, input_tokens=input_tokens, max_output_tokens=safe_request.max_output_tokens,

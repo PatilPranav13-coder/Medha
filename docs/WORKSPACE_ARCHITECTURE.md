@@ -8,7 +8,18 @@ flowchart LR
   API -->|optional public lookup| Sources[MDN · Microsoft Learn · Stack Exchange · Crossref]
   API --> Retrieval[Project and memory retrieval]
   Retrieval --> DB
+  Browser --> Intake[INT-01 preview and confirmation]
+  Intake --> API
+  API --> Route[Owner-scoped context and routing]
+  Route --> Turn[Existing chat and research turns]
+  Route --> Planner[App Developer planner and specialists]
+  Route --> Lab[Computational Lab review]
+  Turn --> Gateway[Model profiles and budgets]
+  Planner --> Gateway
+  Route --> DB
 ```
+
+See [INT-01 request routing](INTELLIGENCE.md) for dispatch, cancellation, validation and evidence.
 
 ## Boundaries
 

@@ -97,6 +97,10 @@ def list_runs(project_id: str, db: Db, user: Owner, offset: int = Query(0, ge=0)
 
 @router.post("", status_code=201)
 def create(project_id: str, body: RunRequest, db: Db, user: Owner):
+    return presentation(db, submit(project_id, body, db, user))
+
+
+def submit(project_id: str, body: RunRequest, db: Db, user: Owner, *, commit: bool = True) -> FactoryRun:
     get_owned_project(db, project_id, user.id)
     _limit(user.id, "write")
     if not settings.agent_enabled:
@@ -106,8 +110,8 @@ def create(project_id: str, body: RunRequest, db: Db, user: Owner):
     if body.web_runtime != "auto" and "web" not in body.platforms:
         raise HTTPException(422, "The TypeScript runtime requires the web platform.")
     run = engine.create_run(db, project_id, user.id, body.description, list(dict.fromkeys(body.platforms)),
-                            body.max_parallel, body.token_budget, body.model, body.web_runtime)
-    return presentation(db, run)
+                            body.max_parallel, body.token_budget, body.model, body.web_runtime, commit=commit)
+    return run
 
 
 @router.get("/{run_id}")

@@ -16,6 +16,7 @@ from app.factory.builds import distribution, source_digest, source_zip
 from app.factory.profiles import registry
 from app.factory import node_contract
 from app.factory.graph import digest, integrate, validate_plan, validated_patch, verification_passed
+from app.factory.model_io import planning_limit
 from app.factory.models import FactoryAttempt, FactoryRun, FactoryTask
 from app.factory.planning import PlanCorrection
 from app.factory.specialists import SpecialistBlocked
@@ -124,7 +125,7 @@ def _prepare(factory, run_id, fence):
                 run.status, run.error = "failed", "plan_budget_exhausted"
             else:
                 run.status = "planning"
-                amount = min(_remaining(run), max(1, run.token_budget // 4))
+                amount = min(_remaining(run), planning_limit(run.token_budget))
                 feedback_field = FactoryAttempt.result["plan_feedback"].as_string()
                 feedback = db.scalar(select(feedback_field).where(
                     FactoryAttempt.run_id == run.id, FactoryAttempt.task_key == "__plan",

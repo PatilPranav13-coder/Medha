@@ -147,6 +147,21 @@ def main() -> None:
         owner.contains(".from-assistant:last-child .message-content", "Voltage = 24 V.")
         owner.contains(".from-assistant:last-child .message-meta", "DC resistor calculator")
         print("Chrome displayed the calculated voltage and its tool attribution without a model.")
+        # Reuse the same private project. No model or public search is required
+        # to check that confirmation, a grounded result and reload all work.
+        owner.click("a[href^='/intelligence']")
+        owner.type("#request", "Research the capacitor energy measured at the recorded voltage.")
+        owner.click("form label:first-child select option:nth-child(2)")
+        owner.click("form button.primary-button")
+        owner.contains("#workflow", "Research")
+        owner.click("article button.primary-button:not(:disabled)")
+        owner.element("[data-status='completed']")
+        owner.contains("main", fact + " [1]")
+        owner.contains("main", "Citations matched saved sources")
+        command("POST", owner.path + "/refresh", {})
+        owner.contains("main", fact + " [1]")
+        owner.element("a[href^='/?conversation=']")
+        print("Chrome confirmed a research task and reopened its owner-scoped citation receipt.")
     with Browser(mobile=True) as member:
         member.signup("member@example.org")
         member.type("input[name=invitation]", "invalid-workspace-code")
