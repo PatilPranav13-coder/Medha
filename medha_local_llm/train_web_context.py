@@ -12,7 +12,7 @@ import torch
 from torch import nn
 
 from .web_context import CONTEXT_FORMAT, ContextTagger, grams
-from .web_curriculum import curriculum
+from .web_curriculum import curriculum, protected_words
 from .web_requirements import TAGS, WebRequirements
 
 
@@ -23,6 +23,7 @@ class Recipe:
     batch_size: int = 32
     learning_rate: float = 0.0015
     data_seed: int = 902
+    masking: str = "preserve-cues-v1"
 
 
 Rows = list[tuple[list[str], list[int]]]
@@ -40,6 +41,8 @@ def tensors(rows: Rows, lexicon: list[str]) -> tuple[torch.Tensor, torch.Tensor,
 def fit(parent: WebRequirements, rows: Rows, out: Path, bidirectional: bool, recipe: Recipe) -> dict:
     if type(parent) is not WebRequirements:
         raise ValueError("Continuation requires a v1 pilot.")
+    if recipe.masking != "preserve-cues-v1":
+        raise ValueError("Unknown augmentation policy.")
     if not 1 <= recipe.steps <= 5000:
         raise ValueError("Use 1 to 5000 steps.")
     out.mkdir(parents=True, exist_ok=False)
@@ -53,13 +56,12 @@ def fit(parent: WebRequirements, rows: Rows, out: Path, bidirectional: bool, rec
     weights = labels[labels >= 0].bincount(minlength=len(TAGS)).clamp_min(1).float().rsqrt()
     # Draw all indices before training so both attention modes see identical minibatches.
     batches = torch.randint(len(rows), (recipe.steps, recipe.batch_size))
-    # Simulate unknown words without masking positive labels or common
-    # negators. Novel spellings should not force a confident tag.
+    # A zero tag is not proof of irrelevance. Hiding words like "skip"
+    # and "keep" can make opposite requests identical with conflicting labels.
     unknown = len(lexicon) + 1
     subwords = torch.cat([subwords, torch.zeros_like(subwords[:1])])
-    replaceable = torch.tensor(
-        [False] + [word not in {"no", "not", "don", "without", "omit", "exclude", "or", "t"} for word in lexicon]
-    )[x] & labels.eq(0)
+    protected = protected_words()
+    replaceable = torch.tensor([False] + [word not in protected for word in lexicon])[x] & labels.eq(0)
     losses = []
     for step, indices in enumerate(batches, start=1):
         ids = x[indices]

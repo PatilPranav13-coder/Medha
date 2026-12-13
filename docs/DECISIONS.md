@@ -206,6 +206,14 @@ unfamiliar wording, omissions and negation have stronger evidence. Keep the
 default coordinator, model gateway and owner approval unchanged. Publish
 weights as expiring CI artifacts. See [model measurements and reproduction](WEB_PLANNER.md).
 
+## Preserve training cues and check decoder cache boundaries
+
+Protect web feature spans and exclusion cues during unknown-word augmentation.
+Version this policy in the training recipe and test every row with maximal
+masking. See the [repeat measurements](WEB_PLANNER_CONTEXT.md). Reject
+unreadable planner weights, non-finite parameters, decoder offsets without
+a cache and mismatched cache layers before writing any key or value.
+
 ## Use bidirectional attention only for complete web briefs
 
 A requirement can be withdrawn after it is named. Give the web planner a

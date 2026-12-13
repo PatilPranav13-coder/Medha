@@ -9,7 +9,7 @@ import torch
 from torch import Tensor, nn
 
 from .model import RMSNorm, TransformerBlock
-from .web_requirements import SYMBOLS, TAGS, WebRequirements, pilot_config, words
+from .web_requirements import SYMBOLS, TAGS, WebRequirements, pilot_config, restore_weights, words
 
 CONTEXT_FORMAT = "medha-web-tags-v2"
 BUCKETS = 2048
@@ -110,7 +110,7 @@ class ContextRequirements(WebRequirements):
         if type(state.get("bidirectional")) is not bool:
             raise ValueError("Invalid attention mode.")
         model = ContextTagger(len(state["lexicon"]) + 1, state["bidirectional"])
-        model.load_state_dict(state["model"], strict=True)
+        restore_weights(model, state)
         result = cls(model, state["lexicon"], digest)
         result.metadata = {k: v for k, v in state.items() if k not in ("model", "lexicon", "tags")}
         result.metadata["checkpoint_sha256"] = digest

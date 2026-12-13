@@ -16,7 +16,7 @@ from medha_local_llm.evaluate_web_context import compare, panels
 from medha_local_llm.model import MedhaTransformer, TransformerBlock, load_checkpoint
 from medha_local_llm.train_web_context import Recipe, fit
 from medha_local_llm.web_context import CONTEXT_FORMAT, ContextRequirements, ContextTagger, grams
-from medha_local_llm.web_curriculum import curriculum
+from medha_local_llm.web_curriculum import curriculum, protected_words
 from medha_local_llm.web_requirements import FORMAT, TAGS, WebRequirements, pilot_config, words
 
 
@@ -91,6 +91,14 @@ class ContextTrainingTests(unittest.TestCase):
             for _, expected in cases:
                 self.assertTrue(set(expected) <= set(TAGS[1:]))
         self.assertTrue(all(len(tokens) == len(y) <= 96 for tokens, y in rows))
+        protected = protected_words()
+        self.assertTrue({"keep", "skip", "required", "unnecessary", "project", "task"} <= protected)
+        # If labels agree after hiding every eligible word, hiding only
+        # some of those words cannot introduce a conflicting label.
+        masked = {}
+        for tokens, labels in rows:
+            key = tuple(word if word in protected else None for word in tokens)
+            self.assertEqual(masked.setdefault(key, labels), labels)
         reserved = {frozenset(pair) for _, pair in sets["development"]}
         for _, y in rows:
             labels = {TAGS[tag] for tag in y if tag}
@@ -127,6 +135,25 @@ class ContextTrainingTests(unittest.TestCase):
                 )
                 with self.assertRaisesRegex(ValueError, "vocabulary|attention mode"):
                     WebRequirements.load(path, hashlib.sha256(path.read_bytes()).hexdigest())
+
+    def test_broken_checkpoints_fail_as_planner_validation_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "broken.pt"
+            for data in (b"", b"not a checkpoint", b"PK\x03\x04"):
+                path.write_bytes(data)
+                with self.assertRaisesRegex(ValueError, "Unreadable"):
+                    WebRequirements.load(path, hashlib.sha256(data).hexdigest())
+            for fmt in (FORMAT, CONTEXT_FORMAT):
+                meta = {"format": fmt, "tags": TAGS, "lexicon": ["x"], "bidirectional": True}
+                for malformed in (meta, {**meta, "model": {}}):
+                    torch.save(malformed, path)
+                    with self.assertRaisesRegex(ValueError, "planner weights"):
+                        WebRequirements.load(path, hashlib.sha256(path.read_bytes()).hexdigest())
+            weights = ContextTagger(2).state_dict()
+            weights["embedding.weight"][1, 0] = float("nan")
+            torch.save({**meta, "model": weights}, path)
+            with self.assertRaisesRegex(ValueError, "Non-finite"):
+                WebRequirements.load(path, hashlib.sha256(path.read_bytes()).hexdigest())
 
     def test_short_matched_training_loads_and_rejects_mismatched_metadata(self):
         with tempfile.TemporaryDirectory() as tmp:

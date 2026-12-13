@@ -6,6 +6,7 @@ from dataclasses import replace
 import hashlib
 import io
 from pathlib import Path
+import pickle
 import re
 
 import torch
@@ -69,6 +70,19 @@ def scores(model: MedhaTransformer, ids: torch.Tensor) -> torch.Tensor:
     return logits[..., SYMBOLS]
 
 
+def restore_weights(model: torch.nn.Module, state: dict) -> None:
+    """Validate even rarely selected rows before publishing a planner."""
+    weights = state.get("model")
+    if not isinstance(weights, dict):
+        raise ValueError("Missing planner weights.")
+    try:
+        model.load_state_dict(weights, strict=True)
+    except (TypeError, RuntimeError, AttributeError, KeyError) as exc:
+        raise ValueError("Incompatible planner weights.") from exc
+    if any(not torch.isfinite(p).all() for p in model.parameters()):
+        raise ValueError("Non-finite planner weights.")
+
+
 class WebRequirements:
     def __init__(self, model: torch.nn.Module, lexicon: list[str], digest: str):
         self.model = model.eval()
@@ -82,7 +96,11 @@ class WebRequirements:
             data = stream.read(MAX_BYTES + 1)
         if len(data) > MAX_BYTES or hashlib.sha256(data).hexdigest() != expected_sha256:
             raise ValueError("Planner checkpoint failed integrity verification.")
-        saved = torch.load(io.BytesIO(data), map_location="cpu", weights_only=True)
+        try:
+            saved = torch.load(io.BytesIO(data), map_location="cpu", weights_only=True)
+        except (EOFError, pickle.UnpicklingError, RuntimeError, IndexError, KeyError, TypeError, ValueError):
+            # The preview reports one bounded error. Never retry with unrestricted pickle.
+            raise ValueError("Unreadable planner checkpoint.") from None
         from .web_context import CONTEXT_FORMAT, ContextRequirements
 
         if (
@@ -102,7 +120,7 @@ class WebRequirements:
         if saved["format"] == CONTEXT_FORMAT:
             return ContextRequirements.restore(saved, expected_sha256)
         model = MedhaTransformer(replace(pilot_config(), vocab_size=pilot_config().vocab_size + len(lexicon)))
-        model.load_state_dict(saved["model"], strict=True)
+        restore_weights(model, saved)
         return cls(model, lexicon, expected_sha256)
 
     @torch.inference_mode()

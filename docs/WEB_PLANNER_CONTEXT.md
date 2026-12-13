@@ -48,7 +48,7 @@ changes. The original v1 model provides a second baseline. Its data and
 architecture differ, so improvements over v1 cannot be attributed solely
 to the attention change.
 
-## Measurements on 13 December 2026
+## Original measurements on 13 December 2026 before the masking fix
 
 Each brief requires an exact match of the full feature set. A contrast pair
 counts only if both requests are correct. The 30 pairs use three repeated
@@ -79,6 +79,34 @@ mentioned only to exclude it. Context B missed five development cases and
 tied its causal control on confirmation. Both passed the tourism and task
 management proposals up to owner approval. Further work needs more varied
 independent briefs and repeat runs before any deployment decision.
+
+## Rechecking augmentation on 13 December 2026
+
+In the original training recipe, any word with the background label was
+eligible for replacement except eight protected terms. Replacing one word
+at a time exposed 420 conflicting training comparisons, including the
+difference between keeping a feature and skipping it. This counts possible
+collisions in the corpus, not the number sampled in a particular run.
+
+The `preserve-cues-v1` policy protects feature phrases and exclusion cues.
+Even replacing every eligible token leaves zero conflicting labels in the
+corpus. The training records now include the masking policy. We repeated
+both 2,400-step continuations per parent on CPU. All 14 proposal and approval
+tests passed for each contextual checkpoint. The following panels have now
+been seen during development.
+
+| Panel | Causal A | Context A | Causal B | Context B |
+| --- | ---: | ---: | ---: | ---: |
+| Reserved combinations | 49/104 | 104/104 | 94/104 | 103/104 |
+| Original transfer | 25/30 | 26/30 | 23/30 | 26/30 |
+| Additional diagnostics | 18/40 | 18/40 | 24/40 | 23/40 |
+| Opposite requirements, both correct | 0/30 | 20/30 | 0/30 | 20/30 |
+| Confirmation | 15/30 | 18/30 | 13/30 | 15/30 |
+
+Transfer improved for both starting checkpoints. Confirmation fell from
+22 to 18 for A and 16 to 15 for B. These results support fixing contradictory
+labels, but they do not justify deploying either model. The two approval
+tests still stop before any specialists generate code.
 
 ## Reproduce
 

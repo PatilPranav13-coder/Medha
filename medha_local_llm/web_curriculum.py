@@ -231,6 +231,13 @@ QUALIFIERS = (
 )
 
 
+def protected_words() -> set[str]:
+    """Keep feature spans and exclusion cues intact during unknown-word training."""
+    phrases = [phrase for group in (PHRASES, EXPANSIONS) for values in group.values() for phrase in values]
+    cues = (*phrases, *EXCLUDE, *UNWANTED, "or", "mistake", "keep")
+    return {word for phrase in cues for word in words(phrase)}
+
+
 def curriculum(seed: int = 902) -> list[tuple[list[str], list[int]]]:
     rng = random.Random(seed)
     base, _ = corpus()
