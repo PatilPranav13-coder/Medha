@@ -1,4 +1,4 @@
-"""CI browser acceptance for one reviewed, hash-pinned task board. Never serve arbitrary jobs."""
+"""CI browser acceptance for two reviewed, hash-pinned examples. Never serve arbitrary jobs."""
 from __future__ import annotations
 
 import asyncio
@@ -17,6 +17,7 @@ from zipfile import ZipFile
 from app.factory.profiles.registry import PYTHON
 from app.sandbox.runner import DockerRunner, SandboxLimits, container_name
 from scripts.browser_signup import Browser, command, wait
+from scripts import tourism_browser
 
 # Only the byte-identical, independently reviewed test fixture can reach Chrome.
 REVIEWED = "96891c13087550eb7484f59772c324ca6527869f18c6f73f9dd628cd75378821"
@@ -35,21 +36,26 @@ print(json.dumps([r.status, r.getheader("Content-Type"), r.getheader("Set-Cookie
 """
 
 
-def reviewed_files(data: bytes) -> dict[str, str]:
-    if hashlib.sha256(data).hexdigest() != REVIEWED:
+def reviewed_files(data: bytes, *, tourism: bool = False) -> dict[str, str]:
+    expected = tourism_browser.REVIEWED if tourism else REVIEWED
+    if hashlib.sha256(data).hexdigest() != expected:
         raise ValueError("Unreviewed browser fixture.")
     with ZipFile(io.BytesIO(data)) as archive:
         return {name: archive.read(name).decode() for name in archive.namelist()}
 
 
-def bridge(runner, job, loop, config):
+def bridge(runner, job, loop, config, *, tourism: bool = False):
+    routes = tourism_browser.ROUTES if tourism else ROUTES
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
 
         def relay(self):
-            if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}" or not ROUTES.fullmatch(self.path):
+            if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}" or not routes.fullmatch(self.path):
                 return self.send_error(404)
+            if tourism and self.command != "GET":
+                return self.send_error(405)
             origin = self.headers.get("Origin")
             if origin and origin != "http://" + self.headers["Host"]:
                 return self.send_error(403)
@@ -80,7 +86,7 @@ def bridge(runner, job, loop, config):
     return Handler
 
 
-def exercise(handler) -> list[str]:
+def exercise(handler, tourism_root: Path | None = None) -> list[str]:
     from urllib.request import urlopen
 
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
@@ -105,6 +111,8 @@ def exercise(handler) -> list[str]:
                     browser.contains("#dashboard", "My tasks")
 
                 command("POST", browser.path + "/url", {"url": url})
+                if tourism_root is not None:
+                    return tourism_browser.exercise(browser, tourism_root)
                 login("register")
                 browser.type("#title", "Draft report")
                 script("document.querySelector('#due').value = '2028-04-15';")
@@ -128,9 +136,9 @@ def exercise(handler) -> list[str]:
             worker.join(3)
 
 
-async def main() -> None:
-    root = Path(os.environ["MEDHA_FACTORY_DEMO_OUT"]) / "debugging"
-    files = reviewed_files((root / "web-build.zip").read_bytes())
+async def run_case(*, tourism: bool) -> None:
+    root = Path(os.environ["MEDHA_FACTORY_DEMO_OUT"]) / ("tourism" if tourism else "debugging")
+    files = reviewed_files((root / "web-build.zip").read_bytes(), tourism=tourism)
     job = uuid4().hex
     runner = DockerRunner()
     pin = PYTHON.image_id()
@@ -140,7 +148,8 @@ async def main() -> None:
         task = asyncio.create_task(runner.run("python", files, ["python", "server.py"],
                                    SandboxLimits(timeout_seconds=90), discard_changes=True, job_id=job, image_id=pin))
         try:
-            steps = await asyncio.to_thread(exercise, bridge(runner, job, asyncio.get_running_loop(), config))
+            handler = bridge(runner, job, asyncio.get_running_loop(), config, tourism=tourism)
+            steps = await asyncio.to_thread(exercise, handler, root if tourism else None)
             if task.done():
                 raise RuntimeError("Application stopped during browser acceptance.")
         finally:
@@ -148,9 +157,16 @@ async def main() -> None:
             await asyncio.gather(task, return_exceptions=True)
             await runner.cancel(job)
     record = {"version": 1, "browser": "Chrome", "inference": "recorded", "execution": "isolated Docker",
-              "artifact_sha256": REVIEWED, "passed": steps}
+              "artifact_sha256": tourism_browser.REVIEWED if tourism else REVIEWED, "passed": steps}
+    if tourism:
+        record["inference"] = "trained feature planner and recorded specialist responses"
     (root / "browser.json").write_text(json.dumps(record, indent=2) + "\n")
     print(json.dumps(record))
+
+
+async def main() -> None:
+    await run_case(tourism=False)
+    await run_case(tourism=True)
 
 
 if __name__ == "__main__":

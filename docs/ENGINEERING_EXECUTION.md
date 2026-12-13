@@ -240,3 +240,36 @@ context. Record the resulting run and evidence separately from CI. No such
 model is configured here, so live acceptance and advancement to WP4 remain open.
 
 For the optional offline web requirements model and measured limits, see [the native planning experiment](WEB_PLANNER.md).
+
+### WP3 permanent website benchmark (Test A)
+
+`backend/tests/test_factory_tourism.py` sends the specified tourism request
+through an authenticated project. The strict CI job trains the native v1
+requirements planner on CPU. Its predictions must include search, filtering,
+responsive layout and an API. The existing planner adapter assigns the
+work. The test checks that no specialist starts before the owner approves.
+
+Specialist model responses come from reviewable text fixtures. The real
+specialist harness, scheduler, integration, profile resolver, compilers,
+tests and artifact routes handle the result. The example is a read-only
+guide with six Indian destinations, a JSON directory, locally combined
+search and category filters, and expandable details. No external data
+provider, tracking or booking service is involved.
+
+The agent-sandbox job in `medha-workspace.yml` runs this gate. It uses the
+same pinned images and separate loopback bridge as the task board. Only the
+exact reviewed tourism distribution is allowed into the browser. It has its
+own read-only route list and no general proxy. Chrome must check navigation,
+horizontal overflow at 375 and 1280 CSS pixels, filtering, empty results,
+reset, guide details, valid API data and a missing-resource response.
+The job publishes the tourism directory in `medha-app-factory-demos` only
+after the browser passes. Inspect the two ZIPs, the planner digest and
+build measurements in evidence.json, the separate browser.json and the
+two viewport captures. A changed fixture or compiler output requires
+independent review before any digest change.
+
+Without the strict worker environment the same test exercises the unavailable
+path. It uses a fixture tagger unless MEDHA_WEB_PLANNER_DIR identifies a
+trained checkpoint. It must stay blocked and expose no build in either
+case. A passing local test is evidence of this boundary only. Test A does
+not establish autonomous generation of source by a live coding model.

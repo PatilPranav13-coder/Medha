@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monsoon Atlas · Western India</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fbf8ee;color:#153d36;font:16px/1.5 system-ui,sans-serif}
+nav,main,footer{width:min(1120px,90%);margin:auto}
+nav,header,section{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav{padding:22px 0;justify-content:space-between}
+nav strong{font:700 24px Georgia,serif;letter-spacing:-1px}
+nav a{font-size:14px;color:inherit;text-underline-offset:5px}
+header{position:relative;isolation:isolate;overflow:hidden;border-radius:16px;background:#f6cc93;padding:clamp(24px,5vw,64px);min-height:310px;align-items:start}
+svg{position:absolute;inset:auto 0 0;width:100%;z-index:-1}
+h1,h2,p{margin:0}
+h1{font:normal clamp(42px,6.3vw,82px)/1 Georgia,serif;letter-spacing:-.05em}
+small,summary span{display:block;font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.12em}
+small{margin-bottom:20px}
+h2{font:normal 32px Georgia,serif;margin:38px 0 16px}
+button,input{background:transparent;color:inherit;font:inherit;padding:10px 16px;border-radius:24px;border:1px solid #b4bcae}
+button,summary{cursor:pointer}
+input{flex:1 0 220px;max-width:100%;min-width:0;background:white;border-radius:8px}
+button[aria-pressed=true]{background:#153d36;color:white;border-color:#153d36}
+#clear{border:none;text-decoration:underline;text-underline-offset:4px}
+#status,footer{font-size:14px;color:#49635d;padding:20px 0}
+#places{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));align-items:start}
+details{border-radius:14px;padding:24px;background:#e2ecd9}
+details:nth-child(3n+2){background:#dbecec}
+details:nth-child(3n){background:#f4e4ce}
+summary{list-style:none}
+summary strong{display:block;font:normal 32px Georgia,serif;margin-top:24px;overflow-wrap:anywhere}
+summary:after{content:'View guide  +';font-size:14px;display:block;margin-top:20px}
+details[open] summary:after{content:'Close guide  −'}
+details p{margin-top:16px}
+footer{padding:40px 0}
+@media(max-width:680px){header{min-height:266px}svg{width:170%;left:-64%}input{flex-basis:100%}section{gap:6px}button{padding:9px 12px;font-size:14px}}
+</style>
+<script type="module" src="/client.js"></script>
+</head>
+<body id="top">
+<nav><strong>Monsoon Atlas</strong><a href="#explore">Explore places ↓</a></nav>
+<main>
+<header>
+<div><small>Field guide / Western India</small><h1>From the hills<br>to the coast.</h1></div>
+<svg viewBox="0 0 1100 340" aria-hidden="true">
+<circle cx="820" cy="142" r="86" fill="#fff2bc"/>
+<path fill="#df8052" d="M365 340L582 212 663 228 813 156 938 181 1100 96V340Z"/>
+<path fill="#759384" d="M162 340Q421 272 527 281T737 236Q840 178 945 220T1100 157V340Z"/>
+<path fill="#366560" d="M0 285Q93 278 258 325T616 295Q725 252 824 275T1100 213V340H0Z"/>
+<path fill="#153d36" d="M554 340Q710 284 834 312T1100 252V340Z"/>
+</svg>
+</header>
+<h2 id="explore">Find your next stop</h2>
+<section aria-label="Search and filters">
+<input type="search" id="query" aria-label="Search by place or state" placeholder="Search by place or state">
+<button data-kind="">All</button><button data-kind="Hills">Hills</button><button data-kind="Coast">Coast</button>
+<button data-kind="Heritage">Heritage</button><button id="clear">Clear</button>
+</section>
+<p id="status" role="status">Loading the guide…</p>
+<div id="places"></div>
+</main>
+<footer><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>

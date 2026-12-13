@@ -140,7 +140,17 @@ jobs:
           MEDHA_REQUIRE_AGENT_DOCKER_TESTS: "1"
           MEDHA_FACTORY_DEMO_OUT: ${{ runner.temp }}/medha-factory-demo
         run: python -m pytest backend/tests/test_sandbox_docker.py backend/tests/test_factory_builds.py backend/tests/test_factory_demo.py backend/tests/test_factory_resolution.py -v -rs
-      - name: Exercise the reviewed task board through Chrome and its isolated API
+      - name: Train the native feature planner and build the reviewed tourism example
+        env:
+          MEDHA_REQUIRE_AGENT_DOCKER_TESTS: "1"
+          MEDHA_FACTORY_DEMO_OUT: ${{ runner.temp }}/medha-factory-demo
+          MEDHA_WEB_PLANNER_DIR: ${{ runner.temp }}/tourism-planner
+          OMP_NUM_THREADS: "1"
+        run: |
+          python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m medha_local_llm.train_web_requirements --out "$MEDHA_WEB_PLANNER_DIR"
+          python -m pytest backend/tests/test_factory_tourism.py -v -rs
+      - name: Exercise the reviewed task board and tourism website through Chrome
         timeout-minutes: 3
         env:
           MEDHA_FACTORY_DEMO_OUT: ${{ runner.temp }}/medha-factory-demo

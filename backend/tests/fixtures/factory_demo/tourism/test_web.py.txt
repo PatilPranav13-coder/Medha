@@ -1,0 +1,33 @@
+import http.client
+from http.server import ThreadingHTTPServer
+import json
+from threading import Thread
+import unittest
+
+from server import Guide
+
+
+class DirectoryTests(unittest.TestCase):
+    def setUp(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Guide)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.client = http.client.HTTPConnection(*server.server_address, timeout=2)
+        self.addCleanup(self.client.close)
+
+    def get(self, path, expected):
+        self.client.request("GET", path)
+        response = self.client.getresponse()
+        self.assertEqual(response.status, expected)
+        self.assertEqual(response.headers.get_content_type(), "application/json")
+        return json.loads(response.read())
+
+    def test_directory(self):
+        rows = self.get("/api/places", 200)
+        self.assertEqual(len({item["name"] for item in rows}), 6)
+        self.assertEqual({item["kind"] for item in rows}, {"Hills", "Coast", "Heritage"})
+        self.assertTrue(all(item["note"] and item["region"] for item in rows))
+
+    def test_unknown_resource(self):
+        self.assertIn("error", self.get("/api/unknown", 404))

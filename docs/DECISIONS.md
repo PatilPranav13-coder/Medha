@@ -205,6 +205,15 @@ open only a reviewed, hash-pinned example and contacts the offline server via
 a temporary loopback bridge. Use the native checkpoint tokenizer before
 attempting a live planner call. A successful preflight is only a capacity check.
 
+## Separate website execution from model authorship
+
+For Test A, run the trained ten-feature planner with the existing owner
+approval and specialist adapters. Review the recorded project files and
+pin the compiled distribution before browser access. Keep the read-only
+website and stateful task board on separate allowlists. Version the browser
+evidence separately from the model and worker measurements. A live
+specialist evaluation is still required.
+
 ## Native web planning experiment
 
 Preserve the coding checkpoint and fine-tune a separate, versioned tagger on
