@@ -7,7 +7,7 @@ import re
 
 from scripts.browser_signup import Browser, command, wait
 
-REVIEWED = "09c1dfd4593f8bf6857f3fbd8a5b81e141ee261c7dee2977572c4c3c044b3225"
+REVIEWED = "e9dba0ae023f8b14a661fc74dc7f25a4d08c7f9559c3ea4fa86f21562d2a90ac"
 ROUTES = re.compile(r"/(?:client\.js|api/(?:places|health|unknown))?\Z")
 
 

@@ -12,13 +12,17 @@ class DashboardTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.server = app(Path(tmp.name) / "tasks.sqlite", 0)
+        self.database = Path(tmp.name) / "tasks.sqlite"
+        self.cookie = ""
+        self.start()
+
+    def start(self):
+        self.server = app(self.database, 0)
         worker = Thread(target=self.server.serve_forever, kwargs={"poll_interval": .025}, daemon=True)
         worker.start()
         self.addCleanup(worker.join, 3)
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
-        self.cookie = ""
 
     def call(self, method, path, body=None):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=3)
@@ -54,10 +58,10 @@ class DashboardTests(unittest.TestCase):
         status, new = self.call("POST", "/tasks", initial)
         self.assertEqual(status, 201)
         item = "/tasks/" + str(new["id"])
-        self.assertEqual(self.call("GET", "/tasks"), (200, [dict(initial, id=new["id"])]))
+        self.assertEqual(self.call("GET", "/tasks"), (200, [dict(initial, id=new["id"], project_id=None)]))
         changed = {"title": "Updated", "due": "2030-12-10", "priority": "high"}
         self.assertEqual(self.call("PUT", item, changed)[0], 200)
-        self.assertEqual(self.call("GET", "/tasks"), (200, [dict(changed, id=new["id"])]))
+        self.assertEqual(self.call("GET", "/tasks"), (200, [dict(changed, id=new["id"], project_id=None)]))
         self.assertEqual(self.call("DELETE", item, {})[0], 200)
         self.assertEqual(self.call("GET", "/tasks"), (200, []))
         cookie = self.cookie
@@ -79,3 +83,50 @@ class DashboardTests(unittest.TestCase):
         for due, priority in (("2030-02-30", "normal"), ("2030-12-10", "unknown")):
             self.assertEqual(self.call("POST", "/tasks", {"title": "Check", "due": due, "priority": priority})[0], 400)
         self.assertEqual(self.call("GET", "/tasks"), (200, []))
+
+    def test_project_membership_persists_across_server_restart(self):
+        self.login("alice")
+        status, project = self.call("POST", "/projects", {"name": "Drawings"})
+        self.assertEqual(status, 201)
+        path = "/projects/" + str(project["id"])
+        task = {"title": "Check", "due": "2031-03-11", "priority": "low", "project_id": project["id"]}
+        status, item = self.call("POST", "/tasks", task)
+        self.assertEqual(status, 201)
+        self.assertEqual(self.call("PUT", path, {"name": "Design"})[0], 200)
+        self.server.shutdown()
+        self.server.server_close()
+        self.start()
+        self.assertEqual(self.call("GET", "/projects"), (200, [dict(project, name="Design")]))
+        self.assertEqual(self.call("GET", "/tasks"), (200, [dict(task, **item)]))
+        self.assertEqual(self.call("DELETE", path, {})[0], 409)
+        task["project_id"] = None
+        self.assertEqual(self.call("PUT", "/tasks/" + str(item["id"]), task)[0], 200)
+        self.assertEqual(self.call("DELETE", path, {})[0], 200)
+        self.assertEqual(self.call("GET", "/tasks"), (200, [dict(task, **item)]))
+
+    def test_project_owner_boundaries(self):
+        self.assertEqual(self.call("GET", "/projects")[0], 401)
+        self.assertEqual(self.call("POST", "/projects", {"name": "Plan"})[0], 401)
+        self.login("alice")
+        project = self.call("POST", "/projects", {"name": "Plan"})[1]["id"]
+        path = "/projects/" + str(project)
+        self.login("bob")
+        self.assertEqual(self.call("GET", "/projects"), (200, []))
+        self.assertEqual(self.call("POST", "/projects", {"name": "Plan"})[0], 201)
+        self.assertEqual(self.call("PUT", path, {"name": "Other"})[0], 404)
+        self.assertEqual(self.call("DELETE", path, {})[0], 404)
+        task = {"title": "Check", "due": "2031-03-11", "priority": "low"}
+        item = self.call("POST", "/tasks", task)[1]
+        for method, url in (("POST", "/tasks"), ("PUT", "/tasks/" + str(item["id"]))):
+            self.assertEqual(self.call(method, url, dict(task, project_id=project))[0], 404)
+        self.assertEqual(self.call("GET", "/tasks"), (200, [dict(task, project_id=None, **item)]))
+
+    def test_project_validation(self):
+        self.login("alice")
+        for name in (None, "   ", "x" * 81):
+            self.assertEqual(self.call("POST", "/projects", {"name": name})[0], 400)
+        self.assertEqual(self.call("POST", "/projects", {"name": "Plan"})[0], 201)
+        self.assertEqual(self.call("POST", "/projects", {"name": " plan "})[0], 409)
+        task = {"title": "Check", "due": "2031-03-11", "priority": "low"}
+        for value in (True, "1", 0, 1.0, 10**30):
+            self.assertEqual(self.call("POST", "/tasks", dict(task, project_id=value))[0], 400)

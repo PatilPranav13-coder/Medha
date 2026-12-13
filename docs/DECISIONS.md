@@ -231,3 +231,13 @@ after starting ChromeDriver. Check its read-only status endpoint before
 each session using the shared 30-second wait. Require an explicit ready
 response. Create the session once so retries cannot leave a second session
 running or hide browser errors.
+
+### WP3 project and repair coverage
+
+Use the same reviewed task board for Tests B and F so a repair must preserve
+project management. A composite SQLite foreign key binds each assignment to
+the task owner and prevents deletion of a nonempty project. Keep the demo
+database separate from the user's Medha projects and from the earlier example.
+Only admit exact task and project routes on the browser bridge. Recheck the
+reviewed ZIP digest before starting it. The planner and patch responses for
+these two cases remain recorded.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Monsoon Atlas · Western India</title>
+<title>Monsoon Atlas · India</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#fbf8ee;color:#153d36;font:16px/1.5 system-ui,sans-serif}
@@ -43,7 +43,7 @@ footer{padding:40px 0}
 <nav><strong>Monsoon Atlas</strong><a href="#explore">Explore places ↓</a></nav>
 <main>
 <header>
-<div><small>Field guide / Western India</small><h1>From the hills<br>to the coast.</h1></div>
+<div><small>Field guide / India</small><h1>From the hills<br>to the coast.</h1></div>
 <svg viewBox="0 0 1100 340" aria-hidden="true">
 <circle cx="820" cy="142" r="86" fill="#fff2bc"/>
 <path fill="#df8052" d="M365 340L582 212 663 228 813 156 938 181 1100 96V340Z"/>

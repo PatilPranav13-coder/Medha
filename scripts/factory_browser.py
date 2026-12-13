@@ -20,8 +20,8 @@ from scripts.browser_signup import Browser, command, wait
 from scripts import tourism_browser
 
 # Only the byte-identical, independently reviewed test fixture can reach Chrome.
-REVIEWED = "96891c13087550eb7484f59772c324ca6527869f18c6f73f9dd628cd75378821"
-ROUTES = re.compile(r"/(?:client\.js|register|login|logout|tasks(?:/[0-9]{1,18})?)?\Z")
+REVIEWED = "462e2f6afeeb9d4f862ae19e6231f404584b2f1dafd6bc846eca831e16af500d"
+ROUTES = re.compile(r"/(?:client\.js|register|login|logout|(?:tasks|projects)(?:/[0-9]{1,18})?)?\Z")
 # A fixed disposable client in the existing offline namespace. All request data
 # is passed as JSON via stdin, never interpolated into a command or script.
 CLIENT = """
@@ -114,23 +114,44 @@ def exercise(handler, tourism_root: Path | None = None) -> list[str]:
                 if tourism_root is not None:
                     return tourism_browser.exercise(browser, tourism_root)
                 login("register")
+                browser.type("#projectName", "Engineering")
+                browser.click("#createProject")
+                wait(lambda: script("return document.querySelector('#project').value !== ''"), "project creation")
                 browser.type("#title", "Draft report")
                 script("document.querySelector('#due').value = '2028-04-15';")
                 browser.click("#save")
                 browser.contains("#tasks", "Draft report")
+                browser.contains("#tasks", "Engineering")
+                browser.type("#projectName", "Flight design")
+                browser.click("#renameProject")
+                browser.contains("#tasks", "Flight design")
+                browser.click("#deleteProject")
+                browser.contains("#message", "Move the tasks")
                 browser.click("#tasks button:first-of-type")
                 script("document.querySelector('#title').value = 'Final report';")
                 browser.click("#save")
                 browser.contains("#tasks", "Final report")
                 command("POST", browser.path + "/refresh", {})
                 browser.contains("#tasks", "Final report")
+                browser.contains("#tasks", "Flight design")
+                browser.type("#projectName", "Writing")
+                browser.click("#createProject")
+                wait(lambda: script("return !document.querySelector('#tasks li')"), "project filter")
+                browser.click("#filter option:nth-child(2)")
+                browser.contains("#tasks", "Final report")
                 browser.click("#logout")
                 browser.contains("#account", "Register")
                 login("login")
                 browser.contains("#tasks", "Final report")
+                browser.contains("#tasks", "Flight design")
                 browser.click("#tasks button:last-of-type")
                 wait(lambda: script("return !document.querySelector('#tasks li')"), "task deletion")
-                return ["register", "create", "edit", "reload", "logout", "login", "delete"]
+                browser.click("#filter option:nth-child(2)")
+                wait(lambda: script("return !document.querySelector('#deleteProject').disabled"), "select project")
+                browser.click("#deleteProject")
+                wait(lambda: script("return document.querySelector('#filter').options.length === 2"), "project removal")
+                return ["register", "create project", "assign task", "rename project", "protect nonempty project",
+                        "edit task", "reload", "filter projects", "logout", "login", "delete task", "delete project"]
         finally:
             server.shutdown()
             worker.join(3)

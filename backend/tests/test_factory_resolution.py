@@ -146,7 +146,7 @@ class PDFTest(unittest.TestCase):
         build, = outcome["builds"]
         assert set(build["images"]) == {"node_web@1", "python_pdf@1"}
         counts = next(c["counts"] for c in outcome["checks"] if c["name"] == "Unit and integration tests")
-        assert counts["passed"] == 5
+        assert counts["passed"] == 8
         dist = asyncio.run(builds.artifact_bytes(build, inputs, "p", "owner"))
         with ZipFile(io.BytesIO(dist)) as archive:
             assert archive.read("requirements.lock").decode() == resolve(inputs).requirements_lock()

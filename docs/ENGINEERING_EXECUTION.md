@@ -273,3 +273,25 @@ path. It uses a fixture tagger unless MEDHA_WEB_PLANNER_DIR identifies a
 trained checkpoint. It must stay blocked and expose no build in either
 case. A passing local test is evidence of this boundary only. Test A does
 not establish autonomous generation of source by a live coding model.
+
+### WP3 project management and debugging benchmarks (Tests B and F)
+
+The version 2 TypeScript task board in `test_factory_demo.py` uses the
+project-management brief. A user can create and rename projects, assign
+and move tasks, filter the dashboard and delete empty projects. The example
+uses a fresh `taskboard-v2.sqlite` in a disposable workspace. It does not
+migrate or modify older sample databases. The Python-only task manager
+continues to use the simpler task brief.
+
+The strict job checks two Node tests and seven Python tests. The Python
+suite restarts the server against the same database and verifies that the
+session, renamed project and assignment survive. It also checks invalid IDs,
+duplicate project names, cross-account reads and writes and deletion of a
+project containing tasks. The offline PDF replay adds an eighth Python test.
+
+Test F introduces a type mismatch and a false API health result. Each
+requires a new approval. The browser exercises the reviewed, repaired
+distribution using a second project to prove filtering. The final ZIP must
+match the digest for Test B. Inspect the three attempts in
+`debugging/evidence.json` and the separate steps in `debugging/browser.json`.
+This is a recorded specialist replay. Live diagnosis and repair remain open.
