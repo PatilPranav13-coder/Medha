@@ -1,0 +1,29 @@
+# syntax=docker/dockerfile:1
+FROM node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS compiler
+# Only the maintainer's lock enters the network-enabled stage. npm ci
+# checks the package integrity fields and lifecycle scripts stay disabled.
+WORKDIR /opt/medha
+COPY backend/app/factory/node-package.json package.json
+COPY backend/app/factory/node-lock.json package-lock.json
+RUN npm ci --include=dev --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org \
+    && test "$(node -p 'require("typescript").version')" = "5.9.3"
+
+FROM mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+COPY --from=compiler /usr/local/bin/node /usr/local/bin/node
+COPY --from=compiler /opt/medha/ /opt/medha/
+COPY --chmod=0444 backend/app/factory/node-tsconfig.json /opt/medha/tsconfig.json
+COPY --chmod=0444 backend/app/sandbox/images/transfer.cjs backend/app/sandbox/images/checks.cjs backend/app/sandbox/images/node_web.cjs backend/app/sandbox/images/browser.cjs /opt/medha/
+RUN set -eu; \
+    shell="$(find /ms-playwright -type f \( -name chrome-headless-shell -o -name headless_shell \) -print -quit)"; \
+    test -x "$shell"; \
+    mv "$(dirname "$shell")" /opt/medha/chromium; \
+    ln -s "/opt/medha/chromium/$(basename "$shell")" /opt/medha/browser; \
+    rm -rf /ms-playwright/* /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn*; \
+    test "$(node --version)" = "v24.22.3"; \
+    /opt/medha/browser --version; \
+    mkdir -p /workspace; chmod 0700 /workspace; chown 65534:65534 /workspace
+ENV UV_THREADPOOL_SIZE=1 HOME=/tmp TMPDIR=/workspace NODE_ENV=test
+USER 65534:65534
+WORKDIR /workspace
+ENTRYPOINT ["/usr/local/bin/node", "--jitless", "--v8-pool-size=1", "/opt/medha/transfer.cjs"]
+CMD ["idle"]

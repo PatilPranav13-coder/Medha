@@ -23,6 +23,13 @@ from app.sandbox.workspace import Workspace, WorkspaceError, ignored_path, safe_
 
 PYTHON_IMAGE = "medha-sandbox-python:3.11.18-v2"
 NODE_IMAGE = "medha-sandbox-node:24.22.3-v2"
+NODE_WEB_IMAGE = "medha-sandbox-node-web:24.22.3-v1"
+
+
+def node_web_image_id() -> str | None:
+    """Only the operator can supply a content-addressed build image."""
+    value = os.getenv("MEDHA_NODE_WEB_IMAGE_ID", "")
+    return value if re.fullmatch(r"sha256:[a-f0-9]{64}", value) else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,6 +138,11 @@ def validate_command(language: str, command: list[str]) -> list[str]:
 def _runtime(language: str) -> tuple[str, list[str]]:
     if language == "python":
         return PYTHON_IMAGE, ["/usr/local/bin/python", "-I", "-S", "-B", "/opt/medha/transfer.py"]
+    if language == "node_web":
+        image = node_web_image_id()
+        if not image:
+            raise ValueError("node_web_image_unavailable")
+        return image, ["/usr/local/bin/node", "--jitless", "--v8-pool-size=1", "/opt/medha/transfer.cjs"]
     if language in {"node", "javascript"}:
         return NODE_IMAGE, ["/usr/local/bin/node", "--jitless", "--v8-pool-size=1", "/opt/medha/transfer.cjs"]
     raise ValueError("invalid_command")
@@ -156,6 +168,9 @@ def _check_command(language, command, mode, files, limits):
 
 
 def _container_command(language: str, command: list[str], limits: SandboxLimits) -> list[str]:
+    if language == "node_web":
+        return ["/usr/local/bin/node", "--v8-pool-size=1", "--max-old-space-size=256",
+                "/opt/medha/node_web.cjs", command[0]]
     if language == "python":
         prefix = ["/usr/local/bin/python", "-I", "-S", "-B"]
         if command[1] != "-m":
@@ -310,6 +325,10 @@ class DockerRunner:
     async def _resolve(self, language: str, environment: dict[str, str], cancel_event: asyncio.Event | None = None,
                        image_id: str | None = None) -> str | None:
         image, _ = _runtime(language)
+        if language == "node_web":
+            if image_id is not None and image_id != image:
+                return None
+            image_id = image
         if image_id is not None:
             if not re.fullmatch(r"sha256:[a-f0-9]{64}", image_id):
                 return None
@@ -350,16 +369,25 @@ class DockerRunner:
             if not await self._remove(container_name(job_id), self._environment(configuration)):
                 raise RuntimeError("sandbox_cleanup_failed")
 
-    def _launch_args(self, name: str, image: str, helper: list[str], limits: SandboxLimits) -> list[str]:
+    def _launch_args(self, name: str, image: str, helper: list[str], limits: SandboxLimits,
+                     *, browser: bool = False) -> list[str]:
+        # The browser needs scratch space for an ephemeral profile. It may
+        # neither write to the image nor see a host browser or its cookies.
+        # Renderer buffers can exceed the single-source-file cap. Only the
+        # observation container needs larger scratch files. Transfer still
+        # enforces max_file_bytes and no runtime writes leave that container.
+        file_limit = 16 * 1024 * 1024 if browser else limits.max_file_bytes
+        temporary = ["--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=100663296,nr_inodes=4096,mode=0700,uid=65534,gid=65534"]
         return ["run", "--detach", "--name", name, "--pull=never", "--network=none", "--ipc=none", "--read-only",
             "--user=65534:65534", "--cap-drop=ALL", "--security-opt=no-new-privileges",
             f"--pids-limit={limits.pids}", f"--memory={limits.memory_mb}m", f"--memory-swap={limits.memory_mb}m",
             f"--cpus={limits.cpus}", "--ulimit", f"cpu={math.ceil(limits.timeout_seconds) + 2}:{math.ceil(limits.timeout_seconds) + 2}",
-            "--ulimit", "core=0:0", "--ulimit", "nofile=128:128", "--ulimit", f"fsize={limits.max_file_bytes}:{limits.max_file_bytes}",
+            "--ulimit", "core=0:0", "--ulimit", "nofile=512:512" if browser else "nofile=128:128", "--ulimit", f"fsize={file_limit}:{file_limit}",
             "--log-driver=none", "--restart=no", "--workdir=/workspace", "--hostname=medha-sandbox",
             "--env=PYTHONDONTWRITEBYTECODE=1", "--env=PYTHONHASHSEED=0", "--env=UV_THREADPOOL_SIZE=1",
             "--env=TMPDIR=/workspace", "--env=NODE_ENV=test",
             "--tmpfs", f"/workspace:rw,noexec,nosuid,nodev,size={limits.workspace_bytes},nr_inodes={limits.max_files * 18 + 64},mode=0700,uid=65534,gid=65534",
+            *(temporary if browser else []),
             # PID1 exits independently if its host worker dies. Starting the
             # container before transfer/execution needs this small fixed margin.
             "--entrypoint", helper[0], image, *helper[1:], "idle", str(math.ceil(limits.timeout_seconds) + 15)]
@@ -398,7 +426,17 @@ class DockerRunner:
         try:
             if not isinstance(limits, SandboxLimits):
                 raise ValueError("invalid_sandbox_limits")
-            argv = validate_command(language, command)
+            if language == "node_web":
+                # Factory verification only. The public agent command validator
+                # deliberately does not expose this profile or its tooling.
+                if (command not in (["tests"], ["browser"]) or workspace is not None
+                        or check_mode is not None or not discard_changes):
+                    raise ValueError("invalid_command")
+                if not node_web_image_id():
+                    return SandboxResult(125, error_code="sandbox_unavailable")
+                argv = list(command)
+            else:
+                argv = validate_command(language, command)
             validate_check_mode(language, argv, check_mode)
             _, helper = _runtime(language)
             initial = Workspace(workspace, limits, create=False).snapshot() if workspace is not None else {}
@@ -437,7 +475,8 @@ class DockerRunner:
                     return SandboxResult(130 if cancelled else 125, error_code="cancelled" if cancelled else "sandbox_unavailable", duration_seconds=time.monotonic() - started, resource_use=resources)
                 resources["image_id"] = image
                 launched = True  # Cleanup even if the client loses the start reply.
-                launch = await self._call(self._launch_args(name, image, helper, limits), environment, cancel_event=cancel_event)
+                args = self._launch_args(name, image, helper, limits, browser=language == "node_web" and argv == ["browser"])
+                launch = await self._call(args, environment, cancel_event=cancel_event)
                 if launch.code != 0 or launch.error:
                     output = _ProcessResult(launch.code or 125, error=launch.error or "sandbox_unavailable")
                 else:

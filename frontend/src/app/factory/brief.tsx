@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { type Brief, type Catalog, type Platform, platformNames, platforms } from "./types";
+import { type Brief, type Catalog, type Platform, type WebRuntime, platformNames, platforms, runtimeHelp, webRuntime, webRuntimes } from "./types";
 import styles from "./factory.module.css";
 
 export function BriefForm({ catalog, submit, busy }: {
@@ -10,14 +10,14 @@ export function BriefForm({ catalog, submit, busy }: {
   const [targets, setTargets] = useState<Platform[]>(["web"]);
   const [maxParallel, setMaxParallel] = useState(3);
   const [tokenBudget, setTokenBudget] = useState(32000);
-  const [typed, setTyped] = useState(false);
+  const [runtime, setRuntime] = useState<WebRuntime>("auto");
   const [model, setModel] = useState("");
 
   function start(event: FormEvent) {
     event.preventDefault();
     if (description.trim().length < 10 || !targets.length || busy || !catalog.enabled) return;
     submit({ description: description.trim(), platforms: targets, max_parallel: maxParallel,
-      token_budget: tokenBudget, ...(typed && targets.includes("web") ? {web_runtime: "typescript"} : {}), ...(model ? { model } : {}) });
+      token_budget: tokenBudget, ...webRuntime(targets, runtime), ...(model ? { model } : {}) });
   }
   const profiles = catalog.models;
 
@@ -35,13 +35,16 @@ export function BriefForm({ catalog, submit, busy }: {
         }} />{platformNames[platform]}
       </label>)}</div>
     </fieldset>
-    {targets.includes("web") && <label className={styles.field}>Web runtime
-      <select value={typed ? "typescript" : "auto"} onChange={e => setTyped(e.target.value === "typescript")}>
-        <option value="auto">Automatic</option>
-        <option value="typescript">TypeScript client and Python API</option>
-      </select>
-      {typed && <small>Requires both offline build images. Medha will compile the client, run both test suites and check the served app.</small>}
-    </label>}
+    {targets.includes("web") && <div className={styles.runtime}>
+      <label className={styles.field}>Web runtime
+        <select value={runtime} disabled={busy} aria-describedby="runtime-help" onChange={e => {
+          if (Object.hasOwn(webRuntimes, e.target.value)) setRuntime(e.target.value as WebRuntime);
+        }}>
+          {Object.entries(webRuntimes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>
+      <p id="runtime-help" role="status">{runtimeHelp(runtime, catalog.workers)}</p>
+    </div>}
     <details className={styles.options}><summary>Model and resource limits</summary>
       <div className={styles.optionGrid}>
         <label className={styles.field}>Model
@@ -54,10 +57,10 @@ export function BriefForm({ catalog, submit, busy }: {
         <label className={styles.field}>Token budget<input type="number" required min={1024} max={200000} step={1} value={tokenBudget || ""} onChange={e => setTokenBudget(Number(e.target.value))} /></label>
       </div>
     </details>
-    {!catalog.enabled && <p role="status" className={styles.empty}>Factory execution is disabled on this deployment. An operator can enable the agent runtime and start the factory workers.</p>}
+    {!catalog.enabled && <p role="status" className={styles.empty}>App Developer is disabled here. Ask the operator to enable the agent runtime and start the workers.</p>}
     <div className={styles.actions}>
       <button className="primary-button" disabled={busy || !catalog.enabled || description.trim().length < 10 || !targets.length}>
-        {busy ? "Submitting brief…" : "Send to main agent"}<ArrowUpRight size={15} />
+        {busy ? "Submitting brief…" : "Request development plan"}<ArrowUpRight size={15} />
       </button>
     </div>
   </form>;

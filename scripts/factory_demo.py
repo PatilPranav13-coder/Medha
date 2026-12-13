@@ -67,7 +67,7 @@ def run(args: argparse.Namespace) -> int:
             last_status = status
         if status == "awaiting_approval":
             if not args.approve_plan:
-                print(f"Review the plan in App Factory. Resume with --run {ident} --approve-plan after review.")
+                print(f"Review the plan in App Developer. Resume with --run {ident} --approve-plan after review.")
                 return 0
             request(path + "/control", {"action": "approve"})
             args.approve_plan = False
@@ -79,7 +79,7 @@ def run(args: argparse.Namespace) -> int:
                 print(f"Saved {args.output} ({len(data)} bytes).")
             return 0
         elif status in {"failed", "blocked", "cancelled"}:
-            print(f"Review run {ident} in App Factory for evidence and recovery options.")
+            print(f"Review run {ident} in App Developer for evidence and recovery options.")
             return 1
         time.sleep(2)
     print(f"Monitoring timed out. The run can be reopened with --run {ident}.", file=sys.stderr)

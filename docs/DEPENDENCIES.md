@@ -102,3 +102,10 @@ CI/owner operations when Docker is absent locally.
   @isaacs/nonrecursive-glob-match 1.1.0 supplies minimatch's nonrecursive glob
   matcher. Its integrity is pinned in frontend/package-lock.json and it does
   not become part of the candidate runtime.
+
+
+## TypeScript server verification
+
+The node_server@1 build stage reuses Node.js 24.22.3 and the frontend's reviewed TypeScript 5.9.3, @types/node 22.20.5 and undici-types 6.21.0 integrity pins. TypeScript checks application code, the Node declarations check its built-in modules, and undici-types supplies the transitive HTTP definitions. npm ci runs only during image construction against the checked-in lock with lifecycle scripts disabled. No candidate files enter that stage.
+
+The owner approved Chromium for the isolated browser check. Dockerfile.node_web pins the Node build image and Microsoft's Playwright v1.66.0 Noble image by SHA-256. The latter supplies the Chromium headless shell and its runtime libraries. The observer speaks to that executable over a private pipe using only Node built-ins. There is no new production application package. Changing the toolchain requires reviewing its lock and image digests, rebuilding, rerunning the Docker tests and pinning the resulting image ID on the worker.

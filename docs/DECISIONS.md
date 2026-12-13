@@ -213,3 +213,10 @@ after starting ChromeDriver. Check its read-only status endpoint before
 each session using the shared 30-second wait. Require an explicit ready
 response. Create the session once so retries cannot leave a second session
 running or hide browser errors.
+
+
+## App Developer execution
+
+Keep the established factory API, project scopes, approval state machine, build history and worker queue. The user-facing name is App Developer. Preserve node_web@1 for the existing Python API with compiled TypeScript client. A distinct opt-in node_server@1 profile allows an actual TypeScript server and an isolated Chromium check without granting browser or compiler capabilities to the general agent tool registry. Backward-compatible auto selection remains the default.
+
+Use migration 0021 for paused-run recovery and recent worker capabilities. Build evidence belongs to the owner of the corresponding immutable source attempt. A successful Node download contains source, tests, build scripts and exact dependency locks. Do not expose generated files through a live host preview. Keep the small local coding experiment separate from the planner until it can generate broader projects reliably.

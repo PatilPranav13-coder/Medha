@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.factory import repair
 from app.factory.builds import distribution, source_digest, source_zip
 from app.factory.profiles import registry
+from app.factory import node_contract
 from app.factory.graph import digest, integrate, validate_plan, validated_patch, verification_passed
 from app.factory.models import FactoryAttempt, FactoryRun, FactoryTask
 from app.factory.planning import PlanCorrection
@@ -253,7 +254,10 @@ def _archive_web(run: FactoryRun, attempt: FactoryAttempt, result: dict) -> None
     web = next((b for b in result["builds"] if b.get("platform") == "web"), None)
     if not web:
         raise ValueError("invalid_verification_result")
-    if web.get("status") == "passed":
+    if web.get("status") == "passed" and getattr(run, "web_runtime", "auto") == "node_server":
+        node_contract.verify_receipt(run.files, result, web, run.revision, run.prior_verification.get("repair_guard", {}))
+        web["attempt_id"] = attempt.id
+    elif web.get("status") == "passed":
         baseline = run.prior_verification.get("repair_guard", {})
         if repair.violation(baseline, run.files, result["source_sha256"]):
             raise ValueError("invalid_verification_result")

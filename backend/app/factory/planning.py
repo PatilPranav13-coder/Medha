@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 
 from app.agent.context import wrap_untrusted
 from app.factory.builds import MAX_SOURCE_FILES
-from app.factory import model_io, repair
+from app.factory import node_contract, model_io, repair
 from app.factory.profiles.registry import CLIENT, CONTRACT, MANIFESTS, uses_client
 from app.factory.specialists import PLATFORMS, ROLES, WEB_CONTRACT, artifact_path
 
@@ -106,6 +106,12 @@ def validate_plan(value: dict, platforms: list[str], web_runtime: str = "auto") 
             raise ValueError("The plan needs independent QA and security reviews covering integrated source.")
     if "web" in platform_set:
         exact = {path for t in tasks.values() for path in t.paths}
+        if web_runtime == "node_server":
+            node_contract.check_node_paths(exact)
+            if not any(t.role == "qa" and any(p.startswith("tests/") and p.endswith(".test.ts") for p in t.paths)
+                       and writers <= set(t.dependencies) for t in tasks.values()):
+                raise ValueError("Assign Node tests to an independent QA specialist covering every source writer.")
+            return plan.model_dump()
         if web_runtime == "typescript" or uses_client(exact):
             if not CLIENT <= exact or exact & (MANIFESTS.keys() | {"client.js", "requirements.lock"}):
                 raise ValueError("Assign client.ts and tests/client.test.mjs. The builder owns the manifests and client.js.")
@@ -136,7 +142,8 @@ def planning_messages(payload: dict) -> list[dict]:
         "On failed verification select responsible task IDs in repair_tasks and state corrective requirements. "
         "Available roles: " + ", ".join(ROLES) + ".")
     if "web" in payload["platforms"]:
-        system += " " + WEB_CONTRACT + " " + CONTRACT
+        system += " " + (node_contract.CONTRACT if payload.get("web_runtime") == "node_server"
+                         else WEB_CONTRACT + " " + CONTRACT)
         if payload.get("web_runtime") == "typescript":
             system += " The owner requires this full TypeScript and Python profile."
     data = {"description": payload["description"], "platforms": payload["platforms"]}

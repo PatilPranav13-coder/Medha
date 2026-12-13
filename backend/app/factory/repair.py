@@ -80,9 +80,9 @@ def diagnose(result: dict, plan: dict) -> None:
             hint = TS_HINTS.get(locations[0].get("code"), hint)
         paths = {loc["path"] for loc in locations}
         if category in {"api", "startup"}:
-            paths.add("server.py")
+            paths.update(("server.ts", "server.py"))
         elif category == "ui":
-            paths.add("client.ts")
+            paths.update(("client.ts", "index.html"))
         elif category == "dependency":
             paths.update(("requirements.txt", "pyproject.toml"))
         error.update(hint=hint, owners=sorted({owners[p] for p in paths if p in owners}))

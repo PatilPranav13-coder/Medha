@@ -262,3 +262,10 @@ identities and any remaining limitations before enabling the worker for owners.
 Official documentation above was reviewed on 2026-11-29. Reassess this threat
 model after changes to images, execution helpers, host configuration, dependency
 allowances, mounts, credentials or cancellation/recovery behavior.
+
+
+## App Developer Node server and Chromium
+
+Only a dedicated builder can select the two fixed Node server stages. A model cannot supply an executable, flags, mounts, image or environment. Each invocation uses a separate read-only, network-disabled Docker container with a non-root user, dropped capabilities, no new privileges, a 16 MiB private workspace and 96 MiB temporary browser storage during observation. The observer needs shared memory files up to 16 MiB. Source transfer and the test stage retain the 1 MiB per-file cap. Limits per stage are one CPU, 1024 MiB memory, 128 processes, 45 seconds and 16 KiB captured output. The parent verifies the source, the compiler digest, the image ID and the required checks before publishing a build. Missing or inconsistent evidence fails closed.
+
+Chromium runs with its internal sandbox disabled inside this disposable container. The boundary is the container and its host kernel. Browser and server share the same container for the interaction check. Use a dedicated patched worker with an isolated Docker daemon and no production data. Do not point a host browser, a persistent profile or a production network at generated applications. The observer uses pipes and a separate JavaScript world and never returns raw page content. A click is a smoke check and cannot prove that the application or its tests are trustworthy. Do not treat a passing build as permission to deploy.

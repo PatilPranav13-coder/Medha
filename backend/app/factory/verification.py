@@ -10,7 +10,7 @@ import httpx
 
 from app.core.config import settings
 from app.factory.builds import BuildError, Endpoint, PLATFORMS, remote_build, source_digest, source_zip
-from app.factory import repair
+from app.factory import node_contract, repair
 from app.factory.profiles import registry
 from app.factory.profiles.execution import WebJob, check
 from app.sandbox.runner import DockerRunner, SandboxRunner
@@ -95,8 +95,29 @@ async def verify(payload: dict, *, runner: SandboxRunner | None = None) -> dict:
                 "checks": [check("Regression protection", "failed", issue, error={"category": "regression"})],
                 "builds": [{"platform": p, "status": "failed", "detail": issue} for p in platforms]}
 
+    server = payload.get("web_runtime") == "node_server"
+    if server:
+        try:
+            if "web" not in platforms:
+                raise BuildError("A Node server requires the web target.")
+            manifest = node_contract.build_manifest(files, sha256)
+        except BuildError as error:
+            # Validate before launching *any* platform's worker for this snapshot.
+            return {"passed": False, "source_sha256": sha256,
+                    "checks": [check("Dependency policy", "failed", str(error), error={"category": "dependency"})],
+                    "builds": [{"platform": p, "status": "failed", "detail": str(error)} for p in platforms]}
+
     async def target(platform: str):
         try:
+            if platform == "web" and server:
+                from app.factory.node_build import verify_node
+                checked, artifact = await verify_node(files, package, runner, progress=payload.get("progress"))
+                if artifact["status"] == "passed":
+                    revision = payload.get("revision", 1)
+                    artifact.update(revision=revision, filename=f"web-r{revision}-{sha256[:16]}.zip")
+                policy = check("Dependency policy", "passed", "Verified compiler, types and package lock.",
+                               dependencies=manifest["dependencies"])
+                return [policy, *checked], artifact
             # An older remote web receipt cannot attest the compiled-client policy.
             if platform == "web" and (payload.get("web_runtime") == "typescript" or registry.uses_client(files)):
                 return await _verify_web(files, package, runner, payload)
@@ -124,5 +145,6 @@ async def verify(payload: dict, *, runner: SandboxRunner | None = None) -> dict:
         checks.insert(1, check("Regression protection", "passed", "Original tests preserved and source changed.",
                                tests_sha256=baseline["tests_sha256"], failed_sha256=baseline["failed_sha256"]))
     builds = [build for _, build in results]
-    return {"passed": all(build["status"] == "passed" for build in builds), "checks": checks,
+    return {**({"manifest": manifest} if server else {}),
+            "passed": all(build["status"] == "passed" for build in builds), "checks": checks,
             "builds": builds, "source_sha256": source_digest(package)}

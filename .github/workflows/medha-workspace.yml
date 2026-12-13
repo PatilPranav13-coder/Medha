@@ -131,15 +131,17 @@ jobs:
           echo "MEDHA_FACTORY_PYTHON_PDF_SHA256=$(docker image inspect --format '{{.Id}}' medha-sandbox-pdf:1)" >> "$GITHUB_ENV"
           echo "MEDHA_FACTORY_NODE_WEB_SHA256=$(docker image inspect --format '{{.Id}}' medha-sandbox-web:1)" >> "$GITHUB_ENV"
           echo "MEDHA_FACTORY_PYTHON_APP_SHA256=$(docker image inspect --format '{{.Id}}' medha-sandbox-python:3.11.18-v2)" >> "$GITHUB_ENV"
+          docker build -f backend/app/sandbox/images/Dockerfile.node_web -t medha-sandbox-node-web:24.22.3-v1 .
+          echo "MEDHA_NODE_WEB_IMAGE_ID=$(docker image inspect --format '{{.Id}}' medha-sandbox-node-web:24.22.3-v1)" >> "$GITHUB_ENV"
           docker info
           docker image inspect medha-sandbox-python:3.11.18-v2 medha-sandbox-node:24.22.3-v2
-      - name: Require all three pinned profiles and enforced cgroups
-        run: PYTHONPATH=backend python -m app.factory.profiles.registry --with-pdf
+      - name: Require all four pinned profiles and enforced cgroups
+        run: PYTHONPATH=backend python -m app.factory.profiles.registry --with-pdf --with-server
       - name: Run real container isolation gates
         env:
           MEDHA_REQUIRE_AGENT_DOCKER_TESTS: "1"
           MEDHA_FACTORY_DEMO_OUT: ${{ runner.temp }}/medha-factory-demo
-        run: python -m pytest backend/tests/test_sandbox_docker.py backend/tests/test_factory_builds.py backend/tests/test_factory_demo.py backend/tests/test_factory_resolution.py -v -rs
+        run: python -m pytest backend/tests/test_sandbox_docker.py backend/tests/test_factory_builds.py backend/tests/test_factory_demo.py backend/tests/test_factory_resolution.py backend/tests/test_factory_node.py backend/tests/test_factory_node_demo.py backend/tests/test_factory_native_specialist.py -v -rs
       - name: Exercise the reviewed task board through Chrome and its isolated API
         timeout-minutes: 3
         env:
@@ -150,7 +152,7 @@ jobs:
           driver_pid=$!
           trap 'kill "$driver_pid" 2>/dev/null || true' EXIT
           python -m scripts.factory_browser
-      - name: Publish verified App Factory examples
+      - name: Publish verified App Developer examples
         uses: actions/upload-artifact@v4
         with:
           name: medha-app-factory-demos

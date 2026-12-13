@@ -1,4 +1,6 @@
-# App Factory build workers
+# App Developer build workers
+
+For the optional node_server@1 profile, see [Node.js and Chromium setup](APP_DEVELOPER.md).
 
 The factory builder verifies one integrated source snapshot. A successful platform result records its measured checks, filename, byte count, SHA-256 and source digest. The authorized download route checks the current integrated source and the artifact bytes again. Each requested platform needs a passing result to complete a run. Independent successful builds remain available when another platform is blocked.
 
