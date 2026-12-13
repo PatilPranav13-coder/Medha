@@ -1,5 +1,27 @@
 import type { Platform } from "@/app/factory/types";
 
+const contextLabels = {
+  user: "Personal", project: "Project", episode: "Past work", technical: "Technical", code: "Source code",
+};
+const origins = {
+  memory: "saved memory", document: "project document", lab: "Lab", factory: "App Developer",
+  task: "previous task", project: "project notes", preferences: "account settings",
+};
+
+export function contextBreakdown(context: Receipt["context"]) {
+  const groups = new Map<string, number>();
+  let cost = 0;
+  for (const item of context.items ?? []) {
+    const label = contextLabels[item.kind] + " · " + origins[item.origin]
+      + (item.chunk ? " · passage " + item.chunk : "")
+      + (item.compressed ? " · excerpt" : "");
+    groups.set(label, (groups.get(label) ?? 0) + 1);
+    cost += item.cost;
+  }
+  const rows = Array.from(groups, ([label, count]) => count === 1 ? label : label + " × " + count);
+  return { rows, cost, title: context.stage === "selected" ? "Selected context" : "Available context" };
+}
+
 export const taskApi = "/api/intelligence/tasks";
 export type LabTool = "dc_resistor" | "brayton_sweep" | "decay_ode";
 export type SearchMode = "off" | "auto" | "always";
@@ -34,7 +56,21 @@ export type Receipt = Omit<TaskDraft, "prompt" | "inputs"> & {
   run_id: string | null;
   conversation_id: string | null;
   answer: string | null;
-  context: { memory_ids: string[]; document_ids: string[] };
+  context: {
+    memory_ids: string[];
+    document_ids: string[];
+    stage?: "preview" | "selected";
+    conflicts?: number;
+    budget?: number;
+    items?: {
+      kind: "user" | "project" | "episode" | "technical" | "code";
+      origin: "memory" | "document" | "lab" | "factory" | "task" | "project" | "preferences";
+      record_id: string;
+      chunk?: number | null;
+      compressed: boolean;
+      cost: number;
+    }[];
+  };
   verification: {
     kind: string; passed: boolean | null; message_id: string | null; source_numbers: number[];
     checks: number | null; input_hash: string | null; result_hash: string | null; run_state: string | null;
@@ -101,6 +137,22 @@ export function workflowLink(receipt: Pick<Receipt, "workflow" | "conversation_i
     return { name: "Computational Lab", href: "/lab?" + query };
   }
   return null;
+}
+
+// Mirror the server's intent check even when the fact itself may be rejected.
+export function isMemoryCommand(content: string): boolean {
+  return /^\s*(?:please[,\s]+)?remember\b/i.test(content);
+}
+
+export function chatSharing(content: string, search: SearchMode, contribute: boolean) {
+  return isMemoryCommand(content)
+    ? { search_mode: "off", contribute_to_pool: false }
+    : { search_mode: search, contribute_to_pool: contribute };
+}
+
+// Older conversations can have a title copied from the first message.
+export function conversationTitle(title: string): string {
+  return isMemoryCommand(title) ? "Private conversation" : title;
 }
 
 // A routed conversation can carry a gateway-only model name. Follow-up

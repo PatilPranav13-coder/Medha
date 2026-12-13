@@ -10,13 +10,11 @@ import re
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.gateway.security import redact
 from app.models import Memory, utc_now
 
 
-_REMEMBER = re.compile(
-    r"^\s*(?:please\s+)?remember\s+(?:that\s+)?(?P<fact>.+?)\s*[.!?]*\s*$",
-    re.IGNORECASE | re.DOTALL,
-)
+_REMEMBER = re.compile(r"^\s*(?:please[,\s]+)?remember\b", re.IGNORECASE)
 _PREFERENCE = re.compile(
     r"^(?:i\s+)?(?:prefer|like|love|want|always\s+prefer)\s+(?P<value>.+)$",
     re.IGNORECASE,
@@ -28,20 +26,38 @@ _PROJECT = re.compile(
 _PREFERENCE_DOMAIN = re.compile(r"\bfor\s+(?P<domain>.+)$", re.IGNORECASE)
 _FACT_SUBJECT = re.compile(r"^(?:my|our)\s+(?P<subject>[a-z0-9 _-]{2,60}?)\s+(?:is|are|was|were)\s+.+$", re.IGNORECASE)
 _SENSITIVE = re.compile(
-    r"\b(?:password|passcode|otp|one[- ]time code|api key|secret key|private key|"
+    r"\b(?:password|passcode|otp|one[- ]time code|api ?key|secret key|private key|access token|auth token|"
     r"medical diagnosis|medication|my disease|bank account|credit card number|"
     r"social security|aadhaar number|passport number)\b",
     re.IGNORECASE,
 )
 
 
-def capture_explicit_memory(db: Session, user_id: str, project_id: str | None, message: str) -> Memory | None:
-    """Capture only an explicit 'remember ...' instruction; replace same-key facts."""
+def is_memory_instruction(message: str) -> bool:
+    # Intent must stay private even if the command fails validation.
+    return _REMEMBER.match(message) is not None
+
+
+def memory_fact(message: str) -> str | None:
     match = _REMEMBER.match(message)
     if not match:
         return None
-    fact = match.group("fact").strip()
-    if not fact or len(fact) > 4000 or _SENSITIVE.search(fact):
+    fact = message[match.end():].strip().lstrip(":,").strip().rstrip(".!?").strip()
+    fact = re.sub(r"^that(?:\s+|$)", "", fact, count=1, flags=re.IGNORECASE).strip()
+    if not fact or len(fact) > 4000:
+        return None
+    # Normalize separators only for detection. Preserve the actual units,
+    # punctuation and identifiers in a permitted engineering note.
+    normalized = re.sub(r"[\s_-]+", " ", fact)
+    if _SENSITIVE.search(normalized) or redact(fact) != fact:
+        return None
+    return fact
+
+
+def capture_explicit_memory(db: Session, user_id: str, project_id: str | None, message: str) -> Memory | None:
+    """Capture only an explicit 'remember ...' instruction; replace same-key facts."""
+    fact = memory_fact(message)
+    if fact is None:
         return None
 
     preference = _PREFERENCE.match(fact)
@@ -72,6 +88,9 @@ def capture_explicit_memory(db: Session, user_id: str, project_id: str | None, m
         .limit(1)
     )
     if existing:
+        # A replacement must never inherit similarity to the old fact if
+        # embedding is disabled or the optional indexing call fails.
+        existing.embedding = existing.embedding_model = None
         existing.content = value
         existing.importance = importance
         existing.confidence = 1.0

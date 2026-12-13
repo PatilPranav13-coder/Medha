@@ -6,10 +6,10 @@ import unicodedata
 from collections import Counter
 from urllib.parse import urlencode
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, tuple_
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import Document, DocumentChunk, Memory, utc_now
+from app.models import Document, DocumentChunk, Memory, Project, utc_now
 from app.core.config import settings
 from app.services.ai import embed_texts
 
@@ -203,17 +203,66 @@ async def retrieve_context(db: Session, user_id: str, project_id: str | None, qu
     if not project_id:
         return []
     results = await search_evidence(db, user_id, project_id, query, use_semantic=use_semantic, limit=limit)
+    hits = results["passages"]
+    if not hits:
+        return []
+    # A semantic search can release the connection while awaiting embeddings.
+    # Revalidate both sides of each citation before it becomes model input.
+    positions = [(hit["document_id"], hit["chunk"] - 1) for hit in hits]
+    rows = db.execute(select(DocumentChunk.document_id, DocumentChunk.chunk_index, DocumentChunk.content,
+                             DocumentChunk.page_number, Document.filename)
+        .join(Document, Document.id == DocumentChunk.document_id)
+        .join(Project, Project.id == Document.project_id)
+        .where(Project.user_id == user_id, Document.user_id == user_id, Document.project_id == project_id,
+               DocumentChunk.user_id == user_id, DocumentChunk.project_id == project_id,
+               tuple_(DocumentChunk.document_id, DocumentChunk.chunk_index).in_(positions)))
+    current = {(doc, index, content, page, name) for doc, index, content, page, name in rows}
     return [
         {"title": item["filename"] + (f" · page {item['page']}" if item["page"] else ""),
          "url": f"/api/projects/{project_id}/research/citations/{item['document_id']}/{item['chunk']}",
          "reader_path": "/papers/reader?" + urlencode({"project": project_id, "document": item["document_id"],
                                                        "chunk": item["chunk"], "page": item["page"] or 1}),
          "snippet": item["passage"]}
-        for item in results["passages"]
+        for item in hits
+        if (item["document_id"], item["chunk"] - 1, item["passage"], item["page"], item["filename"]) in current
     ]
 
 
 def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: str, limit: int = 6, query_embedding: list[float] | None = None) -> list[Memory]:
+    return ranked_memories(db, user_id, project_id, query, limit, query_embedding)[0]
+
+
+def _resolve_facts(candidates: list[Memory]) -> tuple[list[Memory], int]:
+    """An old matching word must not resurrect a superseded decision."""
+    winners: dict[tuple[str, str], Memory] = {}
+    conflicts: set[tuple[str, str]] = set()
+    independent: list[Memory] = []
+    for item in candidates:
+        label = " ".join(unicodedata.normalize("NFKC", item.label).casefold().split())
+        # Episodes and free-form notes often share a generic title. They
+        # aren't single-valued facts and can legitimately coexist.
+        if (not label or label in {"note", "notes", "fact", "decision", "preference", "reference"}
+                or not (item.kind in {"preference", "project_fact", "decision", "technical"}
+                        or item.kind == "semantic" and label.startswith("explicit fact: "))):
+            independent.append(item)
+            continue
+        key = item.kind, label
+        prior = winners.get(key)
+        if prior:
+            if item.content.strip() != prior.content.strip():
+                conflicts.add(key)
+            if (bool(item.project_id), item.created_at, item.id) <= (
+                    bool(prior.project_id), prior.created_at, prior.id):
+                continue
+        winners[key] = item
+    kept = {item.id for item in [*independent, *winners.values()]}
+    return [item for item in candidates if item.id in kept], len(conflicts)
+
+
+def ranked_memories(
+    db: Session, user_id: str, project_id: str | None, query: str, limit: int = 6,
+    query_embedding: list[float] | None = None, *, focused: bool = False, project_only: bool = False,
+) -> tuple[list[Memory], int]:
     """Retrieve a bounded, relevant set without loading the user's entire memory store.
 
     Global memories are visible in project conversations. Project memories are
@@ -225,7 +274,11 @@ def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: 
         Memory.user_id == user_id,
         or_(Memory.valid_until.is_(None), Memory.valid_until > now),
     )
-    if project_id:
+    if project_only:
+        if not project_id:
+            return [], 0
+        statement = statement.where(Memory.project_id == project_id)
+    elif project_id:
         statement = statement.where((Memory.project_id == project_id) | (Memory.project_id.is_(None)))
     else:
         # A general conversation must not inherit another project's research context.
@@ -233,11 +286,13 @@ def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: 
 
     # SQL-side ordering and a hard candidate cap bound DB transfer and Python ranking.
     candidates = list(db.scalars(
-        statement.order_by(Memory.importance.desc(), Memory.created_at.desc()).limit(300)
+        statement.order_by(Memory.importance.desc(), Memory.created_at.desc(), Memory.id).limit(300)
     ).all())
+    candidates, conflicts = _resolve_facts(candidates)
     query_terms = _terms(query)
-    if not query_terms:
-        return candidates[:limit]
+    if focused:
+        for word in _EVIDENCE_STOP:
+            query_terms.pop(word, None)
 
     normalized_query = unicodedata.normalize("NFKC", query).casefold().strip()
     ranked: list[tuple[float, Memory]] = []
@@ -247,11 +302,7 @@ def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: 
         semantic = 0.0
         if (query_embedding and item.embedding and item.embedding_model == settings.embedding_model
                 and len(item.embedding) == len(query_embedding)):
-            dot = sum(float(a) * float(b) for a, b in zip(query_embedding, item.embedding))
-            qnorm = math.sqrt(sum(float(value) ** 2 for value in query_embedding))
-            enorm = math.sqrt(sum(float(value) ** 2 for value in item.embedding))
-            if qnorm > 0 and enorm > 0:
-                semantic = max(0.0, dot / (qnorm * enorm))
+            semantic = max(0.0, _cosine(query_embedding, item.embedding) or 0.0)
         normalized_searchable = unicodedata.normalize("NFKC", searchable).casefold()
         phrase_bonus = 0.2 if normalized_query and normalized_query in normalized_searchable else 0.0
         # Semantic similarity supplements lexical relevance; it never bypasses
@@ -268,10 +319,20 @@ def retrieve_memories(db: Session, user_id: str, project_id: str | None, query: 
     for item in candidates:
         if len(selected) >= limit:
             break
+        # The original workspace saved every project preference as a
+        # semantic note. Keep that chat fallback within its own project.
+        # The planner still needs a match for such untyped notes.
+        standing = item.kind == "preference" or (
+            item.project_id is not None and (
+                item.kind in {"decision", "project_fact"} or (item.kind == "semantic" and not project_only)
+            )
+        )
+        if focused and not standing:
+            continue
         if item.id not in selected_ids:
             selected.append(item)
             selected_ids.add(item.id)
-    return selected
+    return selected, conflicts
 
 
 _EVIDENCE_STOP = frozenset("the for and was were from this that with what when where which does how can did".split())

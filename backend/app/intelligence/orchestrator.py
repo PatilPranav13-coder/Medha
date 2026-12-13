@@ -10,6 +10,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.agent.service import clean
+from app.api.conversations import memory_request
 from app.db import SessionLocal
 from app.factory import router as factory
 from app.intelligence.context import references
@@ -22,6 +23,7 @@ from app.intelligence.planning import select_plan
 from app.intelligence.routing import RouteUnavailable
 from app.intelligence.understanding import Task, classify
 from app.models import User
+from app.services.memory_capture import is_memory_instruction
 from app.services.generation_capacity import wait_for_disconnect
 from app.workflows import router as lab
 from safety.policy import classify_message
@@ -34,8 +36,12 @@ def fingerprint(prompt: str) -> str:
 def understand(prompt: str) -> tuple[Task, bool]:
     safety = classify_message(prompt) is not None
     try:
-        # Avoid copying sensitive refusals or crisis details into a second record.
-        return classify("Provide the local safety response." if safety else prompt), safety
+        # Receipts and model proposals must not copy private commands.
+        if safety:
+            prompt = "Provide the local safety response."
+        elif is_memory_instruction(prompt):
+            prompt = "Save a private memory."
+        return classify(prompt), safety
     except ValueError:
         raise HTTPException(422, "Please shorten or simplify your task.") from None
 
@@ -43,11 +49,12 @@ def understand(prompt: str) -> tuple[Task, bool]:
 async def preview(db: Session, user: User, body: Intake) -> Receipt:
     task, safety = understand(body.prompt)
     options = Options.model_validate(body.model_dump(exclude={"prompt"}))
-    if safety:
+    remember = not safety and memory_request(db, body.prompt)
+    if safety or remember:
         options = Options(project_id=body.project_id)
     elif clean(db, [body.prompt, options.inputs]) != [body.prompt, options.inputs]:
         raise HTTPException(422, "Remove credentials before submitting this task.")
-    refs = await references(db, user.id, options.project_id, body.prompt, task, safety=safety)
+    refs = await references(db, user.id, options.project_id, body.prompt, task, safety=safety or remember)
     plan = select_plan(db, user.id, task, options, body.prompt, safety=safety)
     row = IntelligenceTask(user_id=user.id, project_id=options.project_id, prompt_hash=fingerprint(body.prompt),
         classification=task.model_dump(), options=options.model_dump(), context_refs=refs.model_dump(),

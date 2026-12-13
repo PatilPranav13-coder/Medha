@@ -17,6 +17,7 @@ from app.intelligence.contracts import Options, Plan, Workflow
 from app.intelligence.routing import RouteUnavailable, select_profile
 from app.intelligence.understanding import Intent, Task
 from app.services import ai
+from app.services.memory_capture import is_memory_instruction
 from app.services.model_context import PromptBudget
 from app.workflows import registry
 
@@ -73,6 +74,8 @@ def select_plan(db: Session, user_id: str, task: Task, options: Options, prompt:
                 *, safety: bool) -> Plan:
     if safety:
         return Plan(workflow="chat", provider="safety", plan=["Return the local safety response"])
+    if is_memory_instruction(prompt):
+        return Plan(workflow="chat", provider="memory", plan=["Save a private memory after confirmation"])
     dest = DESTINATIONS[task.intent]
     plan = Plan(workflow=dest.workflow, plan=list(dest.steps))
 
