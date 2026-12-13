@@ -205,3 +205,11 @@ Use the planner only in an offline preview and isolated scheduler tests until
 unfamiliar wording, omissions and negation have stronger evidence. Keep the
 default coordinator, model gateway and owner approval unchanged. Publish
 weights as expiring CI artifacts. See [model measurements and reproduction](WEB_PLANNER.md).
+
+## ChromeDriver startup in acceptance tests
+
+A GitHub runner refused the Factory browser connection about 1.5 seconds
+after starting ChromeDriver. Check its read-only status endpoint before
+each session using the shared 30-second wait. Require an explicit ready
+response. Create the session once so retries cannot leave a second session
+running or hide browser errors.
