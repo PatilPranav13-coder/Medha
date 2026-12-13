@@ -33,7 +33,8 @@ def wait(check: Callable, description: str):
 def command(method: str, path: str, data: dict | None = None):
     body = json.dumps(data).encode() if data is not None else None
     request = Request(DRIVER + path, data=body, method=method, headers={"Content-Type": "application/json"})
-    with urlopen(request, timeout=90 if path == "/session" else 20) as response:
+    timeout = {"/session": 90, "/status": 2}.get(path, 20)
+    with urlopen(request, timeout=timeout) as response:
         return json.load(response)["value"]
 
 
@@ -48,6 +49,9 @@ class Browser:
         if os.environ.get("CHROME_BIN"):
             options["binary"] = os.environ["CHROME_BIN"]
         caps = {"browserName": "chrome", "goog:chromeOptions": options}
+        # Both CI callers launch ChromeDriver asynchronously. Retry only the
+        # read-only probe, since retrying POST /session can create two sessions.
+        wait(lambda: command("GET", "/status").get("ready") is True, "ChromeDriver readiness")
         session = command("POST", "/session", {"capabilities": {"alwaysMatch": caps}})
         self.path = "/session/" + session["sessionId"]
         return self
@@ -89,7 +93,7 @@ def main() -> None:
     root = Path(os.environ["MEDHA_E2E_DIR"]).resolve()
     if os.environ.get("MEDHA_DATABASE_URL") != f"sqlite:///{(root / 'accounts.db').as_posix()}":
         raise RuntimeError("Use the disposable browser-test database.")
-    for url in (DRIVER + "/status", WEB, "http://127.0.0.1:8000/health/live"):
+    for url in (WEB, "http://127.0.0.1:8000/health/live"):
         def ready():
             with urlopen(url, timeout=2) as response:
                 return response.status == 200

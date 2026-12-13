@@ -217,3 +217,5 @@ The next live gate needs an owner-authorized instruction model with context
 and output capacity for the planner, subsequent task prompts and repair
 context. Record the resulting run and evidence separately from CI. No such
 model is configured here, so live acceptance and advancement to WP4 remain open.
+
+For the optional offline web requirements model and measured limits, see [the native planning experiment](WEB_PLANNER.md).
