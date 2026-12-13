@@ -26,6 +26,15 @@ CHECKPOINT_VERSION = 2
 KVCache: TypeAlias = tuple[tuple[Tensor, Tensor], ...]
 
 
+def _past_length(pair: tuple[Tensor, Tensor] | None, position: int | None) -> int:
+    if position is None:
+        return 0 if pair is None else pair[0].shape[-2]
+    # An offset without actual keys shifts the causal mask into the future.
+    if pair is None or type(position) is not int or position < 0:
+        raise ValueError("cache_position requires a KV cache and a nonnegative integer offset.")
+    return position
+
+
 def kv_cache_nbytes(cache: KVCache) -> int:
     """Return retained K/V storage bytes (not temporary attention workspace)."""
     return sum(tensor.numel() * tensor.element_size() for layer in cache for tensor in layer)
@@ -115,17 +124,24 @@ class GroupedQueryAttention(nn.Module):
         past_key_value: tuple[Tensor, Tensor] | None = None,
         use_cache: bool = False,
         cache_position: int | None = None,
+        *,
+        encoder_mask: Tensor | None = None,
     ) -> tuple[Tensor, tuple[Tensor, Tensor] | None]:
         batch, query_len, _ = x.shape
+        if encoder_mask is not None:
+            if use_cache or past_key_value is not None or cache_position is not None:
+                raise ValueError("Bidirectional attention cannot use a decoder cache.")
+            if encoder_mask.dtype != torch.bool or encoder_mask.shape != (batch, query_len):
+                raise ValueError("Expected a boolean encoder mask of shape [batch, sequence].")
         q = self.q_proj(x).view(batch, query_len, self.n_heads, self.head_dim).transpose(1, 2)
         k = self.k_proj(x).view(batch, query_len, self.n_kv_heads, self.head_dim).transpose(1, 2)
         v = self.v_proj(x).view(batch, query_len, self.n_kv_heads, self.head_dim).transpose(1, 2)
 
-        past_len = cache_position if cache_position is not None else (
-            0 if past_key_value is None else past_key_value[0].shape[-2]
-        )
+        past_len = _past_length(past_key_value, cache_position)
         positions = torch.arange(past_len, past_len + query_len, device=x.device)
         q, k = _apply_rope(q, k, positions, self.rotary_base)
+        if past_key_value is not None and (past_key_value[0].dtype != k.dtype or past_key_value[1].dtype != v.dtype):
+            raise ValueError("KV cache precision must match the attention projections.")
         if past_key_value is not None and cache_position is not None:
             end = cache_position + query_len
             if end > past_key_value[0].shape[-2]:
@@ -142,7 +158,16 @@ class GroupedQueryAttention(nn.Module):
 
         group_size = self.n_heads // self.n_kv_heads
         dropout = self.dropout if self.training else 0.0
-        if past_len == 0:
+        if encoder_mask is not None:
+            # Only the standalone tagger uses both directions. Padding is never
+            # visible as a key. The generative decoder has no mask override.
+            if group_size != 1:
+                k = k.repeat_interleave(group_size, dim=1)
+                v = v.repeat_interleave(group_size, dim=1)
+            attended = F.scaled_dot_product_attention(
+                q, k, v, attn_mask=encoder_mask[:, None, None, :], dropout_p=dropout
+            )
+        elif past_len == 0:
             # Newer PyTorch SDPA kernels can consume grouped KV heads directly,
             # avoiding a temporary n_heads-sized copy during prefill.
             try:
@@ -201,9 +226,11 @@ class TransformerBlock(nn.Module):
         past_key_value: tuple[Tensor, Tensor] | None = None,
         use_cache: bool = False,
         cache_position: int | None = None,
+        *,
+        encoder_mask: Tensor | None = None,
     ) -> tuple[Tensor, tuple[Tensor, Tensor] | None]:
         attended, present = self.attention(
-            self.attention_norm(x), past_key_value, use_cache, cache_position
+            self.attention_norm(x), past_key_value, use_cache, cache_position, encoder_mask=encoder_mask
         )
         x = x + attended
         return x + self.feed_forward(self.feed_forward_norm(x)), present
@@ -231,6 +258,28 @@ class MedhaTransformer(nn.Module):
         elif isinstance(module, nn.Embedding):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
+    def _validate_cache(self, cache: KVCache, tokens: Tensor, position: int | None = None) -> int:
+        """Check every layer before the first in-place write, including prefix reuse."""
+        if len(cache) != len(self.blocks):
+            raise ValueError("Expected one KV cache pair per layer.")
+        length = None
+        dtype = None
+        for pair in cache:
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                raise ValueError("Expected a KV cache pair.")
+            for value in pair:
+                if not isinstance(value, Tensor) or value.ndim != 4 or not value.is_floating_point():
+                    raise ValueError("Expected a floating point KV cache with four dimensions.")
+                if length is None:
+                    length, dtype = value.shape[2], value.dtype
+                expected = (tokens.shape[0], self.config.n_kv_heads, length, self.config.head_dim)
+                if value.shape != expected or value.device != tokens.device or value.dtype != dtype:
+                    raise ValueError("KV cache dimensions, device or precision do not match.")
+        past = _past_length(cache[0], position)
+        if position is not None and past + tokens.shape[1] > length:
+            raise ValueError("Static KV cache capacity exceeded.")
+        return past
+
     def forward(
         self,
         tokens: Tensor,
@@ -241,10 +290,9 @@ class MedhaTransformer(nn.Module):
     ) -> tuple[Tensor, Tensor | None] | tuple[Tensor, Tensor | None, KVCache]:
         if tokens.ndim != 2 or tokens.shape[1] == 0:
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
-        if past_key_values is not None and len(past_key_values) != len(self.blocks):
-            raise ValueError("past_key_values must contain one key/value pair per layer.")
-        past_len = cache_position if cache_position is not None else (
-            0 if past_key_values is None else past_key_values[0][0].shape[-2]
+        past_len = (
+            _past_length(None, cache_position) if past_key_values is None
+            else self._validate_cache(past_key_values, tokens, cache_position)
         )
         if past_len + tokens.shape[1] > self.config.block_size:
             raise ValueError(f"Context exceeds the configured {self.config.block_size}-token window.")
@@ -274,11 +322,12 @@ class MedhaTransformer(nn.Module):
             logits = logits.masked_fill(logits < cutoff, float("-inf"))
         if 0.0 < top_p < 1.0:
             sorted_logits, sorted_indices = torch.sort(logits, descending=True, dim=-1)
-            cumulative = F.softmax(sorted_logits, dim=-1).cumsum(dim=-1)
+            probabilities = F.softmax(sorted_logits, dim=-1)
+            cumulative = probabilities.cumsum(dim=-1)
             # Keep the smallest prefix whose mass reaches top_p, including the
             # crossing token. Subtracting its mass already shifts the boundary;
             # shifting the mask again would keep an extra, out-of-nucleus token.
-            remove = cumulative - F.softmax(sorted_logits, dim=-1) >= top_p
+            remove = cumulative - probabilities >= top_p
             remove[..., 0] = False
             mask = torch.zeros_like(remove).scatter(-1, sorted_indices, remove)
             logits = logits.masked_fill(mask, float("-inf"))
@@ -322,12 +371,9 @@ class MedhaTransformer(nn.Module):
             if prefix_key_values is not None:
                 if not use_cache or cache_dtype is not None:
                     raise ValueError("Prefix KV reuse requires the default-precision cache path.")
-                if prefix_length <= 0 or prefix_length >= context.shape[1]:
+                if type(prefix_length) is not int or not 0 < prefix_length < context.shape[1]:
                     raise ValueError("prefix_length must be inside the prompt.")
-                if len(prefix_key_values) != len(self.blocks) or any(
-                    key.shape[-2] != prefix_length or value.shape[-2] != prefix_length
-                    for key, value in prefix_key_values
-                ):
+                if self._validate_cache(prefix_key_values, context) != prefix_length:
                     raise ValueError("Prefix KV cache length does not match prefix_length.")
                 cache = tuple(
                     (

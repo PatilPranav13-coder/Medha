@@ -120,6 +120,35 @@ class ModelTests(unittest.TestCase):
             torch.testing.assert_close(static_value[..., :tokens.shape[1], :],
                                        dynamic_value, atol=1e-5, rtol=1e-5)
 
+    def test_offsets_cannot_unmask_future_tokens_without_a_cache(self):
+        ids = torch.tensor([[1, 2, 3]])
+        altered = torch.tensor([[1, 4, 5]])
+        torch.testing.assert_close(self.model(ids)[0][:, 0], self.model(altered)[0][:, 0])
+        with self.assertRaisesRegex(ValueError, "cache_position"):
+            self.model(ids, cache_position=2)
+        with self.assertRaisesRegex(ValueError, "cache_position"):
+            self.model.blocks[0](self.model.token_embedding(ids), cache_position=2)
+        _, _, cache = self.model(ids, use_cache=True)
+        for position in (-1, True, 1.5):
+            with self.assertRaisesRegex(ValueError, "cache_position"):
+                self.model(ids[:, :1], past_key_values=cache, cache_position=position)
+
+    def test_bad_cache_rejected_before_mutating_any_layer(self):
+        ids = torch.tensor([[1, 2, 3]])
+        _, _, cache = self.model(ids, use_cache=True)
+        first = tuple(torch.zeros_like(t) for t in cache[0])
+        k, v = cache[1]
+        for last in ((k[:, :, :1], v[:, :, :1]), (k, v[:, :1]), (k, v.half()), (k, v[..., :1]), (k,)):
+            with self.assertRaisesRegex(ValueError, "KV cache"):
+                self.model(ids[:, :1], past_key_values=(first, last), cache_position=1)
+            self.assertTrue(all(int(t.count_nonzero()) == 0 for t in first))
+        compressed = tuple(tuple(t.half() for t in layer) for layer in cache)
+        with self.assertRaisesRegex(ValueError, "KV cache"):
+            self.model(ids[:, :1], past_key_values=compressed, cache_position=1)
+        with self.assertRaisesRegex(ValueError, "KV cache"):
+            self.model.generate(torch.tensor([[1, 2, 3, 4]]).repeat(2, 1), 1,
+                                prefix_key_values=cache, prefix_length=3)
+
     def test_kv_cache_storage_precision_reduces_retained_bytes(self):
         tokens = torch.randint(0, self.config.vocab_size, (1, 8))
         _, _, cache = self.model(tokens, use_cache=True)

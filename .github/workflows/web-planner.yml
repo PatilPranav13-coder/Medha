@@ -54,3 +54,29 @@ jobs:
             reports/web-planner/report.json
             reports/web-planner/tasks.json
             reports/web-planner/tourism.json
+      - name: Continue the verified planner with two matched attention modes
+        run: |
+          python -m unittest medha_local_llm.tests.test_web_context
+          base_sha=$(python -c 'import json; print(json.load(open("reports/web-planner/report.json"))["checkpoint_sha256"])')
+          parent=(--base "$MEDHA_WEB_PLANNER_DIR/web-requirements.pt" --sha256 "$base_sha")
+          python -m medha_local_llm.train_web_context "${parent[@]}" --causal-control --out reports/web-control
+          python -m medha_local_llm.train_web_context "${parent[@]}" --out reports/web-context
+          python -m medha_local_llm.evaluate_web_context "${parent[@]}" \
+            --candidate reports/web-context --control reports/web-control
+      - name: Verify the new checkpoint at the owner approval boundary
+        env:
+          MEDHA_WEB_PLANNER_DIR: reports/web-context
+        run: python -m pytest backend/tests/test_factory_web_proposal.py backend/tests/native_web_acceptance.py -q
+      - name: Save both checkpoints and their comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: medha-web-context-cpu
+          if-no-files-found: error
+          path: |
+            reports/web-context/web-requirements.pt
+            reports/web-context/training.json
+            reports/web-context/report.json
+            reports/web-context/tasks.json
+            reports/web-context/tourism.json
+            reports/web-control/web-requirements.pt
+            reports/web-control/training.json
