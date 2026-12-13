@@ -13,7 +13,7 @@ from sqlalchemy import func, or_, select, update
 from app.core.config import settings
 from app.factory import repair
 from app.factory.builds import distribution, source_digest, source_zip
-from app.factory.profiles import registry
+from app.factory.profiles import evidence, registry
 from app.factory.graph import digest, integrate, validate_plan, validated_patch, verification_passed
 from app.factory.models import FactoryAttempt, FactoryRun, FactoryTask
 from app.factory.planning import PlanCorrection
@@ -250,36 +250,18 @@ def _archive_web(run: FactoryRun, attempt: FactoryAttempt, result: dict) -> None
     """Keep source and compiled output private, with a separate bounded receipt per attempt."""
     if result.get("source_sha256") != source_digest(source_zip(run.files)):
         raise ValueError("source_snapshot_changed")
-    web = next((b for b in result["builds"] if b.get("platform") == "web"), None)
+    web_records = [b for b in result["builds"] if isinstance(b, dict) and b.get("platform") == "web"]
+    web = web_records[0] if len(web_records) == 1 else None
     if not web:
         raise ValueError("invalid_verification_result")
     if web.get("status") == "passed":
         baseline = run.prior_verification.get("repair_guard", {})
         if repair.violation(baseline, run.files, result["source_sha256"]):
             raise ValueError("invalid_verification_result")
-        resolved = registry.validate(run.files)
-        profiles = (registry.NODE, registry.PDF if resolved.pdf else registry.PYTHON)
-        required = {stage.name for profile in profiles for stage in profile.stages}
-        required.update({"Source package", "Dependency policy", "Security scan", "Static analysis"})
-        passed = {c["name"]: c for c in result["checks"] if c["status"] == "passed"}
-        if baseline and passed.get("Regression protection", {}).get("tests_sha256") != baseline["tests_sha256"]:
-            raise ValueError("invalid_verification_result")
-        if (web.get("provider") != "profiles" or web.get("source_sha256") != result["source_sha256"]
-                or web.get("revision") != run.revision or not required <= passed.keys()
-                or passed["HTTP startup"].get("asset_sha256") != web.get("asset_sha256")
-                or passed["TypeScript compilation"].get("output_sha256") != web.get("asset_sha256")):
-            raise ValueError("invalid_verification_result")
-        if (passed["Dependency policy"].get("dependencies") != resolved.provenance()
-                or web.get("images") != {p.selector: p.image_id() for p in profiles}):
-            raise ValueError("invalid_verification_result")
-        for profile in profiles:
-            if any(passed[stage.name].get("profile") != profile.selector
-                   or passed[stage.name].get("resources", {}).get("image_id") != profile.image_id()
-                   or passed[stage.name].get("exit_code") != 0 for stage in profile.stages):
-                raise ValueError("invalid_verification_result")
+        evidence.validate(run.files, result, web, run.revision, publishing=True, baseline=baseline)
         distribution(web, run.files)
         web["attempt_id"] = attempt.id
-    archived = {"snapshot": run.files, "receipt": copy.deepcopy(result)}
+    archived = {"snapshot": run.files, "receipt": copy.deepcopy(result), "receipt_sha256": digest(result)}
     # Never send compiled assets to a planner as repair context or in event logs.
     web.pop("outputs", None)
     size = len(json.dumps(archived, ensure_ascii=False, separators=(",", ":")).encode())
@@ -340,6 +322,10 @@ def _finish(factory, dispatch, result, error, usage):
                 if digest(run.files) != dispatch.payload["source_hash"]:
                     raise ValueError("source_snapshot_changed")
                 if "web" in run.platforms and registry.uses_client(run.files):
+                    if any(not isinstance(result.get(field), list)
+                           or not all(isinstance(row, dict) for row in result[field])
+                           for field in ("checks", "builds")):
+                        raise ValueError("invalid_verification_result")
                     repair.diagnose(result, run.plan)
                     _archive_web(run, attempt, result)
                 baseline = run.prior_verification.get("repair_guard")

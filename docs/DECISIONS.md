@@ -177,6 +177,15 @@ containers. Preserve failed evidence, separate source from distribution hashes
 and require fresh checks after repairs. Leave the existing portable Python and
 remote native contracts available. See [WP0 and acceptance gates](ENGINEERING_EXECUTION.md).
 
+## Recheck build measurements on publication and retrieval
+
+Reject missing, duplicate and contradictory stage evidence. The verifier
+must use pinned images on the builder. A download rechecks the recorded
+image IDs, profile contract and receipt, so the web API needs no Docker
+socket or builder configuration. A worker outage or an unverifiable remote
+receipt blocks publication without spending a source repair round. Only
+an explicit failed build is evidence for an automatic repair.
+
 ## Native coding pilot
 
 The coding catalogue is read at a pinned revision for provenance. The local experiment uses freshly generated arithmetic fixtures and records code-generation tests on held-out operator–constant combinations. Prompt variants belong to the same split as their underlying task. Generated snippets are scored through a restricted AST evaluator. The pilot remains separate from the approved corpus and production model registry.
@@ -196,6 +205,15 @@ open only a reviewed, hash-pinned example and contacts the offline server via
 a temporary loopback bridge. Use the native checkpoint tokenizer before
 attempting a live planner call. A successful preflight is only a capacity check.
 
+## Separate website execution from model authorship
+
+For Test A, run the trained ten-feature planner with the existing owner
+approval and specialist adapters. Review the recorded project files and
+pin the compiled distribution before browser access. Keep the read-only
+website and stateful task board on separate allowlists. Version the browser
+evidence separately from the model and worker measurements. A live
+specialist evaluation is still required.
+
 ## Native web planning experiment
 
 Preserve the coding checkpoint and fine-tune a separate, versioned tagger on
@@ -213,3 +231,13 @@ after starting ChromeDriver. Check its read-only status endpoint before
 each session using the shared 30-second wait. Require an explicit ready
 response. Create the session once so retries cannot leave a second session
 running or hide browser errors.
+
+### WP3 project and repair coverage
+
+Use the same reviewed task board for Tests B and F so a repair must preserve
+project management. A composite SQLite foreign key binds each assignment to
+the task owner and prevents deletion of a nonempty project. Keep the demo
+database separate from the user's Medha projects and from the earlier example.
+Only admit exact task and project routes on the browser bridge. Recheck the
+reviewed ZIP digest before starting it. The planner and patch responses for
+these two cases remain recorded.

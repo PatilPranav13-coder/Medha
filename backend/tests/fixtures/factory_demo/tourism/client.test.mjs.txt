@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { selectPlaces } from "../client.js";
+
+const places = [
+    {name: "First Bay", region: "South", kind: "Coast"},
+    {name: "South Hill", region: "West", kind: "Hills"}
+];
+test("combine area, place and category", () => {
+    assert.deepEqual(selectPlaces(places, "  SouTH ", "Coast"), [places[0]]);
+    assert.deepEqual(selectPlaces(places, "outh", ""), places);
+});
+test("no results and clearing the query", () => {
+    assert.deepEqual(selectPlaces(places, "bay", "Hills"), []);
+    assert.deepEqual(selectPlaces(places, "", ""), places);
+});

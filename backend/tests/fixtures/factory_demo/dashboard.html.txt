@@ -6,7 +6,7 @@
 <style>
 body { max-width: 52rem; margin: 3rem auto; padding: 0 1rem; font: 1rem/1.6 system-ui; color: #183330; }
 header, form, li { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem; margin-block: .8rem; }
-label { display: grid; } input, select, button { padding: .45rem .65rem; font: inherit; }
+label { display: grid; } [hidden] { display: none; } input, select, button { padding: .45rem .65rem; font: inherit; }
 li { border-block-end: 1px solid #ccdcd9; padding: .6rem 0; } li span { flex: 1; } h1 { margin: 0; }
 </style>
 </head>
@@ -18,7 +18,15 @@ li { border-block-end: 1px solid #ccdcd9; padding: .6rem 0; } li span { flex: 1;
 <button value="login">Sign in</button><button value="register">Register</button>
 </form></section>
 <section id="dashboard" hidden><header><h2>My tasks</h2><button id="logout">Sign out</button></header>
-<form id="editor"><label>Task title<input id="title" maxlength="150" required></label>
+<section id="projectTools" hidden>
+<h3>Projects</h3>
+<form id="projects">
+<label>View<select id="filter"><option value="">All tasks</option></select></label>
+<label>Project name<input id="projectName" maxlength="80" required></label>
+<button id="createProject">Create</button><button id="renameProject" disabled>Rename selected</button>
+<button id="deleteProject" type="button" disabled>Delete empty project</button>
+</form></section>
+<form id="editor"><label id="assignment" hidden>Project<select id="project"></select></label><label>Task title<input id="title" maxlength="150" required></label>
 <label>Due date<input id="due" type="date" required></label>
 <label>Priority<select id="priority"><option>normal</option><option>low</option><option>high</option></select></label>
 <button id="save">Add task</button><button id="cancel" type="button" hidden>Cancel edit</button></form>

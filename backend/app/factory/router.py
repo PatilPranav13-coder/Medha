@@ -16,6 +16,7 @@ from app.factory import engine
 from app.factory.builds import artifact_bytes, source_digest, source_zip
 from app.factory.models import FactoryAttempt, FactoryRun
 from app.factory.profiles import registry as profiles
+from app.factory.profiles.evidence import saved_web
 from app.factory.specialists import registry
 from app.factory.telemetry import run_metrics, worker_status
 from app.gateway.profiles import profiles_for
@@ -73,7 +74,17 @@ def downloadable(build: dict, files: dict) -> bool:
 def presentation(db: Session, run: FactoryRun) -> dict:
     data = engine.view(db, run)
     checks = dict(data.get("verification") or {})
-    checks["builds"] = [dict(build, downloadable=downloadable(build, run.files)) for build in checks.get("builds", [])]
+    available = {row["attempt_id"] for row in data["build_history"] if row["downloadable"]}
+    checks["builds"] = [
+        dict(build, downloadable=downloadable(build, run.files)
+             and (build.get("provider") != "profiles" or build.get("attempt_id") in available))
+        for build in checks.get("builds", [])
+    ]
+    if any(b.get("provider") == "profiles" and b.get("status") == "passed"
+           and not b["downloadable"] for b in checks["builds"]):
+        checks["passed"] = False
+        if data["status"] == "completed":
+            data.update(status="blocked", error="invalid_verification_result")
     workers = worker_status(db)
     return {**data, "verification": checks, "workers": workers, "metrics": run_metrics(data, workers)}
 
@@ -147,11 +158,13 @@ def source(project_id: str, run_id: str, db: Db, user: Owner):
     return attachment(content, f"medha-{run_id}-source.zip", "application/zip")
 
 
-def archived(db: Session, run_id: str, attempt_id: str) -> dict:
+def archived(db: Session, run_id: str, attempt_id: str, *, require_build: bool = False) -> dict:
     row = db.scalar(select(FactoryAttempt).where(FactoryAttempt.run_id == run_id,
                     FactoryAttempt.id == attempt_id, FactoryAttempt.task_key == "__verify"))
-    if not row or not row.result.get("receipt") or not row.result.get("snapshot"):
+    if not row or not isinstance(row.result.get("receipt"), dict) or not row.result.get("snapshot"):
         raise HTTPException(404, "Build attempt not found.")
+    if require_build and not saved_web(row):
+        raise HTTPException(404, "No verified build is available for this attempt.")
     return row.result
 
 
@@ -178,7 +191,7 @@ async def download_build(project_id: str, run_id: str, platform: Platform, db: D
     if attempt_id or (build and build.get("provider") == "profiles"):
         if platform != "web":
             raise HTTPException(404, "No saved build for this platform.")
-        saved = archived(db, run_id, attempt_id or build["attempt_id"])
+        saved = archived(db, run_id, attempt_id or build["attempt_id"], require_build=True)
         if attempt_id:
             files = saved["snapshot"]
         current = build

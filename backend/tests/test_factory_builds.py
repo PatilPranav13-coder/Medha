@@ -211,6 +211,12 @@ def remote_fixture(monkeypatch, mode="ok"):
         if request.method == "PUT":
             assert request.content == source and request.headers["x-source-sha256"] == digest
             assert request.headers["x-target-platform"] == platform
+            if mode == "outage":
+                return httpx.Response(503)
+            if mode == "timeout":
+                raise httpx.ReadTimeout("simulated")
+            if mode == "bad_source":
+                return httpx.Response(200, json={**receipt, "status": "failed"})
             if mode == "redirect":
                 return httpx.Response(302, headers={"Location": "https://other.invalid/artifact"})
             if mode == "running":
@@ -232,6 +238,17 @@ def test_remote_rejects_untrusted_or_unverified_metadata(monkeypatch, mode):
     result = asyncio.run(verification.verify({**PAYLOAD, "platforms": ["android"]}))
     assert result["passed"] is False
     assert "filename" not in result["builds"][0]
+
+
+@pytest.mark.parametrize("mode", ["timeout", "outage", "foreign_revision", "bad_source"])
+def test_infrastructure_does_not_request_a_source_repair(monkeypatch, mode):
+    remote_fixture(monkeypatch, mode)
+    result = asyncio.run(verification.verify({**PAYLOAD, "platforms": ["android"]}))
+    expected = "failed" if mode == "bad_source" else "unavailable"
+    assert not result["passed"]
+    assert result["checks"][-1]["status"] == result["builds"][0]["status"] == expected
+    if expected == "unavailable":
+        assert result["checks"][-1]["error"]["category"] == "infrastructure"
 
 
 @pytest.mark.parametrize("mode", ["ok", "running"])

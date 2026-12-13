@@ -49,9 +49,11 @@ def app(database_path, port=8080):
                 self.send_header("Content-Length", str(len(asset)))
                 self.end_headers()
                 self.wfile.write(asset)
-            elif self.path == "/tasks":
+            elif self.path in ("/tasks", "/projects"):
                 owner = store.owner(self.token())
-                self.send(200, store.tasks(owner)) if owner else self.send(401, {"detail": "Sign in."})
+                if not owner:
+                    return self.send(401, {"detail": "Sign in."})
+                self.send(200, store.tasks(owner) if self.path == "/tasks" else store.projects(owner))
             else:
                 self.send(404, {"detail": "Not found."})
 
@@ -81,7 +83,18 @@ def app(database_path, port=8080):
                     store.logout(token)
                     return self.send(200, {"signed_out": True}, "session=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/")
                 if self.command == "POST" and self.path == "/tasks":
-                    return self.send(201, {"id": store.write(owner, data)})
+                    task = store.write(owner, data)
+                    if task:
+                        return self.send(201, {"id": task})
+                if self.command == "POST" and self.path == "/projects":
+                    return self.send(201, {"id": store.save_project(owner, data.get("name"))})
+                tail = self.path.removeprefix("/projects/")
+                if self.path.startswith("/projects/") and tail.isascii() and tail.isdigit() and len(tail) <= 18:
+                    project = int(tail)
+                    if self.command == "PUT" and store.save_project(owner, data.get("name"), project):
+                        return self.send(200, {"id": project})
+                    if self.command == "DELETE" and store.remove_project(owner, project):
+                        return self.send(200, {"id": project})
                 tail = self.path.removeprefix("/tasks/")
                 if self.path.startswith("/tasks/") and tail.isascii() and tail.isdigit() and len(tail) <= 18:
                     task = int(tail)
@@ -91,7 +104,8 @@ def app(database_path, port=8080):
                         return self.send(200, {"id": task})
                 self.send(404, {"detail": "Not found."})
             except sqlite3.IntegrityError:
-                self.send(409, {"detail": "Username already exists."})
+                detail = "Move the tasks before deleting this project." if self.command == "DELETE" else "Name already in use."
+                self.send(409, {"detail": detail})
             except (ValueError, UnicodeError, CookieError):
                 self.send(400, {"detail": "Invalid request."})
 
@@ -103,5 +117,5 @@ def app(database_path, port=8080):
 
 
 if __name__ == "__main__":
-    with app("taskboard.sqlite") as server:
+    with app("taskboard-v2.sqlite") as server:
         server.serve_forever()

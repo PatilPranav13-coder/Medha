@@ -106,7 +106,8 @@ def test_browser_fixture_cannot_be_redirected_to_a_candidate_or_external_url():
     from scripts.factory_browser import ROUTES, reviewed_files
     with pytest.raises(ValueError, match="Unreviewed"):
         reviewed_files(b"changed application")
-    for path in ("/", "/tasks/1", "/client.js"):
+    for path in ("/", "/tasks/1", "/projects", "/projects/42", "/client.js"):
         assert ROUTES.fullmatch(path)
-    for path in ("/../", "//example.invalid", "/tasks/2?cmd=test", "https://example.invalid", "/unknown"):
+    for path in ("/../", "//example.invalid", "/tasks/2?cmd=test", "/projects/1?x", "/projects/../", "/projects/1/tasks",
+                 "https://example.invalid", "/unknown"):
         assert not ROUTES.fullmatch(path)

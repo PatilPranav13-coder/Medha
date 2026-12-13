@@ -17,9 +17,14 @@ class Store:
                     salt BLOB NOT NULL, digest BLOB NOT NULL);
                 CREATE TABLE IF NOT EXISTS sessions (
                     token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id));
+                CREATE TABLE IF NOT EXISTS projects (
+                    id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
+                    name TEXT NOT NULL COLLATE NOCASE, UNIQUE(user_id,name), UNIQUE(user_id,id));
                 CREATE TABLE IF NOT EXISTS tasks (
                     id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
-                    title TEXT NOT NULL, due TEXT NOT NULL, priority TEXT NOT NULL);
+                    title TEXT NOT NULL, due TEXT NOT NULL, priority TEXT NOT NULL,
+                    project_id INTEGER,
+                    FOREIGN KEY(user_id,project_id) REFERENCES projects(user_id,id));
             """)
 
     def connect(self):
@@ -65,9 +70,28 @@ class Store:
         with closing(self.connect()) as db, db:
             db.execute("DELETE FROM sessions WHERE token=?", (self.session_key(token),))
 
+    def projects(self, owner):
+        with closing(self.connect()) as db:
+            return [dict(row) for row in db.execute(
+                "SELECT id,name FROM projects WHERE user_id=? ORDER BY name", (owner,))]
+
+    def save_project(self, owner, name, project=None):
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80:
+            raise ValueError("Choose a project name.")
+        with closing(self.connect()) as db, db:
+            if project is None:
+                return db.execute("INSERT INTO projects(user_id,name) VALUES(?,?)", (owner, name.strip())).lastrowid
+            changed = db.execute("UPDATE projects SET name=? WHERE user_id=? AND id=?",
+                                 (name.strip(), owner, project)).rowcount
+            return project if changed else None
+
+    def remove_project(self, owner, project):
+        with closing(self.connect()) as db, db:
+            return bool(db.execute("DELETE FROM projects WHERE user_id=? AND id=?", (owner, project)).rowcount)
+
     def tasks(self, owner):
         with closing(self.connect()) as db:
-            rows = db.execute("SELECT id,title,due,priority FROM tasks WHERE user_id=? ORDER BY due,id", (owner,))
+            rows = db.execute("SELECT id,title,due,priority,project_id FROM tasks WHERE user_id=? ORDER BY due,id", (owner,))
             return [dict(row) for row in rows]
 
     def write(self, owner, body, task=None):
@@ -78,12 +102,19 @@ class Store:
             raise ValueError("Choose a valid due date.")
         if priority not in ("low", "normal", "high"):
             raise ValueError("Choose a valid priority.")
+        project = body.get("project_id")
+        if project is not None and (type(project) is not int or not 1 <= project < 10**18):
+            raise ValueError("Choose a valid project.")
         with closing(self.connect()) as db, db:
+            if project is not None and not db.execute(
+                "SELECT 1 FROM projects WHERE user_id=? AND id=?", (owner, project)
+            ).fetchone():
+                return None
             if task is None:
-                return db.execute("INSERT INTO tasks(user_id,title,due,priority) VALUES(?,?,?,?)",
-                                  (owner, title.strip(), due, priority)).lastrowid
-            changed = db.execute("UPDATE tasks SET title=?,due=?,priority=? WHERE id=? AND user_id=?",
-                                 (title.strip(), due, priority, task, owner)).rowcount
+                return db.execute("INSERT INTO tasks(user_id,title,due,priority,project_id) VALUES(?,?,?,?,?)",
+                                  (owner, title.strip(), due, priority, project)).lastrowid
+            changed = db.execute("UPDATE tasks SET title=?,due=?,priority=?,project_id=? WHERE id=? AND user_id=?",
+                                 (title.strip(), due, priority, project, task, owner)).rowcount
             return task if changed else None
 
     def remove(self, owner, task):

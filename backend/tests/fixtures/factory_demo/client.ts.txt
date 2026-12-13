@@ -1,4 +1,7 @@
+interface Project { id: number; name: string }
+
 interface Task {
+  project_id: number | null;
   id: number;
   title: string;
   due: string;
@@ -25,6 +28,11 @@ function mount() {
   const element = (id: string) => document.getElementById(id)!;
   const field = (id: string) => element(id) as HTMLInputElement;
   const editor = element("editor") as HTMLFormElement;
+  const filter = element("filter") as HTMLSelectElement;
+  const project = element("project") as HTMLSelectElement;
+  const projectName = field("projectName");
+  element("projectTools").hidden = false;
+  element("assignment").hidden = false;
   let editing: number | null = null;
 
   function action(fn: (event: Event) => Promise<void>) {
@@ -38,23 +46,39 @@ function mount() {
   function reset() {
     editing = null;
     editor.reset();
+    project.value = filter.value;
     element("save").textContent = "Add task";
     element("cancel").hidden = true;
   }
-  async function refresh() {
-    const items: Task[] = await request("/tasks");
+  async function refresh(selected = filter.value) {
+    const [items, projects]: [Task[], Project[]] = await Promise.all([request("/tasks"), request("/projects")]);
+    const assignment = editing === null ? selected : project.value;
+    filter.replaceChildren(new Option("All tasks", ""));
+    project.replaceChildren(new Option("Unassigned", ""));
+    for (const entry of projects) {
+      filter.add(new Option(entry.name, String(entry.id)));
+      project.add(new Option(entry.name, String(entry.id)));
+    }
+    filter.value = projects.some(p => String(p.id) === selected) ? selected : "";
+    project.value = projects.some(p => String(p.id) === assignment) ? assignment : "";
+    for (const id of ["renameProject", "deleteProject"]) {
+      (element(id) as HTMLButtonElement).disabled = !filter.value;
+    }
     element("account").hidden = true;
     element("dashboard").hidden = false;
     element("tasks").replaceChildren();
     for (const item of items) {
+      if (filter.value && item.project_id !== Number(filter.value)) continue;
       const row = document.createElement("li");
       const text = document.createElement("span");
-      text.textContent = label(item);
+      const group = projects.find(p => p.id === item.project_id);
+      text.textContent = label(item) + (group ? " · " + group.name : "");
       const edit = document.createElement("button");
       const remove = document.createElement("button");
       edit.textContent = "Edit";
       edit.onclick = () => {
         editing = item.id;
+        project.value = String(item.project_id ?? "");
         for (const key of ["title", "due", "priority"] as const) field(key).value = item[key];
         element("save").textContent = "Save changes";
         element("cancel").hidden = false;
@@ -69,6 +93,24 @@ function mount() {
       element("tasks").append(row);
     }
   }
+  filter.onchange = action(async () => {
+    reset();
+    projectName.value = "";
+    await refresh();
+  });
+  element("projects").onsubmit = action(async event => {
+    const rename = (event as SubmitEvent).submitter?.id === "renameProject";
+    const result = await request(rename ? "/projects/" + filter.value : "/projects",
+      rename ? "PUT" : "POST", {name: projectName.value});
+    projectName.value = "";
+    reset();
+    await refresh(String(result.id));
+  });
+  element("deleteProject").onclick = action(async () => {
+    await request("/projects/" + filter.value, "DELETE", {});
+    reset();
+    await refresh("");
+  });
   element("credentials").onsubmit = action(async event => {
     const credentials = {name: field("username").value, password: field("password").value};
     const button = (event as SubmitEvent).submitter as HTMLButtonElement | null;
@@ -80,7 +122,7 @@ function mount() {
   editor.onsubmit = action(async () => {
     const values = Object.fromEntries(["title", "due", "priority"].map(key => [key, field(key).value]));
     const {path, method} = route(editing);
-    await request(path, method, values);
+    await request(path, method, {...values, project_id: project.value ? Number(project.value) : null});
     reset();
     await refresh();
   });
@@ -89,6 +131,9 @@ function mount() {
     await request("/logout", "POST", {});
     reset();
     element("tasks").replaceChildren();
+    filter.replaceChildren();
+    project.replaceChildren();
+    projectName.value = "";
     element("dashboard").hidden = true;
     element("account").hidden = false;
   });

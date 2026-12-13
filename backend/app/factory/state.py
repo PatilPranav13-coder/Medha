@@ -7,6 +7,7 @@ from sqlalchemy import select, update
 
 from app.factory.graph import PLATFORMS
 from app.factory.models import FactoryAttempt, FactoryEvent, FactoryRun, FactoryTask
+from app.factory.profiles.evidence import saved_web
 from app.models import Project, utc_now
 from app.sandbox.workspace import validate_files
 
@@ -61,6 +62,18 @@ def event_view(event, project_id):
             "artifacts": event.artifacts, "issues": event.issues, "timestamp": timestamp(event.created_at)}
 
 
+def _history_entry(attempt: FactoryAttempt) -> dict:
+    """Keep the run inspectable even when a stored receipt is incomplete."""
+    receipt = attempt.result["receipt"]
+    if not isinstance(receipt, dict):
+        receipt = {}
+    checks = receipt.get("checks")
+    if not isinstance(checks, list) or any(not isinstance(check, dict) for check in checks):
+        checks = []
+    return {"attempt_id": attempt.id, "revision": attempt.revision, "status": attempt.status,
+            "source_sha256": receipt.get("source_sha256"), "checks": checks, "downloadable": saved_web(attempt)}
+
+
 def view(db, run):
     tasks = tasks_for(db, run)
     attempts = list(db.scalars(select(FactoryAttempt).where(FactoryAttempt.run_id == run.id)
@@ -81,12 +94,8 @@ def view(db, run):
             "tokens_used": run.tokens_used, "tokens_reserved": run.reserved_tokens,
             "unconfirmed_tokens": run.unconfirmed_tokens, "revision": run.revision, "plan": run.plan,
             "status": run.status, "error": run.error, "files": run.files, "tasks": reports,
-            "build_history": [{"attempt_id": a.id, "revision": a.revision, "status": a.status,
-                               "source_sha256": a.result["receipt"].get("source_sha256"),
-                               "checks": a.result["receipt"]["checks"],
-                               "downloadable": any(b.get("platform") == "web" and b.get("status") == "passed"
-                                                   for b in a.result["receipt"]["builds"])}
-                              for a in attempts if a.task_key == "__verify" and a.result.get("receipt")],
+            "build_history": [_history_entry(a) for a in attempts
+                              if a.task_key == "__verify" and "receipt" in a.result],
             "verification": run.verification, "created_at": timestamp(run.created_at), "updated_at": timestamp(run.updated_at),
             "events": [event_view(e, run.project_id) for e in events],
             "agents": [{"id": a.id, "role": a.role, "task_id": a.task_key, "model": a.model,

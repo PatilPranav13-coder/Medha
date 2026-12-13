@@ -43,6 +43,27 @@ skip, coordinator heartbeat or successful download is insufficient proof of exec
 See also [sandbox boundaries](SANDBOX_THREAT_MODEL.md), [App Factory](APP_FACTORY.md)
 and [validation](VALIDATION.md).
 
+## WP0 review of main at 8f0bc6d
+
+The audit above describes an earlier baseline. The current web path uses
+the existing ownership graph, SQL attempts and owner review. The builder
+selects a reviewed profile in `factory/profiles/registry.py` and executes
+fixed stages in `profiles/execution.py`. The separate agent tool registry
+does not acquire compiler permissions. The resolver and build-time cache
+implement WP2 for the reviewed TypeScript and optional PDF package pins.
+The CI task board uses recorded specialist responses and real Docker and
+Chrome execution. A live, owner-authorized coding model is still required
+for the remaining WP3 gate. Native SDKs and later labs remain gated.
+
+The review found that a passing stage label could conceal missing test
+counts or contradictory measurements. The coordinator now verifies
+commands, compilers, image IDs, zero exit codes, test counts, lint coverage,
+asset hash, HTTP and API status, and any repair baseline before publishing.
+New receipts include a checksum. Existing receipts still undergo measurement
+checks. The API rechecks the saved attempt and source when serving a build.
+A checksum detects accidental changes and cannot authenticate an untrusted
+builder. Source remains inspectable after a failed build.
+
 ## WP1 operator guide
 
 The new workflow is part of the existing web target. In App Factory select
@@ -219,3 +240,58 @@ context. Record the resulting run and evidence separately from CI. No such
 model is configured here, so live acceptance and advancement to WP4 remain open.
 
 For the optional offline web requirements model and measured limits, see [the native planning experiment](WEB_PLANNER.md).
+
+### WP3 permanent website benchmark (Test A)
+
+`backend/tests/test_factory_tourism.py` sends the specified tourism request
+through an authenticated project. The strict CI job trains the native v1
+requirements planner on CPU. Its predictions must include search, filtering,
+responsive layout and an API. The existing planner adapter assigns the
+work. The test checks that no specialist starts before the owner approves.
+
+Specialist model responses come from reviewable text fixtures. The real
+specialist harness, scheduler, integration, profile resolver, compilers,
+tests and artifact routes handle the result. The example is a read-only
+guide with six Indian destinations, a JSON directory, locally combined
+search and category filters, and expandable details. No external data
+provider, tracking or booking service is involved.
+
+The agent-sandbox job in `medha-workspace.yml` runs this gate. It uses the
+same pinned images and separate loopback bridge as the task board. Only the
+exact reviewed tourism distribution is allowed into the browser. It has its
+own read-only route list and no general proxy. Chrome must check navigation,
+horizontal overflow at 375 and 1280 CSS pixels, filtering, empty results,
+reset, guide details, valid API data and a missing-resource response.
+The job publishes the tourism directory in `medha-app-factory-demos` only
+after the browser passes. Inspect the two ZIPs, the planner digest and
+build measurements in evidence.json, the separate browser.json and the
+two viewport captures. A changed fixture or compiler output requires
+independent review before any digest change.
+
+Without the strict worker environment the same test exercises the unavailable
+path. It uses a fixture tagger unless MEDHA_WEB_PLANNER_DIR identifies a
+trained checkpoint. It must stay blocked and expose no build in either
+case. A passing local test is evidence of this boundary only. Test A does
+not establish autonomous generation of source by a live coding model.
+
+### WP3 project management and debugging benchmarks (Tests B and F)
+
+The version 2 TypeScript task board in `test_factory_demo.py` uses the
+project-management brief. A user can create and rename projects, assign
+and move tasks, filter the dashboard and delete empty projects. The example
+uses a fresh `taskboard-v2.sqlite` in a disposable workspace. It does not
+migrate or modify older sample databases. The Python-only task manager
+continues to use the simpler task brief.
+
+The strict job checks two Node tests and seven Python tests. The Python
+suite restarts the server against the same database and verifies that the
+session, renamed project and assignment survive. It also checks invalid IDs,
+duplicate project names, cross-account reads and writes and deletion of a
+project containing tasks. The offline PDF replay adds an eighth Python test.
+
+Test F introduces a type mismatch and a false API health result. Each
+requires a new approval. The browser exercises the reviewed, repaired
+distribution using a second project to prove filtering. The final ZIP must
+match the digest for Test B. Inspect the three attempts in
+`debugging/evidence.json` and the separate steps in `debugging/browser.json`.
+This is a recorded specialist replay. Live diagnosis and repair remain open.

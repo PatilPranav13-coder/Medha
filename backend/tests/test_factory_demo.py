@@ -31,6 +31,8 @@ from app.main import app
 FIXTURES = Path(__file__).parent / "fixtures" / "factory_demo"
 TASK_MANAGER = ("Build a task management application with user registration, login, task creation, editing, "
                 "deletion, due dates, priority labels and a dashboard.")
+PROJECT_BOARD = ("Build a task management application with registration, authentication, database persistence, "
+                 "project management, task creation, editing and dashboard.")
 WEBSITE = "Build a website showing our weekend science club schedule."
 DOCKER_REQUIRED = os.environ.get("MEDHA_REQUIRE_AGENT_DOCKER_TESTS") == "1"
 MOBILE_OR_DESKTOP = {"android", "ios", "macos", "windows"}
@@ -61,6 +63,14 @@ def fixture_plan(description):
                  dependencies=["api", "data", "dashboard"]),
         ]
         features = ["Registration and login", "Task creation, editing and deletion", "Due dates", "Priority labels", "Dashboard"]
+        if description == PROJECT_BOARD:
+            features += ["Project management", "Persistent project assignments"]
+            steps[0]["description"] = "Store per-owner projects and task assignments with SQLite."
+            steps[1]["description"] = "Create, rename, filter and remove empty projects on the task dashboard."
+            steps[2]["description"] = "Authenticate users and expose owner-scoped task and project APIs."
+            steps[3]["description"] = "Test persistence across restart, owner isolation and project assignment."
+            for step in steps:
+                step["acceptance"] = [step["description"]]
     return {"prd": description, "architecture": "Standard-library Python server.py on port 8080 serving an HTML dashboard.",
             "stack": ["Python standard library", "HTML", "SQLite"], "features": features, "tasks": steps}
 
@@ -148,7 +158,9 @@ def retain_verified_demo(slug, state, source, build, model):
         "roles": sorted({task["role"] for task in state["tasks"]}), "model_calls_by_task": dict(model.calls),
         "tasks": [{key: t[key] for key in ("id", "role", "dependencies", "status", "attempts", "workspace_id")}
                   for t in state["tasks"]],
-        "benchmark_version": 1, "build_history": state.get("build_history", []),
+        "benchmark_version": 2 if state["description"] == PROJECT_BOARD else 1,
+        "cases": {"typescript-task-board": ["B"], "debugging": ["B", "F"]}.get(slug, []),
+        "build_history": state.get("build_history", []),
         "verification": state["verification"], "source_sha256": hashlib.sha256(source).hexdigest(),
         "build_sha256": hashlib.sha256(build).hexdigest(),
     }
@@ -288,7 +300,7 @@ def test_full_stack_repair_and_versioned_download(factory_api, monkeypatch, reco
     client, path = factory_api
     model = FullStackModel()
     monkeypatch.setattr(model_io, "complete_json", model.complete)
-    response = client.post(path, json={"description": TASK_MANAGER, "web_runtime": "typescript",
+    response = client.post(path, json={"description": PROJECT_BOARD, "web_runtime": "typescript",
                                        "platforms": ["web"], "max_parallel": 3, "token_budget": 100_000})
     assert response.status_code == 201
     run = path + "/" + response.json()["id"]
@@ -299,6 +311,7 @@ def test_full_stack_repair_and_versioned_download(factory_api, monkeypatch, reco
             break
     first = client.get(run).json()
     assert first["web_runtime"] == "typescript"
+    assert "Project management" in first["plan"]["features"]
     assert client.get(run + "/builds/web").status_code == 404
     if not recorded_worker and not DOCKER_REQUIRED:
         assert first["status"] == "blocked" and first["verification"]["builds"][0]["status"] == "unavailable"
@@ -323,7 +336,7 @@ def test_full_stack_repair_and_versioned_download(factory_api, monkeypatch, reco
     checks = {c["name"]: c for c in final["verification"]["checks"]}
     assert checks["Regression protection"]["status"] == "passed"
     assert checks["Client tests"]["counts"]["passed"] == 2
-    assert checks["Unit and integration tests"]["counts"]["passed"] >= 4
+    assert checks["Unit and integration tests"]["counts"]["passed"] == (4 if recorded_worker else 7)
     assert checks["HTTP startup"]["api_status"] == 200
     artifact, = final["verification"]["builds"]
     assert "outputs" not in artifact and artifact["revision"] == 2
@@ -361,7 +374,7 @@ def test_repair_two_independent_defects_without_weakening_tests(factory_api, mon
     client, path = factory_api
     model = BrokenAPI()
     monkeypatch.setattr(model_io, "complete_json", model.complete)
-    run = submit(client, path, TASK_MANAGER)
+    run = submit(client, path, PROJECT_BOARD)
     for revision in (1, 2, 3):
         for _ in range(12):
             if not wave(SessionLocal):

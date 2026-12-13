@@ -1,0 +1,56 @@
+type Place = { name: string; region: string; kind: string; note: string };
+
+export function selectPlaces(places: Place[], query: string, kind: string): Place[] {
+    const text = query.trim().toLowerCase();
+    return places.filter(place => (!kind || kind === place.kind) &&
+        (place.name + " " + place.region).toLowerCase().includes(text));
+}
+
+async function start(): Promise<void> {
+    const search = document.querySelector<HTMLInputElement>("#query")!;
+    const filters = document.querySelectorAll<HTMLButtonElement>("[data-kind]");
+    const list = document.querySelector<HTMLElement>("#places")!;
+    const status = document.querySelector<HTMLElement>("#status")!;
+    const response = await fetch("/api/places");
+    if (!response.ok) throw new Error("Directory unavailable");
+    const places: Place[] = await response.json();
+    let kind = "";
+
+    function render(): void {
+        const matches = selectPlaces(places, search.value, kind);
+        filters.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.kind === kind)));
+        list.replaceChildren();
+        status.textContent = matches.length ? matches.length + (matches.length === 1 ? " place" : " places") : "No places found. Try another search.";
+        for (const place of matches) {
+            const card = document.createElement("details");
+            const summary = document.createElement("summary");
+            const label = document.createElement("span");
+            const name = document.createElement("strong");
+            const note = document.createElement("p");
+            label.textContent = place.kind + " / " + place.region;
+            name.textContent = place.name;
+            note.textContent = place.note;
+            summary.append(label, name);
+            card.append(summary, note);
+            list.append(card);
+        }
+    }
+    search.addEventListener("input", render);
+    filters.forEach(button => button.addEventListener("click", () => {
+        kind = button.dataset.kind || "";
+        render();
+    }));
+    document.querySelector("#clear")!.addEventListener("click", () => {
+        search.value = "";
+        kind = "";
+        render();
+        search.focus();
+    });
+    render();
+}
+
+if (typeof document !== "undefined") {
+    start().catch(() => {
+        document.querySelector("#status")!.textContent = "Could not load the guide. Please reload.";
+    });
+}
