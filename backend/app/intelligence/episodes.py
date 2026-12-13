@@ -151,7 +151,7 @@ def episodes(db: Session, user_id: str, project_id: str | None, query: str) -> l
     ).order_by(IntelligenceTask.updated_at.desc(), IntelligenceTask.id).limit(16))
     for task in tasks:
         intent = task.classification.get("intent")
-        if intent not in {"chat", "coding", "research"} or task.routing.get("provider") == "safety":
+        if intent not in {"chat", "coding", "research"} or task.routing.get("provider") in {"safety", "memory"}:
             continue
         matches = wanted & terms(" ".join(task.classification.get("requirements", [])))
         if matches or recent:

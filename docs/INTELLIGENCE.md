@@ -142,6 +142,17 @@ flowchart TD
 * `intelligence/factory_context.py` rechecks previewed project references when the existing planner prepares the first revision. Project decisions, matching documentation and previous work can inform the plan. Account preferences and global memories stay out. The worker checks the gateway estimate, optional schema, response reservation and daily allowance. It drops optional context when necessary. A stored selection describes preparation, not proof of a provider call or successful build.
 * The UI groups references by category and origin. Prompt sizes are estimates, separate from usage charges. Retrieved material is untrusted. The planner and chat model can still make mistakes or repeat private information. Review generated deliverables before sharing them.
 
+### Private memory commands
+
+In the workspace, set **Web sources** to **Always** and type “Please, remember that I prefer Rust for backend examples.” The composer disables search and sharing for this message. Sending it works without a chat model. The acknowledgement identifies the account or project scope, and the Memory panel refreshes. The next ordinary question keeps your previous search setting.
+
+In Intelligence, preview “Remember to build a website named Inkwell.” Confirming this plan saves a note. It cannot queue a website, schedule a tool, or request a model classification. Preview stores the prompt hash and a generic task description. Confirming requires the same text. Safety handling takes precedence.
+
+* The private route covers commands starting with **remember** or **please remember**, including **please, remember**. Sensitive patterns, detected credentials, empty values and facts above 4,000 characters are rejected before transcript creation or editing. This filter cannot detect every sensitive string. Keep credentials out of chat.
+* The saved memory and the assistant's acknowledgement commit together after scope and cancellation checks. Regenerating an acknowledgement leaves saved facts unchanged. Editing and resending an instruction is an explicit new save.
+* An accepted instruction remains visible in the owner's chat transcript. Deleting the memory removes its live retrieval entry. Delete the conversation separately to remove its transcript. Command exchanges stay out of chat replay and contribution review. Replies previously generated from saved facts can still contain those facts.
+* With semantic indexing enabled, the configured embedding service can receive the saved label and value after commit. A timeout leaves keyword lookup available. Superseded or deleted records cannot acquire a late vector. Future model calls may include relevant saved facts as untrusted context.
+
 ### Verification
 
-Run `python -m pytest backend/tests/test_intelligence_context.py` from the repository root and `npm test` in `frontend/`. The test suite uses temporary databases and controlled providers. The Chrome signup test also exercises a saved technical reference, a preview and the selected citation after reload. These checks cover behavior and privacy boundaries. They do not measure real-model reasoning or production latency.
+Run `python -m pytest backend/tests/test_intelligence_context.py backend/tests/test_private_memory_commands.py` from the repository root and `npm test` in `frontend/`. The test suite uses temporary databases and controlled providers. The Chrome signup test also exercises a saved technical reference, a preview and the selected citation after reload. These checks cover behavior and privacy boundaries. They do not measure real-model reasoning or production latency.

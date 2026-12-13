@@ -18,11 +18,12 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 from starlette.types import Receive, Scope, Send
 
+from app.agent.service import clean
 from app.api.dependencies import get_current_user
 from app.api.projects import get_owned_project
 from app.core.config import settings
 from app.db import SessionLocal, get_db
-from app.models import ChatPoolCandidate, Conversation, Message, User, new_id, utc_now
+from app.models import ChatPoolCandidate, Conversation, Memory, Message, User, new_id, utc_now
 from app.schemas import ConversationCreate, ConversationSearch, ConversationUpdate, ConversationView, MessageCreate, MessageEdit, MessageView, ResendOptions
 from app.services.chat_pool import queue_if_consented
 from app.services.ai import AIConfigurationError, AIProviderError, embed_texts, require_model, stream_chat
@@ -36,7 +37,7 @@ from app.services.chat_evidence import (
 from app.services.public_search import search_public_docs
 from app.services.research import search_academic, search_preprints
 from app.services.retrieval import retrieve_context
-from app.services.memory_capture import capture_explicit_memory
+from app.services.memory_capture import capture_explicit_memory, is_memory_instruction, memory_fact
 from app.workflows import resistor
 from websearch.answer import should_search
 from backend.medha_brain import system_prompt
@@ -124,8 +125,8 @@ def _dialogue_history(history: list[Message], include_source_text: bool) -> list
     skip_exchange = False
     for item in history:
         if item.role == "user":
-            skip_exchange = classify_message(item.content) is not None
-        if skip_exchange or item.role not in {"user", "assistant"} or item.model_provider == "safety":
+            skip_exchange = is_memory_instruction(item.content) or classify_message(item.content) is not None
+        if skip_exchange or item.role not in {"user", "assistant"} or item.model_provider in {"safety", "memory"}:
             continue
         if item.role == "assistant" and item.sources:
             if not previous or previous[-1]["role"] != "user":
@@ -330,6 +331,41 @@ class TurnStream(StreamingResponse):
             await self.background()
 
 
+def memory_request(db: Session, content: str) -> bool:
+    """Validate before creating a transcript, editing a message or planning a task."""
+    if not is_memory_instruction(content):
+        return False
+    if memory_fact(content) is None or clean(db, content) != content:
+        raise HTTPException(422, "Give me a short, non-sensitive fact to remember. Leave out private credentials.")
+    return True
+
+
+async def _index_saved_memory(memory: Memory) -> None:
+    """Only index the committed fact when the owner has enabled semantic retrieval."""
+    model = settings.embedding_model
+    if not settings.memory_semantic_enabled or not model:
+        return
+
+    def store(vector: list[float]) -> None:
+        # The owner can edit or delete the record while indexing is in flight.
+        with SessionLocal.begin() as tx:
+            tx.execute(update(Memory).where(
+                Memory.id == memory.id, Memory.user_id == memory.user_id,
+                Memory.project_id == memory.project_id, Memory.created_at == memory.created_at,
+                Memory.label == memory.label, Memory.content == memory.content,
+                Memory.embedding_model.is_(None),
+            ).values(embedding=vector, embedding_model=model))
+
+    try:
+        async with asyncio.timeout(1.0):
+            vectors = await embed_texts([f"{memory.label}: {memory.content}"])
+        if len(vectors) == 1:
+            await run_in_threadpool(store, vectors[0])
+    except Exception:
+        # The turn and memory have committed. Lexical lookup remains available.
+        return
+
+
 def _turn_events(
     conversation_id: str,
     user_id: str,
@@ -344,6 +380,7 @@ def _turn_events(
     slot: GenerationSlot | None,
     backend: TurnBackend | None = None,
     on_save: Callable[[Session, str], None] | None = None,
+    after_save: Callable[[], Awaitable[None]] | None = None,
 ) -> PreparedStream:
     saved = False
     sources = context.sources
@@ -400,9 +437,16 @@ def _turn_events(
             input_tokens=usage["input"], output_tokens=usage["output"], model_provider=provider,
             model_version=usage["version"], latency_ms=int((time.monotonic() - started) * 1000), sources=used,
         )
-        assistant_id = await run_in_threadpool(
-            _save_answer, assistant, user_id, generation_id, user_message_id, content, on_save
-        )
+        try:
+            assistant_id = await run_in_threadpool(
+                _save_answer, assistant, user_id, generation_id, user_message_id, content, on_save
+            )
+        except HTTPException as exc:
+            if exc.status_code != 409:
+                raise
+            # Streaming headers are already sent. A rejected receipt rolls back
+            # the answer and its memory together, just like a stale question.
+            assistant_id = None
         if assistant_id is None:
             yield _sse({"error": "The question or conversation changed during generation. This stale response was not saved."})
             return
@@ -410,6 +454,8 @@ def _turn_events(
         if grounded or local_reply is not None:
             final["delta"] = response_text
         saved = True
+        if after_save:
+            await after_save()
         yield _sse(final)
 
     async def close_turn() -> None:
@@ -557,6 +603,7 @@ async def _start_turn(
     on_save: Callable[[Session, str], None] | None = None,
     extractive_only: bool = False,
     receipt: Context | None = None,
+    regenerating: bool = False,
 ) -> TurnStream:
     deadline = time.monotonic() + 12
     category = classify_message(content)
@@ -565,28 +612,44 @@ async def _start_turn(
     local_reply = None
     model_name = conversation.model_name
     context = TurnContext([], [], [])
-    # Capture is local and requires an explicit "remember" request.
-    # Only the accepted memory record can enter the optional embedding path.
-    captured_memory = (
-        capture_explicit_memory(db, user.id, conversation.project_id, content)
-        if category is None else None
-    )
-    if captured_memory is not None:
-        if settings.memory_semantic_enabled and settings.embedding_model:
-            try:
-                vectors = await embed_texts([f"{captured_memory.label}: {captured_memory.content}"])
-                if len(vectors) == 1:
-                    captured_memory.embedding = vectors[0]
-                    captured_memory.embedding_model = settings.embedding_model
-            except Exception:
-                # Never fail the chat turn because optional memory indexing failed.
-                pass
-        db.commit()
+    remember = category is None and memory_request(db, content)
+    after_save = None
     if category:
         # Crisis guidance and refusals must work even if no model is configured.
         # The original text never goes to a search, embedding or inference service.
         reply = crisis_response() if category == "crisis" else refusal_response()
         local_reply = LocalReply(reply, "Medha safety", "safety", "safety-policy-v1")
+    elif remember:
+        project_id = conversation.project_id
+        scope = "this project" if project_id else "your account"
+        if regenerating:
+            reply = "Regenerating this reply leaves your saved memories unchanged."
+        else:
+            reply = f"Saved to memory for {scope}. You can edit or delete it in Memory."
+            previous_save = on_save
+            captured: Memory | None = None
+
+            def save_memory(tx: Session, answer_id: str) -> None:
+                nonlocal captured
+                # _save_answer already verified the claim and the unchanged question.
+                # Losing the project must never turn this into an account-wide fact.
+                if tx.scalar(select(Conversation.id).where(
+                    Conversation.id == conversation_id, Conversation.user_id == user_id,
+                    Conversation.project_id == project_id,
+                )) is None:
+                    raise HTTPException(409, "The memory scope changed.")
+                captured = capture_explicit_memory(tx, user_id, project_id, content)
+                if captured is None:
+                    raise HTTPException(409, "The memory could not be saved.")
+                if previous_save:
+                    previous_save(tx, answer_id)
+
+            async def index_memory() -> None:
+                if captured is not None:
+                    await _index_saved_memory(captured)
+
+            on_save, after_save = save_memory, index_memory
+        local_reply = LocalReply(reply, "Medha Memory", "memory", "memory-v1")
     elif (not private_record and mode == "engineering" and search_mode != "always"
           and (reply := resistor.chat_answer(content)) is not None):
         local_reply = LocalReply(reply, resistor.NAME, "calculator", resistor.VERSION)
@@ -603,12 +666,12 @@ async def _start_turn(
             db, user, conversation, content, mode, web_search, history, deadline - 0.3, build_target,
             private_record=private_record, backend=backend, extractive_only=extractive_only, receipt=receipt,
         )
-    eligible_contribution = contribute_to_pool and category is None and conversation.project_id is None
+    eligible_contribution = contribute_to_pool and category is None and not remember and conversation.project_id is None
     conversation_id, user_id, prior_update = conversation.id, user.id, conversation.updated_at
     replaced_ids = tuple(message.id for message in replaced_messages)
     title = conversation.title
     if user_message_id is None and title == "New conversation":
-        title = "Private conversation" if category else content.strip().splitlines()[0][:120]
+        title = "Private conversation" if category or remember else content.strip().splitlines()[0][:120]
     db.close()
 
     evidence_requested = mode == "research" or private_record or web_search
@@ -643,7 +706,7 @@ async def _start_turn(
         try:
             question_id = await run_in_threadpool(write_claim)
             return _turn_events(conversation_id, user_id, question_id, content, model_name, context,
-                                generation_id, evidence_requested, deadline, local_reply, slot, backend, on_save)
+                                generation_id, evidence_requested, deadline, local_reply, slot, backend, on_save, after_save)
         except BaseException:
             if slot is not None:
                 slot.release()
@@ -683,6 +746,7 @@ def edit_user_message(conversation_id: str, message_id: str, body: MessageEdit, 
     content = body.content.strip()
     if not content:
         raise HTTPException(status_code=422, detail="Message content cannot be blank.")
+    memory_request(db, content)
     db.execute(delete(ChatPoolCandidate).where(ChatPoolCandidate.message_id == message.id))
     message.content = content
     conversation.active_generation_id = None
@@ -741,5 +805,5 @@ async def regenerate_response(conversation_id: str, message_id: str, db: Session
     return await _start_turn(
         conversation, user, prompt, conversation.mode, requested_model,
         _web_mode(body),
-        history, db, user_message_id=user_message_id, replaced_messages=(assistant,),
+        history, db, user_message_id=user_message_id, replaced_messages=(assistant,), regenerating=True,
     )

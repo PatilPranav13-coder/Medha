@@ -24,7 +24,7 @@ The signed-in workspace lists the current project's memories and global memories
 
 ### Current limits
 
-- Chat captures only explicit leading “remember” instructions, using a key derived from the preference domain, project or fact subject. Sensitive patterns are rejected. A correction invalidates any previous embedding before optional reindexing.
+- Chat captures only explicit leading “remember” instructions, using a key derived from the preference domain, project or fact subject. Sensitive patterns are rejected. [Private memory commands](INTELLIGENCE.md#private-memory-commands) skip public search, inference and contribution review. A correction invalidates previous embeddings before optional reindexing of the committed value.
 - Setting `MEDHA_MEMORY_SEMANTIC_ENABLED=true` with a configured embedding model permits sending explicit chat memories and the current query to the configured embedding endpoint. This is off by default. Manual edits use keyword retrieval. Document indexing retains its separate opt-in. Preview remains local.
 - INT-02 uses the existing task JSON field. There is no additional migration. See [project continuity](INTELLIGENCE.md#int-02-project-continuity) for episode selection, source checks and limits.
 

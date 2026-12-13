@@ -34,10 +34,10 @@ function List({ title, items }: { title: string; items: string[] }) {
 export function Plan({ receipt }: { receipt: Receipt }) {
   const { task, model_profile, provider, context, platforms } = receipt;
   const breakdown = contextBreakdown(context);
-  const modelFree = provider === "lab" || provider === "extractive" || provider === "safety";
+  const modelFree = provider === "lab" || provider === "extractive" || provider === "safety" || provider === "memory";
   return <>
     <dl className={styles.facts}>
-      <div><dt>Model profile</dt><dd>{model_profile ?? (modelFree ? "No model required" : "None selected")}</dd></div>
+      <div><dt>Model profile</dt><dd>{model_profile ?? (modelFree ? "No chat model required" : "None selected")}</dd></div>
       {receipt.classifier_profile && <div><dt>Task review model</dt><dd>{receipt.classifier_profile}</dd></div>}
       {provider && <div><dt>Provider</dt><dd>{provider}</dd></div>}
       {receipt.workflow === "factory" && <div><dt>Platforms</dt><dd>{platforms.map(id => platformNames[id]).join(", ")}</dd></div>}

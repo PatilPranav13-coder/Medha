@@ -139,6 +139,22 @@ export function workflowLink(receipt: Pick<Receipt, "workflow" | "conversation_i
   return null;
 }
 
+// Mirror the server's intent check even when the fact itself may be rejected.
+export function isMemoryCommand(content: string): boolean {
+  return /^\s*(?:please[,\s]+)?remember\b/i.test(content);
+}
+
+export function chatSharing(content: string, search: SearchMode, contribute: boolean) {
+  return isMemoryCommand(content)
+    ? { search_mode: "off", contribute_to_pool: false }
+    : { search_mode: search, contribute_to_pool: contribute };
+}
+
+// Older conversations can have a title copied from the first message.
+export function conversationTitle(title: string): string {
+  return isMemoryCommand(title) ? "Private conversation" : title;
+}
+
 // A routed conversation can carry a gateway-only model name. Follow-up
 // messages use the workspace catalogue and its own model allowlist.
 export function conversationModel(requested: string, models: ReadonlyArray<{ id: string }>): string {
