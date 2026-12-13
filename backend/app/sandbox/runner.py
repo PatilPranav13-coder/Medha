@@ -373,12 +373,16 @@ class DockerRunner:
                      *, browser: bool = False) -> list[str]:
         # The browser needs scratch space for an ephemeral profile. It may
         # neither write to the image nor see a host browser or its cookies.
-        temporary = ["--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=33554432,nr_inodes=4096,mode=0700,uid=65534,gid=65534"]
+        # Renderer buffers can exceed the single-source-file cap. Only the
+        # observation container needs larger scratch files. Transfer still
+        # enforces max_file_bytes and no runtime writes leave that container.
+        file_limit = 16 * 1024 * 1024 if browser else limits.max_file_bytes
+        temporary = ["--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=100663296,nr_inodes=4096,mode=0700,uid=65534,gid=65534"]
         return ["run", "--detach", "--name", name, "--pull=never", "--network=none", "--ipc=none", "--read-only",
             "--user=65534:65534", "--cap-drop=ALL", "--security-opt=no-new-privileges",
             f"--pids-limit={limits.pids}", f"--memory={limits.memory_mb}m", f"--memory-swap={limits.memory_mb}m",
             f"--cpus={limits.cpus}", "--ulimit", f"cpu={math.ceil(limits.timeout_seconds) + 2}:{math.ceil(limits.timeout_seconds) + 2}",
-            "--ulimit", "core=0:0", "--ulimit", "nofile=512:512" if browser else "nofile=128:128", "--ulimit", f"fsize={limits.max_file_bytes}:{limits.max_file_bytes}",
+            "--ulimit", "core=0:0", "--ulimit", "nofile=512:512" if browser else "nofile=128:128", "--ulimit", f"fsize={file_limit}:{file_limit}",
             "--log-driver=none", "--restart=no", "--workdir=/workspace", "--hostname=medha-sandbox",
             "--env=PYTHONDONTWRITEBYTECODE=1", "--env=PYTHONHASHSEED=0", "--env=UV_THREADPOOL_SIZE=1",
             "--env=TMPDIR=/workspace", "--env=NODE_ENV=test",
@@ -471,7 +475,7 @@ class DockerRunner:
                     return SandboxResult(130 if cancelled else 125, error_code="cancelled" if cancelled else "sandbox_unavailable", duration_seconds=time.monotonic() - started, resource_use=resources)
                 resources["image_id"] = image
                 launched = True  # Cleanup even if the client loses the start reply.
-                args = self._launch_args(name, image, helper, limits, browser=language == "node_web")
+                args = self._launch_args(name, image, helper, limits, browser=language == "node_web" and argv == ["browser"])
                 launch = await self._call(args, environment, cancel_event=cancel_event)
                 if launch.code != 0 or launch.error:
                     output = _ProcessResult(launch.code or 125, error=launch.error or "sandbox_unavailable")

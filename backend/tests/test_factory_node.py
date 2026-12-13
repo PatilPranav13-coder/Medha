@@ -105,6 +105,24 @@ def test_factory_commands_are_private_image_bound_and_offline(monkeypatch):
             "--memory-swap=1024m", "--cpus=1.0"} <= set(args)
     assert not any("--volume" in arg or "--mount" in arg or "docker.sock" in arg for arg in args)
     assert sum("noexec,nosuid,nodev" in arg for arg in args) == 2
+    assert "fsize=16777216:16777216" in args
+    assert any(arg.startswith("/tmp:rw,noexec,nosuid,nodev,size=100663296,") for arg in args)
+    ordinary = runner._launch_args("example", image, helper, NODE.limits)
+    assert "fsize=1048576:1048576" in ordinary
+    assert not any(arg.startswith("/tmp:") for arg in ordinary)
+
+
+@pytest.mark.parametrize(("stage", "signal", "expected"), [
+    ("launch", "SIGXFSZ", "unavailable"), ("target", None, "unavailable"),
+    ("controls", None, "failed"), ("result", None, "failed"), ("private", "private", "failed"),
+])
+def test_browser_diagnostics_are_bounded_and_do_not_repair_infrastructure(monkeypatch, stage, signal, expected):
+    monkeypatch.setenv("MEDHA_NODE_WEB_IMAGE_ID", IMAGE_ID)
+    worker = FakeWorker(stage="browser", browser_version=None, browser_stage=stage, browser_signal=signal)
+    checks, build = verify(APP, worker)
+    assert build["status"] == expected
+    assert "private" not in json.dumps(checks)
+    assert (checks[-1]["error"]["category"] == "infrastructure") == (expected == "unavailable")
 
 
 @pytest.mark.parametrize("pin", ["", "latest", "sha256:abc", "registry/x@" + IMAGE_ID])
@@ -222,6 +240,7 @@ def test_real_node_worker_compiles_tests_and_clicks_only_the_original_page():
     static = {**APP, "index.html": APP["index.html"].split("<script>")[0]}
     checks, build = verify(static, runner)
     assert checks[-1]["name"] == "Chromium interaction" and build["status"] == "failed", checks
+    assert "stopped at result" in checks[-1]["detail"], checks[-1]
     checks, build = verify(APP, runner)
     assert build["status"] == "passed", checks
     assert checks[1]["counts"]["passed"] == 1 and checks[-1]["browser_version"]

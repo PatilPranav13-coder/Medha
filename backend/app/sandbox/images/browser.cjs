@@ -64,22 +64,31 @@ function protocol(browser) {
   });
 }
 
-async function interaction() {
+async function interaction(record) {
+  record.browser_stage = 'launch';
   // Docker supplies isolation. Chrome cannot create a nested user namespace
   // under the mandatory seccomp, capability and no-new-privileges policy.
   const browser = spawn('/opt/medha/browser', [
     '--headless', '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu',
+    '--disable-gpu-shader-disk-cache', '--renderer-process-limit=2', '--no-zygote',
     '--disable-background-networking', '--disable-extensions', '--no-first-run',
     '--remote-debugging-pipe', '--user-data-dir=/tmp/chrome-' + randomUUID(),
     '--window-size=1280,800', 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], cwd: '/tmp',
     env: { PATH: '/usr/bin:/bin', HOME: '/tmp', TMPDIR: '/tmp', LANG: 'C.UTF-8' } });
+  // Keep only static observer state. Neither Chromium stderr nor a
+  // candidate's DOM, errors or console messages belong in the receipt.
+  browser.once('exit', (code, signal) => {
+    if (!record.browser_version && signal) record.browser_signal = signal;
+  });
   try {
     const send = protocol(browser);
     const version = await send('Browser.getVersion');
+    record.browser_stage = 'target';
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     const call = (name, params) => send(name, params, sessionId);
+    record.browser_stage = 'navigation';
     await call('Page.enable');
     const { frameId, errorText } = await call('Page.navigate', { url: base });
     if (errorText) throw Error('navigation failed');
@@ -105,6 +114,7 @@ async function interaction() {
       const displayed = result.checkVisibility({ opacityProperty: true, visibilityProperty: true });
       return { x, y, text: displayed ? result.innerText.trim().slice(0, 4096) : '', url: location.href };
     }.toString() + ')()';
+    record.browser_stage = 'controls';
     const start = Date.now();
     let before;
     while (Date.now() - start < 4000 && !before) {
@@ -115,11 +125,13 @@ async function interaction() {
       } catch { /* The initial about:blank context can disappear on navigation. */ }
     }
     if (!before || before.url !== base) throw Error('interactive page unavailable');
+    record.browser_stage = 'input';
     for (const type of ['mousePressed', 'mouseReleased']) {
       await call('Input.dispatchMouseEvent', {
         type, x: before.x, y: before.y, button: 'left', clickCount: 1,
       });
     }
+    record.browser_stage = 'result';
     const clicked = Date.now();
     while (Date.now() - clicked < 3000) {
       await delay(60);
@@ -149,7 +161,7 @@ module.exports = async function observe(record, flags) {
     const data = JSON.parse(await get('api/health', 'application/json'));
     if (data?.ok !== true) return;
     record.api = true;
-    const version = await interaction();
+    const version = await interaction(record);
     if (server.exitCode === null && !server.signalCode) record.browser_version = version;
   } finally {
     server.kill('SIGKILL');

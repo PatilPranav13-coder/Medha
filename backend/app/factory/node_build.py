@@ -163,7 +163,18 @@ async def verify_node(files: dict[str, str], package: bytes,
                 progress("Chromium interaction")
             browser = data.get("browser_version")
             if result.exit_code != 0 or not isinstance(browser, str) or not _VERSION.fullmatch(browser):
-                return fail("Chromium interaction", "Expected a titled page and a visible result change after a click.", **metrics)
+                # Allow only the observer's fixed labels into repair feedback.
+                stage_name = data.get("browser_stage")
+                if stage_name not in ("launch", "target", "navigation", "controls", "input", "result"):
+                    stage_name = "unknown"
+                signal = data.get("browser_signal")
+                if signal not in ("SIGXFSZ", "SIGBUS", "SIGTRAP", "SIGABRT", "SIGSEGV", "SIGKILL"):
+                    signal = "none"
+                infrastructure = stage_name in ("launch", "target") or signal != "none"
+                detail = f"Chromium check stopped at {stage_name} (signal {signal})."
+                if not infrastructure:
+                    detail += " Provide a titled page and a visible result change after a click."
+                return fail("Chromium interaction", detail, "unavailable" if infrastructure else "failed", **metrics)
             checks.append({"name": "Chromium interaction", "profile": NODE.selector,
                            "status": "passed", "browser_version": browser,
                            "detail": "A browser click changed the visible result.", **metrics})
