@@ -1,0 +1,155 @@
+{
+  "after": {
+    "Python": {
+      "passed": 44,
+      "total": 80
+    },
+    "TypeScript": {
+      "passed": 80,
+      "total": 80
+    },
+    "all": {
+      "passed": 124,
+      "total": 160
+    },
+    "familiar_wording": {
+      "passed": 64,
+      "total": 80
+    },
+    "generate": {
+      "passed": 64,
+      "total": 80
+    },
+    "novel_wording": {
+      "passed": 60,
+      "total": 80
+    },
+    "repair": {
+      "passed": 60,
+      "total": 80
+    }
+  },
+  "batch_size": 12,
+  "before": {
+    "Python": {
+      "passed": 0,
+      "total": 80
+    },
+    "TypeScript": {
+      "passed": 0,
+      "total": 80
+    },
+    "all": {
+      "passed": 0,
+      "total": 160
+    },
+    "familiar_wording": {
+      "passed": 0,
+      "total": 80
+    },
+    "generate": {
+      "passed": 0,
+      "total": 80
+    },
+    "novel_wording": {
+      "passed": 0,
+      "total": 80
+    },
+    "repair": {
+      "passed": 0,
+      "total": 80
+    }
+  },
+  "checkpoint_sha256": "5919bf633b7b011e9169e21f78b919e241233a49ee7af2a2f59b82e323258f26",
+  "config": {
+    "block_size": 160,
+    "dropout": 0.0,
+    "n_embed": 64,
+    "n_heads": 4,
+    "n_kv_heads": 2,
+    "n_layers": 3,
+    "rms_norm_eps": 1e-05,
+    "rotary_base": 10000.0,
+    "tie_embeddings": true,
+    "vocab_size": 405
+  },
+  "dataset_sha256": "de33a400137c6f63b58e37b354769a6c3fa4853735c82ac955023abac9549951",
+  "device": "cpu",
+  "evaluation_examples": 160,
+  "evaluation_intervals": 5,
+  "external_examples": 0,
+  "failed_cases": {
+    "behavior": [
+      32,
+      33,
+      34,
+      35,
+      40,
+      41,
+      42,
+      43,
+      48,
+      49,
+      50,
+      51,
+      56,
+      57,
+      58,
+      59,
+      64,
+      65,
+      66,
+      67,
+      72,
+      73,
+      74,
+      75,
+      80,
+      81,
+      82,
+      83,
+      88,
+      89,
+      90,
+      91
+    ],
+    "envelope": [
+      99,
+      107,
+      115,
+      123
+    ]
+  },
+  "generator_sha256": "0883482a0c435e6c0ecd5d4cd1026683a9af878b0f30193fd5378facdfb4ace4",
+  "learning_rate": 0.002,
+  "optimizer_seconds": 377.938,
+  "parameters": 173824,
+  "predictions_sha256": "bb5a3a341cd085ecb5d111abe410078c58e7fbbc4f17ddc88e182539e591ae70",
+  "production_promotion_eligible": false,
+  "sampler_seed": 414,
+  "samples": {
+    "node_web": {
+      "case": 7,
+      "output": "{\"files\":{\"validation.ts\":\"export function accepts(value: number): boolean { return value >= 0 && value <= 10; }\\n\"},\"summary\":\"Validate the range.\",\"issues\":[]}",
+      "output_sha256": "d89759ac5367f90531529d5259d79764a6d63f259939d7400352cb2ffa64f4f7",
+      "request": "Repair accepts(value). Wrong condition: value > 0 && value <= 10. In TypeScript, accept integers at least 0 and at most 10.",
+      "status": "pass",
+      "tokens": 53
+    },
+    "python_app": {
+      "case": 3,
+      "output": "{\"files\":{\"validation.py\":\"def accepts(value):\\n    return value >= 0 and value <= 10\\n\"},\"summary\":\"Validate the range.\",\"issues\":[]}",
+      "output_sha256": "082939dc4899032402dfcc0e444bbb9e449ad302c122519f1102c9cb680dd683",
+      "request": "Repair accepts(value). Wrong condition: value > 0 and value <= 10. In Python, accept integers at least 0 and at most 10.",
+      "status": "pass",
+      "tokens": 43
+    }
+  },
+  "scope": "original synthetic integer validation and boundary repairs",
+  "seed": 413,
+  "steps": 1800,
+  "torch": "2.15.0+cpu",
+  "training_examples": 960,
+  "training_intervals": 20,
+  "version": "1"
+}

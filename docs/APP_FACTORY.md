@@ -1,4 +1,6 @@
-# Medha App Factory
+# Medha App Developer
+
+The existing /factory URL and API names remain stable. See [Node.js servers and browser verification](APP_DEVELOPER.md) for the additional runtime.
 
 For the optional TypeScript client and Python API runtime, see the [build guide and acceptance gates](ENGINEERING_EXECUTION.md#wp1-operator-guide). The portable web path below still applies to Python-only projects.
 
@@ -26,7 +28,7 @@ The coordinator needs access to the model gateway and database. The builder hand
 
 ## Running a project
 
-Sign in, open **App Factory**, choose a project and submit a brief. The CTO proposes requirements, architecture, feature specifications, task acceptance criteria and file ownership. Review its open questions and submit changes or approve. Ready tasks run up to the requested concurrency. Each attempt receives a private file snapshot, a model budget and a lease. The integration engine validates ownership and file hashes. A failed check can trigger a bounded repair plan. Owner revisions preserve eligible completed work and its history.
+Sign in, open **App Developer**, choose a project and submit a brief. The CTO proposes requirements, architecture, feature specifications, task acceptance criteria and file ownership. Review its open questions and submit changes or approve. Ready tasks run up to the requested concurrency. Each attempt receives a private file snapshot, a model budget and a lease. The integration engine validates ownership and file hashes. A failed check can trigger a bounded repair plan. Owner revisions preserve eligible completed work and its history.
 
 The dashboard shows agent workspaces, hashes, downloadable patches, integration checks and build evidence. An authenticated event stream supports resuming with a cursor. Generated source remains private to the project. Each supported platform must have a measured passing build before the overall run can complete. Source can be downloaded once integrated, including when a native toolchain is unavailable.
 

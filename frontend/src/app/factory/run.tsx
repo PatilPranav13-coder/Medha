@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Activity, CheckCheck, Download, FileCode2, GitBranch, ListChecks, RotateCw } from "lucide-react";
 import { api, apiBase, ApiError } from "@/lib/api";
-import { canDownload, displayTime, eligibility, human, platformNames, platforms, projectPath, waitingForWorker, type Platform, type Workers, type Control, type FactoryRun } from "./types";
+import { checkMeasurements, eventCursor, reportAvailable, versionPath, webRuntimes, canDownload, displayTime, eligibility, human, platformNames, platforms, projectPath, waitingForWorker, type Platform, type Workers, type Control, type FactoryRun } from "./types";
 import { Status, TeamPanel } from "./tasks";
 import styles from "./factory.module.css";
 
@@ -29,7 +29,7 @@ function Overview({ run }: { run: FactoryRun }) {
     <section className={styles.panel}><h2>Application brief</h2><p className={styles.multiline}>{run.description}</p>
       <dl className={styles.details}>
         <div><dt>Target platforms</dt><dd>{run.platforms.map(platform => platformNames[platform]).join(", ")}</dd></div>
-        {run.web_runtime === "typescript" && <div><dt>Required runtime</dt><dd>TypeScript client and Python API</dd></div>}
+        {run.web_runtime && run.web_runtime !== "auto" && <div><dt>Required runtime</dt><dd>{webRuntimes[run.web_runtime]}</dd></div>}
         <div><dt>Concurrency limit</dt><dd>{number(run.max_parallel)}</dd></div>
         {run.model && <div><dt>Selected model</dt><dd>{run.model}</dd></div>}
         <div><dt>Run ID</dt><dd><code>{run.id}</code></dd></div>
@@ -59,7 +59,14 @@ function Builds({ run, url }: { run: FactoryRun; url: string }) {
   const checks = run.verification?.checks || [];
   const builds = run.verification?.builds || [];
   return <div className={styles.stack}>
-    <section className={styles.panel}><h2>Platform builds</h2>
+    <section className={styles.panel}>
+      <div className={styles.sectionTitle}>
+        <h2>Platform builds</h2>
+        {reportAvailable(run.verification?.source_sha256) && <a className="secondary-button" href={apiBase + url + "/report"} download>
+          <Download size={14} />Download report
+        </a>}
+      </div>
+      {run.verification?.source_sha256 && <small>Source SHA-256 <code>{run.verification.source_sha256}</code></small>}
       <div className={styles.results}>{run.platforms.map(platform => {
         const build = builds.find(item => item.platform === platform);
         return <div key={platform}>
@@ -76,20 +83,26 @@ function Builds({ run, url }: { run: FactoryRun; url: string }) {
       <div className={styles.results}>{checks.map((check, index) => <div key={`${check.name}-${index}`}>
         <div><strong>{check.name}</strong><Status value={check.status} /></div>
         {check.detail && <p>{check.detail}</p>}
-        {check.profile && <small>{check.profile} · {check.seconds?.toFixed(2)} s</small>}
-        {(check.error || check.profile) != null && <details><summary>Evidence</summary><Content value={check} /></details>}
+        <small>{[check.profile, checkMeasurements(check)].filter(Boolean).join(" · ")}</small>
+        {check.output_sha256 && <small>Compiled SHA-256 <code>{check.output_sha256}</code></small>}
+        <details><summary>Evidence</summary><Content value={check} /></details>
       </div>)}</div>
       {run.verification?.error && <p className={styles.error}>{run.verification.error}</p>}
     </section>
     {!!run.build_history?.length && <section className={styles.panel}><h2>Build history</h2>
-      {[...run.build_history].reverse().map(item => <details key={item.attempt_id} className={styles.options}>
-        <summary>Revision {item.revision} · {human(item.status)} · {item.source_sha256.slice(0, 12)}</summary>
-        <div className={styles.actions}>
-          <a className="secondary-button" href={apiBase + url + "/attempts/" + encodeURIComponent(item.attempt_id) + "/source"} download>Source ZIP</a>
-          {item.downloadable && <a className="secondary-button" href={apiBase + url + "/builds/web?attempt_id=" + encodeURIComponent(item.attempt_id)} download>Verified web build</a>}
-        </div>
-        <Content value={item.checks} />
-      </details>)}
+      {[...run.build_history].reverse().map(item => {
+        const source = versionPath(item.attempt_id, "source");
+        const report = versionPath(item.attempt_id, "report");
+        return <details key={item.attempt_id} className={styles.options}>
+          <summary>Revision {item.revision} · {human(item.status)} · {item.source_sha256.slice(0, 12)}</summary>
+          <div className={styles.actions}>
+            {source && <a className="secondary-button" href={apiBase + url + source} download>Source ZIP</a>}
+            {report && reportAvailable(item.source_sha256) && <a className="secondary-button" href={apiBase + url + report} download>Report</a>}
+            {item.downloadable && <a className="secondary-button" href={apiBase + url + "/builds/web?attempt_id=" + encodeURIComponent(item.attempt_id)} download>Verified web build</a>}
+          </div>
+          <Content value={item.checks} />
+        </details>;
+      })}
     </section>}
   </div>;
 }
@@ -147,38 +160,72 @@ export function RunView({ project, id, initialWorkers, onUpdate }: { project: st
     if (busy) return;
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
+    let stream: EventSource | undefined;
+    let pending = false;
+    let refreshQueued = false;
+
+    function schedule(delay: number) {
+      clearTimeout(timer);
+      timer = setTimeout(load, delay);
+    }
+
+    // The event only invalidates a snapshot. Approval state, build status and
+    // download URLs always come from the authenticated run endpoint.
+    function onEvent() {
+      if (refreshQueued || abort.signal.aborted) return;
+      refreshQueued = true;
+      if (!pending) schedule(1000);
+    }
+
     async function load() {
+      pending = true;
+      refreshQueued = false;
       let delay = 2500;
       try {
         const state = await api<FactoryRun>(url, { signal: abort.signal });
         if (abort.signal.aborted) return;
         setRun(state); onUpdate(state); setConnection("");
-        if (["completed", "cancelled", "blocked", "failed", "awaiting_approval"].includes(state.status)) delay = 14000;
+        if (!eligibility(state.status).pause) {
+          stream?.close();
+          stream = undefined;
+          delay = 14000;
+        } else if (typeof EventSource !== "undefined") {
+          if (!stream) {
+            const after = eventCursor(state.events);
+            stream = new EventSource(apiBase + url + "/events?after=" + after, { withCredentials: true });
+            stream.addEventListener("factory", onEvent);
+          }
+          // Keep polling when the browser or a proxy cannot sustain SSE.
+          if (stream.readyState === EventSource.OPEN) delay = 12000;
+        }
       } catch (failure) {
         if (abort.signal.aborted) return;
         setConnection(failure instanceof Error ? failure.message : "Could not refresh this run.");
         if (failure instanceof ApiError && (failure.status === 401 || failure.status === 404)) {
+          stream?.close();
+          clearTimeout(timer);
           setRun(null);
           return;
         }
         delay = 6000;
       }
-      if (!abort.signal.aborted) timer = setTimeout(load, delay);
+      pending = false;
+      if (!abort.signal.aborted) schedule(refreshQueued ? 1000 : delay);
     }
     void load();
-    return () => { abort.abort(); clearTimeout(timer); };
+    return () => { abort.abort(); stream?.close(); clearTimeout(timer); };
   }, [url, refresh, busy, onUpdate]);
 
   async function control(body: Control) {
     if (busy) return;
-    if (body.action === "cancel" && !window.confirm("Cancel this factory run and stop its active work?")) return;
+    if (body.action === "cancel" && !window.confirm("Cancel this development run and stop its active work?")) return;
     if (body.action === "stop_task" && !window.confirm("Stop this task? Tasks that depend on it may become blocked.")) return;
     setBusy(true); setError("");
     try {
       const updated = await api<FactoryRun>(url + "/control", { method: "POST", body: JSON.stringify(body) });
       if (!mounted.current) return;
       setRun(updated); onUpdate(updated);
-      if (body.action === "revise") { setEditing(false); setInstruction(""); }
+      if (body.action === "revise" || body.action === "pause") { setEditing(false); setInstruction(""); }
     } catch (failure) {
       if (mounted.current) setError(failure instanceof Error ? failure.message : "The control request failed.");
     } finally { if (mounted.current) setBusy(false); }
@@ -191,6 +238,7 @@ export function RunView({ project, id, initialWorkers, onUpdate }: { project: st
 
   if (!run) return <div className={styles.panel} role="status">{connection || "Loading run…"}{connection && <button className="secondary-button" onClick={() => setRefresh(n => n + 1)}>Retry connection</button>}</div>;
   const allowed = eligibility(run.status);
+  const webRequired = run.web_runtime === "node_server" || run.web_runtime === "typescript";
   const completed = run.metrics?.completed_tasks ?? run.tasks.filter(task => laneForComplete(task.status)).length;
   const active = run.metrics?.active_agents ?? run.agents.filter(agent => agent.status === "running").length;
   const workers = run.workers ?? initialWorkers;
@@ -199,6 +247,7 @@ export function RunView({ project, id, initialWorkers, onUpdate }: { project: st
     <div className={styles.runHeading}><div><Status value={run.status} /><h2>Development run</h2></div>
       <button className="secondary-button" onClick={() => setRefresh(n => n + 1)} disabled={busy}><RotateCw size={14} />Refresh</button></div>
     {waiting && <p role="status">{waiting}</p>}
+    {allowed.resume && <p role="status">Paused. Resume to restart unfinished work with the remaining budget.</p>}
     <dl className={styles.metrics}>
       <div><dt>Active agents</dt><dd>{active}</dd></div>
       <div><dt>Tasks completed</dt><dd>{completed}<small> / {run.tasks.length}</small></dd></div>
@@ -207,15 +256,19 @@ export function RunView({ project, id, initialWorkers, onUpdate }: { project: st
     <Telemetry run={run} workers={workers} />
     <div className={styles.actions}>
       {allowed.approve && <button className="primary-button" disabled={busy} onClick={() => void control({ action: "approve" })}>Approve plan</button>}
+      {allowed.pause && <button className="secondary-button" disabled={busy} onClick={() => void control({ action: "pause" })}>Pause run</button>}
+      {allowed.resume && <button className="primary-button" disabled={busy} onClick={() => void control({ action: "resume" })}>Resume run</button>}
       {allowed.retry && <button className="primary-button" disabled={busy} onClick={() => void control({ action: "retry" })}>Retry run</button>}
       {allowed.revise && <button className="secondary-button" disabled={busy} onClick={() => { setTargets(run.platforms); setEditing(!editing); }}>Revise requirements</button>}
       {allowed.cancel && <button className="secondary-button" disabled={busy} onClick={() => void control({ action: "cancel" })}>Cancel run</button>}
     </div>
-    {editing && <form className={`${styles.panel} ${styles.change}`} onSubmit={revise}>
+    {editing && allowed.revise && <form className={`${styles.panel} ${styles.change}`} onSubmit={revise}>
       <label className={styles.field}>Instructions for the main agent<textarea required maxLength={4000} rows={3} value={instruction} onChange={e => setInstruction(e.target.value)} autoFocus/></label>
       <fieldset className={styles.targetField}><legend>Target platforms</legend><div className={styles.choices}>{platforms.map(platform => <label key={platform}>
-        <input type="checkbox" checked={targets.includes(platform)} onChange={e => setTargets(current =>
+        <input type="checkbox" checked={targets.includes(platform)} disabled={webRequired && platform === "web"}
+          onChange={e => setTargets(current =>
           e.target.checked ? [...current, platform] : current.filter(item => item !== platform))} />{platformNames[platform]}</label>)}</div></fieldset>
+      {webRequired && <p className={styles.empty}>The selected runtime requires a web target.</p>}
       <div className={styles.actions}><button className="primary-button" disabled={busy || !instruction.trim() || !targets.length}>Submit change</button>
         <button className="secondary-button" type="button" disabled={busy} onClick={() => setEditing(false)}>Dismiss</button></div>
     </form>}

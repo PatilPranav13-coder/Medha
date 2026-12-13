@@ -50,7 +50,7 @@ export interface Agent {
 
 export interface Workers {
   coordinator: { online: number; last_seen: string | null };
-  builder: { online: number; last_seen: string | null };
+  builder: { online: number; last_seen: string | null; runtimes?: string[] };
   gpu_utilisation: number | null;
   observed_at: string;
 }
@@ -77,6 +77,30 @@ export interface RunMetrics {
   builds_passed?: number;
 }
 
+export const webRuntimes = {
+  auto: "Automatic",
+  typescript: "TypeScript client and Python API",
+  node_server: "Node.js and TypeScript server",
+} as const;
+export type WebRuntime = keyof typeof webRuntimes;
+
+export function runtimeHelp(runtime: WebRuntime, workers?: Workers) {
+  if (runtime === "auto") return "Medha will plan a Python app and can include a TypeScript client.";
+  const available = workers?.builder.runtimes;
+  const requirements = runtime === "node_server"
+    ? "The worker compiles the server, runs the tests and checks a browser interaction in Chromium."
+    : "The worker compiles the client, runs both test suites and checks the served app.";
+  if (!available) return requirements;
+  const ready = runtime === "node_server" ? available.includes("node_server@1")
+    : available.includes("node_web@1") && available.includes("python_app@1");
+  return ready ? requirements : "Planning is available. Verification needs a compatible build worker.";
+}
+
+export function webRuntime(targets: Platform[], runtime: WebRuntime) {
+  return targets.includes("web") && runtime !== "auto" && Object.hasOwn(webRuntimes, runtime)
+    ? { web_runtime: runtime } : {};
+}
+
 export interface Catalog {
   workers?: Workers;
   enabled: boolean;
@@ -87,11 +111,18 @@ export interface Check {
   profile?: string;
   seconds?: number;
   error?: unknown;
-  counts?: unknown;
+  counts?: { passed?: number; total?: number };
+  stage_seconds?: number;
+  exit_code?: number;
+  compiler?: string;
+  version?: string;
+  browser_version?: string;
+  observed_http?: number;
+  startup_ms?: number;
   resources?: unknown;
   diagnostics?: unknown;
   output_sha256?: string;
-  command?: string[];
+  command?: string[] | string;
   name: string;
   status: string;
   detail?: string;
@@ -112,7 +143,7 @@ export interface RunSummary {
 }
 
 export interface FactoryRun extends RunSummary {
-  web_runtime?: "auto" | "typescript";
+  web_runtime?: WebRuntime;
   build_history?: {attempt_id: string; revision: number; status: string; source_sha256: string; checks: Check[]; downloadable: boolean}[];
   project_id: string;
   platforms: Platform[];
@@ -131,12 +162,12 @@ export interface FactoryRun extends RunSummary {
   unconfirmed_tokens?: number;
   updated_at?: string;
   revision?: number;
-  verification?: { passed?: boolean; checks?: Check[]; builds?: Build[]; error?: string } | null;
+  verification?: { source_sha256?: string; passed?: boolean; checks?: Check[]; builds?: Build[]; error?: string } | null;
   error?: string;
 }
 
 export interface Brief {
-  web_runtime?: "auto" | "typescript";
+  web_runtime?: WebRuntime;
   description: string;
   platforms: Platform[];
   max_parallel: number;
@@ -144,7 +175,7 @@ export interface Brief {
   model?: string;
 }
 
-export type Action = "approve" | "cancel" | "retry" | "revise" | "stop_task";
+export type Action = "approve" | "pause" | "resume" | "cancel" | "retry" | "revise" | "stop_task";
 export interface Control {
   action: Action;
   task_id?: string;
@@ -155,10 +186,40 @@ export interface Control {
 export function eligibility(runStatus: string) {
   return {
     approve: runStatus === "awaiting_approval",
+    pause: ["queued", "planning", "running", "verifying"].includes(runStatus),
+    resume: runStatus === "paused",
     cancel: !["cancelled", "completed"].includes(runStatus),
     retry: ["failed", "blocked"].includes(runStatus),
-    revise: runStatus !== "cancelled",
+    revise: !["cancelled", "paused"].includes(runStatus),
   };
+}
+
+export function reportAvailable(digest?: string) {
+  return !!digest && /^[a-f0-9]{64}$/i.test(digest);
+}
+
+export function checkMeasurements(check: Check) {
+  return [
+    check.compiler && [check.compiler, check.version].filter(Boolean).join(" "),
+    check.exit_code != null && "Exit " + check.exit_code,
+    check.seconds != null && check.seconds + " s",
+    check.stage_seconds != null && "Stage " + check.stage_seconds + " s",
+    check.counts?.total != null && check.counts.passed != null && check.counts.passed + " / " + check.counts.total + " tests passed",
+    check.observed_http != null && "HTTP " + check.observed_http,
+    check.startup_ms != null && "Startup in " + check.startup_ms + " ms",
+    check.browser_version && "Chromium " + check.browser_version,
+  ].filter(Boolean).join(" · ");
+}
+
+export function versionPath(attemptId: string, file: "source" | "report") {
+  // A database ID must occupy exactly one URL segment.
+  if (!attemptId || attemptId === "." || attemptId === "..") return null;
+  return "/attempts/" + encodeURIComponent(attemptId) + "/" + file;
+}
+
+export function eventCursor(events: FactoryEvent[]): number {
+  const id = Number(events.at(-1)?.id);
+  return Number.isSafeInteger(id) && id > 0 ? id : 0;
 }
 
 export function canDownload(build: Build | undefined): boolean {
@@ -208,6 +269,12 @@ export function dependencyLayers<T extends Pick<FactoryTask, "id" | "dependencie
     next.forEach(task => pending.delete(task.id));
   }
   return layers;
+}
+
+export function isRunId(id: string): boolean {
+  // This value comes from a shareable deep link. A dot segment or the
+  // catalog endpoint would return an unrelated response instead of a run.
+  return id !== "catalog" && id !== "new" && /^[a-z0-9_-]{1,36}$/i.test(id);
 }
 
 export function projectPath(id: string) {

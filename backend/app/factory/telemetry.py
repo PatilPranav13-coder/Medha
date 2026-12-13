@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from statistics import fmean
 
-from sqlalchemy import DateTime, Float, String, delete, select
+from sqlalchemy import JSON, DateTime, Float, String, delete, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -26,6 +26,7 @@ class FactoryWorkerHeartbeat(Base):
     role: Mapped[str] = mapped_column(String(20))
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     gpu_percent: Mapped[float | None] = mapped_column(Float)
+    runtimes: Mapped[list | None] = mapped_column(JSON)
 
 
 def _percent(value):
@@ -58,12 +59,31 @@ def measured_gpu() -> float | None:
     return max(values) if values else None
 
 
-def record_heartbeat(db, role: str, worker_id: str, gpu_percent: float | None) -> None:
+async def available_runtimes() -> list[str]:
+    # Only a builder can inspect the local Docker daemon. The API reads recent leases.
+    from app.core.config import settings
+    from app.factory.profiles.registry import health
+    from app.sandbox.runner import DockerRunner
+
+    if not settings.sandbox_enabled:
+        return []
+    try:
+        async with asyncio.timeout(12):
+            status = await health(DockerRunner(docker_host=settings.sandbox_docker_host),
+                                  include_pdf=True, include_server=True)
+    except (OSError, TimeoutError, ValueError):
+        return []
+    return [item["profile"] for item in status["profiles"] if item["ready"]]
+
+
+def record_heartbeat(db, role: str, worker_id: str, gpu_percent: float | None,
+                     runtimes: list[str] | None = None) -> None:
     if role not in ROLES:
         raise ValueError("invalid_worker_role")
     now = utc_now()
     db.execute(delete(FactoryWorkerHeartbeat).where(FactoryWorkerHeartbeat.last_seen < now - RETENTION))
-    db.merge(FactoryWorkerHeartbeat(id=worker_id, role=role, last_seen=now, gpu_percent=_percent(gpu_percent)))
+    db.merge(FactoryWorkerHeartbeat(id=worker_id, role=role, last_seen=now, gpu_percent=_percent(gpu_percent),
+                                    runtimes=runtimes or []))
     db.commit()
 
 
@@ -72,13 +92,14 @@ async def heartbeat_loop(role, session_factory):
         raise ValueError("invalid_worker_role")
     worker_id = new_id()
 
-    def update_health():
+    def update_health(runtimes):
         with session_factory() as db:
-            record_heartbeat(db, role, worker_id, measured_gpu())
+            record_heartbeat(db, role, worker_id, measured_gpu(), runtimes)
     try:
         while True:
             try:
-                writing = asyncio.create_task(asyncio.to_thread(update_health))
+                runtimes = await available_runtimes() if role == "builder" else []
+                writing = asyncio.create_task(asyncio.to_thread(update_health, runtimes))
                 try:
                     await asyncio.shield(writing)
                 except asyncio.CancelledError:
@@ -105,13 +126,15 @@ def _utc(value: datetime) -> datetime:
 def worker_status(db):
     now = utc_now()
     rows = db.execute(select(FactoryWorkerHeartbeat.role, FactoryWorkerHeartbeat.last_seen,
-                             FactoryWorkerHeartbeat.gpu_percent)
+                             FactoryWorkerHeartbeat.gpu_percent, FactoryWorkerHeartbeat.runtimes)
                       .where(FactoryWorkerHeartbeat.last_seen >= now - ONLINE_WINDOW,
                              FactoryWorkerHeartbeat.last_seen <= now + timedelta(seconds=2))).all()
     roles = {}
     for role in ROLES:
         dates = [_utc(r.last_seen) for r in rows if r.role == role]
         roles[role] = {"online": len(dates), "last_seen": max(dates).isoformat() if dates else None}
+    roles["builder"]["runtimes"] = sorted({name for row in rows if row.role == "builder"
+                                             for name in row.runtimes or []})
     values = [r.gpu_percent for r in rows if r.gpu_percent is not None]
     return {**roles, "gpu_utilisation": max(values) if values else None, "observed_at": now.isoformat()}
 

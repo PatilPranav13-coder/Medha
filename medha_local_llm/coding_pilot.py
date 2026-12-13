@@ -10,6 +10,7 @@ import re
 import subprocess
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
+from typing import Protocol, Sequence
 
 import torch
 from torch import nn
@@ -107,11 +108,21 @@ def passes(task: Task, code: str) -> bool:
         return False
 
 
-def prefix(tokenizer: ByteBPETokenizer, task: Task) -> list[int]:
+class SupervisedPair(Protocol):
+    """Both coding experiments mask the prompt and learn only assistant targets."""
+
+    @property
+    def prompt(self) -> str: ...
+
+    @property
+    def answer(self) -> str: ...
+
+
+def prefix(tokenizer: ByteBPETokenizer, task: SupervisedPair) -> list[int]:
     return tokenizer.encode_chat([{"role": "user", "content": task.prompt}], add_assistant_prompt=True)
 
 
-def supervised_batch(tokenizer: ByteBPETokenizer, examples: list[Task]) -> tuple[torch.Tensor, torch.Tensor]:
+def supervised_batch(tokenizer: ByteBPETokenizer, examples: Sequence[SupervisedPair]) -> tuple[torch.Tensor, torch.Tensor]:
     records = []
     for task in examples:
         context = prefix(tokenizer, task)

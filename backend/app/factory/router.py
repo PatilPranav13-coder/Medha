@@ -1,4 +1,5 @@
-"""Owner-facing App Factory controls and authenticated delivery."""
+"""Owner-facing App Developer controls and authenticated delivery."""
+import json
 from typing import Annotated, Literal
 from urllib.parse import quote
 
@@ -21,7 +22,7 @@ from app.factory.telemetry import run_metrics, worker_status
 from app.gateway.profiles import profiles_for
 from app.models import User
 
-router = APIRouter(prefix="/api/projects/{project_id}/factory", tags=["app factory"])
+router = APIRouter(prefix="/api/projects/{project_id}/factory", tags=["App Developer"])
 Db = Annotated[Session, Depends(get_db)]
 Owner = Annotated[User, Depends(get_current_user)]
 Platform = Literal["web", "android", "ios", "macos", "windows"]
@@ -31,7 +32,7 @@ class RunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=12000)]
     platforms: list[Platform] = Field(min_length=1, max_length=5)
-    web_runtime: Literal["auto", "typescript"] = "auto"
+    web_runtime: Literal["auto", "typescript", "node_server"] = "auto"
     max_parallel: int = Field(default=3, ge=1, le=8)
     token_budget: int = Field(default=32000, ge=1024, le=200000)
     model: str | None = Field(default=None, max_length=120)
@@ -39,7 +40,7 @@ class RunRequest(BaseModel):
 
 class Command(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    action: Literal["approve", "cancel", "retry", "revise", "stop_task"]
+    action: Literal["approve", "cancel", "retry", "revise", "stop_task", "pause", "resume"]
     task_id: str | None = Field(default=None, max_length=100)
     platforms: list[Platform] | None = Field(default=None, min_length=1, max_length=5)
     instruction: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)] | None = None
@@ -99,10 +100,10 @@ def create(project_id: str, body: RunRequest, db: Db, user: Owner):
     get_owned_project(db, project_id, user.id)
     _limit(user.id, "write")
     if not settings.agent_enabled:
-        raise HTTPException(503, "Enable MEDHA_AGENT_ENABLED and start the factory workers on this deployment.")
+        raise HTTPException(503, "Enable MEDHA_AGENT_ENABLED and start the App Developer workers on this deployment.")
     if body.model and body.model not in {p.id for p in profiles_for(db, user.id)}:
         raise HTTPException(422, "Select an enabled model profile available to this account.")
-    if body.web_runtime == "typescript" and "web" not in body.platforms:
+    if body.web_runtime != "auto" and "web" not in body.platforms:
         raise HTTPException(422, "The TypeScript runtime requires the web platform.")
     run = engine.create_run(db, project_id, user.id, body.description, list(dict.fromkeys(body.platforms)),
                             body.max_parallel, body.token_budget, body.model, body.web_runtime)
@@ -166,6 +167,37 @@ def revision_source(project_id: str, run_id: str, attempt_id: str, db: Db, user:
     return attachment(content, f"source-{attempt_id}.zip", "application/zip")
 
 
+def _report(files: dict, receipt: dict, version: str) -> Response:
+    """Deliver evidence only for the exact source and never duplicate source in reports."""
+    try:
+        matches = receipt.get("source_sha256") == source_digest(source_zip(files))
+    except ValueError:
+        matches = False
+    if not matches:
+        raise HTTPException(409, "No matching build report is available.")
+    builds = [{key: value for key, value in build.items() if key != "outputs"}
+              for build in receipt.get("builds", [])]
+    public = {**receipt, "builds": builds}
+    public.pop("repair_guard", None)
+    return attachment(json.dumps(public, indent=2, allow_nan=False).encode(),
+                      f"verification-{version}-{receipt['source_sha256'][:12]}.json", "application/json")
+
+
+@router.get("/{run_id}/report")
+def download_report(project_id: str, run_id: str, db: Db, user: Owner):
+    _limit(user.id, "read")
+    run = owned(db, project_id, run_id, user.id, FactoryRun.files, FactoryRun.verification, FactoryRun.revision)
+    return _report(run.files, run.verification, f"{run.id}-r{run.revision}")
+
+
+@router.get("/{run_id}/attempts/{attempt_id}/report")
+def revision_report(project_id: str, run_id: str, attempt_id: str, db: Db, user: Owner):
+    _limit(user.id, "read")
+    owned(db, project_id, run_id, user.id, FactoryRun.id)
+    saved = archived(db, run_id, attempt_id)
+    return _report(saved["snapshot"], saved["receipt"], attempt_id)
+
+
 @router.get("/{run_id}/builds/{platform}")
 async def download_build(project_id: str, run_id: str, platform: Platform, db: Db, user: Owner,
                          attempt_id: str | None = Query(None, max_length=36)):
@@ -182,7 +214,7 @@ async def download_build(project_id: str, run_id: str, platform: Platform, db: D
         if attempt_id:
             files = saved["snapshot"]
         current = build
-        build = next((b for b in saved["receipt"]["builds"] if b.get("provider") == "profiles"
+        build = next((b for b in saved["receipt"]["builds"] if b.get("provider") in {"profiles", "local"}
                       and b.get("platform") == "web" and downloadable(b, files)), None)
         if not attempt_id and build and current.get("sha256") != build["sha256"]:
             raise HTTPException(409, "The current build changed.")

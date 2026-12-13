@@ -10,6 +10,7 @@ from sqlalchemy import select
 from app.agent.context import wrap_untrusted
 from app.db import SessionLocal
 from app.factory import model_io, repair
+from app.factory import node_contract
 from app.factory.profiles.registry import CONTRACT, uses_client
 from app.gateway.service import estimate_input_tokens
 from app.gateway.types import GatewayRequest
@@ -190,7 +191,9 @@ async def execute(payload: dict) -> dict:
               "public_reference {tool,topic}. Your permitted tools: " + ", ".join(_tools(role_id)) + ".")
     if role_id == "research":
         system += " Public topics: " + ", ".join(PUBLIC_TOPICS) + ". Use a source tool before making research claims."
-    if "web" in payload["platforms"]:
+    if "web" in payload["platforms"] and payload.get("web_runtime") == "node_server":
+        system += " " + node_contract.CONTRACT
+    elif "web" in payload["platforms"]:
         system += " " + WEB_CONTRACT
         if payload.get("web_runtime") == "typescript" or uses_client(p for t in plan["tasks"] for p in t["paths"]):
             system += " " + CONTRACT

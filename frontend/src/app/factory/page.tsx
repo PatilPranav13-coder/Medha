@@ -7,7 +7,7 @@ import { Suspense, type FormEvent, useCallback, useEffect, useState } from "reac
 import { api, ApiError, type Project } from "@/lib/api";
 import { BriefForm } from "./brief";
 import { RunView } from "./run";
-import { human, projectPath, type Brief, type Catalog, type FactoryRun, type RunSummary } from "./types";
+import { human, isRunId, projectPath, type Brief, type Catalog, type FactoryRun, type RunSummary } from "./types";
 import styles from "./factory.module.css";
 
 function href(project: string, run?: string) {
@@ -79,13 +79,14 @@ function ProjectRuns({ project, selected }: { project: string; selected: string 
     </div>
     {error && <p className={styles.error} role="alert">{error}
       {!catalog && <button className="secondary-button" onClick={() => setRefresh(n => n + 1)}>Retry</button>}</p>}
-    {!catalog ? !error && <p role="status">Loading factory runs…</p> : active === "new" ?
+    {!catalog ? !error && <p role="status">Loading development runs…</p> : active === "new" ?
       <BriefForm busy={creating} submit={brief => void create(brief)} catalog={catalog} /> :
+      !isRunId(active) ? <p className={styles.error} role="alert">Invalid run link. Choose a development run above.</p> :
       <RunView key={active} project={project} id={active} initialWorkers={catalog.workers} onUpdate={onUpdate} />}
   </section>;
 }
 
-function FactoryPage() {
+function DeveloperPage() {
   const params = useSearchParams();
   const router = useRouter();
   const [projects, setProjects] = useState<Project[]>([]);
@@ -124,7 +125,7 @@ function FactoryPage() {
   const project = requested ? projects.find(item => item.id === requested) : projects[0];
   return <main className={styles.page}>
     <header><Link className={styles.back} href="/"><ArrowLeft size={15} /> Workspace</Link>
-      <div className={styles.masthead}><h1>Medha App Factory</h1>
+      <div className={styles.masthead}><h1>Medha App Developer</h1>
         {!signedOut && !loading && <div className={styles.projectControls}>
           {projects.length > 0 && <label className={styles.inlineField}><Folder size={16} /><span className="visually-hidden">Project</span>
             <select aria-label="Project" value={project?.id || ""} onChange={e => router.push(href(e.target.value), { scroll: false })}>
@@ -135,7 +136,7 @@ function FactoryPage() {
       </div>
     </header>
     {loading && <p role="status">Loading projects…</p>}
-    {signedOut && <p className={styles.panel}><Link href="/">Sign in to Medha</Link> to open your App Factory workspace.</p>}
+    {signedOut && <p className={styles.panel}><Link href="/">Sign in to Medha</Link> to open your App Developer workspace.</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     {create && !signedOut && <form className={`${styles.panel} ${styles.createProject}`} onSubmit={createProject}>
       <label className={styles.field}>Project name<input required maxLength={120} value={name} onChange={e => setName(e.target.value)} autoFocus /></label>
@@ -147,6 +148,6 @@ function FactoryPage() {
   </main>;
 }
 
-export default function AppFactory() {
-  return <Suspense fallback={<main className={styles.page}><p role="status">Loading App Factory…</p></main>}><FactoryPage /></Suspense>;
+export default function AppDeveloper() {
+  return <Suspense fallback={<main className={styles.page}><p role="status">Loading App Developer…</p></main>}><DeveloperPage /></Suspense>;
 }

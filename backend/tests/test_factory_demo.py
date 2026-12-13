@@ -15,7 +15,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
-from time import monotonic
+from time import perf_counter
 from zipfile import ZipFile
 
 from fastapi.testclient import TestClient
@@ -83,7 +83,7 @@ class RecordedModel:
             return fixture_plan(payload["description"]), usage
         key = step["id"]
         self.calls[key] += 1
-        start = monotonic()
+        start = perf_counter()
         if key in {"data", "dashboard"}:
             if self.rendezvous is None:
                 self.rendezvous = asyncio.Event()
@@ -101,7 +101,7 @@ class RecordedModel:
             else:
                 folder = FIXTURES / "club" if payload["description"] == WEBSITE else FIXTURES
                 sources[name] = (folder / (Path(name).name + ".txt")).read_text(encoding="utf-8")
-        self.intervals[key] = (start, monotonic())
+        self.intervals[key] = (start, perf_counter())
         return {"files": sources, "summary": step["description"], "issues": []}, usage
 
 
@@ -201,7 +201,7 @@ def test_task_manager_factory_journey(factory_api, monkeypatch):
             with ZipFile(BytesIO(archive.content)) as source:
                 assert set(source.namelist()) == {"server.py", "store.py", "dashboard.html",
                                                   "tests/__init__.py", "tests/test_user_journey.py"}
-                assert source.read("server.py") == (FIXTURES / "server.py.txt").read_bytes()
+                assert source.read("server.py") == (FIXTURES / "server.py.txt").read_text(encoding="utf-8").encode()
             build = restarted.get(run + "/builds/web")
             if DOCKER_REQUIRED:
                 assert final["status"] == "completed", final["verification"]

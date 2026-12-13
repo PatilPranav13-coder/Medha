@@ -17,7 +17,7 @@ from app.factory.models import FactoryEvent, FactoryRun
 from app.factory.router import Db, Owner, owned
 from app.factory.state import event_view
 
-router = APIRouter(prefix="/api/projects/{project_id}/factory", tags=["app factory"])
+router = APIRouter(prefix="/api/projects/{project_id}/factory", tags=["App Developer"])
 
 
 @router.get("/{run_id}/events")
@@ -54,7 +54,7 @@ def stream(project_id: str, run_id: str, request: Request, db: Db, user: Owner,
                 for item in batch:
                     cursor = item["id"]
                     yield f"id: {cursor}\nevent: factory\ndata: {json.dumps(item, ensure_ascii=False)}\n\n"
-                if len(batch) < STREAM_BATCH_SIZE and status in {"awaiting_approval", "blocked", "cancelled", "failed", "completed"}:
+                if len(batch) < STREAM_BATCH_SIZE and status in {"paused", "awaiting_approval", "blocked", "cancelled", "failed", "completed"}:
                     return
                 if not batch:
                     yield ": keep-alive\n\n"

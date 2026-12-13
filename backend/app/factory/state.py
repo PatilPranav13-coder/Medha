@@ -33,7 +33,7 @@ def create_run(db, project_id, user_id, description, platforms, max_parallel, to
         raise ValueError("invalid_budget")
     if model is not None and (not isinstance(model, str) or len(model) > 160):
         raise ValueError("invalid_model")
-    if web_runtime not in {"auto", "typescript"} or web_runtime == "typescript" and "web" not in platforms:
+    if web_runtime not in {"auto", "typescript", "node_server"} or web_runtime != "auto" and "web" not in platforms:
         raise ValueError("invalid_web_runtime")
     run = FactoryRun(project_id=project_id, web_runtime=web_runtime, user_id=user_id, description=description.strip(),
                      platforms=list(dict.fromkeys(platforms)), max_parallel=max_parallel,
@@ -126,6 +126,18 @@ def control(db, run, action, task_id=None, instruction=None, platforms=None):
             run.status = "running"
             emit(db, run, "integration_requested", "approved", "Owner approved the plan and its file boundaries.",
                  sender="owner")
+        elif action == "pause" and run.status in {"planning", "queued", "running", "verifying"}:
+            # Fencing first prevents a late worker from publishing after a pause.
+            abandon(db, run, "Paused by owner. In-flight work will be rescheduled.")
+            for task in tasks.values():
+                if task.status == "running":
+                    task.status = "pending"
+            run.resume_status = "queued" if run.status == "planning" else run.status
+            run.status = "paused"
+            emit(db, run, "task_progress", "paused", "Owner paused execution.", sender="owner")
+        elif action == "resume" and run.status == "paused" and run.resume_status in {"queued", "running", "verifying"}:
+            run.status, run.resume_status = run.resume_status, None
+            emit(db, run, "task_progress", run.status, "Owner resumed execution.", sender="owner")
         elif action == "cancel" and run.status not in {"completed", "cancelled"}:
             abandon(db, run, "Run cancelled.")
             for t in tasks.values():
@@ -180,7 +192,7 @@ def control(db, run, action, task_id=None, instruction=None, platforms=None):
                 raise ValueError("description_limit")
             if platforms is not None:
                 if (not isinstance(platforms, list) or not platforms or not set(platforms).issubset(PLATFORMS)
-                        or run.web_runtime == "typescript" and "web" not in platforms):
+                        or run.web_runtime != "auto" and "web" not in platforms):
                     raise ValueError("invalid_platforms")
                 run.platforms = list(dict.fromkeys(platforms))
             abandon(db, run, "Owner requested replanning.")
