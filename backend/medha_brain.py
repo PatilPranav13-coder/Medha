@@ -262,10 +262,14 @@ class MedhaExperimentalBrain:
             yield ""
             return
         prompt = torch.tensor([token_ids[-context_size:]], dtype=torch.long, device=device)
+        # The benchmark requests temperature zero for greedy decoding. The
+        # native sampler expresses that as one candidate at a positive temperature.
+        greedy = params.temperature == 0.0
         generated = model.generate(
             prompt,
             max_new_tokens=limit,
-            temperature=params.temperature,
+            temperature=1.0 if greedy else params.temperature,
+            top_k=1 if greedy else 40,
             top_p=params.top_p,
             eos_token_id=tokenizer.eos_token_id,
         )

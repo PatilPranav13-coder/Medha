@@ -8,8 +8,10 @@ import json
 import operator
 import re
 import subprocess
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
+from typing import Protocol
 
 import torch
 from torch import nn
@@ -44,6 +46,14 @@ class Task:
     value: int
     prompt: str
     answer: str
+
+
+class SupervisedExample(Protocol):
+    @property
+    def prompt(self) -> str: ...
+
+    @property
+    def answer(self) -> str: ...
 
 
 def audit_catalogue(commit: str) -> dict:
@@ -85,33 +95,39 @@ def evaluate_expression(node: ast.expr, x: int) -> int:
     raise ValueError("Unsupported expression")
 
 
+def return_expression(code: str) -> ast.expr:
+    """Parse a single unannotated solve(x) with exactly one return expression."""
+    module = ast.parse(code)
+    if len(module.body) != 1 or not isinstance(module.body[0], ast.FunctionDef):
+        raise ValueError("Expected one function.")
+    function = module.body[0]
+    args = function.args
+    if (function.name != "solve" or function.decorator_list or function.returns is not None
+            or args.posonlyargs or args.kwonlyargs or args.defaults or args.vararg or args.kwarg
+            or len(args.args) != 1 or args.args[0].arg != "x" or args.args[0].annotation is not None
+            or len(function.body) != 1 or not isinstance(function.body[0], ast.Return)
+            or function.body[0].value is None):
+        raise ValueError("Expected solve(x) to contain one return expression.")
+    return function.body[0].value
+
+
 def passes(task: Task, code: str) -> bool:
     # Generated answers are inspected as a restricted AST and are never executed.
     if len(code) > 240:
         return False
     try:
-        module = ast.parse(code)
-        if len(module.body) != 1 or not isinstance(module.body[0], ast.FunctionDef):
-            return False
-        function = module.body[0]
-        args = function.args
-        if (function.name != "solve" or function.decorator_list or function.returns is not None
-                or args.posonlyargs or args.kwonlyargs or args.defaults or args.vararg or args.kwarg
-                or len(args.args) != 1 or args.args[0].arg != "x" or args.args[0].annotation is not None
-                or len(function.body) != 1 or not isinstance(function.body[0], ast.Return)
-                or function.body[0].value is None):
-            return False
+        expression = return_expression(code)
         expected = OPERATIONS[task.operation][1]
-        return all(evaluate_expression(function.body[0].value, x) == expected(x, task.value) for x in PROBES)
+        return all(evaluate_expression(expression, x) == expected(x, task.value) for x in PROBES)
     except (SyntaxError, ValueError, RecursionError):
         return False
 
 
-def prefix(tokenizer: ByteBPETokenizer, task: Task) -> list[int]:
+def prefix(tokenizer: ByteBPETokenizer, task: SupervisedExample) -> list[int]:
     return tokenizer.encode_chat([{"role": "user", "content": task.prompt}], add_assistant_prompt=True)
 
 
-def supervised_batch(tokenizer: ByteBPETokenizer, examples: list[Task]) -> tuple[torch.Tensor, torch.Tensor]:
+def supervised_batch(tokenizer: ByteBPETokenizer, examples: Sequence[SupervisedExample]) -> tuple[torch.Tensor, torch.Tensor]:
     records = []
     for task in examples:
         context = prefix(tokenizer, task)

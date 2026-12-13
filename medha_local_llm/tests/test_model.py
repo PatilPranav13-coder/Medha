@@ -34,6 +34,14 @@ class TokenizerTests(unittest.TestCase):
         self.assertEqual(first.state(), second.state())
         self.assertLess(len(first.encode("abab abab")), len(ByteBPETokenizer().encode("abab abab")))
 
+    def test_counted_pieces_reproduce_the_original_byte_merge_order(self):
+        # Frozen output of the uncompressed trainer. Includes overlapping
+        # pairs, equal counts, repeated pieces and multibyte characters.
+        corpus = ["aaa aaa", "xyz xyz", "🚀 λλ", "aaa", "aaa", "xxx", "ababc"] * 3
+        expected = [[97, 97], [256, 97], [97, 98], [120, 120], [120, 121], [260, 122], [206, 187],
+                    [258, 258], [263, 99], [259, 120], [154, 128], [159, 266], [262, 262], [240, 267]]
+        self.assertEqual(ByteBPETokenizer.train(iter(corpus), 285).state()["merges"], expected)
+
     def test_special_spellings_are_plain_text_in_user_content(self):
         tokenizer = ByteBPETokenizer()
         text = "hello <assistant> there"
