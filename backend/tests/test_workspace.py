@@ -89,6 +89,7 @@ def test_edit_and_regenerate_message(client: TestClient, monkeypatch: pytest.Mon
         pytest.fail("Regenerating without explicit opt-in must not send the prompt to a provider.")
 
     monkeypatch.setattr(conversations, "stream_chat", fake_stream)
+    monkeypatch.setattr(conversations, "search_web", no_public_lookup)
     monkeypatch.setattr(conversations, "search_public_docs", no_public_lookup)
     monkeypatch.setattr(conversations, "search_academic", no_public_lookup)
     client.post("/api/auth/register", json=signup_details("edit@example.com", "edit-test-password"))
@@ -117,6 +118,10 @@ def test_public_lookup_context_is_cited_and_persisted(client: TestClient, monkey
         assert "Python tutorial" in messages[-1]["content"] and "Python tutorial" not in messages[0]["content"]
         yield "Use the official tutorial. [1]"
 
+    async def empty_web(_query: str) -> list:
+        return []
+
+    monkeypatch.setattr(conversations, "search_web", empty_web)
     monkeypatch.setattr(conversations, "search_public_docs", fake_search)
     monkeypatch.setattr(conversations, "stream_chat", fake_stream)
     client.post("/api/auth/register", json=signup_details("sources@example.com", "source-test-password"))

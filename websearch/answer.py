@@ -20,7 +20,10 @@ _CODE_HELP = re.compile(
 )
 _RECENCY = re.compile(r"\b(?:latest|current|today|recent|this year|as of now|right now|202[5-9]|203\d)\b", re.I)
 _FACTUAL = re.compile(r"\b(?:what|who|when|where|why|how|which|explain|define|compare|is|are|does|do|did|can|will|find|research|tell me about)\b", re.I)
-_CITATION = re.compile(r"\[(\d+)\]")
+# A source's own footnotes and malformed model references must never become
+# links to an unrelated record in the current turn.
+REFERENCE = re.compile(r"\[\s*(?:[SD]\s*)?[+-]?\d[^\[\]\n]*\]", re.I)
+_CITATION = re.compile(r"\[([1-9][0-9]{0,3})\]")
 
 
 @dataclass(frozen=True)
@@ -54,7 +57,7 @@ def extractive_answer(query: str, passages: Sequence[Passage], limit: int = 5) -
             # Plain-text sources can carry their own numbered references too.
             # Choose an intact sentence so a copied marker cannot become a
             # spurious link to an unrelated item in Medha's source list.
-            if _CITATION.search(sentence):
+            if REFERENCE.search(sentence):
                 continue
             candidates.append((score, passage.source_number, sentence))
     candidates.sort(key=lambda row: (-row[0], row[1], row[2]))
@@ -73,10 +76,49 @@ def extractive_answer(query: str, passages: Sequence[Passage], limit: int = 5) -
     return "\n\n".join(answer)
 
 
-def citations_are_valid(text: str, source_numbers: Iterable[int]) -> bool:
+def citations_in_prose(text: str) -> bool:
+    """Reject markers the workspace would leave inside code or an existing link."""
+    fence = ""
+    inline = ""
+    for line in text.splitlines():
+        block = re.match(r"^ {0,3}(?:> *)*(~{3,}|`{3,})", line)
+        if fence or block or line.startswith(("    ", "\t")):
+            if _CITATION.search(line):
+                return False
+            if block and not fence:
+                fence = block[1]
+            elif block and block[1].startswith(fence) and not line[block.end():].strip():
+                fence = ""
+            continue
+        # Track the delimiter length so literal backticks inside a longer
+        # inline code span cannot make its contents look like prose.
+        brackets = 0
+        for token in re.finditer(r"`+|\[[1-9][0-9]{0,3}\]|\[|\]", line):
+            value = token.group()
+            if value.startswith("`"):
+                if not inline:
+                    inline = value
+                elif inline == value:
+                    inline = ""
+            elif len(value) > 1:
+                if inline or brackets or line.startswith("]", token.end()):
+                    return False
+            elif not inline:
+                brackets = brackets + 1 if value == "[" else max(0, brackets - 1)
+    return True
+
+
+def citations_are_valid(text: str, source_numbers: Iterable[int], *, markdown: bool = True) -> bool:
     allowed = {str(number) for number in source_numbers}
-    citations = _CITATION.findall(text)
-    return bool(citations) and all(number in allowed for number in citations)
+    found = False
+    for marker in REFERENCE.finditer(text):
+        citation = _CITATION.fullmatch(marker.group())
+        if not citation or citation[1] not in allowed or text.startswith(("(", "[", ":"), marker.end()):
+            return False
+        found = True
+    if not found or not any(character.isalnum() for character in _CITATION.sub("", text)):
+        return False
+    return not markdown or citations_in_prose(text)
 
 
 def synthesize_or_extract(

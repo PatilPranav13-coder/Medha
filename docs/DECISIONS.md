@@ -1,5 +1,13 @@
 # Launch decisions
 
+## Public evidence across workspace modes
+
+Web sources default to Off. When a user enables them, Code, Engineering and Architecture can quote web results alongside technical documentation. Publication requests in every mode use scholarly catalogues. An explicit memory instruction stays out of public search even when the memory filter rejects it. An unavailable registered model can fall back to cited extracts.
+
+Source cards reject local IP literals, ambiguous numeric hosts and malformed links before a snippet can enter a reply. This check runs without DNS. The page fetcher still checks DNS answers and redirects before network access.
+
+The search evaluation checks all unavailable-evidence controls and every cited extract in addition to the 95% citation threshold. This keeps an invented measurement or a misquoted source visible even when its reference number exists. Human review still determines scientific correctness.
+
 ## Public workspace login attempts
 
 Five consecutive failed passwords lock the account for one minute. Each subsequent failure after expiry doubles that delay up to one hour. Attempts during the lock leave its deadline unchanged. A successful login after expiry clears the count. The failure counts and deadlines survive process restarts. Existing sessions continue to work. Unknown addresses, incorrect passwords and locked accounts receive the same failure response. Per-IP rate limits also apply.

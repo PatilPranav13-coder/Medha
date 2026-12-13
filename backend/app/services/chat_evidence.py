@@ -8,16 +8,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any
-from urllib.parse import urlsplit
 
-from websearch.answer import citations_are_valid
+from websearch.answer import REFERENCE, citations_are_valid
+from websearch.providers import public_source_host
 from websearch.ranking import Passage, rank_passages, sentence_candidates
 from websearch.service import SearchService
 
 Source = dict[str, Any]
 ABSTENTION = "I don't know from the available sources. Try a more specific question or add a relevant project document."
-_REFERENCE = re.compile(r"\[\s*[SD]?\s*\d+(?:[\s,;–-]+[SD]?\s*\d+)*\s*\]", re.I)
-_NUMBER = re.compile(r"\[([1-9][0-9]{0,3})\]")
 _PUBLICATIONS = re.compile(
     r"^\s*(?:(?:please|can you|could you)\s+)*(?:find|list|suggest|recommend|show(?: me)?|search(?: for)?|which|what)"
     r"\s+(?:(?:a|an|the|some|recent|latest|most|relevant|peer.reviewed|research|scientific|scholarly|journal|review|\d+)\s+)*"
@@ -68,28 +66,19 @@ def number_sources(documents: list[Source], public: list[Source]) -> list[Source
         if index < len(documents):
             if not url.startswith("/api/projects/"):
                 continue
-        else:
-            try:
-                link = urlsplit(url)
-                if link.scheme not in {"https", "http"} or not link.hostname or link.username is not None or link.password is not None:
-                    continue
-            except ValueError:
-                continue
+        elif not public_source_host(url):
+            continue
         seen.add(url)
         sources.append({**row, "kind": row.get("kind") or "web", "snippet": str(row.get("snippet", ""))[:1200], "n": len(sources) + 1,
                         "retrieved_at": now})
     return sources
 
 
-def cited_sources(answer: str, sources: list[Source]) -> list[Source]:
+def cited_sources(answer: str, sources: list[Source], *, markdown: bool = True) -> list[Source]:
     """Accept only plain numeric citations into this turn's supplied snapshots."""
-    if not citations_are_valid(answer, (source["n"] for source in sources)):
+    if not citations_are_valid(answer, (source["n"] for source in sources), markdown=markdown):
         return []
-    markers = list(_REFERENCE.finditer(answer))
-    if any(not _NUMBER.fullmatch(match.group()) or answer[match.end():].startswith(("(", "[", ":"))
-           for match in markers):
-        return []
-    used = {match.group() for match in markers}
+    used = set(REFERENCE.findall(answer))
     return [source for source in sources if f"[{source['n']}]" in used]
 
 
@@ -143,7 +132,7 @@ def extract_answer(query: str, sources: list[Source]) -> str:
     if topic is not None:
         terms = " ".join(word for word in re.findall(r"\w+", topic.casefold()) if word not in _STOP)
         titles = [Passage(s["n"], s["title"], s["url"], s["title"]) for s in sources
-                  if s["kind"] in {"academic", "preprint"} and not _REFERENCE.search(s["title"])]
+                  if s["kind"] in {"academic", "preprint"} and not REFERENCE.search(s["title"])]
         results = [f"{p.title} [{p.source_number}]" for score, p in rank_passages(terms, titles, limit=5) if score > 0]
         return "\n\n".join(results) or "I couldn't verify matching publications in the available catalogues."
     query_terms = " ".join(term for term in re.findall(r"\w+", query.casefold()) if term not in _STOP)
@@ -158,7 +147,7 @@ def extract_answer(query: str, sources: list[Source]) -> str:
             lead = ""
             for sentence in sentences[:5]:
                 joined = (lead + " " + sentence).strip()
-                if _REFERENCE.search(sentence) or joined not in passage.text or (lead and len(joined) > 650):
+                if REFERENCE.search(sentence) or joined not in passage.text or (lead and len(joined) > 650):
                     break
                 lead = joined
             if lead:
@@ -168,7 +157,7 @@ def extract_answer(query: str, sources: list[Source]) -> str:
                              + topic_pattern + r"(?!\w)", query.casefold().replace("’", "'")):
                     subjects.add(passage.source_number)
         for sentence in sentences:
-            if not _REFERENCE.search(sentence):
+            if not REFERENCE.search(sentence):
                 passages.append(Passage(passage.source_number, passage.title, passage.url, sentence))
     chosen: list[str] = []
     seen: set[str] = set()

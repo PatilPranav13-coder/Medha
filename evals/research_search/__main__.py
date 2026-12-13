@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from .bank import QUESTIONS, TRANSFER, Question
-from .score import Result, markdown, score, summarize
+from .score import Result, check_failures, markdown, score, summarize
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -100,13 +100,15 @@ def measure(client: httpx.Client, item: Question) -> Result:
         path = "/api/conversations/" + conversation.raise_for_status().json()["id"] + "/messages"
         started = time.perf_counter()
         response = client.post(path, json={"content": item.prompt, "search_mode": "always"})
-        row.seconds = round(time.perf_counter() - started, 3)
+        # Keep full precision for the 12-second decision. Round only for display.
+        row.seconds = time.perf_counter() - started
         response.raise_for_status()
         if not response.headers.get("content-type", "").startswith("text/event-stream"):
             row.error = "expected_event_stream"
             return row
         events = [json.loads(line[5:]) for line in response.text.splitlines() if line.startswith("data:")]
-        if not events or not events[-1].get("done") or any("error" in event for event in events):
+        if (not events or any(not isinstance(event, dict) or "error" in event for event in events)
+                or events[-1].get("done") is not True or any(event.get("done") for event in events[:-1])):
             row.error = "incomplete_stream"
             return row
         end = events[-1]
@@ -114,7 +116,8 @@ def measure(client: httpx.Client, item: Question) -> Result:
         history = client.get(path).raise_for_status().json()
         if (len(history) != 2 or history[0]["role"] != "user" or history[0]["content"] != item.prompt
                 or history[1]["id"] != end["message_id"] or history[1]["role"] != "assistant"
-                or history[1]["content"] != text or history[1]["sources"] != end["sources"]):
+                or history[1]["content"] != text or history[1]["sources"] != end["sources"]
+                or not history[1]["model_provider"] or history[1]["model_provider"] != end["model_provider"]):
             row.error = "stream_history_mismatch"
             return row
         return score(item, history[1], row.seconds)
@@ -124,7 +127,7 @@ def measure(client: httpx.Client, item: Question) -> Result:
         # Never copy service error bodies, account details or source content into a report.
         row.error = type(exc).__name__
     if started is not None and row.seconds is None:
-        row.seconds = round(time.perf_counter() - started, 3)
+        row.seconds = time.perf_counter() - started
     return row
 
 
@@ -135,7 +138,7 @@ def main() -> None:
     where.add_argument("--base-url", type=staging_url, help="Use a dedicated account on this staging origin")
     parser.add_argument("--out", type=Path, required=True, help="Destination for the JSON report")
     parser.add_argument("--panel", choices=("primary", "transfer"), default="primary")
-    parser.add_argument("--check", action="store_true", help="Exit unsuccessfully if a citation or sequential latency gate fails")
+    parser.add_argument("--check", action="store_true", help="Fail on protocol, citation, extract support, abstention or latency errors")
     args = parser.parse_args()
     if args.out.suffix.lower() != ".json":
         parser.error("--out must name a JSON file. Its companion Markdown report uses the same stem.")
@@ -144,17 +147,20 @@ def main() -> None:
     with (local_account() if args.local else staging_account(args.base_url)) as client:
         for item in questions:
             row = measure(client, item)
+            if args.local and not row.error and row.provider != "extractive":
+                row.error = "unexpected_local_provider"
             rows.append(row)
             print(f"{item.id}: {row.error or ('cited' if row.valid else 'uncited')}, {row.seconds}s", flush=True)
             # Space catalogue requests even if a staging cache answers immediately.
             if item.kind == "publication":
                 time.sleep(3)
     summary = summarize(rows)
+    failures = check_failures(summary)
     bank = json.dumps([asdict(q) for q in questions], ensure_ascii=False, sort_keys=True).encode()
     report = {"completed_at": datetime.now(timezone.utc).isoformat(), "bank_sha256": hashlib.sha256(bank).hexdigest(),
               "panel": args.panel,
               "environment": "local ASGI, SQLite, keyless extractive" if args.local else "staging HTTP",
-              "summary": summary, "cases": [asdict(row) for row in rows]}
+              "summary": summary, "failed_checks": failures, "cases": [asdict(row) for row in rows]}
     if (ROOT / ".git").exists():
         revision = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True)
         report["runner_revision"] = revision.stdout.strip()
@@ -165,10 +171,8 @@ def main() -> None:
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     args.out.with_suffix(".md").write_text(markdown(rows, report["environment"]), encoding="utf-8")
     print(json.dumps(summary, sort_keys=True))
-    if args.check and (summary["errors"] or summary["nonexistent"] or summary["malformed"]
-                       or summary["valid_answers"] < 0.95 * summary["answerable"]
-                       or summary["timed_requests"] != summary["attempts"] or summary["p95_seconds"] > 12):
-        raise SystemExit(1)
+    if args.check and failures:
+        raise SystemExit("Failed search checks: " + ", ".join(failures))
 
 
 if __name__ == "__main__":
