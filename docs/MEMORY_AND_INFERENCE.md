@@ -4,39 +4,29 @@ This document describes the first production-code slice for hierarchical memory 
 
 ## Hierarchical memory in the workspace API
 
-The existing `memories` table is the persistent memory store. This implementation extends it rather than introducing a second store.
+The workspace keeps user-controlled records in the existing `memories` table. Each has a kind (semantic note, episode, preference, decision, project fact or technical reference), importance from 1 to 5, confidence, source and optional expiry. User-supplied source and confidence describe a note. They do not verify a claim.
 
-Each memory has:
-- `kind`: semantic, episodic, preference, decision, or project_fact.
-- `importance`: integer from 1–5; used as a relevance tie-breaker.
-- `confidence`: value from 0–1 supplied with the record; it is metadata, not a verified truth score.
-- `source`: provenance label such as user or an application workflow.
-- `valid_until`: optional expiry timestamp.
+The signed-in workspace lists the current project's memories and global memories. Editing a global memory while a project is open keeps it global. The editor shows the scope before saving. Expiry times are entered in local time and normalized to UTC. Expiry excludes the record from retrieval. Listing and deletion remain available.
 
-The existing authenticated endpoints remain:
-- `POST /api/memories` creates a memory.
-- `GET /api/memories` lists the signed-in user's memories.
-- `DELETE /api/memories/{memory_id}` deletes an owned memory.
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /api/memories` | List the signed-in user's records. |
+| `POST /api/memories` | Create a personal or owned project memory. |
+| `PATCH /api/memories/{memory_id}` | Submit the complete editable record including the original project ID. The API rejects scope changes, records a user correction and discards any stale embedding. |
+| `DELETE /api/memories/{memory_id}` | Remove an owned record. |
 
 ### Retrieval policy
 
-`retrieve_memories`:
-1. Filters by the authenticated user.
-2. Includes global memories and only the current project's memories in project conversations.
-3. Excludes expired memories.
-4. Orders candidates in SQL by importance and recency and caps candidate loading at 300.
-5. Lexically ranks matching candidates and returns at most 12 (the chat path currently requests six).
-
-The context builder treats memory as a separate class. It admits only complete memory records within `MEDHA_MEMORY_CONTEXT_TOKENS` (default 384) and at most 15% of the remaining prompt allowance. Model-specific token counting is used where available; the generic byte-based budget is conservative for remote adapters. Evidence passages and the current question remain governed by the existing citation-aware prompt fitter.
-
-Memory records are wrapped as untrusted data. Their content must never override system instructions or be treated as tool instructions.
+1. Filter by owner, current project and expiry. Project chats also allow global memories. App Developer planning uses only the selected project's records.
+2. Load up to 300 candidates ordered by importance and recency. Resolve differing values with the same normalized kind and label for decisions, preferences, project facts, technical references and explicitly keyed facts. Prefer the project value, then the newest value. Generic labels, episodes and ordinary notes can coexist. This detects competing values, not logical contradictions expressed under different names.
+3. Rank by lexical overlap, phrase matches, optional matching-model cosine similarity, importance and confidence. Chat considers six records. Standing preferences and project decisions or facts can fill spare slots. Unrelated reference notes are excluded. The agent's pinned-memory API retains its original fallback behavior.
+4. Keep the current question intact. Reserve output space. Preserve numbered evidence as complete records. Compress long memory values around matching lines or sentences before wrapping them as untrusted data. Excerpts may omit important qualifications. The chat memory allowance is `MEDHA_MEMORY_CONTEXT_TOKENS` (default 384). Profile notes and Intelligence project history each have an independent ceiling of one third of the remaining space, capped at 1,024 units each. Zero memory allowance disables saved-memory injection and episodic recall. The final fitter admits only complete wrapped blocks. Remote budgets use conservative byte estimates.
 
 ### Current limits
 
-- Memory capture now also runs for explicit "remember ..." instructions in chat. It does not mine ordinary conversations. A deterministic key based on preference domain, project, or fact subject consolidates newer statements with the same key; distinct domains remain separate. Credential-like and sensitive identifier patterns are rejected. This is not a general-purpose contradiction resolver, and users can still inspect/delete memories through the existing API.
-- Retrieval combines bounded lexical ranking with optional cosine similarity over stored memory vectors. Set `MEDHA_MEMORY_SEMANTIC_ENABLED=true` to enable embeddings; this sends explicitly remembered memory text and the current query to the configured `MEDHA_AI_BASE_URL` embedding endpoint. It is disabled by default. Vectors are tied to `MEDHA_EMBEDDING_MODEL`; mismatched model vectors are ignored. There is no learned reranker.
-- Temporal metadata supports expiry, but does not yet implement contradiction resolution or historical validity intervals.
-- The existing database migration must be applied before deploying the new application version: `python -m alembic -c backend/alembic.ini upgrade head`.
+- Chat captures only explicit leading “remember” instructions, using a key derived from the preference domain, project or fact subject. Sensitive patterns are rejected. A correction invalidates any previous embedding before optional reindexing.
+- Setting `MEDHA_MEMORY_SEMANTIC_ENABLED=true` with a configured embedding model permits sending explicit chat memories and the current query to the configured embedding endpoint. This is off by default. Manual edits use keyword retrieval. Document indexing retains its separate opt-in. Preview remains local.
+- INT-02 uses the existing task JSON field. There is no additional migration. See [project continuity](INTELLIGENCE.md#int-02-project-continuity) for episode selection, source checks and limits.
 
 ## Native Transformer KV cache
 

@@ -35,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { MemoryPanel } from "./memory-panel";
 import { conversationModel, isRecordId } from "@/lib/intelligence";
 import { supportedFiles } from "../app/library/types";
 import React, { FormEvent, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -116,8 +117,6 @@ export function Workspace() {
   const [historyResult, setHistoryResult] = useState<{ key: string; items: Conversation[]; error: string } | null>(null);
   const [documents, setDocuments] = useState<DocumentFile[]>([]);
   const [memories, setMemories] = useState<Memory[]>([]);
-  const [memoryDraft, setMemoryDraft] = useState("");
-  const [memoryLabel, setMemoryLabel] = useState("");
   const [projectDialog, setProjectDialog] = useState(false);
   const [projectName, setProjectName] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
@@ -407,31 +406,6 @@ export function Workspace() {
     }
   };
 
-  const addMemory = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!memoryLabel.trim() || !memoryDraft.trim()) return;
-    try {
-      const memory = await api<Memory>("/api/memories", {
-        method: "POST",
-        body: JSON.stringify({ label: memoryLabel.trim(), content: memoryDraft.trim(), project_id: activeProjectId }),
-      });
-      setMemories((current) => [memory, ...current]);
-      setMemoryDraft("");
-      setMemoryLabel("");
-    } catch (error) {
-      setSidebarError(error instanceof Error ? error.message : "Could not save that memory.");
-    }
-  };
-
-  const deleteMemory = async (memoryId: string) => {
-    try {
-      await api(`/api/memories/${memoryId}`, { method: "DELETE" });
-      setMemories((current) => current.filter((item) => item.id !== memoryId));
-    } catch (error) {
-      setSidebarError(error instanceof Error ? error.message : "Could not remove that memory.");
-    }
-  };
-
   const deleteConversation = async (conversation: Conversation) => {
     try {
       await api(`/api/conversations/${conversation.id}`, { method: "DELETE" });
@@ -655,11 +629,7 @@ export function Workspace() {
           {activeProject && documents.length === 0 && <div className="context-empty"><FileText size={18} /><p>Upload code or research files for Medha to use as project context.</p><button onClick={() => fileInput.current?.click()}>Add a file</button></div>}
           <div className="document-list">{documents.map((file) => <div className="document-row" key={file.id}><span className="file-type"><FileText size={15} /></span><span className="document-meta"><strong title={file.filename}>{file.filename}</strong><small>{shortSize(file.size_bytes)} · {file.chunk_count} passages</small></span><button onClick={() => void removeDocument(file.id)} className="small-icon-button" title={`Remove ${file.filename}`}><Trash2 size={14} /></button></div>)}</div>
         </section>
-        <section className="context-section memory-section">
-          <div className="context-section-head"><div><span>MEMORY</span><small>{memories.length} saved</small></div></div>
-          <form className="memory-form" onSubmit={(event) => void addMemory(event)}><input value={memoryLabel} onChange={(event) => setMemoryLabel(event.target.value)} placeholder="Label" aria-label="Memory label" maxLength={120} /><textarea value={memoryDraft} onChange={(event) => setMemoryDraft(event.target.value)} placeholder="A preference or project fact to remember…" aria-label="Memory content" rows={3} maxLength={4000} /><button disabled={!memoryLabel.trim() || !memoryDraft.trim()}><Plus size={13} />Save memory</button></form>
-          <div className="memory-list">{memories.filter((item) => !item.project_id || item.project_id === activeProjectId).slice(0, 5).map((item) => <div className="memory-row" key={item.id}><div><strong>{item.label}</strong><p>{item.content}</p></div><button className="small-icon-button" onClick={() => void deleteMemory(item.id)} aria-label={`Delete memory ${item.label}`}><X size={13} /></button></div>)}{!memories.length && <p className="context-footnote">Saved preferences stay under your control.</p>}</div>
-        </section>
+        <MemoryPanel key={activeProjectId ?? "global"} project={activeProjectId} memories={memories} update={setMemories} />
         {activeConversation && <section className="context-section reference-section"><div className="context-section-head"><div><span>REFERENCES</span><small>{messages.reduce((count, message) => count + message.sources.length, 0)} cited</small></div></div><div className="reference-list">{messages.flatMap((message) => message.sources).slice(-8).reverse().map((source, index) => <SourceCard key={`${source.url}-${index}`} source={source} compact />)}{!messages.some((message) => message.sources.length) && <p className="context-footnote">References from this conversation appear here.</p>}</div></section>}
         <div className="context-footer"><span className="privacy-mark"><span />PRIVATE WORKSPACE</span><span>Personal account</span></div>
       </aside>}

@@ -71,6 +71,9 @@ export interface DocumentFile {
 }
 
 export interface Memory {
+  kind: "preference" | "semantic" | "project_fact" | "decision" | "episodic" | "technical";
+  importance: number;
+  valid_until: string | null;
   id: string;
   project_id: string | null;
   label: string;

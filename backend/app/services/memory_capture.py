@@ -72,6 +72,9 @@ def capture_explicit_memory(db: Session, user_id: str, project_id: str | None, m
         .limit(1)
     )
     if existing:
+        # A replacement must never inherit similarity to the old fact if
+        # embedding is disabled or the optional indexing call fails.
+        existing.embedding = existing.embedding_model = None
         existing.content = value
         existing.importance = importance
         existing.confidence = 1.0

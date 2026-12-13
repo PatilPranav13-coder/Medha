@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allowedActions, conversationModel, isRecordId, linkedRecord, taskPath, taskRequest, verificationSummary,
+import { contextBreakdown, allowedActions, conversationModel, isRecordId, linkedRecord, taskPath, taskRequest, verificationSummary,
   workflowLink } from "../src/lib/intelligence.ts";
+
+test("context summaries distinguish available from selected records without exposing private IDs", () => {
+  const record = { kind: "episode", origin: "lab", record_id: "private", cost: 45, compressed: true };
+  assert.deepEqual(contextBreakdown({}), { title: "Available context", cost: 0, rows: [] });
+  const summary = contextBreakdown({ stage: "selected", items: [record, record,
+    { kind: "technical", origin: "document", record_id: "private", cost: 100, chunk: 4 }] });
+  assert.deepEqual(summary, { title: "Selected context", cost: 190,
+    rows: ["Past work · Lab · excerpt × 2", "Technical · project document · passage 4"] });
+  assert.doesNotMatch(JSON.stringify(summary), /private/);
+});
 
 const draft = { prompt: "Explain transformers.", project_id: null, search_mode: "off",
   platforms: ["web"], tool_id: null, inputs: {} };

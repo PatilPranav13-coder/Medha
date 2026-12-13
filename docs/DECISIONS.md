@@ -227,3 +227,10 @@ Use migration 0021 for paused-run recovery and recent worker capabilities. Build
 - Classify locally first with English rules and fixed capability and risk floors. Optional structured review may only add exact prompt excerpts. Inference never edits the execution contract. Use the existing project retrieval boundaries and treat retrieved text as data.
 - Keep the existing chat model registry by default. Gateway routing is operator-controlled. Rank only authorized profiles with available budgets and authenticated benchmark evidence where present. Avoid invented scores. A changed selection requires a fresh preview.
 - Store one private task row because a plan can be blocked, refused or cancelled before any execution record exists. Keep messages, run evidence, cancellation, approvals and charges in their current systems. Show unavailable environments honestly. See [INT-01](INTELLIGENCE.md) for the demonstration and limitations.
+
+## INT-02 project continuity
+
+- Derive recent project outcomes from the existing owner-scoped rows. This preserves deletion and approval boundaries and avoids copying private transcripts into a second index. Receipts keep references and selection metadata. Referenced content can later change or disappear.
+- Resolve conflicting keyed memories before ranking. Project specificity takes precedence over global defaults and a newer value wins within a scope. Keep general notes and episodes independent. A correction invalidates old embeddings. Limit the claim to explicit keys and the bounded candidate set.
+- Use deterministic extractive windows for long values. Keep evidence numbering separate from personalization and past work. A task receipt distinguishes local preview from selection. Model usage and verified results come from the existing ledgers and outcome records.
+- App Developer can use reviewed project records in its initial planning request. It rechecks ownership, source integrity, expiry and available budget in the existing worker. Revisions continue through the existing repair workflow. No new dependencies, stores or execution permissions are required.
