@@ -11,6 +11,7 @@ from sqlalchemy import engine_from_config, pool, text
 
 from app.core.config import settings
 from app.models import Base
+from app.intelligence import models as intelligence_models  # noqa: F401
 from app.workflows import models as workflow_models  # noqa: F401 - register migration metadata
 from app.factory import models as factory_models  # noqa: F401
 from app.factory import telemetry as factory_telemetry  # noqa: F401

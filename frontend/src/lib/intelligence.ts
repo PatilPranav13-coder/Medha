@@ -1,0 +1,126 @@
+import type { Platform } from "@/app/factory/types";
+
+export const taskApi = "/api/intelligence/tasks";
+export type LabTool = "dc_resistor" | "brayton_sweep" | "decay_ode";
+export type SearchMode = "off" | "auto" | "always";
+export type TaskDraft = {
+  prompt: string;
+  project_id: string | null;
+  search_mode: SearchMode;
+  platforms: Platform[];
+  tool_id: LabTool | null;
+  inputs: Record<string, number | string>;
+};
+export type Receipt = Omit<TaskDraft, "prompt" | "inputs"> & {
+  id: string;
+  task: {
+    intent: string;
+    risk: string;
+    complexity: string;
+    requirements: string[];
+    constraints: string[];
+    capabilities: string[];
+    acceptance_criteria: string[];
+  };
+  workflow: "chat" | "code" | "research" | "factory" | "engineering" | "simulation"
+    | "training" | "os" | "robotics" | "aerospace";
+  plan: string[];
+  planning_version: string;
+  status: string;
+  reason: string | null;
+  model_profile: string | null;
+  classifier_profile?: string | null;
+  provider: string | null;
+  run_id: string | null;
+  conversation_id: string | null;
+  answer: string | null;
+  context: { memory_ids: string[]; document_ids: string[] };
+  verification: {
+    kind: string; passed: boolean | null; message_id: string | null; source_numbers: number[];
+    checks: number | null; input_hash: string | null; result_hash: string | null; run_state: string | null;
+  };
+  usage: {
+    input_tokens: number | null; output_tokens: number | null; charged_tokens: number | null;
+    estimated_cost_usd: string | null; tools: string[]; gateway_calls: number;
+  };
+};
+
+// Only server-issued IDs may occupy a path segment. In particular, URL encoding
+// alone would preserve "." or ".." and could target a different endpoint.
+export function isRecordId(id: string | null): id is string {
+  return typeof id === "string" && /^[a-z0-9_-]{1,36}$/i.test(id);
+}
+
+export function taskPath(id: string) {
+  if (!isRecordId(id)) throw new Error("Invalid task link.");
+  return taskApi + "/" + id;
+}
+
+type SavedTask = Pick<Receipt, "id" | "status" | "workflow">;
+export type Operation = "preview" | "dispatch" | "refresh" | "cancel";
+
+export function allowedActions(receipt: SavedTask | null, prompt: string) {
+  const status = receipt?.status ?? "";
+  const labRunning = status === "running" && (receipt?.workflow === "engineering" || receipt?.workflow === "simulation");
+  return {
+    dispatch: status === "planned" && !!prompt.trim(),
+    cancel: !labRunning && ["planned", "queued", "running", "awaiting_approval"].includes(status),
+  };
+}
+
+export function taskRequest(operation: Operation, draft: TaskDraft, receipt: SavedTask | null):
+  { path: string; init: RequestInit } | null {
+  if (operation === "preview") {
+    if (receipt || !draft.prompt.trim()) return null;
+    const { prompt, project_id, search_mode, platforms, tool_id, inputs } = draft;
+    const body = JSON.stringify({ prompt, project_id, search_mode, platforms, tool_id, inputs });
+    return { path: taskApi, init: { method: "POST", body } };
+  }
+  if (!receipt || !isRecordId(receipt.id)) return null;
+  const path = taskPath(receipt.id);
+  const allowed = allowedActions(receipt, draft.prompt);
+  if (operation === "refresh") return { path, init: { method: "GET" } };
+  if (operation === "dispatch" && allowed.dispatch) {
+    return { path: path + "/dispatch", init: { method: "POST", body: JSON.stringify({ prompt: draft.prompt }) } };
+  }
+  if (operation === "cancel" && allowed.cancel) return { path: path + "/cancel", init: { method: "POST" } };
+  return null;
+}
+
+export function workflowLink(receipt: Pick<Receipt, "workflow" | "conversation_id" | "project_id" | "run_id">) {
+  const { workflow, conversation_id, project_id, run_id } = receipt;
+  if (["chat", "code", "research"].includes(workflow) && isRecordId(conversation_id)) {
+    return { name: "Conversation", href: "/?conversation=" + conversation_id };
+  }
+  if (!isRecordId(project_id) || !isRecordId(run_id)) return null;
+  const query = new URLSearchParams({ project: project_id, run: run_id });
+  if (workflow === "factory" && run_id !== "new" && run_id !== "catalog") {
+    return { name: "App Developer", href: "/factory?" + query };
+  }
+  if (workflow === "engineering" || workflow === "simulation") {
+    return { name: "Computational Lab", href: "/lab?" + query };
+  }
+  return null;
+}
+
+// A routed conversation can carry a gateway-only model name. Follow-up
+// messages use the workspace catalogue and its own model allowlist.
+export function conversationModel(requested: string, models: ReadonlyArray<{ id: string }>): string {
+  return models.some(model => model.id === requested) ? requested : models[0]?.id ?? "";
+}
+
+// A stale or foreign link must never open another project's latest approval.
+export function linkedRecord<T extends { id: string }>(items: T[], requested: string | null): T | null {
+  return requested === null ? items[0] ?? null : items.find(item => item.id === requested) ?? null;
+}
+
+export function verificationSummary(evidence: Receipt["verification"]) {
+  if (evidence.kind === "citations") {
+    return evidence.passed === true ? "Citations matched saved sources. Claims still need review." : "No verified citations";
+  }
+  if (evidence.passed === false) return "Checks failed";
+  if (evidence.passed === true) return "Recorded checks passed";
+  if (evidence.kind === "message") return "Message saved · Answer unverified";
+  if (evidence.kind === "safety") return "Local safety response";
+  return "No verification result";
+}

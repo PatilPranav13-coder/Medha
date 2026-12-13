@@ -1,6 +1,6 @@
 """Atomic, conservative accounting for each individual provider attempt.
 
-The caller must use a short-lived session: both public functions commit before
+Use a short-lived session for reservations and settlements, which commit before
 returning. No provider request may start until ``reserve_call`` has returned.
 Money has eight fractional digits; comparisons use integral units because SQLite
 does not implement PostgreSQL's exact NUMERIC arithmetic.
@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_FLOOR, localcontext
 import re
 
-from sqlalchemy import BigInteger, Numeric, SQLColumnExpression, case, cast, func, literal, update
+from sqlalchemy import BigInteger, Numeric, SQLColumnExpression, case, cast, func, literal, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -117,6 +117,52 @@ def _ensure_counter(db: Session, scope: _Scope) -> None:
     ).execution_options(synchronize_session=False))
 
 
+def _daily_scopes(
+    user_id: str, timestamp: datetime, user_tokens: int, user_cost: Decimal, global_tokens: int, global_cost: Decimal,
+) -> list[_Scope]:
+    day = timestamp.date().isoformat()
+    return [
+        _Scope(f"user:{user_id}:{day}", "user_day", _count(user_tokens, maximum=_MAX_QUOTA_TOKENS),
+               _money(user_cost, maximum=_MAX_QUOTA_USD, rounding=ROUND_FLOOR)),
+        _Scope(f"global:{day}", "global_day", _count(global_tokens, maximum=_MAX_QUOTA_TOKENS),
+               _money(global_cost, maximum=_MAX_QUOTA_USD, rounding=ROUND_FLOOR)),
+    ]
+
+
+def remaining_budget(
+    db: Session, *, user_id: str, user_day_tokens: int, user_day_cost: Decimal,
+    global_day_tokens: int, global_day_cost: Decimal, run_token_limit: int, run_cost_limit: Decimal,
+    run_id: str | None = None,
+) -> tuple[int, Decimal]:
+    """Read-only preflight. Only reserve_call can authorize an actual provider attempt."""
+    user_id = _identifier(user_id, 36)
+    tokens = _count(run_token_limit, maximum=_MAX_QUOTA_TOKENS)
+    cost = _money(run_cost_limit, maximum=_MAX_QUOTA_USD, rounding=ROUND_FLOOR)
+    scopes = _daily_scopes(user_id, utc_now(), user_day_tokens, user_day_cost, global_day_tokens, global_day_cost)
+    if run_id is not None:
+        scopes.append(_Scope(f"run:{user_id}:{_identifier(run_id, 36)}", "run", tokens, cost))
+    rows = db.scalars(select(BudgetCounter).where(
+        BudgetCounter.key.in_([scope.key for scope in scopes])
+    ).execution_options(populate_existing=True))
+    counters = {row.key: row for row in rows}
+    for scope in scopes:
+        available_tokens, available_cost = scope.tokens, scope.cost
+        if row := counters.get(scope.key):
+            # An established cap cannot be raised by a later configuration change.
+            available_tokens = min(scope.tokens, row.token_limit) - row.used_tokens - row.reserved_tokens
+            available_cost = min(scope.cost, row.cost_limit_usd) - row.used_cost_usd - row.reserved_cost_usd
+        tokens, cost = min(tokens, available_tokens), min(cost, available_cost)
+    return tokens, cost
+
+
+def estimate_call_cost(
+    input_tokens: int, output_tokens: int, input_price: Decimal, output_price: Decimal,
+) -> Decimal:
+    """Apply the same upward rounding to prices and charges as a gateway reservation."""
+    return _cost(input_tokens, output_tokens, _money(input_price, maximum=_MAX_PRICE, rounding=ROUND_CEILING),
+                 _money(output_price, maximum=_MAX_PRICE, rounding=ROUND_CEILING))
+
+
 def reserve_call(
     db: Session, *, user_id: str, run_id: str | None, profile_id: str, task_type: str,
     input_tokens: int, max_output_tokens: int, input_price: Decimal, output_price: Decimal,
@@ -136,27 +182,17 @@ def reserve_call(
     input_tokens = _count(input_tokens, maximum=_MAX_COUNT)
     max_output_tokens = _count(max_output_tokens, maximum=_MAX_COUNT, positive=True)
     tokens = _count(input_tokens + max_output_tokens, maximum=_MAX_COUNT)
-    input_price = _money(input_price, maximum=_MAX_PRICE, rounding=ROUND_CEILING)
-    output_price = _money(output_price, maximum=_MAX_PRICE, rounding=ROUND_CEILING)
+    cost = estimate_call_cost(input_tokens, max_output_tokens, input_price, output_price)
     run_token_limit = _count(run_token_limit, maximum=_MAX_QUOTA_TOKENS)
-    user_day_tokens = _count(user_day_tokens, maximum=_MAX_QUOTA_TOKENS)
-    global_day_tokens = _count(global_day_tokens, maximum=_MAX_QUOTA_TOKENS)
     run_cost_limit = _money(run_cost_limit, maximum=_MAX_QUOTA_USD, rounding=ROUND_FLOOR)
-    user_day_cost = _money(user_day_cost, maximum=_MAX_QUOTA_USD, rounding=ROUND_FLOOR)
-    global_day_cost = _money(global_day_cost, maximum=_MAX_QUOTA_USD, rounding=ROUND_FLOOR)
     timestamp = now if now is not None else utc_now()
     if not isinstance(timestamp, datetime):
         raise ValueError("invalid_accounting_time")
     timestamp = timestamp.replace(tzinfo=timezone.utc) if timestamp.tzinfo is None else timestamp.astimezone(timezone.utc)
-    day = timestamp.date().isoformat()
-    scopes = [
-        _Scope(f"user:{user_id}:{day}", "user_day", user_day_tokens, user_day_cost),
-        _Scope(f"global:{day}", "global_day", global_day_tokens, global_day_cost),
-    ]
+    scopes = _daily_scopes(user_id, timestamp, user_day_tokens, user_day_cost, global_day_tokens, global_day_cost)
     if run_id is not None:
         scopes.append(_Scope(f"run:{user_id}:{run_id}", "run", run_token_limit, run_cost_limit))
     scopes.sort(key=lambda scope: scope.key)
-    cost = _cost(input_tokens, max_output_tokens, input_price, output_price)
     entry = UsageEntry(
         id=new_id(), user_id=user_id, run_id=run_id, profile_id=profile_id, task_type=task_type,
         input_tokens=None, output_tokens=None, estimated_cost_usd=Decimal(0),

@@ -50,6 +50,12 @@ def profiles_for(db: Session, user_id: str) -> list[ModelProfile]:
             if permitted(row, allowance, frontier_enabled=settings.frontier_enabled)]
 
 
+def credential_configured(profile: ModelProfile) -> bool:
+    if profile.api_key_env:
+        return bool(os.getenv(profile.api_key_env))
+    return profile.provider in {"openai_compat", "medha_native"}
+
+
 def profile_view(profile: ModelProfile) -> dict:
     value = {"id": profile.id, "provider": profile.provider, "model": profile.model,
             "context_window": profile.context_window, "max_output_tokens": profile.max_output_tokens,
@@ -57,8 +63,7 @@ def profile_view(profile: ModelProfile) -> dict:
             "output_price_per_million": str(profile.output_price_per_million),
             "supports_tools": profile.supports_tools, "supports_streaming": profile.supports_streaming,
             "tier": profile.tier, "enabled": profile.enabled,
-            "credential_configured": (profile.provider in {"openai_compat", "medha_native"} and not profile.api_key_env)
-                or bool(profile.api_key_env and os.getenv(profile.api_key_env)),
+            "credential_configured": credential_configured(profile),
             "live_verified": False}
     return redact_data(value, (profile.api_key_env,))
 

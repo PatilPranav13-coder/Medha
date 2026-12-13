@@ -220,3 +220,10 @@ running or hide browser errors.
 Keep the established factory API, project scopes, approval state machine, build history and worker queue. The user-facing name is App Developer. Preserve node_web@1 for the existing Python API with compiled TypeScript client. A distinct opt-in node_server@1 profile allows an actual TypeScript server and an isolated Chromium check without granting browser or compiler capabilities to the general agent tool registry. Backward-compatible auto selection remains the default.
 
 Use migration 0021 for paused-run recovery and recent worker capabilities. Build evidence belongs to the owner of the corresponding immutable source attempt. A successful Node download contains source, tests, build scripts and exact dependency locks. Do not expose generated files through a live host preview. Keep the small local coding experiment separate from the planner until it can generate broader projects reliably.
+
+## INT-01 request routing
+
+- Add explicit, signed-in task preview and confirmation. This keeps ordinary chat intact and prevents a pasted request from starting paid inference, a project build or Lab execution without confirmation. Public search is opt-in.
+- Classify locally first with English rules and fixed capability and risk floors. Optional structured review may only add exact prompt excerpts. Inference never edits the execution contract. Use the existing project retrieval boundaries and treat retrieved text as data.
+- Keep the existing chat model registry by default. Gateway routing is operator-controlled. Rank only authorized profiles with available budgets and authenticated benchmark evidence where present. Avoid invented scores. A changed selection requires a fresh preview.
+- Store one private task row because a plan can be blocked, refused or cancelled before any execution record exists. Keep messages, run evidence, cancellation, approvals and charges in their current systems. Show unavailable environments honestly. See [INT-01](INTELLIGENCE.md) for the demonstration and limitations.

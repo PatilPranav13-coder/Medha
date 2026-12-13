@@ -1,0 +1,105 @@
+# INT-01 • Request routing and evidence
+
+## Architecture audit and implementation plan
+
+The signed-in Next.js workspace sends turns to `backend/app/api/conversations.py`. It owns safety responses, capacity, history, consent, memory and document retrieval, search, context trimming, citation filtering, cancellation and durable messages. Its deployment chat adapter in `services/ai.py` has a separate operator model catalogue. Agent runs use `agent/router.py`, the durable queue, `agent/worker.py`, the permissioned tool registry and `agent/verify/engine.py`. App Developer submits project requirements to `factory/router.py`. Its workers use the CTO planner, specialist graph, model gateway, builds, verification and bounded repairs. Lab runs freeze registered inputs in `workflows/router.py` and require a separate approval of their hash. These systems do not share a task record. An intake request needs an identity before any of these subsystems has created a run.
+
+```mermaid
+flowchart TD
+    UI["Next.js /intelligence"] --> API["Authenticated preview and dispatch"]
+    API --> U["Safety and typed understanding"]
+    U --> C["Owner and project context references"]
+    C --> R["Capability and model policy"]
+    R --> P["Versioned plan and confirmation"]
+    P -->|Chat, code, research| T["Existing conversation turn"]
+    T --> E["Memory, sources and citation validation"]
+    T --> M["Configured chat provider or authorized gateway"]
+    P -->|Software| F["Existing App Developer queue"]
+    F --> W["Planner, approval, specialists and build verification"]
+    W --> G["Gateway allowance and ledger"]
+    M --> G
+    P -->|Calculation or simulation| L["Lab input review and approved execution"]
+    P -->|Unavailable| B["Explain missing capability"]
+    E --> O["Read owner-scoped evidence"]
+    W --> O
+    L --> O
+    B --> O
+    O --> UI
+```
+
+## Acceptance criteria and files
+
+* `backend/app/intelligence/{__init__,understanding,contracts,context,planning,routing}.py` classify all ten intents. Reject malformed proposals. Select authorized profiles within capacity and budget. Untrusted evidence can inform an answer but cannot change the plan.
+* `backend/app/intelligence/{models,router,orchestrator,dispatch,observation}.py` and `backend/app/{main,db,api/conversations,workflows/router}.py` attach one plan to one owner. Validate again on dispatch, preserve approvals and prevent replay. Cancellation must reach the underlying work. Only persisted evidence can support a success claim.
+* `backend/alembic/{env,versions/0022_intelligence}.py` and `backend/tests/test_migrations.py` introduce and round-trip one table. Existing runs, conversation messages and gateway charges stay authoritative.
+* `frontend/src/app/intelligence/page.tsx` and `frontend/src/components/workspace.tsx` expose preview, explicit dispatch, status, cancellation and handoff to the original product surfaces.
+* `evals/intelligence/cases.json` and `backend/tests/test_intelligence_{understanding,routing,api}.py` exercise deterministic classification, model policy and authenticated end-to-end routing, including the seven requested prompts. No live inference or network is needed.
+* `docs/DECISIONS.md` and this document record scope and configuration. No new worker, shell, dependency, autonomous approval or deployment.
+
+## Use the intake
+
+Apply `python -m alembic -c backend/alembic.ini upgrade head` to a backed-up deployment before starting the updated API. Sign in to the existing workspace and open `/intelligence`. Pick a project for software or Lab tasks. Public search defaults to off. Preview is local and stores the private classification, options and candidate reference IDs. Review the destination and confirm to dispatch. Refresh to observe an asynchronous run or open the linked conversation, App Developer or Lab page.
+
+| Request | Result |
+| --- | --- |
+| `POST /api/intelligence/tasks` | Preview. Send `prompt`, optional `project_id`, `search_mode`, `platforms`, `tool_id` and `inputs`. |
+| `POST /api/intelligence/tasks/{id}/dispatch` | Confirm with the same `prompt`. Changing the prompt or dispatching twice returns 409. A changed model decision requires a new preview. |
+| `GET /api/intelligence/tasks/{id}` | Read the owner's current receipt. Refreshes use linked messages or runs and gateway usage records. |
+| `POST /api/intelligence/tasks/{id}/cancel` | Cancel a preview, interrupt an active turn, revoke a proposed or approved calculation, or request cancellation through App Developer. |
+
+All four requests require the workspace session and existing mutation protections. There is no client parameter for selecting a privileged profile, submitting a model decision or granting approval. The current intake starts a new conversation for chat, research and code. Continue it in the workspace. Message deltas stay on the original chat API. A receipt contains the final saved message. Preview context lists candidate IDs only. The turn builder retrieves authorized records again, bounds the prompt and wraps untrusted text. Preview candidates may differ from what fits the final prompt.
+
+Example request for review in Computational Lab
+
+```json
+{
+  "prompt": "Calculate the resistance and power for a DC resistor at 12 V and 2 A.",
+  "project_id": "your-project-id",
+  "tool_id": "dc_resistor",
+  "inputs": {"first": "12 V", "second": "2 A"}
+}
+```
+
+Choose `brayton_sweep` for a pressure-ratio sweep or `decay_ode` for a decay simulation. The same Lab schemas validate the fields. Check the actual input values and assumptions in Lab before approving the frozen input hash. Do not assume free text was parsed into inputs. Queuing a calculation or application proves only that its existing subsystem accepted the handoff.
+
+## Configuration
+
+* Ordinary conversation and code use the operator's existing workspace chat catalogue by default. Research uses the original evidence pipeline, with extractive answers when synthesis is unavailable. Missing citations are reported as insufficient evidence. Code replies are drafts and have no build evidence.
+* `MEDHA_INTELLIGENCE_GATEWAY=true` opts the intake into the agent gateway for chat, coding and optional synthesis. Configure the existing agent feature flag, profiles, daily allowances and global budgets first. The normal workspace chat endpoint keeps its original policy. App Developer always uses the authorized Factory profiles and worker budgets. The automatic profile restriction, schema overhead and planning allocation are shared with the worker.
+* `MEDHA_INTELLIGENCE_CLASSIFIER` optionally names an authorized schema-capable gateway profile for review after confirmation. Only gateway plans can use it. It may add exact excerpts to the deterministic classification. Operator policy, workflow, tool inputs, permissions and risk are fixed. Invalid output stops dispatch. The gateway charges review calls and rechecks affordability before the next handoff.
+* `MEDHA_INTELLIGENCE_BENCHMARKS` optionally points to a trusted, operator-managed manifest. Use the original `evals.capability` release-gate reports at `<manifest-directory>/<profile-id>/metrics.json`. Set the manifest's `benchmark_sha256` to the shared benchmark fingerprint and map profile IDs under `profiles` to lowercase SHA-256 digests of those exact report bytes. Verify the deployed weights, quantization, provider, model and server revision before pinning. Never place the manifest in an upload directory.
+
+A score requires a passing, complete 210-task report with consistent category totals, matching provider, model, fingerprint and file digest. The registry uses multi-turn scores for chat, coding for code, instruction following for planning, knowledge/reasoning for research and verification, and text transformation for summaries. These are proxies. No matching production benchmark was available with this checkout. Unmeasured profiles have no score. The selector respects eligible preferences first, then ranks measured capability, tier, estimated cost, context, output capacity and stable profile ID. Preview does not reserve funds or guarantee live provider availability.
+
+## Evidence and limits
+
+* A conditional database write claims each plan. Newly created job links and assistant receipts share the transaction that creates the job or saves the answer. Cancellation prevents a late answer from committing. A silent provider is interrupted on disconnect or owner cancellation. If a process is forcibly terminated, a running request with no linked job may need manual cancellation. Queued jobs continue under the original worker lease rules.
+* The task table contains private structured excerpts and model selection metadata. Gateway usage stays in its existing ledger. Unknown costs and token counts remain null. Owner, project, conversation, answer and job deletion cascade to linked task records. User text is excluded from request logs. Search remains subject to existing private-record and safety checks. Review the data-retention policy before enabling persistent previews publicly.
+* A chat message has no automatic correctness grade. Citation checks verify references to saved snapshots, not factual truth. Lab checks require the saved result digest and verification flag. A successful Factory receipt requires the worker's checks and platform build evidence. A fresh run may have no evidence yet.
+* English rules select one primary intent and retain up to 20 clauses. Workflow-specific planning stays with the selected subsystem. OS, robotics, aerospace and training are registered as unavailable. INT-01 does not connect to hardware, start training, generate a new model or deploy software.
+
+## Reproduce the demonstration offline
+
+```sh
+python -m pytest -q backend/tests/test_intelligence_understanding.py backend/tests/test_intelligence_routing.py backend/tests/test_intelligence_api.py backend/tests/test_intelligence_acceptance.py backend/tests/test_migrations.py
+cd frontend
+npm test
+npm run lint
+npm run build
+```
+
+| Acceptance prompt | Observed in the authenticated test |
+| --- | --- |
+| Explain what a transformer model is. | Saved a fixture chat reply. No correctness grade. |
+| Research a new battery technology. | Cited the uploaded synthetic trial document as [1]. The citation resolved to the matching passage. |
+| Build a full-stack website. | Queued one existing App Developer run with a permitted fixture profile. No build or approval occurred. |
+| Write a Python debugging utility. | Saved a fixture Python reply in a coding conversation. No code ran. |
+| Develop a simulated robot. | Reported the simulator unavailable and rejected dispatch. |
+| Design a minimal Linux OS. | Reported the isolated OS environment unavailable and rejected dispatch. |
+| Train a small experimental language model. | Reported the training worker unavailable and rejected dispatch. |
+
+The acceptance tests exercise routing and persistence. They provide no evidence of live model quality, production capacity or a completed website build.
+
+### Local browser checks
+
+A fresh headless Chrome profile used the built frontend and a disposable SQLite database on loopback. A private capacitor note returned a cited answer and the same citation survived reload. At 390 × 844 the unavailable robotics environment showed no start action and no horizontal overflow. A separate DC resistor task stopped for Lab approval. With 4.7 kΩ and 2 mA, the approved Lab tool returned 9.4 V and 0.0188 W. Reopening the task displayed the verified result. The shared Chrome test in `scripts/browser_signup.py` exercises the research handoff on CI.

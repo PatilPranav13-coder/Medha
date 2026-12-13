@@ -3,15 +3,16 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { api, apiBase, ApiError, DocumentFile, Project } from "@/lib/api";
+import { linkedRecord } from "@/lib/intelligence";
+import { CalculationInputs, samples, type ToolId } from "./inputs";
 import styles from "./lab.module.css";
 
-type ToolId = "brayton_sweep" | "csv_summary" | "linear_regression" | "decay_ode" | "dc_resistor";
 type Tool = { id: ToolId; name: string; description: string; limitations: string[]; evidence_level: string };
 type Run = {
   id: string; project_id: string; parent_run_id: string | null; objective: string; hypothesis: string; protocol: string;
   variables: Record<string, string>; assumptions: string[]; tool_id: ToolId; tool_version: string; tool_source_hash: string;
   inputs: Record<string, string | number>; source: Record<string, string>; input_hash: string; result_hash: string | null;
-  status: "pending_review" | "approved" | "running" | "completed" | "failed"; evidence_level: string;
+  status: "pending_review" | "approved" | "running" | "completed" | "failed" | "cancelled"; evidence_level: string;
   steps: { id: string; label: string; status: string; depends_on: string[] }[];
   events: { action: string; at: string }[]; elapsed_ms: number | null; created_at: string; approved_at: string | null;
   environment: Record<string, string>; error_code: string | null;
@@ -25,39 +26,6 @@ const failure = (error: unknown) => error instanceof Error ? error.message : "Th
 const titleFor = (text: string) => text.replaceAll("_", " ");
 const show = (value: number | null | undefined) => value == null ? "Not defined" : new Intl.NumberFormat("en", { maximumSignificantDigits: 7, notation: Math.abs(value) >= 1e6 || (value !== 0 && Math.abs(value) < 0.001) ? "scientific" : "standard" }).format(value);
 const runPath = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}/runs`;
-const samples: Record<ToolId, { objective: string; hypothesis: string; protocol: string; inputs: Record<string, string | number> }> = {
-  dc_resistor: {
-    objective: "Calculate the voltage drop and power dissipated by a resistor.",
-    hypothesis: "The resistor obeys Ohm’s law at steady DC.",
-    protocol: "Enter two known quantities with units, solve for the others and check the voltage and power equations.",
-    inputs: { first: "4.7 kΩ", second: "2 mA" },
-  },
-  brayton_sweep: {
-    objective: "How does pressure ratio change ideal Brayton cycle efficiency?",
-    hypothesis: "Ideal thermal efficiency rises with pressure ratio when gamma stays constant.",
-    protocol: "Sweep pressure ratio between the selected limits. Check efficiency bounds and record the ideal-cycle assumptions.",
-    inputs: { pressure_ratio_min: 2, pressure_ratio_max: 20, gamma: 1.4, points: 20 },
-  },
-  csv_summary: {
-    objective: "Estimate the centre and spread of the measured values.",
-    hypothesis: "The supplied observations have a stable mean; this needs representative, independent measurements.",
-    protocol: "Review missing observations, compute descriptive statistics, and inspect the mean interval where sample size permits.",
-    inputs: { column: "value", csv_text: "value\n12\n14\n13\n15\n11\n16\n14\n12" },
-  },
-  linear_regression: {
-    objective: "Measure the linear association between x and y.",
-    hypothesis: "The response increases approximately linearly with the predictor.",
-    protocol: "Fit a line with an intercept. Inspect the observed values, fitted values, and residual error. Do not infer causation.",
-    inputs: { x_column: "x", y_column: "y", csv_text: "x,y\n1,3.1\n2,4.8\n3,7.2\n4,8.9\n5,11.1" },
-  },
-  decay_ode: {
-    objective: "Check a numerical decay simulation against its exact solution.",
-    hypothesis: "The RK4 trajectory agrees with the analytic exponential within the stated tolerance.",
-    protocol: "Solve dy/dt = −k y, calculate the analytic solution at every step, and compare the maximum absolute error.",
-    inputs: { initial_value: 1, decay_rate: 0.5, duration: 10, steps: 100 },
-  },
-};
-
 function ResultChart({ run }: { run: Run }) {
   const series = run.result?.series;
   if (!series?.length) return null;
@@ -107,7 +75,7 @@ function RunDetail({ run, runs, busy, onAction, onUseInputs }: {
   return <section className={styles.detail} aria-labelledby="run-detail-title">
     <div className={styles.detailHeader}><span className={styles.eyebrow}>Research record · {run.id.slice(0, 8)}</span>
       <span className={`${styles.badge} ${run.status === "failed" ? styles.failed : ""}`}>{titleFor(run.status)}</span></div>
-    <h2 id="run-detail-title">{run.objective}</h2>
+    <h2 id="run-detail-title" tabIndex={-1}>{run.objective}</h2>
     <p className={styles.meta}>{titleFor(run.tool_id)} · v{run.tool_version} · Evidence: {run.evidence_level}</p>
     <ol className={styles.steps}>{run.steps.map((step, index) => <li key={step.id} data-state={step.status}>
       <span>{step.status === "completed" ? "✓" : index + 1}</span><div>{step.label}<small>{step.status}</small></div>
@@ -129,6 +97,7 @@ function RunDetail({ run, runs, busy, onAction, onUseInputs }: {
     </div>}
     {run.status === "approved" && <div className={styles.review}><p>The reviewed input snapshot is approved. The next step runs a bounded calculation.</p>
       <button className={styles.primary} disabled={busy} onClick={() => onAction("execute")}>{busy ? "Calculating…" : "Run calculation"}</button></div>}
+    {run.status === "cancelled" && <p className={styles.notice}>This experiment was cancelled before calculation.</p>}
     {run.status === "running" && <p className={styles.notice}>This run has been claimed. Reload its record to see completion. If a worker stopped, create a new attempt with Replay.</p>}
     {run.status === "failed" && <p role="alert" className={styles.notice}>The run failed ({run.error_code}). No successful verification is claimed. Review the inputs or replay to create a new attempt.</p>}
     {run.result && <div className={styles.results}>
@@ -190,7 +159,17 @@ function ProjectLab({ projectId, tools }: { projectId: string; tools: Tool[] }) 
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([api<Run[]>(runPath(projectId), { signal: controller.signal }), api<DocumentFile[]>(`/api/projects/${projectId}/documents`, { signal: controller.signal })])
-      .then(([records, files]) => { setRuns(records); setSelected(records[0] || null); setDocuments(files.filter((file) => file.extension === ".csv")); })
+      .then(([records, files]) => {
+        if (controller.signal.aborted) return;
+        const params = new URLSearchParams(window.location.search);
+        const requested = params.get("project") === projectId ? params.get("run") : null;
+        const active = linkedRecord(records, requested);
+        setRuns(records); setSelected(active); setDocuments(files.filter((file) => file.extension === ".csv"));
+        if (requested !== null && !active) setError("This experiment is unavailable. Choose a run from your project history.");
+        if (requested !== null && active) requestAnimationFrame(() => {
+          if (!controller.signal.aborted) document.getElementById("run-detail-title")?.focus();
+        });
+      })
       .catch((issue) => { if (!controller.signal.aborted) setError(failure(issue)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -243,7 +222,6 @@ function ProjectLab({ projectId, tools }: { projectId: string; tools: Tool[] }) 
     try { const text = await file.text(); setInputs((old) => ({ ...old, csv_text: text })); setDocumentId(""); setError(""); }
     catch { setError("The selected CSV could not be read."); }
   }
-  const numeric = (key: string, label: string, min: number, max: number, step: string | number = "any") => <label key={key}>{label}<input required type="number" min={min} max={max} step={step} value={inputs[key] ?? ""} onChange={(e) => setInputs({ ...inputs, [key]: e.target.value === "" ? "" : Number(e.target.value) })} /></label>;
 
   return <>
     {error && <p role="alert" className={styles.error}>{error}</p>}
@@ -261,9 +239,7 @@ function ProjectLab({ projectId, tools }: { projectId: string; tools: Tool[] }) 
             <label>Assumptions, one per line<textarea rows={4} maxLength={10000} value={assumptions} onChange={(e) => setAssumptions(e.target.value)} /></label>
           </details>
           <fieldset className={styles.inputs}><legend>Computational inputs</legend>
-            {toolId === "dc_resistor" && <><p>Enter two different quantities using volts, amperes, ohms or watts.</p><div className={styles.numericGrid}>{["first", "second"].map((key) => <label key={key}>{key === "first" ? "First measurement with unit" : "Second measurement with unit"}<input required maxLength={64} value={inputs[key] ?? ""} onChange={(e) => setInputs({ ...inputs, [key]: e.target.value })} /></label>)}</div></>}
-            {toolId === "brayton_sweep" && <div className={styles.numericGrid}>{numeric("pressure_ratio_min", "Minimum pressure ratio", 1, 100)}{numeric("pressure_ratio_max", "Maximum pressure ratio", 1, 100)}{numeric("gamma", "Heat-capacity ratio γ", 1.001, 2)}{numeric("points", "Sweep points", 2, 200, 1)}</div>}
-            {toolId === "decay_ode" && <><div className={styles.numericGrid}>{numeric("initial_value", "Initial value", 0.000001, 1e9)}{numeric("decay_rate", "Decay rate k", 0.000001, 100)}{numeric("duration", "Duration", 0.000001, 10000)}{numeric("steps", "Integration steps", 4, 2000, 1)}</div><p className={styles.meta}>Use reciprocal units for time and k. Choose enough steps that k × duration / steps ≤ 0.5.</p></>}
+            <CalculationInputs toolId={toolId} inputs={inputs} setInputs={setInputs} />
             {isCsv && <>
               {documents.length > 0 && <label>Dataset<select value={documentId} onChange={(e) => setDocumentId(e.target.value)}><option value="">Paste or import CSV text</option>{documents.map((file) => <option key={file.id} value={file.id}>{file.filename}</option>)}</select></label>}
               {!documentId && <><label>CSV with column headers<textarea className={styles.csv} required rows={7} maxLength={150000} value={inputs.csv_text || ""} onChange={(e) => setInputs({ ...inputs, csv_text: e.target.value })} /></label><label className={styles.fileLabel}>Import a local CSV<input type="file" accept=".csv,text/csv" onChange={(e) => loadCsv(e.target.files?.[0])} /></label></>}
@@ -300,7 +276,17 @@ export default function ComputationalLab() {
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([api<Project[]>("/api/projects", { signal: controller.signal }), api<{ tools: Tool[] }>("/api/tools", { signal: controller.signal })])
-      .then(([items, catalog]) => { setProjects(items); setProjectId(items[0]?.id || ""); setTools(catalog.tools); setStatus("ready"); })
+      .then(([items, catalog]) => {
+        if (controller.signal.aborted) return;
+        const params = new URLSearchParams(window.location.search);
+        const project = params.get("project");
+        const active = linkedRecord(items, project);
+        if ((project !== null && !active) || (!project && params.has("run"))) {
+          setError("This experiment link is unavailable. Open the Lab from your workspace to choose a project.");
+          setStatus("error"); return;
+        }
+        setProjects(items); setProjectId(active?.id || ""); setTools(catalog.tools); setStatus("ready");
+      })
       .catch((issue) => { if (!controller.signal.aborted) { setError(failure(issue)); setStatus(issue instanceof ApiError && issue.status === 401 ? "signed-out" : "error"); } });
     return () => controller.abort();
   }, []);

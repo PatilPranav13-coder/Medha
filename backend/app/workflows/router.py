@@ -82,7 +82,7 @@ def _validate(tool_id: str, inputs: dict) -> dict:
 
 
 def _create(db: Session, project_id: str, user_id: str, body: RunCreate, *,
-            source: dict | None = None, parent_run_id: str | None = None) -> ResearchRun:
+            source: dict | None = None, parent_run_id: str | None = None, commit: bool = True) -> ResearchRun:
     get_owned_project(db, project_id, user_id)
     count = db.scalar(select(func.count()).select_from(ResearchRun).where(ResearchRun.project_id == project_id))
     if count is not None and count >= 200:
@@ -111,9 +111,23 @@ def _create(db: Session, project_id: str, user_id: str, body: RunCreate, *,
         events=[_event("created")])
     run.input_hash = _hash(_envelope(run))
     db.add(run)
-    db.commit()
-    db.refresh(run)
+    if commit:
+        db.commit()
+        db.refresh(run)
+    else:
+        db.flush()
     return run
+
+
+def cancel_pending(db: Session, project_id: str, run_id: str, user_id: str) -> None:
+    """Only revoke a proposed calculation before a worker has claimed it."""
+    row = _owned(db, project_id, run_id, user_id)
+    changed = db.execute(update(ResearchRun).where(
+        ResearchRun.id == row.id, ResearchRun.status.in_(("pending_review", "approved"))
+    ).values(status="cancelled", events=[*row.events, _event("cancelled")]))
+    if changed.rowcount != 1:
+        raise HTTPException(409, "The calculation has already started or finished.")
+    db.commit()
 
 
 @catalog_router.get("/api/tools")

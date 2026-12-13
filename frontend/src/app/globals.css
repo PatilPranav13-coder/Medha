@@ -94,7 +94,7 @@ a { color: var(--accent); }
 .inline-error { border: 1px solid #d9717138; border-radius: 8px; background: #d9717110; padding: 9px 10px; color: var(--red); font-size: 11px; }
 
 .workspace-shell { width: 100%; height: 100dvh; display: flex; overflow: hidden; background: var(--bg); }
-.sidebar { position: relative; z-index: 20; width: var(--sidebar-width); min-width: var(--sidebar-width); display: flex; flex-direction: column; border-right: 1px solid var(--border); background: var(--sidebar); padding: 16px 11px 11px; transition: transform .22s ease; }
+.sidebar { position: relative; z-index: 20; overflow-y: auto; width: var(--sidebar-width); min-width: var(--sidebar-width); display: flex; flex-direction: column; border-right: 1px solid var(--border); background: var(--sidebar); padding: 16px 11px 11px; transition: transform .22s ease; }
 .sidebar-head { display: flex; align-items: center; justify-content: space-between; padding: 1px 5px 18px; }
 .wordmark { border: 0; padding: 0; background: transparent; font-size: 17px; }
 .wordmark .brand-mark { width: 28px; height: 28px; }

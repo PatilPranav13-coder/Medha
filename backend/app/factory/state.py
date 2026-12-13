@@ -20,7 +20,7 @@ def tasks_for(db, run) -> list[FactoryTask]:
     return list(db.scalars(select(FactoryTask).where(FactoryTask.run_id == run.id).order_by(FactoryTask.key)))
 
 
-def create_run(db, project_id, user_id, description, platforms, max_parallel, token_budget, model=None, web_runtime="auto"):
+def create_run(db, project_id, user_id, description, platforms, max_parallel, token_budget, model=None, web_runtime="auto", *, commit: bool = True):
     if not db.scalar(select(Project.id).where(Project.id == project_id, Project.user_id == user_id)):
         raise ValueError("project_not_found")
     if not isinstance(description, str) or not 1 <= len(description.strip()) <= 24000:
@@ -42,7 +42,8 @@ def create_run(db, project_id, user_id, description, platforms, max_parallel, to
     db.flush()
     emit(db, run, "task_assigned", "queued", "The owner submitted requirements for planning.",
          sender="owner", recipient="main")
-    db.commit()
+    if commit:
+        db.commit()
     return run
 
 
