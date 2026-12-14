@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 Mode = Literal["code", "research", "architecture", "engineering"]
 BuildTarget = Literal["auto", "apple", "android", "windows", "cross_platform"]
@@ -67,6 +67,11 @@ class ConversationCreate(BaseModel):
     model_name: str | None = None
 
 
+class SummaryChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    enabled: bool
+
+
 class ConversationUpdate(BaseModel):
     title: str = Field(min_length=1, max_length=180)
 
@@ -115,6 +120,8 @@ class MessageView(BaseModel):
     model_provider: str = ""
     model_version: str = ""
     latency_ms: int | None = None
+    summary_used: bool = False
+    memory_count: int = 0
     sources: list[dict[str, Any]]
     created_at: datetime
 
@@ -137,11 +144,19 @@ class MemoryCreate(BaseModel):
     label: str = Field(min_length=1, max_length=120)
     content: str = Field(min_length=1, max_length=4000)
     project_id: str | None = None
-    kind: Literal["semantic", "episodic", "preference", "decision", "project_fact"] = "semantic"
+    kind: Literal["semantic", "episodic", "preference", "decision", "project_fact", "technical"] = "semantic"
     importance: int = Field(default=3, ge=1, le=5)
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
     source: str = Field(default="user", min_length=1, max_length=160)
     valid_until: datetime | None = None
+
+    @field_validator("valid_until")
+    @classmethod
+    def utc_expiry(cls, value: datetime | None) -> datetime | None:
+        # SQLite stores wall times. Convert before losing a client's offset.
+        if value is None:
+            return None
+        return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
 class MemoryView(BaseModel):

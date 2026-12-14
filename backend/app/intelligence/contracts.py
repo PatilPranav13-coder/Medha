@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.factory.router import Platform
+from app.intelligence.records import Context as Context
 from app.intelligence.understanding import Task
 
 Workflow = Literal["chat", "research", "code", "factory", "engineering", "simulation",
@@ -46,12 +47,6 @@ class Options(Contract):
 
 class Intake(Options, Confirmation):
     pass
-
-
-class Context(Contract):
-    project_id: str | None
-    memory_ids: list[str] = Field(default_factory=list)
-    document_ids: list[str] = Field(default_factory=list)
 
 
 class Plan(Contract):

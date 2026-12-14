@@ -25,9 +25,16 @@
 .card h3 { font-size: 1.06rem; margin: 0 0 6px; font-weight: 650; }
 .card button { margin-top: 12px; }
 .meta, .sources, .status, .abstract { font-size: .88rem; }
+.meta { overflow-wrap: anywhere; }
+.provenance { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 10px; color: #acb7c9; font-size: .79rem; }
+.provenance span:first-child { background: #223148; border-radius: 5px; padding: 3px 7px; color: #c8dcfa; }
+.provenance span[data-kind="withdrawn"], .provenance span[data-kind="conflicting"] { background: #402b29; color: #ffcbbe; font-weight: 650; }
 .sources, .status { display: flex; flex-wrap: wrap; gap: 8px 13px; margin: 8px 0; }
 .status li { display: inline-block; background: #243044; border-radius: 99px; padding: 4px 9px; }
-.abstract { margin: 10px 0; white-space: pre-wrap; }
+.abstract { margin: 10px 0; }
+.abstract summary { cursor: pointer; color: #bcebcf; }
+.abstract p { margin-top: 8px; white-space: pre-wrap; line-height: 1.65; }
+.form .checkboxLabel input { height: 17px; width: 17px !important; }
 .export { display: inline-block; margin: 10px 0; }
 @media (max-width: 760px) { .columns { grid-template-columns: minmax(0, 1fr); } }
 .evidence { margin-top: 28px; padding-top: 18px; border-top: 1px solid #334258; }

@@ -1,3 +1,5 @@
+import type { Provider, Publication } from "./source-provenance";
+
 export type Mode = "code" | "research" | "architecture" | "engineering";
 export type BuildTarget = "auto" | "apple" | "android" | "windows" | "cross_platform";
 
@@ -29,11 +31,10 @@ export interface Conversation {
   updated_at: string;
 }
 
-export interface Source {
+export interface Source extends Publication {
   n?: number;
-  retrieved_at?: string;
+  provider?: Provider;
   reader_path?: string;
-  published?: string;
   title: string;
   url: string;
   snippet?: string;
@@ -45,6 +46,8 @@ export interface Source {
 }
 
 export interface Message {
+  summary_used?: boolean;
+  memory_count?: number;
   model_provider?: string;
   id: string;
   role: "user" | "assistant" | "system";
@@ -71,6 +74,9 @@ export interface DocumentFile {
 }
 
 export interface Memory {
+  kind: "preference" | "semantic" | "project_fact" | "decision" | "episodic" | "technical";
+  importance: number;
+  valid_until: string | null;
   id: string;
   project_id: string | null;
   label: string;

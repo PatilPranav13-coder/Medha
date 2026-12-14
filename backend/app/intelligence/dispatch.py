@@ -9,11 +9,11 @@ from starlette.types import Receive
 from app.api import conversations
 from app.factory import router as factory
 from app.gateway.models import ModelProfile
-from app.intelligence.contracts import Options, Plan
+from app.intelligence.contracts import Context, Options, Plan
 from app.intelligence.inference import RoutedTurn
 from app.intelligence.models import IntelligenceTask
 from app.intelligence.planning import chat_budget, chat_mode
-from app.models import Conversation, User
+from app.models import Conversation, Message, User
 from app.workflows import router as lab
 from app.workflows.schemas import RunCreate
 
@@ -60,13 +60,23 @@ async def submit(db: Session, row: IntelligenceTask, user: User, options: Option
     bind(db, owner, task_id, conversation_id=conversation.id)
     db.commit()
 
+    selected = Context(project_id=row.project_id, stage="selected")
+
     def on_save(tx: Session, message_id: str) -> None:
-        bind(tx, owner, task_id, message_id=message_id, status="completed")
+        message = tx.get(Message, message_id)
+        result = selected
+        if message.model_provider == "extractive":
+            # A fallback can discard a failed synthesis or skip inference.
+            # Only its actual cited documents belong on the final receipt.
+            result = Context(project_id=selected.project_id, stage="selected")
+            for source in message.sources:
+                result.document(source)
+        bind(tx, owner, task_id, message_id=message_id, status="completed", context_refs=result.model_dump())
 
     stream = await conversations._start_turn(
         conversation, user, prompt, mode, plan.model_profile, options.search_mode, [], db,
         contribute_to_pool=False, backend=adapter, on_save=on_save,
-        extractive_only=plan.provider == "extractive",
+        extractive_only=plan.provider == "extractive", receipt=selected,
     )
     # Consume the very same generator as SSE. Only the database commit above
     # counts as an answer. Deltas, including in-band error frames, never do.

@@ -231,6 +231,12 @@ a { color: var(--accent); }
 .source-card small { color: var(--faint); font-size: 7px; }
 .source-card.compact { padding: 8px; }
 .source-card.compact p { -webkit-line-clamp: 2; }
+.scientific-source { overflow-wrap: anywhere; line-height: 1.45; }
+.scientific-source .source-kind { font-size: 10px; letter-spacing: .05em; text-transform: none; }
+.scientific-source :is(a, strong) { display: block; font-size: 13px; }
+.scientific-source small { color: var(--muted); font-size: 11px; }
+.scientific-source summary { color: var(--accent); cursor: pointer; font-size: 12px; }
+.scientific-source details p { display: block; color: var(--text-soft); margin-top: 6px; font-size: 12px; }
 .edit-message-form { display: grid; gap: 7px; }
 .edit-message-form textarea { width: 100%; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--input); padding: 9px; color: var(--text); font-size: 11px; resize: vertical; }
 .edit-message-form > div { display: flex; justify-content: flex-end; gap: 6px; }
@@ -296,7 +302,10 @@ a { color: var(--accent); }
 .document-meta small { color: var(--muted); font-size: 8px; }
 .memory-section { padding-bottom: 13px; }
 .memory-form { display: grid; gap: 6px; margin-top: 9px; }
-.memory-form input, .memory-form textarea { width: 100%; border: 1px solid var(--border); border-radius: 6px; outline: 0; background: var(--input); padding: 7px 8px; color: var(--text); font-size: 9px; resize: vertical; }
+.memory-form, .memory-form details { min-width: 0; color: var(--text-soft); font-size: 12px; }
+.memory-form summary { cursor: pointer; padding: 5px 0; }
+.memory-form input, .memory-form textarea, .memory-form select { min-width: 0; width: 100%; border: 1px solid var(--border); border-radius: 6px; outline: 0; background: var(--input); padding: 7px 8px; color: var(--text); font-size: 9px; resize: vertical; }
+.memory-form :is(button, input, select, textarea), .memory-list .memory-row :is(strong, p) { font-size: 12px; overflow-wrap: anywhere; }
 .memory-form button { justify-self: start; }
 .memory-form button:disabled { opacity: .4; }
 .memory-row { display: flex; align-items: flex-start; gap: 5px; border: 1px solid var(--border); border-radius: 7px; background: var(--panel); padding: 8px; }

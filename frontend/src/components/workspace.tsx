@@ -35,7 +35,9 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { conversationModel, isRecordId } from "@/lib/intelligence";
+import { MemoryPanel } from "./memory-panel";
+import { ConversationContextPanel } from "./conversation-context";
+import { chatSharing, conversationModel, conversationTitle, isMemoryCommand, isRecordId, promptContextLabel } from "@/lib/intelligence";
 import { supportedFiles } from "../app/library/types";
 import React, { FormEvent, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
@@ -60,6 +62,7 @@ import {
 } from "@/lib/api";
 
 import { citationParts, remarkCitations } from "@/lib/citation-links.mjs";
+import { catalogueLink, providerName, publicationDates, publicationKind } from "@/lib/source-provenance";
 
 const MODE_INFO: { id: Mode; name: string; summary: string; icon: typeof Code2 }[] = [
   { id: "code", name: "Code", summary: "Write, debug and understand software.", icon: Code2 },
@@ -116,8 +119,6 @@ export function Workspace() {
   const [historyResult, setHistoryResult] = useState<{ key: string; items: Conversation[]; error: string } | null>(null);
   const [documents, setDocuments] = useState<DocumentFile[]>([]);
   const [memories, setMemories] = useState<Memory[]>([]);
-  const [memoryDraft, setMemoryDraft] = useState("");
-  const [memoryLabel, setMemoryLabel] = useState("");
   const [projectDialog, setProjectDialog] = useState(false);
   const [projectName, setProjectName] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
@@ -130,6 +131,8 @@ export function Workspace() {
   const streamAbort = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const memoryCommand = isMemoryCommand(prompt);
+  const sharing = chatSharing(prompt, searchMode, Boolean(user?.share_new_messages && !activeProjectId && includeInPool));
   const activeProject = projects.find((project) => project.id === activeProjectId) || null;
   const activeConversation = conversations.find((item) => item.id === activeConversationId) || null;
   const pageSize = 30;
@@ -279,8 +282,18 @@ export function Workspace() {
       await streamPost(path, body, {
         onDelta: (delta) => setMessages((current) => current.map((message) => message.id === temporaryId ? { ...message, content: message.content + delta } : message)),
         onDone: (event) => {
+          if (event.model_provider === "memory") {
+            // A refresh failure must not turn a successful save into a failed chat turn.
+            void api<Memory[]>("/api/memories", { signal: controller.signal }).then(setMemories).catch(() => {
+              if (!controller.signal.aborted) setSidebarError("Could not refresh memories. Refresh the workspace to try again.");
+            });
+          }
           const sources = Array.isArray(event.sources) ? event.sources as Source[] : [];
-          setMessages((current) => current.map((message) => message.id === temporaryId ? { ...message, sources, model_name: String(event.model || modelName), model_provider: String(event.model_provider || "") } : message));
+          setMessages((current) => current.map((message) => message.id === temporaryId ? {
+            ...message, sources, model_name: String(event.model || modelName), model_provider: String(event.model_provider || ""),
+            summary_used: event.summary_used === true,
+            memory_count: typeof event.memory_count === "number" ? event.memory_count : 0,
+          } : message));
         },
         onError: (message) => {
           setStreamError(message);
@@ -331,10 +344,9 @@ export function Workspace() {
         { id: assistantId, role: "assistant", content: "", model_name: modelName, input_tokens: null, output_tokens: null, sources: [], created_at: now },
       ]);
       await runStream(`/api/conversations/${conversationId}/messages`, {
-        content, mode, model_name: modelName || null, search_mode: searchMode, build_target: buildTarget,
-        contribute_to_pool: Boolean(user?.share_new_messages && !activeProjectId && includeInPool),
+        content, mode, model_name: modelName || null, build_target: buildTarget, ...sharing,
       }, conversationId, assistantId);
-      setIncludeInPool(true);
+      if (!memoryCommand) setIncludeInPool(true);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not create the conversation.";
       setStreamError(message);
@@ -344,7 +356,7 @@ export function Workspace() {
 
   const regenerate = async (message: Message) => {
     if (!activeConversationId || isStreaming) return;
-    setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content: "", sources: [] } : item));
+    setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content: "", sources: [], summary_used: false, memory_count: 0 } : item));
     await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/regenerate`, { search_mode: searchMode }, activeConversationId, message.id);
   };
 
@@ -355,7 +367,7 @@ export function Workspace() {
       setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content } : item));
       const assistantId = `stream-${crypto.randomUUID()}`;
       setMessages((current) => [...current.filter((item) => item.created_at <= message.created_at), { id: assistantId, role: "assistant", content: "", model_name: modelName, input_tokens: null, output_tokens: null, sources: [], created_at: new Date().toISOString() }]);
-      await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/resend`, { search_mode: searchMode, model_name: modelName || null, mode, build_target: buildTarget }, activeConversationId, assistantId);
+      await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/resend`, { search_mode: isMemoryCommand(content) ? "off" : searchMode, model_name: modelName || null, mode, build_target: buildTarget }, activeConversationId, assistantId);
     } catch (error) {
       setStreamError(error instanceof Error ? error.message : "Could not resend the edited message.");
     }
@@ -404,31 +416,6 @@ export function Workspace() {
       setDocuments((current) => current.filter((item) => item.id !== documentId));
     } catch (error) {
       setSidebarError(error instanceof Error ? error.message : "Could not delete this file.");
-    }
-  };
-
-  const addMemory = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!memoryLabel.trim() || !memoryDraft.trim()) return;
-    try {
-      const memory = await api<Memory>("/api/memories", {
-        method: "POST",
-        body: JSON.stringify({ label: memoryLabel.trim(), content: memoryDraft.trim(), project_id: activeProjectId }),
-      });
-      setMemories((current) => [memory, ...current]);
-      setMemoryDraft("");
-      setMemoryLabel("");
-    } catch (error) {
-      setSidebarError(error instanceof Error ? error.message : "Could not save that memory.");
-    }
-  };
-
-  const deleteMemory = async (memoryId: string) => {
-    try {
-      await api(`/api/memories/${memoryId}`, { method: "DELETE" });
-      setMemories((current) => current.filter((item) => item.id !== memoryId));
-    } catch (error) {
-      setSidebarError(error instanceof Error ? error.message : "Could not remove that memory.");
     }
   };
 
@@ -554,8 +541,8 @@ export function Workspace() {
         <div className="sidebar-section-head recent-head"><span>RECENT</span><button aria-label="Refresh conversations" onClick={() => refreshWorkspace()}><MoreHorizontal size={16} /></button></div>
         <div className="conversation-list">
           {visibleConversations.map((conversation) => <div className={`conversation-row ${activeConversationId === conversation.id ? "selected" : ""}`} key={conversation.id}>
-            <button onClick={() => void openConversation(conversation)}><MessageSquareText size={14} /><span>{conversation.title}</span></button>
-            <button className="row-delete" aria-label={`Delete ${conversation.title}`} onClick={() => void deleteConversation(conversation)}><Trash2 size={13} /></button>
+            <button onClick={() => void openConversation(conversation)}><MessageSquareText size={14} /><span>{conversationTitle(conversation.title)}</span></button>
+            <button className="row-delete" aria-label={`Delete ${conversationTitle(conversation.title)}`} onClick={() => void deleteConversation(conversation)}><Trash2 size={13} /></button>
           </div>)}
           {!visibleConversations.length && <p role="status" className="sidebar-empty">{(!isRecent && !matchingHistory) ? "Searching history…" : matchingHistory?.error || (term ? "No conversations match your search." : "No saved conversations on this page.")}</p>}
           {(historyPage > 0 || historyItems.length > pageSize) && <div className="history-pager">
@@ -615,19 +602,23 @@ export function Workspace() {
         </div>
 
         <div className="composer-area">
-          {!catalog.configured && <div className="provider-callout"><Settings2 size={14} /><span>Research can quote project files and web sources. Engineering can calculate values for a DC resistor. Open-ended chat needs a configured model.</span></div>}
-          {catalog.native && <div className="provider-callout"><Activity size={14} /><span>{catalog.native.notice}</span></div>}
-          {user.share_new_messages && !activeProjectId && <label className="message-pool-choice">
+          {!memoryCommand && !catalog.configured && <div className="provider-callout"><Settings2 size={14} /><span>Research can quote project files and web sources. Engineering can calculate values for a DC resistor. Open-ended chat needs a configured model.</span></div>}
+          {!memoryCommand && catalog.native && <div className="provider-callout"><Activity size={14} /><span>{catalog.native.notice}</span></div>}
+          {memoryCommand && <div className="provider-callout" id="memory-notice" role="status" style={{ color: "var(--text-soft)", fontSize: "12px" }}>
+            Medha saves accepted memories locally and keeps the chat transcript separately. Web search and data pool sharing are off.
+            If enabled, semantic indexing sends the saved fact to the embedding service.
+          </div>}
+          {user.share_new_messages && !activeProjectId && !memoryCommand && <label className="message-pool-choice">
             <input type="checkbox" checked={includeInPool} disabled={isStreaming} onChange={event => setIncludeInPool(event.target.checked)} />
             Include this message in the data pool for review
           </label>}
           <form className="composer" onSubmit={(event) => void sendMessage(event)}>
-            <textarea ref={inputRef} value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder={`Ask Medha ${currentMode.name.toLowerCase()}…`} rows={1} aria-label="Message Medha" />
+            <textarea ref={inputRef} value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder={`Ask Medha ${currentMode.name.toLowerCase()}…`} rows={1} aria-label="Message Medha" aria-describedby={memoryCommand ? "memory-notice" : undefined} />
             <div className="composer-bottom">
               <div className="composer-tools">
                 <button className="tool-button" type="button" onClick={() => activeProjectId ? fileInput.current?.click() : setAuthNotice("Select or create a project before adding files.")} title={activeProjectId ? "Attach a project file" : "Choose a project before attaching files"}><FilePlus2 size={15} /><span>Attach</span></button>
                 <input ref={fileInput} type="file" className="visually-hidden" accept={supportedFiles} onChange={(event) => void uploadFile(event)} />
-                <label>Web sources <select aria-label="Web sources" value={searchMode} onChange={(event) => setSearchMode(event.target.value as typeof searchMode)}><option value="off">Off</option><option value="auto">Auto</option><option value="always">Always</option></select></label>
+                <label>Web sources <select aria-label="Web sources" value={sharing.search_mode} disabled={memoryCommand} onChange={(event) => setSearchMode(event.target.value as typeof searchMode)}><option value="off">Off</option><option value="auto">Auto</option><option value="always">Always</option></select></label>
                 <span className="composer-divider" />
                 <select aria-label="Technical mode" value={mode} onChange={(event) => setMode(event.target.value as Mode)}>
                   {MODE_INFO.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -643,23 +634,24 @@ export function Workspace() {
               {isStreaming ? <button className="send-button stop-button" type="button" onClick={() => streamAbort.current?.abort()} aria-label="Stop generation"><X size={17} /></button> : <button className="send-button" type="submit" disabled={!prompt.trim()} aria-label="Send message"><ArrowUp size={18} /></button>}
             </div>
           </form>
-          <div className="composer-footnote">AI-generated answers may be wrong.{searchMode !== "off" && <span> Public search receives your question when used.</span>}</div>
+          <div className="composer-footnote">AI-generated answers may be wrong.{sharing.search_mode !== "off" && <span> Public search receives your question when used.</span>}</div>
         </div>
       </section>
 
       {rightOpen && <aside className="context-panel" id="workspace-context">
         <div className="context-head"><div><span className="eyebrow">WORKSPACE CONTEXT</span><h2>{activeProject ? activeProject.name : "Project context"}</h2></div><button className="icon-button context-close" onClick={() => setRightOpen(false)} aria-label="Close context panel"><X size={16} /></button></div>
+        {activeConversation && <ConversationContextPanel key={activeConversation.id}
+          conversation={activeConversation} busy={isLoadingMessages || isStreaming} fileCount={documents.length}
+          onShowCitation={() => {
+            if (window.matchMedia("(max-width: 980px)").matches) window.requestAnimationFrame(() => setRightOpen(false));
+          }} />}
         <section className="context-section">
           <div className="context-section-head"><div><span>PROJECT FILES</span><small>{documents.length} saved</small></div><button className="small-icon-button" onClick={() => activeProjectId ? fileInput.current?.click() : setProjectDialog(true)} aria-label={activeProjectId ? "Add project file" : "Create a project to add files"}><Plus size={15} /></button></div>
           {!activeProject && <div className="context-empty"><FileCode2 size={18} /><p>Choose a project to keep files, conversations and instructions together.</p><button onClick={() => setProjectDialog(true)}>Create project</button></div>}
           {activeProject && documents.length === 0 && <div className="context-empty"><FileText size={18} /><p>Upload code or research files for Medha to use as project context.</p><button onClick={() => fileInput.current?.click()}>Add a file</button></div>}
           <div className="document-list">{documents.map((file) => <div className="document-row" key={file.id}><span className="file-type"><FileText size={15} /></span><span className="document-meta"><strong title={file.filename}>{file.filename}</strong><small>{shortSize(file.size_bytes)} · {file.chunk_count} passages</small></span><button onClick={() => void removeDocument(file.id)} className="small-icon-button" title={`Remove ${file.filename}`}><Trash2 size={14} /></button></div>)}</div>
         </section>
-        <section className="context-section memory-section">
-          <div className="context-section-head"><div><span>MEMORY</span><small>{memories.length} saved</small></div></div>
-          <form className="memory-form" onSubmit={(event) => void addMemory(event)}><input value={memoryLabel} onChange={(event) => setMemoryLabel(event.target.value)} placeholder="Label" aria-label="Memory label" maxLength={120} /><textarea value={memoryDraft} onChange={(event) => setMemoryDraft(event.target.value)} placeholder="A preference or project fact to remember…" aria-label="Memory content" rows={3} maxLength={4000} /><button disabled={!memoryLabel.trim() || !memoryDraft.trim()}><Plus size={13} />Save memory</button></form>
-          <div className="memory-list">{memories.filter((item) => !item.project_id || item.project_id === activeProjectId).slice(0, 5).map((item) => <div className="memory-row" key={item.id}><div><strong>{item.label}</strong><p>{item.content}</p></div><button className="small-icon-button" onClick={() => void deleteMemory(item.id)} aria-label={`Delete memory ${item.label}`}><X size={13} /></button></div>)}{!memories.length && <p className="context-footnote">Saved preferences stay under your control.</p>}</div>
-        </section>
+        <MemoryPanel key={activeProjectId ?? "global"} project={activeProjectId} memories={memories} update={setMemories} />
         {activeConversation && <section className="context-section reference-section"><div className="context-section-head"><div><span>REFERENCES</span><small>{messages.reduce((count, message) => count + message.sources.length, 0)} cited</small></div></div><div className="reference-list">{messages.flatMap((message) => message.sources).slice(-8).reverse().map((source, index) => <SourceCard key={`${source.url}-${index}`} source={source} compact />)}{!messages.some((message) => message.sources.length) && <p className="context-footnote">References from this conversation appear here.</p>}</div></section>}
         <div className="context-footer"><span className="privacy-mark"><span />PRIVATE WORKSPACE</span><span>Personal account</span></div>
       </aside>}
@@ -688,6 +680,7 @@ function MessageRow({
   const [draft, setDraft] = useState(message.content);
   const [copied, setCopied] = useState(false);
   const isUser = message.role === "user";
+  const promptContext = promptContextLabel(message, streaming);
 
   const copy = async () => {
     try {
@@ -711,11 +704,12 @@ function MessageRow({
           {streaming && message.content && <span className="typing-cursor" />}
         </div>}
         {!isUser && message.sources?.length > 0 && <div className="source-grid">{message.sources.map((source, index) => <SourceCard key={`${source.url}-${index}`} source={source} messageId={message.id} />)}</div>}
+        {promptContext && <p style={{ color: "var(--text-soft)", fontSize: "12px", marginTop: "8px" }}>{promptContext}</p>}
         {!editing && <div className="message-actions">
           <button onClick={() => void copy()} title="Copy message">{copied ? <Check size={13} /> : <Copy size={13} />}<span>{copied ? "Copied" : "Copy"}</span></button>
           {message.role === "assistant" && !disabled && !message.id.startsWith("stream-") && <Link className="save-reply" href={`/library?reply=${encodeURIComponent(message.id)}${projectId ? "&project=" + encodeURIComponent(projectId) : ""}`}><Library size={13} />Save to library</Link>}
           {isUser && <button onClick={() => { setDraft(message.content); setEditing(true); }} disabled={disabled} title="Edit and resend"><Pencil size={13} /><span>Edit</span></button>}
-          {!isUser && !streaming && <button onClick={onRegenerate} disabled={disabled} title="Regenerate response"><Activity size={13} /><span>Regenerate</span></button>}
+          {!isUser && !streaming && message.model_provider !== "memory" && <button onClick={onRegenerate} disabled={disabled} title="Regenerate response"><Activity size={13} /><span>Regenerate</span></button>}
         </div>}
       </div>
     </article>
@@ -725,13 +719,27 @@ function MessageRow({
 function SourceCard({ source, messageId, compact = false }: { source: Source; messageId?: string; compact?: boolean }) {
   const external = source.url.startsWith("https://") || source.url.startsWith("http://");
   const privateSource = source.url.startsWith("/api/projects/");
-  const href = privateSource ? (source.reader_path?.startsWith("/papers/reader?") ? source.reader_path : `${apiBase}${source.url}`) : source.url;
-  return <div id={messageId && source.n ? `source-${messageId}-${source.n}` : undefined} className={`source-card ${compact ? "compact" : ""}`}>
-    <span className="source-kind">{source.n ? `[${source.n}] ` : ""}{source.kind || "REFERENCE"}</span>
-    {external || privateSource ? <a href={href} target="_blank" rel="noopener noreferrer">{source.title}</a> : <strong>{source.title}</strong>}
-    {(source.authors || source.year || source.published || source.venue) && <small>{[source.authors, source.published || source.year, source.venue].filter(Boolean).join(" · ")}</small>}
-    {source.snippet && <p>{source.snippet}</p>}
+  const scholarly = source.kind === "academic" || source.kind === "preprint";
+  const href = scholarly ? catalogueLink(source.url, source.provider)
+    : privateSource ? (source.reader_path?.startsWith("/papers/reader?") ? source.reader_path : `${apiBase}${source.url}`)
+    : external ? source.url : null;
+  const description = [source.authors, !scholarly && (source.published || source.year), source.venue].filter(Boolean).join(" · ");
+  return <div id={messageId && source.n ? `source-${messageId}-${source.n}` : undefined} tabIndex={messageId && source.n ? -1 : undefined} className={`source-card ${compact ? "compact" : ""} ${scholarly ? "scientific-source" : ""}`}>
+    <span className="source-kind">
+      {source.n ? `[${source.n}] ` : ""}
+      {scholarly ? providerName(source.provider) : source.kind || "REFERENCE"}
+    </span>
+    {href ? <a href={href} target="_blank" rel="noopener noreferrer">{source.title}</a> : <strong>{source.title}</strong>}
+    {scholarly && <small>
+      {publicationKind(source.publication_type ?? (source.kind === "preprint" ? "preprint" : undefined))} · {publicationDates(source)}
+    </small>}
+    {description && <small>{description}</small>}
+    {scholarly && <small>Catalogue metadata</small>}
+    {source.snippet && (scholarly ? <details open={!compact && source.snippet.length <= 240}>
+      <summary>Abstract excerpt</summary>
+      <p>{source.snippet}</p>
+    </details> : <p>{source.snippet}</p>)}
     {source.attribution && <small>{source.attribution}</small>}
-    {!compact && source.retrieved_at && <small>Retrieved {source.retrieved_at.slice(0, 10)}</small>}
+    {!scholarly && !compact && source.retrieved_at && <small>Retrieved {source.retrieved_at.slice(0, 10)}</small>}
   </div>;
 }

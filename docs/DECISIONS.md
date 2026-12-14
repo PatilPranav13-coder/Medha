@@ -221,9 +221,30 @@ Keep the established factory API, project scopes, approval state machine, build 
 
 Use migration 0021 for paused-run recovery and recent worker capabilities. Build evidence belongs to the owner of the corresponding immutable source attempt. A successful Node download contains source, tests, build scripts and exact dependency locks. Do not expose generated files through a live host preview. Keep the small local coding experiment separate from the planner until it can generate broader projects reliably.
 
+## Scientific catalogue consent and evidence
+
+- Require an operator opt-in and a per-search choice for PubMed. In Papers it supplements the existing catalogues. In Research an explicit PubMed request selects that catalogue alone. The agent tool keeps its existing three GET destinations. No new service credentials, dependencies or database migrations are needed.
+- Use local title ranking for PubMed requests. Keep work on a named topic separate from executing that work. Keep date precision, warnings and provenance when merging records, and retain the actual source of an abstract. See [scientific discovery](SCIENTIFIC_SEARCH.md) for operating limits and verification.
+
 ## INT-01 request routing
 
 - Add explicit, signed-in task preview and confirmation. This keeps ordinary chat intact and prevents a pasted request from starting paid inference, a project build or Lab execution without confirmation. Public search is opt-in.
 - Classify locally first with English rules and fixed capability and risk floors. Optional structured review may only add exact prompt excerpts. Inference never edits the execution contract. Use the existing project retrieval boundaries and treat retrieved text as data.
 - Keep the existing chat model registry by default. Gateway routing is operator-controlled. Rank only authorized profiles with available budgets and authenticated benchmark evidence where present. Avoid invented scores. A changed selection requires a fresh preview.
 - Store one private task row because a plan can be blocked, refused or cancelled before any execution record exists. Keep messages, run evidence, cancellation, approvals and charges in their current systems. Show unavailable environments honestly. See [INT-01](INTELLIGENCE.md) for the demonstration and limitations.
+
+## INT-02 project continuity
+
+- Derive recent project outcomes from the existing owner-scoped rows. This preserves deletion and approval boundaries and avoids copying private transcripts into a second index. Receipts keep references and selection metadata. Referenced content can later change or disappear.
+- Resolve conflicting keyed memories before ranking. Project specificity takes precedence over global defaults and a newer value wins within a scope. Keep general notes and episodes independent. A correction invalidates old embeddings. Limit the claim to explicit keys and the bounded candidate set.
+- Use deterministic extractive windows for long values. Keep evidence numbering separate from personalization and past work. A task receipt distinguishes local preview from selection. Model usage and verified results come from the existing ledgers and outcome records.
+- App Developer can use reviewed project records in its initial planning request. It rechecks ownership, source integrity, expiry and available budget in the existing worker. Revisions continue through the existing repair workflow. No new dependencies, stores or execution permissions are required.
+- Treat an explicit memory command as a local account or project operation after safety checks. Ignore web, contribution and tool settings for the command. Private text stays out of Intelligence classification, prior-task recall and chat replay. The owner's transcript and the live memory have separate deletion controls.
+- Commit the memory in the same transaction as its acknowledgement and task receipt. A rejected receipt or changed project cancels that save. Regeneration cannot restore an older preference. Index only committed values when semantic memory is enabled and condition the update on the same record revision.
+
+## INT-02 conversation history and scientific search
+
+- Resolve the four overlapping chat and Intelligence paths together. Safety and private memory handling take precedence. An explicit PubMed request uses only its named catalogue. Check the full text and extracted topic for recognized private content before public searches, including agent paper lookups. Keep private observation questions on the project evidence path.
+- Use [versioned extractive summaries](CONVERSATION_CONTEXT.md) in the same chat to avoid a second model call. Store a bounded selection of message identifiers and resolve it against the owner's live transcript. Keep saved memories separate. A disabled selection stays off across reloads and re-enabling starts a new window.
+- Keep per-reply memory counts and summary usage independent of eligibility or discarded drafts. Project attachment receipts link only actual citations to verified passages. A changed citation cancels the save. An unavailable source cannot create a new reader link.
+- Migration `0023_conversation_context` is additive and can run on SQLite and PostgreSQL. Rehearse it on a disposable restore before production. No new dependencies or model weights are required.
