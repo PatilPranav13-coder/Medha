@@ -221,6 +221,11 @@ Keep the established factory API, project scopes, approval state machine, build 
 
 Use migration 0021 for paused-run recovery and recent worker capabilities. Build evidence belongs to the owner of the corresponding immutable source attempt. A successful Node download contains source, tests, build scripts and exact dependency locks. Do not expose generated files through a live host preview. Keep the small local coding experiment separate from the planner until it can generate broader projects reliably.
 
+## Scientific catalogue consent and evidence
+
+- Require an operator opt-in and a per-search choice for PubMed. In Papers it supplements the existing catalogues. In Research an explicit PubMed request selects that catalogue alone. The agent tool keeps its existing three GET destinations. No new service credentials, dependencies or database migrations are needed.
+- Use local title ranking for PubMed requests. Keep work on a named topic separate from executing that work. Keep date precision, warnings and provenance when merging records, and retain the actual source of an abstract. See [scientific discovery](SCIENTIFIC_SEARCH.md) for operating limits and verification.
+
 ## INT-01 request routing
 
 - Add explicit, signed-in task preview and confirmation. This keeps ordinary chat intact and prevents a pasted request from starting paid inference, a project build or Lab execution without confirmation. Public search is opt-in.

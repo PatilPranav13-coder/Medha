@@ -29,13 +29,11 @@ from app.sandbox.client import SandboxClient
 from app.sandbox.jobs import validate_specification
 from app.sandbox.runtime import SANDBOX_TOOLS, sandbox_spec
 from app.services import papers
+from app.services.papers import BoundedPaperClient as BoundedPaperClient, MAX_PAPER_RESPONSE_BYTES as MAX_PAPER_RESPONSE_BYTES
 from app.workflows import tools as computations
 
 VERSION = "1.0.0"
 MAX_OWNER_MEMORIES = 256
-MAX_PAPER_RESPONSE_BYTES = 1024 * 1024
-PAPER_ENDPOINTS = frozenset({"https://api.crossref.org/works", "https://api.openalex.org/works",
-                             "https://api.semanticscholar.org/graph/v1/paper/search"})
 MEMORY_RECEIPT = "builtin_memory_receipt"
 
 
@@ -125,37 +123,6 @@ EVIDENCE_RESULT = _object({"query": _text(300), "method": {"const": "local_bm25"
     "fallback_reason": {"type": "null"}, "passages": _array(PASSAGE, 12),
     "indexed_passages": {"type": "integer", "minimum": 0, "maximum": 5000},
     "semantic_passages": {"type": "integer", "minimum": 0, "maximum": 5000}, "embedding_model": {"type": "null"}})
-
-
-class BoundedPaperClient:
-    """Only these reviewed endpoints can be requested through paper discovery.
-
-    Identity encoding avoids an unbounded decompression step before enforcing the
-    decoded-body cap. Redirect responses are rejected before reading their body.
-    """
-
-    def __init__(self, client):
-        self.client = client
-
-    async def get(self, url, *, params=None, headers=None):
-        if url not in PAPER_ENDPOINTS:
-            raise ValueError("paper_endpoint_forbidden")
-        request_headers = {**(headers or {}), "Accept-Encoding": "identity"}
-        async with self.client.stream("GET", url, params=params, headers=request_headers,
-                                      follow_redirects=False) as response:
-            response.raise_for_status()
-            if response.headers.get("content-encoding", "identity").lower().strip() not in {"", "identity"}:
-                raise ValueError("paper_encoding_forbidden")
-            advertised = response.headers.get("content-length")
-            if advertised is not None and (not advertised.isdigit() or int(advertised) > MAX_PAPER_RESPONSE_BYTES):
-                raise ValueError("paper_response_limit")
-            body = bytearray()
-            async for chunk in response.aiter_bytes(chunk_size=8192):
-                if len(body) + len(chunk) > MAX_PAPER_RESPONSE_BYTES:
-                    raise ValueError("paper_response_limit")
-                body.extend(chunk)
-            return httpx.Response(response.status_code, content=bytes(body), request=response.request,
-                                  headers={"Content-Type": "application/json"})
 
 
 def _paper_result_schema():

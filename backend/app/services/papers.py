@@ -7,15 +7,17 @@ import re
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Literal
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote
 
 import httpx
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+from websearch.providers import public_source_host
 from websearch.ranking import extract_html
 
-Provider = Literal["crossref", "openalex", "semantic_scholar"]
+Provider = Literal["crossref", "openalex", "semantic_scholar", "pubmed"]
+PublicationType = Literal["unknown", "preprint", "review", "original", "commentary", "withdrawn", "conflicting"]
 ProviderStatus = Literal["ok", "unavailable", "disabled"]
 
 
@@ -28,13 +30,9 @@ def normalize_doi(value: object) -> str | None:
 
 
 def safe_https(value: object) -> str | None:
-    if not isinstance(value, str) or len(value) > 1200 or re.search(r"[\s\x00-\x1f\x7f\\]", value):
+    if not isinstance(value, str) or len(value) > 1200 or not value.lower().startswith("https://"):
         return None
-    try:
-        url = urlsplit(value)
-    except ValueError:
-        return None
-    return value if url.scheme == "https" and url.hostname and not url.username and not url.password else None
+    return value if public_source_host(value) else None
 
 
 def doi_url(doi: str) -> str:
@@ -53,6 +51,15 @@ class PaperSource(BaseModel):
             raise ValueError("Expected a valid HTTPS URL.")
         return value
 
+    @model_validator(mode="after")
+    def match_pubmed_id(self) -> PaperSource:
+        if self.provider == "pubmed" and (
+            not re.fullmatch(r"[1-9][0-9]{0,8}", self.external_id)
+            or self.url != f"https://pubmed.ncbi.nlm.nih.gov/{self.external_id}/"
+        ):
+            raise ValueError("PubMed metadata must link to the cited PMID.")
+        return self
+
 
 class Paper(BaseModel):
     title: str = Field(min_length=1, max_length=500)
@@ -60,9 +67,34 @@ class Paper(BaseModel):
     authors: list[str] = Field(default_factory=list, max_length=12)
     year: int | None = Field(default=None, ge=1000, le=2100)
     published: str = Field(default="", max_length=10)
+    publication_type: PublicationType = "unknown"
+    publication_date_conflict: bool = False
+    retrieved_at: str | None = Field(default=None, max_length=40)
+    abstract_source_index: int = Field(default=0, ge=0, le=11)
     venue: str = Field(default="", max_length=250)
     abstract: str = Field(default="", max_length=4000)
     sources: list[PaperSource] = Field(min_length=1, max_length=12)
+
+    @field_validator("published")
+    @classmethod
+    def valid_date(cls, value: str) -> str:
+        if value and publication_date(value) != value:
+            raise ValueError("Expected a valid publication year, year-month or calendar date.")
+        return value
+
+    @model_validator(mode="after")
+    def consistent_metadata(self) -> Paper:
+        if self.publication_date_conflict and (self.year is not None or self.published):
+            raise ValueError("Do not report a disputed date as known.")
+        if self.year and self.published and int(self.published[:4]) != self.year:
+            raise ValueError("Publication date and year disagree.")
+        if self.sources and self.abstract_source_index >= len(self.sources):
+            raise ValueError("The abstract must refer to a source on this record.")
+        if self.retrieved_at is not None:
+            instant = datetime.fromisoformat(self.retrieved_at)
+            if instant.tzinfo is None or instant > datetime.now(timezone.utc):
+                raise ValueError("Expected a past retrieval timestamp with a time zone.")
+        return self
 
     @field_validator("doi")
     @classmethod
@@ -105,15 +137,59 @@ def _year(value: object) -> int | None:
     return value if type(value) is int and 1000 <= value <= 2100 else None
 
 
+def publication_date(value: object) -> str:
+    """Preserve precision. A provider that reports only a year has no known month or day."""
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?", value):
+        return ""
+    try:
+        day = date.fromisoformat(value + {4: "-01-01", 7: "-01", 10: ""}[len(value)])
+    except ValueError:
+        return ""
+    return value if _year(day.year) else ""
+
+
+def publication_type(labels: list[object]) -> PublicationType:
+    """Use explicit catalogue designations. Journal articles include editorials and letters."""
+    tags = {_txt(label, 100).casefold() for label in labels}
+    if tags & {"retraction of publication", "retracted publication", "retraction", "withdrawn"}:
+        return "withdrawn"
+    if tags & {"published erratum", "erratum", "clinical trial protocol", "correction"}:
+        return "unknown"
+    if "preprint" in tags:
+        return "preprint"
+    if tags & {"editorial", "comment", "commentary", "perspective"}:
+        return "commentary"
+    if tags & {"review", "systematic review", "meta-analysis", "meta-analysis of individual participant data"}:
+        return "review"
+    if tags & {"clinical trial", "randomized controlled trial", "controlled clinical trial", "observational study",
+               "clinicaltrial", "randomizedcontrolledtrial", "observationalstudy", "original research",
+               "original article", "research-article"}:
+        return "original"
+    return "unknown"
+
+
+def _combined_type(first: PublicationType, second: PublicationType) -> PublicationType:
+    if "withdrawn" in (first, second):
+        return "withdrawn"
+    if first == second or second == "unknown":
+        return first
+    return second if first == "unknown" else "conflicting"
+
+
 def _make_paper(
     provider: Provider, external_id: str, title: object, doi: str | None, url: str | None,
     authors: list[str], year: object, venue: object = "", abstract: object = "",
+    *, published: object = "", labels: list[object] | None = None,
 ) -> Paper | None:
     name = _txt(title, 500)
     if not (name and external_id and url):
         return None
+    known = publication_date(published)
+    conflict = bool(known and _year(year) and int(known[:4]) != year)
     return Paper(
-        title=name, doi=doi, authors=[x for x in authors if x][:12], year=_year(year),
+        retrieved_at=datetime.now(timezone.utc).isoformat(), publication_date_conflict=conflict,
+        title=name, doi=doi, authors=[x for x in authors if x][:12], year=None if conflict else (int(known[:4]) if known else _year(year)),
+        published="" if conflict else known, publication_type=publication_type(labels or []),
         venue=_txt(venue, 250), abstract=_txt(abstract, 4000),
         sources=[PaperSource(provider=provider, external_id=external_id[:255], url=url)],
     )
@@ -130,15 +206,12 @@ def _crossref(item: dict) -> Paper | None:
     year = _first(parts)
     abstract = item.get("abstract")
     excerpt = extract_html(abstract[:24000])[0] if isinstance(abstract, str) else ""
-    paper = _make_paper("crossref", doi or url or "", _first(item.get("title")), doi, url,
-                        authors, year, _first(item.get("container-title")), excerpt)
-    if paper and paper.year and 1 <= len(parts) <= 3 and all(type(part) is int for part in parts):
-        try:
-            known = date(parts[0], parts[1] if len(parts) > 1 else 1, parts[2] if len(parts) > 2 else 1).isoformat()
-            paper.published = known[:(4, 7, 10)[len(parts) - 1]]
-        except ValueError:
-            pass
-    return paper
+    known = ""
+    if 1 <= len(parts) <= 3 and all(type(part) is int and 0 < part <= 2100 for part in parts):
+        known = "-".join(f"{part:02d}" for part in parts)
+    return _make_paper("crossref", doi or url or "", _first(item.get("title")), doi, url,
+                       authors, year, _first(item.get("container-title")), excerpt,
+                       published=known, labels=[item.get("type"), item.get("subtype")])
 
 
 def _openalex(item: dict) -> Paper | None:
@@ -152,7 +225,8 @@ def _openalex(item: dict) -> Paper | None:
     ]
     venue = _obj(_obj(item.get("primary_location")).get("source")).get("display_name")
     return _make_paper("openalex", work_url.rsplit("/", 1)[1], item.get("title"), doi, work_url,
-                       authors, item.get("publication_year"), venue)
+                       authors, item.get("publication_year"), venue, published=item.get("publication_date"),
+                       labels=[item.get("type"), "retracted publication" if item.get("is_retracted") is True else None])
 
 
 def _semantic_scholar(item: dict) -> Paper | None:
@@ -163,7 +237,8 @@ def _semantic_scholar(item: dict) -> Paper | None:
     url = "https://www.semanticscholar.org/paper/" + ident
     authors = [_txt(_obj(a).get("name"), 150) for a in _arr(item.get("authors"))[:12]]
     return _make_paper("semantic_scholar", ident, item.get("title"), doi, url,
-                       authors, item.get("year"), item.get("venue"), item.get("abstract"))
+                       authors, item.get("year"), item.get("venue"), item.get("abstract"),
+                       published=item.get("publicationDate"), labels=_arr(item.get("publicationTypes")))
 
 
 def _fold(value: str) -> str:
@@ -205,15 +280,27 @@ def merge_papers(papers: list[Paper], limit: int) -> list[Paper]:
             merged.append(paper)
             continue
         old = merged[match]
+        # A year and a matching full date can be combined. Never silently
+        # prefer one catalogue's calendar or publication type over another.
+        left, right = old.published or str(old.year or ""), paper.published or str(paper.year or "")
+        conflict = (old.publication_date_conflict or paper.publication_date_conflict
+                    or not (left.startswith(right) or right.startswith(left)))
+        refs = list(old.sources)
+        for ref in paper.sources:
+            if len(refs) < 12 and not any((ref.provider, ref.external_id) == (r.provider, r.external_id) for r in refs):
+                refs.append(ref)
+        # Attribute a quoted abstract to the catalogue that actually supplied it.
+        credited = paper.sources[paper.abstract_source_index]
+        use_new = len(paper.abstract) > len(old.abstract) and credited in refs
         merged[match] = old.model_copy(update={
             "doi": old.doi or paper.doi, "authors": old.authors or paper.authors,
-            "year": old.year or paper.year, "venue": old.venue or paper.venue,
-            "published": old.published or paper.published,
-            "abstract": max((old.abstract, paper.abstract), key=len),
-            "sources": (old.sources + [
-                ref for ref in paper.sources if (ref.provider, ref.external_id)
-                not in {(x.provider, x.external_id) for x in old.sources}
-            ])[:12],
+            "year": None if conflict else old.year or paper.year, "venue": old.venue or paper.venue,
+            "published": "" if conflict else max(old.published, paper.published, key=len),
+            "publication_date_conflict": conflict,
+            "publication_type": _combined_type(old.publication_type, paper.publication_type),
+            "abstract": paper.abstract if use_new else old.abstract,
+            "abstract_source_index": refs.index(credited) if use_new else old.abstract_source_index,
+            "sources": refs,
         })
     return merged[:limit]
 
@@ -228,46 +315,102 @@ class AcademicSource:
     headers: dict[str, str] | None = None
 
 
-async def _lookup(client: httpx.AsyncClient, source: AcademicSource, limit: int) -> tuple[ProviderStatus, list[Paper]]:
+MAX_PAPER_RESPONSE_BYTES = 1024 * 1024
+PAPER_ENDPOINTS = frozenset({"https://api.crossref.org/works", "https://api.openalex.org/works",
+                             "https://api.semanticscholar.org/graph/v1/paper/search"})
+
+
+class BoundedPaperClient:
+    """Only these reviewed endpoints can be requested through paper discovery.
+
+    Identity encoding avoids an unbounded decompression step before enforcing the
+    decoded-body cap. Redirect responses are rejected before reading their body.
+    """
+
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self.client = client
+
+    async def get(self, url: str, *, params: dict[str, str | int] | None = None,
+                  headers: dict[str, str] | None = None) -> httpx.Response:
+        if url not in PAPER_ENDPOINTS:
+            raise ValueError("paper_endpoint_forbidden")
+        request_headers = {**(headers or {}), "Accept-Encoding": "identity"}
+        async with self.client.stream("GET", url, params=params, headers=request_headers,
+                                      follow_redirects=False) as response:
+            response.raise_for_status()
+            if response.headers.get("content-encoding", "identity").lower().strip() not in {"", "identity"}:
+                raise ValueError("paper_encoding_forbidden")
+            advertised = response.headers.get("content-length")
+            if advertised is not None and (not advertised.isdigit() or int(advertised) > MAX_PAPER_RESPONSE_BYTES):
+                raise ValueError("paper_response_limit")
+            body = bytearray()
+            async for chunk in response.aiter_bytes(chunk_size=8192):
+                if len(body) + len(chunk) > MAX_PAPER_RESPONSE_BYTES:
+                    raise ValueError("paper_response_limit")
+                body.extend(chunk)
+            return httpx.Response(response.status_code, content=bytes(body), request=response.request,
+                                  headers={"Content-Type": "application/json"})
+
+
+async def _lookup(client: BoundedPaperClient, source: AcademicSource, limit: int) -> tuple[ProviderStatus, list[Paper]]:
     try:
-        response = await client.get(source.url, params=source.params, headers=source.headers)
+        async with asyncio.timeout(7.0):
+            response = await client.get(source.url, params=source.params, headers=source.headers)
         response.raise_for_status()
         rows = source.unpack(_obj(response.json()))
         if not isinstance(rows, list):
             return "unavailable", []
-        return "ok", [paper for row in rows[:limit] if (paper := source.parse(_obj(row))) is not None]
-    except (httpx.HTTPError, ValueError):
+        papers = []
+        for row in rows[:limit]:
+            try:
+                paper = source.parse(_obj(row))
+            except ValueError:
+                continue
+            if paper is not None:
+                papers.append(paper)
+        return "ok", papers
+    except (httpx.HTTPError, TimeoutError, RecursionError, ValueError):
         return "unavailable", []
 
 
 async def discover(
-    client: httpx.AsyncClient, query: str, limit: int, *,
+    client: httpx.AsyncClient | BoundedPaperClient, query: str, limit: int, *,
     openalex: bool = False, openalex_key: str = "", semantic_key: str = "",
+    pubmed: bool | None = None, pubmed_email: str = "",
 ) -> SearchResult:
     statuses: dict[Provider, ProviderStatus] = {
         "crossref": "unavailable", "openalex": "disabled", "semantic_scholar": "disabled",
     }
     sources = [AcademicSource(
         "crossref", "https://api.crossref.org/works",
-        {"query.bibliographic": query, "rows": limit, "select": "DOI,title,author,published,URL,container-title,abstract"},
+        {"query.bibliographic": query, "rows": limit, "select": "DOI,title,author,published,URL,container-title,abstract,type"},
         lambda body: _obj(body.get("message")).get("items"), _crossref,
     )]
     if openalex:
         sources.append(AcademicSource(
             "openalex", "https://api.openalex.org/works",
-            {"search": query, "per_page": limit, "select": "id,doi,title,publication_year,authorships,primary_location"},
+            {"search": query, "per_page": limit, "select": "id,doi,title,publication_year,publication_date,type,is_retracted,authorships,primary_location"},
             lambda body: body.get("results"), _openalex,
             {"Authorization": f"Bearer {openalex_key}"} if openalex_key else None,
         ))
     if semantic_key:
         sources.append(AcademicSource(
             "semantic_scholar", "https://api.semanticscholar.org/graph/v1/paper/search",
-            {"query": query, "limit": limit, "fields": "title,year,authors,venue,abstract,externalIds"},
+            {"query": query, "limit": limit, "fields": "title,year,authors,venue,abstract,externalIds,publicationDate,publicationTypes"},
             lambda body: body.get("data"), _semantic_scholar, {"x-api-key": semantic_key},
         ))
-    results = await asyncio.gather(*(_lookup(client, src, limit) for src in sources))
-    for source, (status, _) in zip(sources, results):
-        statuses[source.name] = status
+    # The restricted agent tool never opts in. Keep its three-provider contract
+    # and endpoint permissions separate from the user-facing Papers and Research APIs.
+    bounded = client if isinstance(client, BoundedPaperClient) else BoundedPaperClient(client)
+    lookups = {source.name: _lookup(bounded, source, limit) for source in sources}
+    if pubmed is not None:
+        statuses["pubmed"] = "disabled"
+    if pubmed and not isinstance(client, BoundedPaperClient):
+        from app.services.pubmed import lookup
+        lookups["pubmed"] = lookup(client, query, limit, pubmed_email)
+    results = await asyncio.gather(*lookups.values())
+    for name, (status, _) in zip(lookups, results):
+        statuses[name] = status
     # Interleave provider ranks so a provider does not monopolise the first page.
     candidates = [rows[i] for i in range(limit) for _, rows in results if i < len(rows)]
     return SearchResult(papers=merge_papers(candidates, limit), providers=statuses)
@@ -280,10 +423,22 @@ def ris_text(papers: list[Paper]) -> str:
         rows += [("AU", author) for author in paper.authors]
         if paper.year is not None:
             rows.append(("PY", str(paper.year)))
+        if len(paper.published) > 4:
+            rows.append(("DA", paper.published.replace("-", "/")))
+        if paper.publication_type != "unknown":
+            rows.append(("N1", f"Catalogue classification: {paper.publication_type}"))
+        if paper.publication_date_conflict:
+            rows.append(("N1", "Catalogues report different publication dates."))
+        if paper.retrieved_at:
+            rows.append(("Y2", paper.retrieved_at[:10].replace("-", "/")))
         if paper.venue:
             rows.append(("T2", paper.venue))
         if paper.doi:
             rows.append(("DO", paper.doi))
-        rows.extend([("UR", doi_url(paper.doi) if paper.doi else paper.sources[0].url), ("ER", "")])
+        if paper.doi:
+            rows.append(("UR", doi_url(paper.doi)))
+        elif paper.sources:
+            rows.append(("UR", paper.sources[0].url))
+        rows.append(("ER", ""))
         entries.append("\r\n".join(f"{tag}  - {_txt(value, 1500)}" for tag, value in rows))
     return "\r\n\r\n".join(entries) + ("\r\n" if entries else "")

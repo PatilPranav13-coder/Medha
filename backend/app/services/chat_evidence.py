@@ -8,9 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any
-from urllib.parse import urlsplit
 
 from websearch.answer import citations_are_valid
+from websearch.providers import public_source_host
 from websearch.ranking import Passage, rank_passages, sentence_candidates
 from websearch.service import SearchService
 
@@ -21,7 +21,7 @@ _NUMBER = re.compile(r"\[([1-9][0-9]{0,3})\]")
 _PUBLICATIONS = re.compile(
     r"^\s*(?:(?:please|can you|could you)\s+)*(?:find|list|suggest|recommend|show(?: me)?|search(?: for)?|which|what)"
     r"\s+(?:(?:a|an|the|some|recent|latest|most|relevant|peer.reviewed|research|scientific|scholarly|journal|review|\d+)\s+)*"
-    r"(?:papers?|publications?|preprints?|articles?|studies|references?)\b\s*(?:(?:on|about|for|of|regarding|discuss|cover)\s+)?",
+    r"(?:(?P<pubmed>pubmed)\s+)?(?:papers?|publications?|preprints?|articles?|studies|references?)\b\s*(?:(?:on|about|for|of|regarding|discuss|cover)\s+)?",
     re.I,
 )
 _STOP = frozenset("a an and are as at be by can did do does explain find for from how in is it list me of on or please research show that the their this to was were what when where which who why with".split())
@@ -32,6 +32,14 @@ _SLOTS = threading.BoundedSemaphore(4)
 def publication_topic(query: str) -> str | None:
     match = _PUBLICATIONS.match(query)
     return query[match.end():].strip(" ?.!") if match else None
+
+
+def pubmed_topic(query: str) -> str | None:
+    """Require the catalogue in the request prefix, never a hit inside a title."""
+    match = _PUBLICATIONS.match(query)
+    if match and match["pubmed"]:
+        return query[match.end():].strip(" ?.!")
+    return None
 
 
 @lru_cache(maxsize=1)
@@ -68,13 +76,8 @@ def number_sources(documents: list[Source], public: list[Source]) -> list[Source
         if index < len(documents):
             if not url.startswith("/api/projects/"):
                 continue
-        else:
-            try:
-                link = urlsplit(url)
-                if link.scheme not in {"https", "http"} or not link.hostname or link.username is not None or link.password is not None:
-                    continue
-            except ValueError:
-                continue
+        elif not public_source_host(url):
+            continue
         seen.add(url)
         sources.append({**row, "kind": row.get("kind") or "web", "snippet": str(row.get("snippet", ""))[:1200], "n": len(sources) + 1,
                         "retrieved_at": now})
@@ -102,6 +105,16 @@ _PRIVATE_RECORD = re.compile(
 _UNAVAILABLE_RECORD = re.compile(
     r"\b(?:undocumented|unpublished|unshared|unreleased|confidential|private|internal)\s+"
     r"(?:[\w-]+\s+){0,3}(?:experiment|trial|run|sample|prototype|rig|measurement|dataset|record|log|report|test)\b", re.I)
+
+
+def private_catalogue_query(query: str) -> bool:
+    # A user can accidentally paste a memory directive or unpublished lab
+    # identifiers in a public search. A public catalogue cannot resolve those.
+    return bool(_PRIVATE_RECORD.search(query) or _UNAVAILABLE_RECORD.search(query) or re.search(
+        r"\b(?:my|our)\s+(?:patient|client|customer|research subject|private file)\b|"
+        r"^\s*(?:please[,\s]+)?remember\b|\b(?:password|api[ _-]?key|secret key|access token)\b",
+        query, re.I,
+    ))
 
 
 def asks_for_private_record(query: str) -> bool:

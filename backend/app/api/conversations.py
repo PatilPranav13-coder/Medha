@@ -18,6 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 from starlette.types import Receive, Scope, Send
 
+from app.agent.service import clean
 from app.api.dependencies import get_current_user
 from app.api.projects import get_owned_project
 from app.core.config import settings
@@ -30,10 +31,10 @@ from app.services.generation_capacity import GenerationCapacity, GenerationSlot,
 from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt, select_memory_blocks
 from app.services.chat_evidence import (
     Source, asks_for_private_record, cited_sources, extract_answer, matching_evidence, number_sources,
-    publication_topic, search_web,
+    private_catalogue_query, publication_topic, pubmed_topic, search_web,
 )
 from app.services.public_search import search_public_docs
-from app.services.research import search_academic, search_preprints
+from app.services.research import search_academic, search_preprints, search_pubmed
 from app.services.retrieval import retrieve_context, retrieve_memories
 from app.services.memory_capture import capture_explicit_memory
 from app.workflows import resistor
@@ -138,6 +139,34 @@ def _dialogue_history(history: list[Message], include_source_text: bool) -> list
         else:
             previous.append({"role": item.role, "content": item.content})
     return previous
+
+
+async def _catalogue_turn(
+    query: str, topic: str, mode: str, search_mode: str, deadline: float,
+) -> tuple[TurnContext, LocalReply | None]:
+    """Named PubMed search is bibliographic. Only returned titles can be quoted."""
+    empty = TurnContext([], [], [])
+
+    def notice(text: str) -> tuple[TurnContext, LocalReply]:
+        return empty, LocalReply(text, "PubMed", "catalogue", "pubmed-v1")
+
+    if mode != "research":
+        return notice("Switch to Research to search PubMed. No search was sent.")
+    if search_mode not in {"auto", "always"}:
+        return notice("Web sources are off. Choose Auto or Always to search PubMed.")
+    if not 2 <= len(topic) <= 300:
+        return notice("Give me a public research topic between 2 and 300 characters.")
+    try:
+        async with asyncio.timeout(max(0.0, deadline - time.monotonic())):
+            status, records = await search_pubmed(topic)
+    except TimeoutError:
+        status, records = "unavailable", []
+    if status == "disabled":
+        return notice("PubMed search is disabled on this server. No search was sent.")
+    if status != "ok":
+        return notice("PubMed is temporarily unavailable. Please retry later.")
+    selected = matching_evidence(query, number_sources([], records))
+    return TurnContext([], selected, []), None
 
 
 async def _public_sources(content: str, mode: str, deadline: float) -> list[Source]:
@@ -562,6 +591,7 @@ async def _start_turn(
     category = classify_message(content)
     web_search = False
     private_record = category is None and asks_for_private_record(content)
+    catalogue_topic = pubmed_topic(content)
     local_reply = None
     model_name = conversation.model_name
     context = TurnContext([], [], [])
@@ -587,6 +617,14 @@ async def _start_turn(
         # The original text never goes to a search, embedding or inference service.
         reply = crisis_response() if category == "crisis" else refusal_response()
         local_reply = LocalReply(reply, "Medha safety", "safety", "safety-policy-v1")
+    elif catalogue_topic is not None:
+        if private_catalogue_query(catalogue_topic) or clean(db, catalogue_topic) != catalogue_topic:
+            raise HTTPException(422, "Use a public topic without private records or credentials.")
+        # No history, project embeddings or model calls are needed for a
+        # catalogue listing. Release the connection before any network wait.
+        db.close()
+        context, local_reply = await _catalogue_turn(content, catalogue_topic, mode, search_mode, deadline - 0.3)
+        web_search = local_reply is None
     elif (not private_record and mode == "engineering" and search_mode != "always"
           and (reply := resistor.chat_answer(content)) is not None):
         local_reply = LocalReply(reply, resistor.NAME, "calculator", resistor.VERSION)
@@ -603,7 +641,7 @@ async def _start_turn(
             db, user, conversation, content, mode, web_search, history, deadline - 0.3, build_target,
             private_record=private_record, backend=backend, extractive_only=extractive_only,
         )
-    eligible_contribution = contribute_to_pool and category is None and conversation.project_id is None
+    eligible_contribution = contribute_to_pool and category is None and catalogue_topic is None and conversation.project_id is None
     conversation_id, user_id, prior_update = conversation.id, user.id, conversation.updated_at
     replaced_ids = tuple(message.id for message in replaced_messages)
     title = conversation.title

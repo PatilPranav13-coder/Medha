@@ -66,6 +66,12 @@ Ordinary chat streams deltas immediately. For evidence-backed answers, clients r
 
 `code`, `research`, `architecture`, and `engineering` each use different model instructions. Retrieval includes only the active project's files, plus matching user-level and active-project memories. A conversation without an active project does not pull documents from other projects.
 
+## Scientific catalogues
+
+Signed-in `POST /api/papers/search` accepts `query` (2–300 characters), optional `limit` (1–20, default 12) and optional strict boolean `pubmed` (default false). PubMed requires operator enablement. Inspect the `providers` map for `ok`, `disabled` or `unavailable` per catalogue. Results preserve `published`, `publication_type`, `publication_date_conflict`, `retrieved_at` and the zero-based `abstract_source_index` into `sources`. Saved snapshots and RIS downloads remain scoped to the owning project. A legacy entry whose links all fail current checks can have an empty source list on read. New saves require a valid source.
+
+In Research, “Find PubMed papers on …” with web search enabled requests PubMed alone. An empty catalogue produces an abstention. Web Off, disabled configuration, malformed topic length or a provider failure produces a local notice. A recognized private query is rejected with 422. See [scientific source discovery](SCIENTIFIC_SEARCH.md).
+
 ## Unified research and computational additions
 
 Every endpoint below requires the authenticated owner's project. The OpenAPI schema at `/docs` describes request bodies.

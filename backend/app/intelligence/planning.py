@@ -17,6 +17,7 @@ from app.intelligence.contracts import Options, Plan, Workflow
 from app.intelligence.routing import RouteUnavailable, select_profile
 from app.intelligence.understanding import Intent, Task
 from app.services import ai
+from app.services.chat_evidence import pubmed_topic
 from app.services.model_context import PromptBudget
 from app.workflows import registry
 
@@ -101,6 +102,10 @@ def select_plan(db: Session, user_id: str, task: Task, options: Options, prompt:
         except ValueError:
             return stop("invalid_lab_inputs")
         plan.provider = "lab"
+        return plan
+    if pubmed_topic(prompt) is not None:
+        plan.provider = "extractive"
+        plan.plan = ["Check search permission", "Look up PubMed metadata only", "Cite matching titles"]
         return plan
     try:
         if dest.workflow == "factory":
