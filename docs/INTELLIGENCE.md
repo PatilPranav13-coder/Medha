@@ -156,3 +156,7 @@ In Intelligence, preview “Remember to build a website named Inkwell.” Confir
 ### Verification
 
 Run `python -m pytest backend/tests/test_intelligence_context.py backend/tests/test_private_memory_commands.py` from the repository root and `npm test` in `frontend/`. The test suite uses temporary databases and controlled providers. The Chrome signup test also exercises a saved technical reference, a preview and the selected citation after reload. These checks cover behavior and privacy boundaries. They do not measure real-model reasoning or production latency.
+
+### Conversation context and cited files
+
+Use [Conversation context](CONVERSATION_CONTEXT.md) in the workspace to inspect or disable the older-turn summary and reopen the exact project passages cited by saved replies. The model's context budget applies after retrieval. A saved answer reports whether older extracts and how many saved memories entered its prompt. Intelligence previews are separate from completed reply receipts. The public catalogue routes never receive the rolling summary.

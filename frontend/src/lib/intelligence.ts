@@ -1,3 +1,4 @@
+import type { Message } from "./api";
 import type { Platform } from "@/app/factory/types";
 
 const contextLabels = {
@@ -175,4 +176,59 @@ export function verificationSummary(evidence: Receipt["verification"]) {
   if (evidence.kind === "message") return "Message saved · Answer unverified";
   if (evidence.kind === "safety") return "Local safety response";
   return "No verification result";
+}
+
+export type FileReceipt = {
+  message_id: string;
+  source_number: number;
+  document_id: string;
+  filename: string;
+  page: number | null;
+  chunk: number;
+  sha256: string;
+};
+
+export type ConversationContext = {
+  enabled: boolean;
+  summary: { turns: number; lines: string[]; updated_at: string } | null;
+  attachments: FileReceipt[];
+};
+
+export function conversationContextRequest(id: string, enabled?: boolean) {
+  if (!isRecordId(id)) throw new Error("Invalid conversation.");
+  const path = "/api/conversations/" + id + "/context";
+  if (enabled === undefined) return { path, init: { method: "GET" } };
+  // The server derives both excerpts and file references from this chat.
+  if (typeof enabled !== "boolean") throw new Error("Invalid summary setting.");
+  return { path, init: { method: "PATCH", body: JSON.stringify({ enabled }) } };
+}
+
+export function documentPassageLink(project: string | null, file: FileReceipt): string | null {
+  const page = file.page ?? 1;
+  if (!isRecordId(project) || !isRecordId(file.document_id)
+    || !Number.isSafeInteger(page) || page < 1
+    || !Number.isSafeInteger(file.chunk) || file.chunk < 1) return null;
+  // Build a local reader link without trusting a filename or a supplied URL.
+  return "/papers/reader?" + new URLSearchParams({
+    project, document: file.document_id, chunk: String(file.chunk), page: String(page),
+  });
+}
+
+export function fileCitationLink(file: FileReceipt): string | null {
+  if (!isRecordId(file.message_id) || !Number.isSafeInteger(file.source_number) || file.source_number < 1) return null;
+  return "#source-" + file.message_id + "-" + file.source_number;
+}
+
+type ContextMessage = Pick<Message, "role" | "model_provider" | "content" | "summary_used" | "memory_count">;
+
+export function promptContextLabel(message: ContextMessage, streaming: boolean): string {
+  const { role, content, model_provider, summary_used, memory_count = 0 } = message;
+  if (streaming || role !== "assistant" || !content || !model_provider
+    || ["extractive", "safety", "memory", "calculator", "catalogue"].includes(model_provider)) return "";
+  const items = [];
+  if (summary_used === true) items.push("an earlier chat summary");
+  if (Number.isSafeInteger(memory_count) && memory_count > 0 && memory_count <= 6) {
+    items.push(memory_count === 1 ? "1 saved memory" : memory_count + " saved memories");
+  }
+  return items.length ? "Prompt included " + items.join(" and ") + "." : "";
 }

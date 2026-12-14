@@ -36,7 +36,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { MemoryPanel } from "./memory-panel";
-import { chatSharing, conversationModel, conversationTitle, isMemoryCommand, isRecordId } from "@/lib/intelligence";
+import { ConversationContextPanel } from "./conversation-context";
+import { chatSharing, conversationModel, conversationTitle, isMemoryCommand, isRecordId, promptContextLabel } from "@/lib/intelligence";
 import { supportedFiles } from "../app/library/types";
 import React, { FormEvent, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
@@ -61,6 +62,7 @@ import {
 } from "@/lib/api";
 
 import { citationParts, remarkCitations } from "@/lib/citation-links.mjs";
+import { catalogueLink, providerName, publicationDates, publicationKind } from "@/lib/source-provenance";
 
 const MODE_INFO: { id: Mode; name: string; summary: string; icon: typeof Code2 }[] = [
   { id: "code", name: "Code", summary: "Write, debug and understand software.", icon: Code2 },
@@ -287,7 +289,11 @@ export function Workspace() {
             });
           }
           const sources = Array.isArray(event.sources) ? event.sources as Source[] : [];
-          setMessages((current) => current.map((message) => message.id === temporaryId ? { ...message, sources, model_name: String(event.model || modelName), model_provider: String(event.model_provider || "") } : message));
+          setMessages((current) => current.map((message) => message.id === temporaryId ? {
+            ...message, sources, model_name: String(event.model || modelName), model_provider: String(event.model_provider || ""),
+            summary_used: event.summary_used === true,
+            memory_count: typeof event.memory_count === "number" ? event.memory_count : 0,
+          } : message));
         },
         onError: (message) => {
           setStreamError(message);
@@ -350,7 +356,7 @@ export function Workspace() {
 
   const regenerate = async (message: Message) => {
     if (!activeConversationId || isStreaming) return;
-    setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content: "", sources: [] } : item));
+    setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content: "", sources: [], summary_used: false, memory_count: 0 } : item));
     await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/regenerate`, { search_mode: searchMode }, activeConversationId, message.id);
   };
 
@@ -634,6 +640,11 @@ export function Workspace() {
 
       {rightOpen && <aside className="context-panel" id="workspace-context">
         <div className="context-head"><div><span className="eyebrow">WORKSPACE CONTEXT</span><h2>{activeProject ? activeProject.name : "Project context"}</h2></div><button className="icon-button context-close" onClick={() => setRightOpen(false)} aria-label="Close context panel"><X size={16} /></button></div>
+        {activeConversation && <ConversationContextPanel key={activeConversation.id}
+          conversation={activeConversation} busy={isLoadingMessages || isStreaming} fileCount={documents.length}
+          onShowCitation={() => {
+            if (window.matchMedia("(max-width: 980px)").matches) window.requestAnimationFrame(() => setRightOpen(false));
+          }} />}
         <section className="context-section">
           <div className="context-section-head"><div><span>PROJECT FILES</span><small>{documents.length} saved</small></div><button className="small-icon-button" onClick={() => activeProjectId ? fileInput.current?.click() : setProjectDialog(true)} aria-label={activeProjectId ? "Add project file" : "Create a project to add files"}><Plus size={15} /></button></div>
           {!activeProject && <div className="context-empty"><FileCode2 size={18} /><p>Choose a project to keep files, conversations and instructions together.</p><button onClick={() => setProjectDialog(true)}>Create project</button></div>}
@@ -669,6 +680,7 @@ function MessageRow({
   const [draft, setDraft] = useState(message.content);
   const [copied, setCopied] = useState(false);
   const isUser = message.role === "user";
+  const promptContext = promptContextLabel(message, streaming);
 
   const copy = async () => {
     try {
@@ -692,6 +704,7 @@ function MessageRow({
           {streaming && message.content && <span className="typing-cursor" />}
         </div>}
         {!isUser && message.sources?.length > 0 && <div className="source-grid">{message.sources.map((source, index) => <SourceCard key={`${source.url}-${index}`} source={source} messageId={message.id} />)}</div>}
+        {promptContext && <p style={{ color: "var(--text-soft)", fontSize: "12px", marginTop: "8px" }}>{promptContext}</p>}
         {!editing && <div className="message-actions">
           <button onClick={() => void copy()} title="Copy message">{copied ? <Check size={13} /> : <Copy size={13} />}<span>{copied ? "Copied" : "Copy"}</span></button>
           {message.role === "assistant" && !disabled && !message.id.startsWith("stream-") && <Link className="save-reply" href={`/library?reply=${encodeURIComponent(message.id)}${projectId ? "&project=" + encodeURIComponent(projectId) : ""}`}><Library size={13} />Save to library</Link>}
@@ -706,13 +719,27 @@ function MessageRow({
 function SourceCard({ source, messageId, compact = false }: { source: Source; messageId?: string; compact?: boolean }) {
   const external = source.url.startsWith("https://") || source.url.startsWith("http://");
   const privateSource = source.url.startsWith("/api/projects/");
-  const href = privateSource ? (source.reader_path?.startsWith("/papers/reader?") ? source.reader_path : `${apiBase}${source.url}`) : source.url;
-  return <div id={messageId && source.n ? `source-${messageId}-${source.n}` : undefined} className={`source-card ${compact ? "compact" : ""}`}>
-    <span className="source-kind">{source.n ? `[${source.n}] ` : ""}{source.kind || "REFERENCE"}</span>
-    {external || privateSource ? <a href={href} target="_blank" rel="noopener noreferrer">{source.title}</a> : <strong>{source.title}</strong>}
-    {(source.authors || source.year || source.published || source.venue) && <small>{[source.authors, source.published || source.year, source.venue].filter(Boolean).join(" · ")}</small>}
-    {source.snippet && <p>{source.snippet}</p>}
+  const scholarly = source.kind === "academic" || source.kind === "preprint";
+  const href = scholarly ? catalogueLink(source.url, source.provider)
+    : privateSource ? (source.reader_path?.startsWith("/papers/reader?") ? source.reader_path : `${apiBase}${source.url}`)
+    : external ? source.url : null;
+  const description = [source.authors, !scholarly && (source.published || source.year), source.venue].filter(Boolean).join(" · ");
+  return <div id={messageId && source.n ? `source-${messageId}-${source.n}` : undefined} tabIndex={messageId && source.n ? -1 : undefined} className={`source-card ${compact ? "compact" : ""} ${scholarly ? "scientific-source" : ""}`}>
+    <span className="source-kind">
+      {source.n ? `[${source.n}] ` : ""}
+      {scholarly ? providerName(source.provider) : source.kind || "REFERENCE"}
+    </span>
+    {href ? <a href={href} target="_blank" rel="noopener noreferrer">{source.title}</a> : <strong>{source.title}</strong>}
+    {scholarly && <small>
+      {publicationKind(source.publication_type ?? (source.kind === "preprint" ? "preprint" : undefined))} · {publicationDates(source)}
+    </small>}
+    {description && <small>{description}</small>}
+    {scholarly && <small>Catalogue metadata</small>}
+    {source.snippet && (scholarly ? <details open={!compact && source.snippet.length <= 240}>
+      <summary>Abstract excerpt</summary>
+      <p>{source.snippet}</p>
+    </details> : <p>{source.snippet}</p>)}
     {source.attribution && <small>{source.attribution}</small>}
-    {!compact && source.retrieved_at && <small>Retrieved {source.retrieved_at.slice(0, 10)}</small>}
+    {!scholarly && !compact && source.retrieved_at && <small>Retrieved {source.retrieved_at.slice(0, 10)}</small>}
   </div>;
 }

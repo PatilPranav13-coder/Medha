@@ -38,6 +38,13 @@ def is_memory_instruction(message: str) -> bool:
     return _REMEMBER.match(message) is not None
 
 
+def sensitive_value(text: str) -> bool:
+    # Normalize separators only for detection. Preserve the actual units,
+    # punctuation and identifiers in a permitted engineering note.
+    normalized = re.sub(r"[\s_-]+", " ", text)
+    return bool(_SENSITIVE.search(normalized) or redact(text) != text)
+
+
 def memory_fact(message: str) -> str | None:
     match = _REMEMBER.match(message)
     if not match:
@@ -46,10 +53,7 @@ def memory_fact(message: str) -> str | None:
     fact = re.sub(r"^that(?:\s+|$)", "", fact, count=1, flags=re.IGNORECASE).strip()
     if not fact or len(fact) > 4000:
         return None
-    # Normalize separators only for detection. Preserve the actual units,
-    # punctuation and identifiers in a permitted engineering note.
-    normalized = re.sub(r"[\s_-]+", " ", fact)
-    if _SENSITIVE.search(normalized) or redact(fact) != fact:
+    if sensitive_value(fact):
         return None
     return fact
 

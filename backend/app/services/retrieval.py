@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import math
+from hashlib import sha256
 import unicodedata
 from collections import Counter
 from urllib.parse import urlencode
@@ -222,6 +223,8 @@ async def retrieve_context(db: Session, user_id: str, project_id: str | None, qu
          "url": f"/api/projects/{project_id}/research/citations/{item['document_id']}/{item['chunk']}",
          "reader_path": "/papers/reader?" + urlencode({"project": project_id, "document": item["document_id"],
                                                        "chunk": item["chunk"], "page": item["page"] or 1}),
+         "document_id": item["document_id"],
+         "passage_sha256": sha256(item["passage"].encode("utf-8")).hexdigest(),
          "snippet": item["passage"]}
         for item in hits
         if (item["document_id"], item["chunk"] - 1, item["passage"], item["page"], item["filename"]) in current

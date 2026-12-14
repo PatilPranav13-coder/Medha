@@ -23,10 +23,12 @@ from app.intelligence.planning import select_plan
 from app.intelligence.routing import RouteUnavailable
 from app.intelligence.understanding import Task, classify
 from app.models import User
-from app.services.memory_capture import is_memory_instruction
+from app.services.chat_evidence import asks_for_private_record, blocked_public_query, pubmed_topic
 from app.services.generation_capacity import wait_for_disconnect
+from app.services.memory_capture import is_memory_instruction
 from app.workflows import router as lab
 from safety.policy import classify_message
+from websearch.answer import should_search
 
 
 def fingerprint(prompt: str) -> str:
@@ -52,6 +54,13 @@ async def preview(db: Session, user: User, body: Intake) -> Receipt:
     remember = not safety and memory_request(db, body.prompt)
     if safety or remember:
         options = Options(project_id=body.project_id)
+    elif (
+        pubmed_topic(body.prompt) is not None
+        or (task.intent in {"chat", "coding", "research"}
+            and not asks_for_private_record(body.prompt)
+            and should_search(body.prompt, options.search_mode))
+    ) and blocked_public_query(db, body.prompt):
+        raise HTTPException(422, "Use a public topic without private records or credentials.")
     elif clean(db, [body.prompt, options.inputs]) != [body.prompt, options.inputs]:
         raise HTTPException(422, "Remove credentials before submitting this task.")
     refs = await references(db, user.id, options.project_id, body.prompt, task, safety=safety or remember)

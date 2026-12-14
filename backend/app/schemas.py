@@ -67,6 +67,11 @@ class ConversationCreate(BaseModel):
     model_name: str | None = None
 
 
+class SummaryChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    enabled: bool
+
+
 class ConversationUpdate(BaseModel):
     title: str = Field(min_length=1, max_length=180)
 
@@ -115,6 +120,8 @@ class MessageView(BaseModel):
     model_provider: str = ""
     model_version: str = ""
     latency_ms: int | None = None
+    summary_used: bool = False
+    memory_count: int = 0
     sources: list[dict[str, Any]]
     created_at: datetime
 
