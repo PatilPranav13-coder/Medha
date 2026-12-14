@@ -1,0 +1,62 @@
+name: Preserve the 14 December Medha language research files
+on:
+  push:
+    branches: [codex/publish-language-20261214]
+    paths: [.github/workflows/publish-language-20261214.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    if: github.repository == 'PatilPranav13-coder/Medha' && github.ref == 'refs/heads/codex/publish-language-20261214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verify files and attach them only to the matching unpublished draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: PatilPranav13-coder/Medha
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$(mktemp -d)"
+          api="repos/$GH_REPO"
+          tag=medha-language-2026-12-14
+          release="$api/releases/481319192"
+          check_draft() {
+            gh api "$release" | jq -e '
+              .draft == true and .prerelease == true and
+              .tag_name == "medha-language-2026-12-14" and
+              .target_commitish == "b3d58ea6ec585a237a300f5b6860d299e97815dd"
+            ' > /dev/null
+          }
+          check_draft
+          # Restore the original two Actions archives and the two supplemental
+          # files. No source checkout, execution or extraction of downloaded data.
+          gh api "$api/actions/artifacts/16717931664/zip" > medha-language.zip
+          gh api "$api/actions/artifacts/16721260995/zip" > medha-language-comparison.zip
+          gh api "$api/git/blobs/4635b941eddc020935833e11cbaf52bf71dc20a1" --jq .content | base64 --decode > medha-language-research.zip
+          gh api "$api/git/blobs/5ffdad96539350cef023b494a30abd25fecb23aa" --jq .content | base64 --decode > medha-language-tasks.csv
+          cat > SHA256SUMS <<'SUMS'
+          7924c5a5db8da4fb95cda2b2916ae784942d98f9326c47b72c6ef926527157fc  medha-language-comparison.zip
+          1990949d7705aea7a0661e2c1175543d4c7a2fb985795e9e2be10ed8f325d2c4  medha-language-research.zip
+          b05f797b551cc12bc1c25e671665a5189c403b6ba56b8d1fcbbd0e092d6a725b  medha-language-tasks.csv
+          d27ea9e39f0d6f99bc7f9ff33a538d035ce2f9d0074156494ce0c0a5aff9be1b  medha-language.zip
+          SUMS
+          sha256sum --check SHA256SUMS
+          check_draft
+          # Permit retry after a partial transfer. Never overwrite a file.
+          gh api "$release/assets" > existing.json
+          for file in medha-language.zip medha-language-comparison.zip medha-language-research.zip medha-language-tasks.csv SHA256SUMS; do
+            expected="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            if jq -e --arg name "$file" 'any(.[]; .name == $name)' existing.json > /dev/null; then
+              jq -e --arg name "$file" --arg digest "$expected" 'any(.[]; .name == $name and .digest == $digest)' existing.json > /dev/null
+            else
+              check_draft
+              gh release upload "$tag" "$file" --repo "$GH_REPO"
+            fi
+          done
