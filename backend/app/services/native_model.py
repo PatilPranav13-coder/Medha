@@ -51,7 +51,8 @@ def native_status() -> dict:
 
 def _file_identity(path: Path) -> tuple:
     stat = path.stat()
-    return str(path.resolve()), stat.st_size, stat.st_mtime_ns
+    return (str(path.resolve()), stat.st_size, stat.st_mtime_ns, settings.native_format,
+            settings.native_device, settings.native_adapter_sha256)
 
 
 def _load() -> tuple:
@@ -87,13 +88,23 @@ def _load() -> tuple:
                 planner = net.science_planner
                 heads = (planner.topic, planner.role, *planner.form.values())
                 extra["planner_parameters"] = sum(head.weights.numel() + head.bias.numel() for head in heads)
+        elif settings.native_format == "qwen_adapter":
+            from medha_local_llm.language_adapter import load_adapted
+            from medha_local_llm.qwen import BASE, REVISION
+
+            net, tokenizer = load_adapted(path, settings.native_adapter_sha256, device)
+            window = net.config.block_size
+            extra = {"format": "qwen_adapter", "base_model": BASE, "base_revision": REVISION}
         else:
             net, tokenizer = load_checkpoint(path, device)
             window = net.config.block_size
         if settings.native_format == "decoder" and not hasattr(tokenizer, "encode_chat"):
             raise ValueError("This checkpoint predates the native chat tokenizer.")
-        with path.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if settings.native_format == "qwen_adapter":
+            digest = settings.native_adapter_sha256  # verified against the actual bytes by load_adapted
+        else:
+            with path.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
     except Exception as exc:
         # Pickle errors can include arbitrary checkpoint strings: expose no raw exception.
         raise ValueError("The native checkpoint is corrupt or incompatible with this model runtime.") from exc
@@ -175,6 +186,9 @@ def native_prompt_budget() -> PromptBudget:
         return PromptBudget(window, output, lambda text: max(len(v.encode(text)) for v in tokenizer.values()),
                             per_message=1, template=2)
     window, output = _native_limits(net.config.block_size)
+    if settings.native_format == "qwen_adapter":
+        # ChatML surrounds each role with start, newline, end and newline tokens.
+        return PromptBudget(window, output, lambda text: len(tokenizer.encode(text)), per_message=5, template=3)
     # encode_chat uses one role marker per turn, a BOS and an assistant prefix.
     return PromptBudget(window, output, lambda text: len(tokenizer.encode(text)), per_message=1, template=2)
 
@@ -225,12 +239,13 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
             # framing. Only reuse KV from the decoder chat serialization.
             prefix_cache, prefix_length = (None, 0)
             checkpoint_sha256 = _metadata.get("checkpoint_sha256")
-            if cache_dtype is None and unified is None and checkpoint_sha256:
+            if cache_dtype is None and settings.native_format == "decoder" and checkpoint_sha256:
                 prefix_cache, prefix_length = _cached_system_prefix(
                     net, tokenizer, device, messages, checkpoint_sha256
                 )
             # Use the verified decoder settings for the science planner.
-            sampling = {"top_k": 1} if unified is not None and unified.science_planner else {"temperature": 0.7, "top_p": 0.9}
+            greedy = settings.native_format == "qwen_adapter" or (unified is not None and unified.science_planner)
+            sampling = {"top_k": 1} if greedy else {"temperature": 0.7, "top_p": 0.9}
             output = net.generate(
                 tokens, max_new_tokens=limit,
                 eos_token_id=tokenizer.eos_token_id, cache_dtype=cache_dtype,

@@ -38,6 +38,7 @@ class Settings:
     storage_dir: str = os.getenv("MEDHA_STORAGE_DIR", "./data/private-documents")
     native_checkpoint: str = os.getenv("MEDHA_NATIVE_CHECKPOINT", "")
     native_format: str = os.getenv("MEDHA_NATIVE_FORMAT", "decoder")
+    native_adapter_sha256: str = os.getenv("MEDHA_NATIVE_ADAPTER_SHA256", "")
     native_device: str = os.getenv("MEDHA_NATIVE_DEVICE", "cpu")
     native_kv_cache_dtype: str = os.getenv("MEDHA_NATIVE_KV_CACHE_DTYPE", "none").strip().lower()
     native_max_tokens: int = int(os.getenv("MEDHA_NATIVE_MAX_TOKENS", "128"))
@@ -82,8 +83,12 @@ class Settings:
     generation_queue_seconds: float = float(os.getenv("MEDHA_GENERATION_QUEUE_SECONDS", "15"))
 
     def __post_init__(self) -> None:
-        if self.native_format not in {"decoder", "unified"}:
-            raise ValueError("MEDHA_NATIVE_FORMAT must be decoder or unified.")
+        if self.native_format not in {"decoder", "unified", "qwen_adapter"}:
+            raise ValueError("MEDHA_NATIVE_FORMAT must be decoder, unified or qwen_adapter.")
+        if self.native_format == "qwen_adapter" and (
+            len(self.native_adapter_sha256) != 64 or any(c not in "0123456789abcdef" for c in self.native_adapter_sha256)
+        ):
+            raise ValueError("Set MEDHA_NATIVE_ADAPTER_SHA256 to the trusted lowercase SHA-256 digest.")
         if self.ai_provider == "native" and self.native_format == "unified" and len(self.configured_models) > 1:
             raise ValueError("A unified native checkpoint must use one public model name.")
         if not 1 <= self.max_output_tokens < self.chat_window:

@@ -53,12 +53,18 @@ class ModelConfig:
     rotary_base: float = 10_000.0
     rms_norm_eps: float = 1e-5
     tie_embeddings: bool = True
+    ffn_width: int | None = None
+    qkv_bias: bool = False
 
     def __post_init__(self) -> None:
         if self.vocab_size <= 0 or self.block_size <= 0 or self.n_layers <= 0:
             raise ValueError("vocab_size, block_size, and n_layers must be positive.")
         if self.n_embed <= 0 or self.n_heads <= 0 or self.n_kv_heads <= 0:
             raise ValueError("Embedding and attention dimensions must be positive.")
+        if self.ffn_width is not None and (type(self.ffn_width) is not int or self.ffn_width < 1):
+            raise ValueError("Expected positive integer feed-forward width.")
+        if type(self.qkv_bias) is not bool:
+            raise ValueError("qkv_bias must be a boolean.")
         if self.n_embed % self.n_heads:
             raise ValueError("n_embed must be divisible by n_heads.")
         if self.n_heads % self.n_kv_heads:
@@ -114,9 +120,9 @@ class GroupedQueryAttention(nn.Module):
         self.head_dim = config.head_dim
         self.rotary_base = config.rotary_base
         self.dropout = config.dropout
-        self.q_proj = nn.Linear(config.n_embed, self.n_heads * self.head_dim, bias=False)
-        self.k_proj = nn.Linear(config.n_embed, self.n_kv_heads * self.head_dim, bias=False)
-        self.v_proj = nn.Linear(config.n_embed, self.n_kv_heads * self.head_dim, bias=False)
+        self.q_proj = nn.Linear(config.n_embed, self.n_heads * self.head_dim, bias=config.qkv_bias)
+        self.k_proj = nn.Linear(config.n_embed, self.n_kv_heads * self.head_dim, bias=config.qkv_bias)
+        self.v_proj = nn.Linear(config.n_embed, self.n_kv_heads * self.head_dim, bias=config.qkv_bias)
         self.out_proj = nn.Linear(config.n_embed, config.n_embed, bias=False)
 
     def forward(
@@ -187,7 +193,7 @@ class SwiGLU(nn.Module):
 
     def __init__(self, config: ModelConfig) -> None:
         super().__init__()
-        hidden = int((8 * config.n_embed / 3 + 63) // 64 * 64)
+        hidden = config.ffn_width or int((8 * config.n_embed / 3 + 63) // 64 * 64)
         self.gate_proj = nn.Linear(config.n_embed, hidden, bias=False)
         self.up_proj = nn.Linear(config.n_embed, hidden, bias=False)
         self.down_proj = nn.Linear(hidden, config.n_embed, bias=False)
@@ -270,9 +276,13 @@ class MedhaTransformer(nn.Module):
         past_key_values: KVCache | None = None,
         use_cache: bool = False,
         cache_position: int | None = None,
+        *,
+        last_logit_only: bool = False,
     ) -> tuple[Tensor, Tensor | None] | tuple[Tensor, Tensor | None, KVCache]:
         if tokens.ndim != 2 or not tokens.numel():
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
+        if last_logit_only and targets is not None:
+            raise ValueError("Full logits are required with training targets.")
         if targets is not None and (targets.shape != tokens.shape or targets.dtype != torch.long):
             raise ValueError("Training targets must be int64 with the same shape as tokens.")
         past_len = (
@@ -292,7 +302,9 @@ class MedhaTransformer(nn.Module):
                 hidden, present = block(hidden, past, use_cache, cache_position)
             if present is not None:
                 presents.append(present)
-        logits = self.lm_head(self.norm(hidden))
+        # Prefill only needs the final prediction. A 4096 x 151936 float32
+        # logits tensor alone would otherwise consume over 2 GiB per prompt.
+        logits = self.lm_head(self.norm(hidden[:, -1:] if last_logit_only else hidden))
         loss = None
         if targets is not None:
             # A fully masked microbatch contributes no loss or gradients. The
@@ -380,10 +392,10 @@ class MedhaTransformer(nn.Module):
                     value_buffer[..., :prefix_length, :].copy_(value)
                 logits, _, cache = self(
                     context[:, prefix_length:], past_key_values=cache, use_cache=True,
-                    cache_position=prefix_length,
+                    cache_position=prefix_length, last_logit_only=True,
                 )
             else:
-                result = self(context, use_cache=use_cache)
+                result = self(context, use_cache=use_cache, last_logit_only=True)
                 logits, _, cache = result if use_cache else (*result, None)
             static_cache = bool(use_cache and cache_dtype is None)
             cache_position = context.shape[1]
@@ -452,7 +464,7 @@ class MedhaTransformer(nn.Module):
                                           for key, value in cache)
                     else:
                         context = output[:, -self.config.block_size:]
-                        logits, _ = self(context)
+                        logits, _ = self(context, last_logit_only=True)
         finally:
             self.train(original_mode)
         return output

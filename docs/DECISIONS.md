@@ -235,3 +235,7 @@ Use migration 0021 for paused-run recovery and recent worker capabilities. Build
 - Classify locally first with English rules and fixed capability and risk floors. Optional structured review may only add exact prompt excerpts. Inference never edits the execution contract. Use the existing project retrieval boundaries and treat retrieved text as data.
 - Keep the existing chat model registry by default. Gateway routing is operator-controlled. Rank only authorized profiles with available budgets and authenticated benchmark evidence where present. Avoid invented scores. A changed selection requires a fresh preview.
 - Store one private task row because a plan can be blocked, refused or cancelled before any execution record exists. Keep messages, run evidence, cancellation, approvals and charges in their current systems. Show unavailable environments honestly. See [INT-01](INTELLIGENCE.md) for the demonstration and limitations.
+
+## CPU language adaptation
+
+Use a hash-pinned open instruction model in the native transformer for a measurable baseline. Keep the architecture and weight defaults of existing checkpoints. Limiting the update to the final feed-forward projection permits exact reuse of the frozen features on CPU. Keep weights out of Git and deployment opt-in. Publish paired scores on both synthetic holdouts and the existing capability bank before considering broader use. See [training Medha on an open language model](LANGUAGE_TRANSFER.md).
