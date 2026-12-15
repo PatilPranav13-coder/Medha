@@ -1,5 +1,9 @@
 # Launch decisions
 
+## 15 December 2026 — Training regression
+
+Reject the first lesson adapter. Its target loss fell but greedy code completions and missing-record behavior regressed. Start again from the pinned parent and mix in previous training examples to mitigate forgetting. Remove the pressure to imitate an unadapted model that often exceeded the short answer budget. Report the original regression set and a fresh audit separately to disclose reuse. Automatic promotion remains disabled.
+
 ## 15 December 2026 — Creative tools and adapter continuation
 
 Route general questions in Medha Intelligence to a dedicated Chat prompt. Previously, both Chat and Code used programming instructions. New browser sessions start in Chat. Keep the existing API default for older clients.

@@ -29,6 +29,23 @@ class TutorTests(unittest.TestCase):
                     val, unit, source = item.answer.split()
                     self.assertIn(val + " " + unit, item.history[0].splitlines()[int(source[1])-1])
 
+    def test_replay_and_audit_are_separate(self):
+        training = tutor.curriculum()
+        self.assertEqual(len(training), 372)
+        self.assertEqual(len({i.history for i in training}), len(training))
+        blocked = {row.key for row in training}
+        histories = {row.history for row in training}
+        for split in ("dev", "test", "audit"):
+            rows = tutor.lessons(split)
+            self.assertTrue(blocked.isdisjoint(row.key for row in rows))
+            self.assertTrue(histories.isdisjoint(row.history for row in rows))
+            blocked.update(row.key for row in rows)
+            histories.update(row.history for row in rows)
+        for i in range(0, len(rows), 7):
+            self.assertTrue(rows[i].answer.startswith("-"))
+            self.assertFalse(rows[i+1].answer.startswith("-"))
+            self.assertEqual(rows[i+2].answer, "unknown")
+
     def test_keep_backbone_and_parent_unchanged(self):
         import copy
         torch.manual_seed(123)
