@@ -109,3 +109,19 @@ CI/owner operations when Docker is absent locally.
 The node_server@1 build stage reuses Node.js 24.22.3 and the frontend's reviewed TypeScript 5.9.3, @types/node 22.20.5 and undici-types 6.21.0 integrity pins. TypeScript checks application code, the Node declarations check its built-in modules, and undici-types supplies the transitive HTTP definitions. npm ci runs only during image construction against the checked-in lock with lifecycle scripts disabled. No candidate files enter that stage.
 
 The owner approved Chromium for the isolated browser check. Dockerfile.node_web pins the Node build image and Microsoft's Playwright v1.66.0 Noble image by SHA-256. The latter supplies the Chromium headless shell and its runtime libraries. The observer speaks to that executable over a private pipe using only Node built-ins. There is no new production application package. Changing the toolchain requires reviewing its lock and image digests, rebuilding, rerunning the Docker tests and pinning the resulting image ID on the worker.
+
+## Editable documents and PDF export
+
+The owner approved pinned free document libraries and their required packages. The server builds files from bounded plain text and library-supplied templates. It never opens a submitted Office template, loads a remote font or executes a document macro. Review these packages during security updates, especially native wheels and the bundled PDF font.
+
+| Package | Pin | Use |
+|---|---|---|
+| python-docx | 1.2.0 | Editable Word headings, paragraphs and bullet lists |
+| python-pptx | 1.0.2 | Editable PowerPoint slides and text boxes |
+| reportlab | 5.1.3 | In-memory paginated PDF with embedded Vera font subsets |
+| pillow | 13.0.0 | Image dependency of python-pptx and ReportLab |
+| lxml | 6.2.1 | Office Open XML serialization for both Office writers |
+| XlsxWriter | 3.3.6 | python-pptx package requirement for Office workbook handling |
+| charset-normalizer | 3.5.3 | ReportLab text-encoding dependency |
+
+The optional image classifier and continued adapter use the existing CPU PyTorch 2.15.0 installation. The operator retrieves the public, digest-pinned [ResNet-18 weights](https://pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html) and ImageNet labels separately. Verify acceptable use for the intended deployment. No model or training image is included in Git. Browser media decoding and recording use platform APIs.

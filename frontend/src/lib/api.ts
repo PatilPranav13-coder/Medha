@@ -1,4 +1,4 @@
-export type Mode = "code" | "research" | "architecture" | "engineering";
+export type Mode = "chat" | "code" | "research" | "architecture" | "engineering";
 export type BuildTarget = "auto" | "apple" | "android" | "windows" | "cross_platform";
 
 export interface User {

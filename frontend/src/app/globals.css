@@ -174,7 +174,7 @@ a { color: var(--accent); }
 .welcome-panel h1 { margin: 15px 0 12px; font: 400 clamp(34px, 5.1vw, 51px)/1.08 ui-serif, Georgia, serif; letter-spacing: -.045em; }
 .welcome-panel h1 span { color: #9cb1ff; }
 .welcome-copy { max-width: 430px; margin: 0 auto 28px; color: var(--muted); font-size: 12px; }
-.mode-cards { display: grid; grid-template-columns: repeat(4, minmax(110px, 1fr)); gap: 9px; margin: 0 auto; }
+.mode-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin: 0 auto; }
 .mode-card { min-height: 106px; display: grid; align-content: start; justify-items: start; gap: 7px; border: 1px solid var(--border); border-radius: 10px; background: color-mix(in srgb, var(--panel) 66%, transparent); padding: 11px; text-align: left; transition: .16s ease; }
 .mode-card:hover, .mode-card.picked { transform: translateY(-1px); border-color: #9bb0ff4b; background: var(--accent-wash); }
 .mode-card > span { width: 27px; height: 27px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 8px; color: var(--accent); }
@@ -323,6 +323,7 @@ a { color: var(--accent); }
   :root { --sidebar-width: 245px; --context-width: 280px; }
   .chat-inner, .composer-area { padding-right: 24px; padding-left: 24px; }
   .mode-cards { grid-template-columns: repeat(2, minmax(130px, 1fr)); max-width: 420px; }
+  .mode-card:first-child { grid-column: 1 / -1; min-height: 0; grid-template-columns: auto auto 1fr; align-items: center; }
   .mode-card { min-height: 86px; }
 }
 @media (max-width: 980px) {

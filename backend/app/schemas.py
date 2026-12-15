@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-Mode = Literal["code", "research", "architecture", "engineering"]
+Mode = Literal["chat", "code", "research", "architecture", "engineering"]
 BuildTarget = Literal["auto", "apple", "android", "windows", "cross_platform"]
 
 

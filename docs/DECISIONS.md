@@ -1,5 +1,13 @@
 # Launch decisions
 
+## 15 December 2026 — Creative tools and adapter continuation
+
+Route general questions in Medha Intelligence to a dedicated Chat prompt. Previously, both Chat and Code used programming instructions. New browser sessions start in Chat. Keep the existing API default for older clients.
+
+Use the published adapter as the starting point for continued training. Keep new weights opt-in, require an independently pinned base and record results against the previous release. The training examples and measurements are synthetic. A lower loss cannot justify changing the public model. No user messages or media enter this training job.
+
+Separate tools from model capabilities. The browser generates the game, graphics and short videos locally. The server accepts plain-text export drafts and fixed-size RGB crops on explicit actions. A shared tab can contain private overlays, so the browser requires a tab choice, rejects window and screen capture, omits audio and stops after sampling. Social links are navigation links only. The server never requests them. Generated prompts require review and start with web search and data-pool contribution off. [Setup and limits](CREATE_AND_LEARN.md)
+
 ## 13 December 2026 — Native skill trials
 
 Keep the small decoders out of the launch router. They need separate scores for task-specific behavior, wording changes, new numerical ranges and general conversation. The six-turn test now withholds the target values from the last question. Prior task fingerprints are incompatible. Native temperature zero selects deterministic greedy decoding.

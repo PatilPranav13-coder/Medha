@@ -36,6 +36,7 @@ class Settings:
     semantic_scholar_api_key: str = os.getenv("MEDHA_SEMANTIC_SCHOLAR_API_KEY", "")
     cookie_secure: bool = os.getenv("MEDHA_COOKIE_SECURE", "false").lower() == "true"
     storage_dir: str = os.getenv("MEDHA_STORAGE_DIR", "./data/private-documents")
+    vision_dir: str = os.getenv("MEDHA_VISION_DIR", "")
     native_checkpoint: str = os.getenv("MEDHA_NATIVE_CHECKPOINT", "")
     native_format: str = os.getenv("MEDHA_NATIVE_FORMAT", "decoder")
     native_adapter_sha256: str = os.getenv("MEDHA_NATIVE_ADAPTER_SHA256", "")

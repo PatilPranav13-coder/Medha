@@ -1,0 +1,145 @@
+name: Medha lesson continuation
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/tutor.yml"
+      - "medha_local_llm/tutor.py"
+      - "evals/capability/tutor.py"
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PARENT_RELEASE: https://github.com/PatilPranav13-coder/Medha/releases/download/medha-language-2026-12-14
+  PYTHONPATH: backend:.
+  OMP_NUM_THREADS: "3"
+  MKL_NUM_THREADS: "3"
+  OPENBLAS_NUM_THREADS: "1"
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      digest: ${{ steps.fit.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install existing CPU and API dependencies
+        run: |
+          python -m pip install -r backend/requirements-dev.txt
+          python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+      - name: Prepare hash-pinned open weights
+        run: |
+          python -m medha_local_llm.fetch_language_base --out "$RUNNER_TEMP/qwen" || {
+            sleep 10
+            python -m medha_local_llm.fetch_language_base --out "$RUNNER_TEMP/qwen"
+          }
+      - name: Verify the published parent adapter
+        run: |
+          curl -fsSL --retry 3 "$PARENT_RELEASE/medha-language.zip" -o "$RUNNER_TEMP/parent.zip"
+          echo "d27ea9e39f0d6f99bc7f9ff33a538d035ce2f9d0074156494ce0c0a5aff9be1b  $RUNNER_TEMP/parent.zip" | sha256sum -c -
+          python -m zipfile -e "$RUNNER_TEMP/parent.zip" "$RUNNER_TEMP/parent"
+      - name: Continue and measure a Medha adapter offline
+        id: fit
+        run: |
+          python -m medha_local_llm.tutor --parent "$RUNNER_TEMP/parent/medha-language.pt" --base "$RUNNER_TEMP/qwen" --out reports/tutor
+          digest=$(python -c 'import json; print(json.load(open("reports/tutor/report.json"))["adapter_sha256"])')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Verify native inference through signed-in chat
+        env:
+          MEDHA_NATIVE_ADAPTER_SHA256: ${{ steps.fit.outputs.digest }}
+        run: |
+          export MEDHA_NATIVE_CHECKPOINT="$RUNNER_TEMP/qwen/medha-language.pt"
+          cp reports/tutor/medha-language.pt "$MEDHA_NATIVE_CHECKPOINT"
+          python -m pytest -q backend/tests/native_language_acceptance.py
+      - name: Keep the adapter and measurements separate from source
+        uses: actions/upload-artifact@v4
+        with:
+          name: medha-tutor
+          retention-days: 90
+          if-no-files-found: error
+          path: |
+            reports/tutor/medha-language.pt
+            reports/tutor/report.json
+
+  measure:
+    needs: train
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        index: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Prepare the same pinned weights and isolated coding workers
+        run: |
+          python -m pip install -r backend/requirements-dev.txt
+          python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          docker pull python:3.11.18-slim-bookworm
+          docker pull node:24.22.3-bookworm-slim
+          python -m medha_local_llm.fetch_language_base --out "$RUNNER_TEMP/qwen" || {
+            sleep 10
+            python -m medha_local_llm.fetch_language_base --out "$RUNNER_TEMP/qwen"
+          }
+      - name: Retrieve this run's trained adapter
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name medha-tutor --dir "$RUNNER_TEMP/qwen"
+      - name: Compare with the pinned parent on identical tasks
+        env:
+          DIGEST: ${{ needs.train.outputs.digest }}
+        run: |
+          curl -fsSL --retry 3 "$PARENT_RELEASE/medha-language-research.zip" -o "$RUNNER_TEMP/baseline.zip"
+          python -m evals.capability.tutor --archive "$RUNNER_TEMP/baseline.zip" --checkpoint "$RUNNER_TEMP/qwen/medha-language.pt" \
+            --sha256 "$DIGEST" --index ${{ matrix.index }} \
+            --out reports/part-${{ matrix.index }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tutor-part-${{ matrix.index }}
+          path: reports/part-*.json
+          retention-days: 90
+          if-no-files-found: error
+
+  compare:
+    needs: measure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Get per-task scores
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'tutor-part-*' --dir reports/parts
+      - name: Require complete paired results and count gains and losses
+        run: |
+          python -m pip install -r backend/requirements-dev.txt
+          python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          curl -fsSL --retry 3 "$PARENT_RELEASE/medha-language-research.zip" -o "$RUNNER_TEMP/baseline.zip"
+          python -m evals.capability.tutor --archive "$RUNNER_TEMP/baseline.zip" --aggregate reports/parts --out reports/summary.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: medha-tutor-comparison
+          path: reports/summary.json
+          retention-days: 90
+          if-no-files-found: error

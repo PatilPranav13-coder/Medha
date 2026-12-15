@@ -35,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import Creative from "./creative/Creative";
 import { conversationModel, isRecordId } from "@/lib/intelligence";
 import { supportedFiles } from "../app/library/types";
 import React, { FormEvent, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -62,6 +63,7 @@ import {
 import { citationParts, remarkCitations } from "@/lib/citation-links.mjs";
 
 const MODE_INFO: { id: Mode; name: string; summary: string; icon: typeof Code2 }[] = [
+  { id: "chat", name: "Chat", summary: "Talk through an idea or learn a topic.", icon: MessageSquareText },
   { id: "code", name: "Code", summary: "Write, debug and understand software.", icon: Code2 },
   { id: "research", name: "Research", summary: "Explore papers and technical sources.", icon: BookOpenText },
   { id: "architecture", name: "Architecture", summary: "Shape systems, APIs and diagrams.", icon: Layers3 },
@@ -101,10 +103,11 @@ export function Workspace() {
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [mode, setMode] = useState<Mode>("code");
+  const [mode, setMode] = useState<Mode>("chat");
   const [buildTarget, setBuildTarget] = useState<BuildTarget>("auto");
   const [catalog, setCatalog] = useState<ModelCatalog>({ provider: "", configured: false, models: [] });
   const [modelName, setModelName] = useState("");
+  const [creative, setCreative] = useState<{ draft: string; reply: boolean } | null>(null);
   const [prompt, setPrompt] = useState("");
   const [includeInPool, setIncludeInPool] = useState(true);
   const [searchMode, setSearchMode] = useState<"off" | "auto" | "always">("off");
@@ -522,6 +525,15 @@ export function Workspace() {
 
   return (
     <main className="workspace-shell" data-sidebar-open={mobileSidebarOpen}>
+      {creative && <Creative {...creative} projectId={activeProjectId} close={() => setCreative(null)} ask={(value, code) => {
+        setPrompt(value);
+        setMode(code ? "code" : "chat");
+        setBuildTarget("auto");
+        setSearchMode("off");
+        setIncludeInPool(false);
+        setCreative(null);
+        requestAnimationFrame(() => inputRef.current?.focus());
+      }} />}
       {mobileSidebarOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileSidebarOpen(false)} />}
       <aside className="sidebar">
         <div className="sidebar-head">
@@ -606,7 +618,7 @@ export function Workspace() {
             )}
             {isLoadingMessages && <div className="loading-thread"><LoaderCircle className="spin" size={18} /> Loading conversation…</div>}
             <div className="message-stack">
-              {messages.map((message) => <MessageRow key={message.id} message={message} projectId={activeConversation?.project_id ?? null} streaming={isStreaming && message.id.startsWith("stream-")} disabled={isStreaming} onRegenerate={() => void regenerate(message)} onResend={(content) => void resendEdited(message, content)} />)}
+              {messages.map((message) => <MessageRow key={message.id} message={message} onExport={() => setCreative({draft: message.content, reply: true})} projectId={activeConversation?.project_id ?? null} streaming={isStreaming && message.id.startsWith("stream-")} disabled={isStreaming} onRegenerate={() => void regenerate(message)} onResend={(content) => void resendEdited(message, content)} />)}
             </div>
             {streamError && <div className="stream-status" role="status"><span />{streamError}</div>}
             {authNotice && <div className="notice-banner"><span>{authNotice}</span><button onClick={() => setAuthNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
@@ -625,6 +637,7 @@ export function Workspace() {
             <textarea ref={inputRef} value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder={`Ask Medha ${currentMode.name.toLowerCase()}…`} rows={1} aria-label="Message Medha" />
             <div className="composer-bottom">
               <div className="composer-tools">
+                <button type="button" className="tool-button" title="Create and learn" aria-label="Create and learn" disabled={isStreaming} onClick={() => setCreative({draft: prompt, reply: false})}><Sparkles size={15}/><span>Create</span></button>
                 <button className="tool-button" type="button" onClick={() => activeProjectId ? fileInput.current?.click() : setAuthNotice("Select or create a project before adding files.")} title={activeProjectId ? "Attach a project file" : "Choose a project before attaching files"}><FilePlus2 size={15} /><span>Attach</span></button>
                 <input ref={fileInput} type="file" className="visually-hidden" accept={supportedFiles} onChange={(event) => void uploadFile(event)} />
                 <label>Web sources <select aria-label="Web sources" value={searchMode} onChange={(event) => setSearchMode(event.target.value as typeof searchMode)}><option value="off">Off</option><option value="auto">Auto</option><option value="always">Always</option></select></label>
@@ -676,7 +689,9 @@ function MessageRow({
   disabled,
   onRegenerate,
   onResend,
+  onExport,
 }: {
+  onExport: () => void;
   message: Message;
   projectId: string | null;
   streaming: boolean;
@@ -713,6 +728,7 @@ function MessageRow({
         {!isUser && message.sources?.length > 0 && <div className="source-grid">{message.sources.map((source, index) => <SourceCard key={`${source.url}-${index}`} source={source} messageId={message.id} />)}</div>}
         {!editing && <div className="message-actions">
           <button onClick={() => void copy()} title="Copy message">{copied ? <Check size={13} /> : <Copy size={13} />}<span>{copied ? "Copied" : "Copy"}</span></button>
+          {!isUser && !disabled && message.content && !message.id.startsWith("stream-") && <button onClick={onExport} title="Export document, slides or code"><FileText size={13}/><span>Export</span></button>}
           {message.role === "assistant" && !disabled && !message.id.startsWith("stream-") && <Link className="save-reply" href={`/library?reply=${encodeURIComponent(message.id)}${projectId ? "&project=" + encodeURIComponent(projectId) : ""}`}><Library size={13} />Save to library</Link>}
           {isUser && <button onClick={() => { setDraft(message.content); setEditing(true); }} disabled={disabled} title="Edit and resend"><Pencil size={13} /><span>Edit</span></button>}
           {!isUser && !streaming && <button onClick={onRegenerate} disabled={disabled} title="Regenerate response"><Activity size={13} /><span>Regenerate</span></button>}

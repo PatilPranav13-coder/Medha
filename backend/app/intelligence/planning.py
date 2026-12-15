@@ -52,7 +52,9 @@ def output_limit() -> int:
 
 
 def chat_mode(workflow: Workflow) -> str:
-    return "research" if workflow == "research" else "code"
+    if workflow not in {"chat", "research", "code"}:
+        raise ValueError("This workflow does not have a conversation mode.")
+    return workflow
 
 
 def classification_request(prompt: str, task: Task) -> GatewayRequest:
