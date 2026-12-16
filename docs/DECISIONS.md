@@ -1,5 +1,11 @@
 # Launch decisions
 
+## 15 December 2026 — Select a self-hosted instruction model
+
+Offer two quantized, digest-pinned Ollama profiles for Phase 1. The 4B candidate reduces the memory requirement. The 7B alternative provides a larger baseline. Both use the same existing 210-task bank. Keep its category thresholds, generation settings and code isolation intact. Keep production unchanged unless the model passes the release requirements. Existing native model experiments remain available separately.
+
+Require verified startup, a fresh manifest check before each generation, and versioned chat history for these profiles. A changed upstream tag is a new candidate. Setup never replaces an existing environment. See [foundation setup and evaluation](FOUNDATION.md).
+
 ## 15 December 2026 — Training regression
 
 Reject the first lesson adapter. Its target loss fell but greedy code completions and missing-record behavior regressed. Start again from the pinned parent and mix in previous training examples to mitigate forgetting. Remove the pressure to imitate an unadapted model that often exceeded the short answer budget. Report the original regression set and a fresh audit separately to disclose reuse. Automatic promotion remains disabled.

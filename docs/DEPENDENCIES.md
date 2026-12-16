@@ -125,3 +125,7 @@ The owner approved pinned free document libraries and their required packages. T
 | charset-normalizer | 3.5.3 | ReportLab text-encoding dependency |
 
 The optional image classifier and continued adapter use the existing CPU PyTorch 2.15.0 installation. The operator retrieves the public, digest-pinned [ResNet-18 weights](https://pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html) and ImageNet labels separately. Verify acceptable use for the intended deployment. No model or training image is included in Git. Browser media decoding and recording use platform APIs.
+
+## Local foundation profiles
+
+The comparison reuses the existing Ollama 0.40.18 runtime and Python standard library. The Linux amd64 release archive is SHA-256 pinned in the workflow. The [model registry](../backend/app/core/foundation.py) pins the Qwen3 4B Instruct 2507 and Qwen2.5 7B Instruct Ollama manifests. The weights remain on the inference host and inherit their model licenses. The 4-bit quantization reduces CPU memory needs but can change output quality. A tag update requires an explicit review and remeasurement. [Model cards and setup](FOUNDATION.md)

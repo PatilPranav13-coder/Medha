@@ -57,7 +57,7 @@ async def lifespan(application: FastAPI):
         raise RuntimeError("Set MEDHA_COOKIE_SECURE=true when MEDHA_ENV=production.")
     init_db()
     application.state.chat_readiness = ChatReadiness()
-    if settings.require_chat:
+    if settings.require_chat or settings.foundation:
         await warm_default_model()
     yield
 

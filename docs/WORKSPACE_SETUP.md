@@ -57,6 +57,8 @@ Use a version-compatible checkpoint exported by the native training pipeline. Th
 
 ### Temporary comparison providers
 
+For a new local chat installation, [select a pinned foundation profile](FOUNDATION.md) before initializing the environment. Its setup command replaces the initialization step above. Existing environments remain intact.
+
 Ollama: set `MEDHA_AI_PROVIDER=ollama`, `MEDHA_AI_BASE_URL=http://localhost:11434`, and a model you have already installed in `MEDHA_MODEL_NAME`/`MEDHA_MODELS`.
 
 For a compatible HTTP provider, set `MEDHA_AI_PROVIDER=openai-compatible`, an operator-chosen `MEDHA_AI_BASE_URL` and the installed model ID. Supply `MEDHA_AI_API_KEY` when the server requires bearer authentication. Chat sends the conversation and selected project context to that server.

@@ -129,6 +129,8 @@ async def _registered_model() -> str:
             if not isinstance(name, str):
                 continue
             if name == model or (ollama and _ollama_tag(name) == _ollama_tag(model)):
+                if settings.foundation and row.get("digest") != settings.foundation.digest:
+                    return "model_mismatch"
                 return "registered"
         return "model_missing"
     except (TimeoutError, httpx.HTTPError, httpx.InvalidURL, ValueError, RecursionError):
@@ -180,6 +182,10 @@ async def stream_chat(
     budget = PromptBudget(settings.chat_window, output_limit)
     if budget.template + sum(budget.cost(m["content"]) for m in messages) + output_limit > budget.window:
         raise AIProviderError("This request exceeds the configured model context or output budget.")
+    profile = settings.foundation
+    if profile and await _registered_model() != "registered":
+        # The health cache must never authorize sending a conversation to a replaced tag.
+        raise AIProviderError("The configured foundation model is unavailable or its digest changed.")
     if settings.ai_provider == "ollama":
         url = _endpoint("/api/chat")
         body = {"model": model, "messages": messages, "stream": True, "options": {
@@ -197,6 +203,7 @@ async def stream_chat(
             async with client.stream("POST", url, headers=_headers(), json=body) as response:
                 if not response.is_success:
                     raise AIProviderError(f"The configured model provider returned HTTP {response.status_code}.")
+                complete = False
                 async for line in response.aiter_lines():
                     line = line.strip()
                     if not line:
@@ -204,16 +211,29 @@ async def stream_chat(
                     if settings.ai_provider == "ollama":
                         try:
                             payload = json.loads(line)
-                        except json.JSONDecodeError:
+                        except json.JSONDecodeError as exc:
+                            if profile:
+                                raise AIProviderError("Invalid model response.") from exc
                             continue
-                        token = (payload.get("message") or {}).get("content", "")
+                        if not isinstance(payload, dict) or payload.get("error"):
+                            raise AIProviderError("The model provider reported a generation error.")
+                        if profile and payload.get("model") != model:
+                            raise AIProviderError("Unexpected model in the generation stream.")
+                        message = payload.get("message", {})
+                        if not isinstance(message, dict) or not isinstance(message.get("content", ""), str):
+                            raise AIProviderError("Invalid model response.")
+                        token = message.get("content", "")
                         if token:
                             yield token
-                        if payload.get("error"):
-                            raise AIProviderError("The model provider reported a generation error.")
-                        if on_usage and ("prompt_eval_count" in payload or "eval_count" in payload):
-                            on_usage(payload.get("prompt_eval_count"), payload.get("eval_count"))
-                        if payload.get("done"):
+                        if on_usage and ("prompt_eval_count" in payload or "eval_count" in payload or
+                                         (profile and payload.get("done") is True)):
+                            counts = (payload.get("prompt_eval_count"), payload.get("eval_count"))
+                            if profile:
+                                on_usage(*counts, profile.digest)
+                            else:
+                                on_usage(*counts)
+                        if payload.get("done") is True:
+                            complete = True
                             break
                     else:
                         if not line.startswith("data:"):
@@ -233,6 +253,8 @@ async def stream_chat(
                         token = delta.get("content", "")
                         if isinstance(token, str) and token:
                             yield token
+                if profile and not complete:
+                    raise AIProviderError("The foundation model stream ended before completion.")
     except (httpx.TimeoutException, httpx.ConnectError) as exc:
         raise AIProviderError("Medha could not reach the configured model provider. Check its URL and service status.") from exc
     except httpx.HTTPError as exc:

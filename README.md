@@ -15,6 +15,7 @@ Medha should help a researcher move from an initial idea to a defensible result.
 The canonical product is now the **Next.js frontend in `frontend/` and modular FastAPI API in `backend/app/`**. The data factory, native model research, evaluations, and earlier prototypes are preserved. Start here:
 
 - [Local and Docker setup](docs/WORKSPACE_SETUP.md)
+- [Install, verify and compare Qwen3 4B and Qwen2.5 7B locally](docs/FOUNDATION.md)
 - [Create and learn, local photo and video analysis, and continued model training](docs/CREATE_AND_LEARN.md)
 - [Implemented capabilities and remaining work](docs/IMPLEMENTATION_STATUS.md)
 - [Workspace architecture](docs/WORKSPACE_ARCHITECTURE.md)
