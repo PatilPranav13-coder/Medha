@@ -129,3 +129,7 @@ The optional image classifier and continued adapter use the existing CPU PyTorch
 ## Local foundation profiles
 
 The comparison reuses the existing Ollama 0.40.18 runtime and Python standard library. The Linux amd64 release archive is SHA-256 pinned in the workflow. The [model registry](../backend/app/core/foundation.py) pins the Qwen3 4B Instruct 2507 and Qwen2.5 7B Instruct Ollama manifests. The weights remain on the inference host and inherit their model licenses. The 4-bit quantization reduces CPU memory needs but can change output quality. A tag update requires an explicit review and remeasurement. [Model cards and setup](FOUNDATION.md)
+
+## Frontend version parsing
+
+For [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6), pin the existing semver copies to 7.8.6 under sharp and is-bun-module, and 6.3.2 for development tools that require 6.x. These patches address excessive work parsing version ranges, stay within the consumers' declared ranges and introduce no new packages. Check both the production and full lockfile with npm audit.
