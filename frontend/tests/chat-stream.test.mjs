@@ -21,10 +21,10 @@ async function withResponse(response, run) {
 
 test("chat stream accepts deltas only until one explicit terminal done event", async () => {
   await withResponse(responseFrom([
-    'data: {"delta":"Hello"}\\n\\n',
-    'data: {"delta":" world"}\\n\\n',
-    'data: {"done":true,"model":"test-model"}\\n\\n',
-    'data: {"delta":" ignored"}\\n\\n',
+    'data: {"delta":"Hello"}\n\n',
+    'data: {"delta":" world"}\n\n',
+    'data: {"done":true,"model":"test-model"}\n\n',
+    'data: {"delta":" ignored"}\n\n',
   ]), async () => {
     let text = "";
     const completed = [];
@@ -42,7 +42,7 @@ test("chat stream accepts deltas only until one explicit terminal done event", a
 });
 
 test("chat stream rejects a cleanly closed connection without a terminal event", async () => {
-  await withResponse(responseFrom(['data: {"delta":"partial"}\\n\\n']), async () => {
+  await withResponse(responseFrom(['data: {"delta":"partial"}\n\n']), async () => {
     let text = "";
     await assert.rejects(
       streamPost("/chat", {}, {
@@ -57,7 +57,7 @@ test("chat stream rejects a cleanly closed connection without a terminal event",
 });
 
 test("chat stream joins multi-line SSE data fields before parsing JSON", async () => {
-  await withResponse(responseFrom(['data: {"done":\\ndata: true}\\n\\n']), async () => {
+  await withResponse(responseFrom(['data: {"done":\ndata: true}\n\n']), async () => {
     let done = false;
     await streamPost("/chat", {}, {
       onDelta: () => {},
