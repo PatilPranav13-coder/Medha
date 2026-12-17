@@ -316,7 +316,7 @@ export function Workspace() {
       setStreamMessageId(null);
       try {
         const saved = await api<Message[]>(`/api/conversations/${conversationId}/messages`);
-        if (activeConversationId === conversationId) setMessages(saved);
+        setMessages(saved);
       } catch { /* Keep the visible transcript if the history request fails. */ }
       streamAbort.current = null;
       setIsStreaming(false);
@@ -582,15 +582,15 @@ export function Workspace() {
         {catalog.gateway?.enabled && <Link href="/agent" className="mode-nav-item"><Activity size={16} /><span>Agent runs</span></Link>}
         <div className="sidebar-section-head projects-head"><span>PROJECTS</span><button onClick={() => setProjectDialog(true)} aria-label="Create project"><Plus size={15} /></button></div>
         <div className="project-list">
-          <button className={`project-row ${activeProjectId === null ? "selected" : ""}`} onClick={() => { setHistoryPage(0); setActiveProjectId(null); setDocuments([]); }}><FolderKanban size={15} /><span>All conversations</span></button>
-          {projects.map((project) => <button key={project.id} className={`project-row ${activeProjectId === project.id ? "selected" : ""}`} onClick={() => { setHistoryPage(0); setActiveProjectId(project.id); setDocuments([]); setActiveConversationId(null); setMessages([]); }}><span className="project-dot" /> <span>{project.name}</span><span className="project-count">{conversations.filter((item) => item.project_id === project.id).length}</span></button>)}
+          <button className={`project-row ${activeProjectId === null ? "selected" : ""}`} disabled={busy} onClick={() => { setHistoryPage(0); setActiveProjectId(null); setDocuments([]); }}><FolderKanban size={15} /><span>All conversations</span></button>
+          {projects.map((project) => <button key={project.id} className={`project-row ${activeProjectId === project.id ? "selected" : ""}`} disabled={busy} onClick={() => { setHistoryPage(0); setActiveProjectId(project.id); setDocuments([]); setActiveConversationId(null); setMessages([]); }}><span className="project-dot" /> <span>{project.name}</span><span className="project-count">{conversations.filter((item) => item.project_id === project.id).length}</span></button>)}
           {!projects.length && <p className="sidebar-empty">Create a project to keep files and conversations together.</p>}
         </div>
         <div className="sidebar-section-head recent-head"><span>RECENT</span><button aria-label="Refresh conversations" onClick={() => refreshWorkspace()}><MoreHorizontal size={16} /></button></div>
         <div className="conversation-list">
           {visibleConversations.map((conversation) => <div className={`conversation-row ${activeConversationId === conversation.id ? "selected" : ""}`} key={conversation.id}>
             <button disabled={busy} onClick={() => void openConversation(conversation)}><MessageSquareText size={14} /><span>{conversation.title}</span></button>
-            <button className="row-delete" aria-label={`Delete ${conversation.title}`} onClick={() => void deleteConversation(conversation)}><Trash2 size={13} /></button>
+            <button className="row-delete" aria-label={`Delete ${conversation.title}`} disabled={busy} onClick={() => void deleteConversation(conversation)}><Trash2 size={13} /></button>
           </div>)}
           {!visibleConversations.length && <p role="status" className="sidebar-empty">{(!isRecent && !matchingHistory) ? "Searching history…" : matchingHistory?.error || (term ? "No conversations match your search." : "No saved conversations on this page.")}</p>}
           {(historyPage > 0 || historyItems.length > pageSize) && <div className="history-pager">
@@ -606,7 +606,7 @@ export function Workspace() {
             <Link className="profile-row" href="/workspaces" aria-label="Manage workspace memberships"><span>{user.plan === "free" ? "Free" : user.plan} · Workspaces</span><ChevronRight size={13} /></Link>
             <Link className="icon-button" title="Account settings" aria-label="Open settings" href="/settings"><Settings2 size={16} /></Link>
             <button className="icon-button" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
-            <button className="icon-button" title="Sign out" onClick={() => void logout()}><LogOut size={16} /></button>
+            <button className="icon-button" title="Sign out" disabled={busy} onClick={() => void logout()}><LogOut size={16} /></button>
           </div>
         </div>
       </aside>
