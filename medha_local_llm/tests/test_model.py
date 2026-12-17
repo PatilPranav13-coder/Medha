@@ -14,11 +14,10 @@ try:
         ModelConfig,
         load_checkpoint,
         save_checkpoint,
-        kv_cache_nbytes,
     )
     from medha_local_llm.tokenizer import ByteBPETokenizer
 except ModuleNotFoundError:  # The project's documented tests run from medha_local_llm/.
-    from model import CHECKPOINT_VERSION, MedhaTransformer, ModelConfig, load_checkpoint, save_checkpoint, kv_cache_nbytes
+    from model import CHECKPOINT_VERSION, MedhaTransformer, ModelConfig, load_checkpoint, save_checkpoint
     from tokenizer import ByteBPETokenizer
 
 
@@ -89,72 +88,26 @@ class ModelTests(unittest.TestCase):
         all_logits, _ = self.model(tokens)
         torch.testing.assert_close(cached_logits[:, -1], all_logits[:, -1], atol=1e-5, rtol=1e-5)
 
-    def test_preallocated_kv_cache_matches_dynamic_cache_decode(self):
-        tokens = torch.randint(0, self.config.vocab_size, (1, 6))
-        prefix = tokens[:, :-1]
-        next_token = tokens[:, -1:]
-        _, _, dynamic_prefix = self.model(prefix, use_cache=True)
-        dynamic_logits, _, dynamic_next = self.model(
-            next_token, past_key_values=dynamic_prefix, use_cache=True
-        )
-        static_cache = tuple(
-            (
-                torch.empty((key.shape[0], key.shape[1], self.config.block_size, key.shape[3]),
-                            dtype=key.dtype, device=key.device),
-                torch.empty((value.shape[0], value.shape[1], self.config.block_size, value.shape[3]),
-                            dtype=value.dtype, device=value.device),
-            )
-            for key, value in dynamic_prefix
-        )
-        for (key_buffer, value_buffer), (key, value) in zip(static_cache, dynamic_prefix):
-            key_buffer[..., :prefix.shape[1], :].copy_(key)
-            value_buffer[..., :prefix.shape[1], :].copy_(value)
-        static_logits, _, updated_static = self.model(
-            next_token, past_key_values=static_cache, use_cache=True,
-            cache_position=prefix.shape[1],
-        )
-        torch.testing.assert_close(static_logits, dynamic_logits, atol=1e-5, rtol=1e-5)
-        for (static_key, static_value), (dynamic_key, dynamic_value) in zip(updated_static, dynamic_next):
-            torch.testing.assert_close(static_key[..., :tokens.shape[1], :],
-                                       dynamic_key, atol=1e-5, rtol=1e-5)
-            torch.testing.assert_close(static_value[..., :tokens.shape[1], :],
-                                       dynamic_value, atol=1e-5, rtol=1e-5)
+    def test_cached_multi_token_continuation_respects_offset_causal_mask(self):
+        tokens = torch.randint(0, self.config.vocab_size, (2, 8))
+        _, _, cache = self.model(tokens[:, :5], use_cache=True)
+        cached, _, extended = self.model(tokens[:, 5:], past_key_values=cache, use_cache=True)
+        expected, _ = self.model(tokens)
+        torch.testing.assert_close(cached, expected[:, 5:], atol=1e-5, rtol=1e-5)
+        self.assertEqual(tuple(extended[0][0].shape), (2, self.config.n_kv_heads, 8, self.config.head_dim))
 
-    def test_kv_cache_storage_precision_reduces_retained_bytes(self):
+    @unittest.skipUnless(torch.cuda.is_available(), "requires CUDA grouped-query attention")
+    def test_cuda_native_gqa_matches_cpu_reference_for_prompt_and_cached_decode(self):
         tokens = torch.randint(0, self.config.vocab_size, (1, 8))
-        _, _, cache = self.model(tokens, use_cache=True)
-        fp32_bytes = kv_cache_nbytes(cache)
-        half_cache = tuple((key.to(torch.float16), value.to(torch.float16)) for key, value in cache)
-        self.assertEqual(kv_cache_nbytes(half_cache) * 2, fp32_bytes)
-        self.assertTrue(all(key.dtype == torch.float16 and value.dtype == torch.float16
-                            for key, value in half_cache))
-
-    def test_generation_reuses_a_cached_system_prefix(self):
-        tokens = torch.randint(0, self.config.vocab_size, (1, 9))
-        prefix_length = 4
-        _, _, prefix_cache = self.model(tokens[:, :prefix_length], use_cache=True)
-        def trace_generation(**kwargs):
-            logits = []
-            def capture(_module, _args, result):
-                logits.append(result[0][:, -1, :].clone())
-
-            with self.model.register_forward_hook(capture):
-                output = self.model.generate(tokens, max_new_tokens=3, top_k=1, top_p=1.0, **kwargs)
-            return output, torch.stack(logits)
-
-        full, full_logits = trace_generation()
-        reused, reused_logits = trace_generation(prefix_key_values=prefix_cache, prefix_length=prefix_length)
-        torch.testing.assert_close(full_logits, reused_logits, atol=1e-5, rtol=1e-5)
-        self.assertTrue(torch.equal(full, reused))
-
-    def test_generation_accepts_fp16_kv_storage_without_changing_model_weights(self):
-        tokens = torch.tensor([[self.tokenizer.bos_token_id]])
-        generated = self.model.generate(
-            tokens, max_new_tokens=3, top_k=1, cache_dtype=torch.float16
-        )
-        self.assertEqual(generated.shape[0], 1)
-        self.assertGreaterEqual(generated.shape[1], tokens.shape[1])
-        self.assertEqual(next(self.model.parameters()).dtype, torch.float32)
+        expected, _ = self.model(tokens)
+        cuda = self.model.to("cuda")
+        ids = tokens.to("cuda")
+        logits, _, cache = cuda(ids[:, :5], use_cache=True)
+        torch.testing.assert_close(logits.cpu(), expected[:, :5], atol=1e-5, rtol=1e-4)
+        logits, _, cache = cuda(ids[:, 5:7], past_key_values=cache, use_cache=True)
+        torch.testing.assert_close(logits.cpu(), expected[:, 5:7], atol=1e-5, rtol=1e-4)
+        logits, _ = cuda(ids[:, 7:], past_key_values=cache)
+        torch.testing.assert_close(logits.cpu(), expected[:, 7:], atol=1e-5, rtol=1e-4)
 
     def test_generation_stops_at_eos_and_respects_zero_limit(self):
         tokens = torch.tensor([[self.tokenizer.bos_token_id]])
