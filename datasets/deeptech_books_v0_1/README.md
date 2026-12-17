@@ -1,43 +1,61 @@
 # Medha Deep-Tech Book Corpus — v0.1
 
-This is a rights-aware **acquisition kit**, not a completed 100,000-book archive. It contains a curated seed catalogue, a bounded downloader, licensing rules, provenance requirements and instructions for the Medha training workflow.
+This is a rights-aware **acquisition and extraction kit**, not a completed 100,000-book archive. It contains a seed catalogue, a bounded downloader, licence controls, page-aware PDF text extraction, provenance manifests and instructions for the native Medha training workflow.
 
 ## Why this is not 100,000 books yet
 
-The Open Textbook Library lists about 1,915 books across all subjects. DOAB indexes more than 111,500 peer-reviewed open-access books, but that includes many disciplines outside deep tech and each book has its own licence. A record in a discovery catalogue is not blanket permission to download or train on the full text.
+The Open Textbook Library and DOAB are discovery services, not blanket permissions for every full-text item. Each work has its own licence and may contain third-party content. Only catalogue entries explicitly marked approved under the default CC BY 4.0 / CC0 policy are eligible for the extraction path.
 
 ## Seed scope
 
-The initial catalogue prioritises textbooks and lab manuals in physics, electrical engineering, computer science, chemistry, nanoscience and fluid mechanics. Aerospace and quantum mechanics entries with share-alike licences are separate and require review. A semiconductor-device textbook with a non-commercial licence is held out of the default training set.
+The initial catalogue prioritises textbooks and lab manuals in physics, electrical engineering, computer science, chemistry, nanoscience and fluid mechanics. Aerospace and quantum mechanics entries with share-alike licences remain conditional. Semiconductor-device and quantum chemistry titles with non-commercial terms remain on hold for the potentially commercial Medha training path.
 
-## Build a local ZIP
+## Acquire an approved batch
 
-Python 3.10+; standard library only.
+From the repository root, with Python 3.11 and the pinned project dependencies:
 
-Preview:
 ```bash
-python download_books.py --dry-run
+python -m pip install -r backend/requirements.txt
+python datasets/deeptech_books_v0_1/download_books.py --dry-run
+python datasets/deeptech_books_v0_1/download_books.py --download --max-books 10 --max-total-mb 1500
 ```
 
-Acquire up to ten default-approved titles:
+The downloader rechecks the source page for the declared licence, restricts download hosts, verifies the PDF signature, hashes files and writes `downloads/manifest.json`. Only CC BY 4.0 and CC0 catalogue entries marked approved are included by default. Conditional share-alike, non-commercial, no-derivatives and unclear records are not eligible for the native training corpus.
+
+## Extract page-aware pretraining records
+
 ```bash
-python download_books.py --download --max-books 10 --max-total-mb 1500
+python datasets/deeptech_books_v0_1/extract_books.py \
+  --manifest datasets/deeptech_books_v0_1/downloads/manifest.json \
+  --out datasets/deeptech_books_v0_1/downloads/extracted \
+  --seed 42
 ```
 
-Only CC BY 4.0 and CC0 are included by default. After separate legal review, share-alike titles can be added:
+The extractor verifies the catalogue identity, rights status, PDF path, byte size, SHA-256 and PDF signature before parsing. It uses `pypdf` text extraction only—no OCR or remote service. Each page becomes one canonical pretraining record with the book title, authors, publisher, PDF hash, page number, exact licence, source URL and attribution. Books, not pages, are assigned to train or validation, so pages from the same book cannot cross splits. Exact duplicate pages within a book are omitted. Encrypted, textless, scanned or low-text books are quarantined and reported in `rejections.jsonl`.
+
+Small seed catalogues are guaranteed at least one validation book. This is a source-level perplexity holdout, not a skills/capability benchmark. A held-out evaluation set must be curated separately and must never be passed to tokenization or training.
+
+## Train the native tokenizer and prepare token streams
+
 ```bash
-python download_books.py --download --include-sharealike --max-books 10
+python -m medha_local_llm.prepare_1b \
+  --input datasets/deeptech_books_v0_1/downloads/extracted/pretraining_train.jsonl \
+  --input datasets/deeptech_books_v0_1/downloads/extracted/pretraining_validation.jsonl \
+  --out /path/outside/git/medha-books-tokenized \
+  --vocab-size 32768
 ```
 
-Non-commercial, no-derivatives, unclear and multi-licence records are never downloaded by this starter tool. The script rechecks the source page, restricts download hosts, verifies the PDF signature, hashes files and writes a per-book provenance manifest. The ZIP is created under `dist/`.
+The tokenizer is learned from the training split only. The preparation step verifies any supplied normalized-text SHA-256, exact-deduplicates across all supplied splits, rejects known near-duplicate clusters that cross splits, and emits hashed `train.bin`, `validation.bin`, `tokenizer.json` and `manifest.json`. Keep output corpora and training checkpoints outside Git.
 
-## Important
+A tiny CPU mechanics check can then use `--preset tiny --device cpu`; the 1B preset requires a budgeted CUDA run. See `docs/MEDHA_DISTRIBUTED_TRAINING.md` for the distributed 1B qualification gate.
 
-- **This GitHub folder does not contain the book PDFs.** The prepared environment had no direct outbound file-download access, so I did not pretend to have downloaded files.
-- Run the downloader in a machine or Dots environment with internet access. It will build the real book ZIP.
-- PDFs need a separate extraction step before model training. Preserve chapters, equations, tables, figures, page numbers, attribution and source lineage.
-- Textbooks are mainly pretraining / continued-pretraining material. They are not automatically supervised instruction data.
-- Keep whole source books together when splitting train/validation/test. Do not leak the same textbook across splits.
-- Do not add a large binary archive to normal Git history. GitHub recommends keeping repository size under 10 GB and blocks regular Git files above 100 MiB. Use a dataset host or object storage for the corpus and keep the immutable dataset revision in this repository.
+## Important extraction limits
 
-See `catalog.csv`, `LICENSE_POLICY.md`, `SOURCES.md`, and `DOTS_TRAINING_INSTRUCTIONS.md`.
+- PDFs and extracted corpus files are not committed to this repository.
+- Digital text extraction does not guarantee correct reading order, table structure, equation fidelity or figure understanding. The manifest reports source and page lineage, not scientific correctness.
+- Scanned/image-only pages are not OCR'd; they are skipped or can cause the book to be quarantined by the quality thresholds.
+- A valid licence for the PDF does not automatically establish rights to every embedded figure or third-party item. Review the exact edition and its notices.
+- Textbooks are primarily pretraining material. They are not automatically instruction-following, preference or evaluation examples.
+- Validate calculations and scientific statements independently before creating supervised examples.
+
+See `catalog.csv`, `LICENSE_POLICY.md`, `SOURCES.md` and `DOTS_TRAINING_INSTRUCTIONS.md`.

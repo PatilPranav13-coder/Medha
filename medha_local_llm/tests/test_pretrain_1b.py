@@ -56,6 +56,14 @@ class NativeTrainingTests(unittest.TestCase):
         self.assertEqual(report, report_without_test)
         self.assertEqual(report["splits"]["train"]["documents"], 1)
 
+    def test_rejects_record_content_hash_mismatch(self):
+        bad = row("a", "train", "a rights-cleared source record " * 20)
+        bad["provenance"]["content_sha256"] = "0" * 64
+        self.write(bad, self.validation_row)
+        with self.assertRaisesRegex(ValueError, "content SHA-256"):
+            prepare(self.source, self.out, 270, 4096)
+        self.assertFalse(self.out.exists())
+
     def test_rejects_unapproved_and_cross_split_duplicates(self):
         bad = row("b", "validation", "unreviewed", status="hold")
         self.write(self.train_row, bad)
