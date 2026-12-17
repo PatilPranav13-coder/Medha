@@ -51,27 +51,17 @@ python -m medha_local_llm.research_1t --tp 8 --pp 16 --shard 2 --gpu-gib 80
 
 Read `trainer_fp32_adamw_state_floor_per_gpu_gib` for the current trainer. A passing floor leaves peak memory to be measured on the cluster.
 
-## Capacity to request for the full-shape trial
+## Cluster capacity and procurement gate
 
-Checked against published provider documentation on 10 December 2026. Availability and total cost require an account-specific quote.
+Do not request or reserve a full training cluster from a parameter-count estimate alone. The memory calculation above is a lower bound for model and optimizer state; it does not include activations, gathered layers, attention workspace, communication buffers, filesystem cache, or spare capacity.
 
-| Provider and layout | Published capacity and compute cost |
-|---|---|
-| Nebius AI Cloud, 32 eight-GPU H200 nodes | 256 H200 GPUs with 141 GB advertised per GPU. Nebius lists USD 5.40 per GPU-hour on demand, or USD 1,382.40 per cluster-hour at that rate. Request one InfiniBand fabric and enough quota or a reservation for DP=2, TP=8 and PP=16. [Rates](https://nebius.com/prices) · [InfiniBand fabrics](https://docs.nebius.com/compute/clusters/gpu) |
-| Nebius AI Cloud, 16 eight-GPU B200 nodes | 128 B200 GPUs with 180 GB advertised per GPU. The USD 8.50 published on-demand GPU-hour rate comes to USD 1,088 per cluster-hour. This can test the full shape with TP=8, PP=16, and a trainer-state floor of 129.95 GiB per GPU. DP=1 leaves cross-replica sharding to a separate run. [Rates](https://nebius.com/prices) · [GPU platforms](https://nebius.com/compute) |
-| AWS EC2 Capacity Blocks, 32 `p5e.48xlarge` nodes in Ohio or Oregon | 256 H200 GPUs with 141 GB advertised per GPU and up to 3.2 Tbps EFA per node. The published effective rate is USD 54.924 per node-hour, or about USD 42,182 for a 24-hour block at that rate. This layout exercises DP=2, TP=8 and PP=16. [Instances](https://aws.amazon.com/ec2/instance-types/p5/) · [Capacity Block pricing](https://aws.amazon.com/ec2/capacityblocks/pricing/) |
-| CoreWeave, 16 HGX B200 nodes | 128 B200 GPUs with 180 GB advertised per GPU and a published on-demand rate of USD 115.04 per node-hour, or about USD 1,841 per cluster-hour. Ask for a single InfiniBand-connected allocation and confirm the billing minimum. This layout exercises the full model shape with DP=1. [Pricing](https://www.coreweave.com/gpu-cloud-pricing) · [Networking](https://www.coreweave.com/products/networking) |
-| Lambda 1-Click Clusters | Dedicated InfiniBand clusters. Published H100 pricing lists 256 GPUs at USD 5.54 per GPU-hour with a two-week minimum. B200 clusters are also offered. The listed minimum makes this a longer validation or training option. [Cluster plans](https://lambda.ai/1-click-clusters) |
+Before committing to a provider or reservation:
 
-Ask Nebius for a short guaranteed allocation before using the on-demand rate to budget. The published regular-VM quotas are zero or unavailable for B200 and at most 32 H200 GPUs in the listed full-tier rows. Both layouts therefore need an account-specific quota exception or reservation. Its Capacity Advisor shows availability and quota by fabric. The reservation process goes through a Nebius manager. Request a simultaneous start, the billing minimum, and a shared storage quote. [Capacity Advisor](https://docs.nebius.com/compute/virtual-machines/capacity-advisor) · [Quotas](https://docs.nebius.com/compute/resources/quotas-limits) · [Reservations](https://docs.nebius.com/compute/virtual-machines/reservations)
+1. **Qualify the 1B model first.** Run a short CUDA forward/backward/optimizer step, save a distributed checkpoint, stop the job, and resume it on the same topology.
+2. **Measure, do not extrapolate blindly.** Record the maximum per-rank allocated and reserved memory, sustained tokens per second, validation loss, checkpoint write/read time, and recovery behavior. Repeat at the intended sequence length and microbatch.
+3. **Verify the fabric.** Confirm NCCL collectives, topology placement, all-to-all or point-to-point traffic used by tensor/pipeline groups, and bandwidth under contention. Keep tensor-parallel groups within a node where possible.
+4. **Verify shared storage.** Test cross-node visibility of temporary checkpoint directories and atomic publication markers. Use storage with documented consistency guarantees; do not assume a successful local rename is sufficient across nodes.
+5. **Get a written quote.** Ask providers to quote the exact GPU SKU/count, minimum reservation duration, networking fabric, shared storage throughput/capacity, egress, taxes, capacity guarantee, cancellation terms, and support. Published on-demand rates are not a reservation or availability guarantee.
+6. **Use separate run directories.** Keep corpora and checkpoints outside Git, restrict access, and reserve enough capacity for at least two complete checkpoint generations plus temporary writes.
 
-Nebius documents that directory entries on its shared filesystem can be cached for up to 15 seconds. Before using it for DCP, verify on two nodes that readers see newly created checkpoint directories and renamed publication markers when expected. If visibility fails, use shared storage with stronger cross-node metadata consistency. [Storage consistency](https://docs.nebius.com/compute/storage/types)
-
-Use AWS P5e as a reserved-capacity alternative for coverage of all three axes. The AWS CLI command below lists offerings without buying one. Confirm all 32 nodes in one allocation and check the total, including storage, taxes and fees, before booking. [Capacity Block request parameters](https://awscli.amazonaws.com/v2/documentation/api/latest/reference/ec2/describe-capacity-block-offerings.html)
-
-```sh
-aws ec2 describe-capacity-block-offerings --region us-east-2 \
-  --instance-type p5e.48xlarge --instance-count 32 --capacity-duration-hours 24
-```
-
-On the chosen provider, first run a 1B CUDA step and restart on an eight-GPU node, then a multi-node job to verify NCCL over the fabric and access to the same checkpoint directory. For the full-shape trial, keep each TP group within one eight-GPU node. Start with a 128-token sequence, one microbatch, and a two-step schedule. Run step one, save, stop, and restart to complete step two. Record finite loss, maximum CUDA allocation, checkpoint size, and step time. Allow space for roughly 12 TB per full FP32 model-and-AdamW checkpoint plus filesystem overhead and room for multiple generations.
+The first 1T qualification should be a short, supervised run with a small context and a two-step checkpoint/restart. It must establish a finite loss, successful optimizer update, peak memory, throughput, and recovery before scaling context or duration. A capacity-floor check passing is not evidence that the cluster can train the model.
