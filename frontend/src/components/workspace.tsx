@@ -109,6 +109,11 @@ export function Workspace() {
   const [includeInPool, setIncludeInPool] = useState(true);
   const [searchMode, setSearchMode] = useState<"off" | "auto" | "always">("off");
   const [isStreaming, setIsStreaming] = useState(false);
+  const [isPreparing, setIsPreparing] = useState(false);
+  const preparing = useRef(false);
+  const busy = isStreaming || isPreparing;
+  const navigationEpoch = useRef(0);
+  const [streamMessageId, setStreamMessageId] = useState<string | null>(null);
   const [streamError, setStreamError] = useState("");
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [searchText, setSearchText] = useState("");
@@ -221,6 +226,9 @@ export function Workspace() {
   }, [activeProjectId]);
 
   const openConversation = async (conversation: Conversation) => {
+    if (streamAbort.current || preparing.current) return;
+    const epoch = ++navigationEpoch.current;
+    setMessages([]);
     setActiveConversationId(conversation.id);
     setIncludeInPool(true);
     setConversations(current => current.some(item => item.id === conversation.id) ? current : [...current, conversation]);
@@ -233,11 +241,12 @@ export function Workspace() {
     setStreamError("");
     setIsLoadingMessages(true);
     try {
-      setMessages(await api<Message[]>(`/api/conversations/${conversation.id}/messages`));
+      const loaded = await api<Message[]>(`/api/conversations/${conversation.id}/messages`);
+      if (epoch === navigationEpoch.current) setMessages(loaded);
     } catch (error) {
-      setStreamError(error instanceof Error ? error.message : "Could not load this conversation.");
+      if (epoch === navigationEpoch.current) setStreamError(error instanceof Error ? error.message : "Could not load this conversation.");
     } finally {
-      setIsLoadingMessages(false);
+      if (epoch === navigationEpoch.current) setIsLoadingMessages(false);
     }
   };
 
@@ -255,6 +264,9 @@ export function Workspace() {
   }, [checkingSession, user]);
 
   const startNewChat = () => {
+    if (streamAbort.current || preparing.current) return;
+    navigationEpoch.current++;
+    setIsLoadingMessages(false);
     setIncludeInPool(true);
     setActiveConversationId(null);
     setMessages([]);
@@ -274,32 +286,38 @@ export function Workspace() {
     const controller = new AbortController();
     streamAbort.current = controller;
     setIsStreaming(true);
+    setStreamMessageId(temporaryId);
     setStreamError("");
     try {
       await streamPost(path, body, {
         onDelta: (delta) => setMessages((current) => current.map((message) => message.id === temporaryId ? { ...message, content: message.content + delta } : message)),
         onDone: (event) => {
+          setStreamMessageId(null);
           const sources = Array.isArray(event.sources) ? event.sources as Source[] : [];
           setMessages((current) => current.map((message) => message.id === temporaryId ? { ...message, sources, model_name: String(event.model || modelName), model_provider: String(event.model_provider || "") } : message));
         },
         onError: (message) => {
+          setStreamMessageId(null);
           setStreamError(message);
           setMessages((current) => current.map((item) => item.id === temporaryId ? { ...item, content: item.content || `Medha could not finish: ${message}` } : item));
         },
       }, controller.signal);
-      const savedMessages = await api<Message[]>(`/api/conversations/${conversationId}/messages`);
-      setMessages(savedMessages);
       const savedConversations = await api<Conversation[]>("/api/conversations");
       setConversations(savedConversations);
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") {
-        setStreamError("Generation stopped.");
+      if (controller.signal.aborted) {
+        setStreamError("Generation stopped. Checking saved conversation history…");
       } else {
         const message = error instanceof Error ? error.message : "The model request failed.";
         setStreamError(message);
         setMessages((current) => current.map((item) => item.id === temporaryId ? { ...item, content: item.content || `Medha is not ready: ${message}` } : item));
       }
     } finally {
+      setStreamMessageId(null);
+      try {
+        const saved = await api<Message[]>(`/api/conversations/${conversationId}/messages`);
+        setMessages(saved);
+      } catch { /* Keep the visible transcript if the history request fails. */ }
       streamAbort.current = null;
       setIsStreaming(false);
       inputRef.current?.focus();
@@ -309,7 +327,9 @@ export function Workspace() {
   const sendMessage = async (event?: FormEvent) => {
     event?.preventDefault();
     const content = prompt.trim();
-    if (!content || isStreaming) return;
+    if (!content || streamAbort.current || preparing.current || isLoadingMessages) return;
+    preparing.current = true;
+    setIsPreparing(true);
     setPrompt("");
     setStreamError("");
     let conversationId = activeConversationId;
@@ -339,17 +359,22 @@ export function Workspace() {
       const message = error instanceof Error ? error.message : "Could not create the conversation.";
       setStreamError(message);
       setPrompt(content);
+    } finally {
+      preparing.current = false;
+      setIsPreparing(false);
     }
   };
 
   const regenerate = async (message: Message) => {
-    if (!activeConversationId || isStreaming) return;
+    if (!activeConversationId || streamAbort.current || preparing.current || isLoadingMessages) return;
     setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content: "", sources: [] } : item));
     await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/regenerate`, { search_mode: searchMode }, activeConversationId, message.id);
   };
 
   const resendEdited = async (message: Message, content: string) => {
-    if (!activeConversationId || isStreaming) return;
+    if (!activeConversationId || streamAbort.current || preparing.current || isLoadingMessages) return;
+    preparing.current = true;
+    setIsPreparing(true);
     try {
       await api<Message>(`/api/conversations/${activeConversationId}/messages/${message.id}`, { method: "PATCH", body: JSON.stringify({ content }) });
       setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content } : item));
@@ -358,6 +383,9 @@ export function Workspace() {
       await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/resend`, { search_mode: searchMode, model_name: modelName || null, mode, build_target: buildTarget }, activeConversationId, assistantId);
     } catch (error) {
       setStreamError(error instanceof Error ? error.message : "Could not resend the edited message.");
+    } finally {
+      preparing.current = false;
+      setIsPreparing(false);
     }
   };
 
@@ -443,6 +471,13 @@ export function Workspace() {
   };
 
   const logout = async () => {
+    if (streamAbort.current || preparing.current) return;
+    navigationEpoch.current++;
+    setIsLoadingMessages(false);
+    setActiveConversationId(null);
+    setActiveProjectId(null);
+    setDocuments([]);
+    setMemories([]);
     try {
       await api("/api/auth/logout", { method: "POST" });
       window.location.replace("/");
@@ -525,10 +560,10 @@ export function Workspace() {
       {mobileSidebarOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileSidebarOpen(false)} />}
       <aside className="sidebar">
         <div className="sidebar-head">
-          <button className="wordmark" onClick={startNewChat} aria-label="Medha home"><span className="brand-mark">M</span><span>medha<span className="brand-period">.</span></span><span className="version-tag">LAB</span></button>
+          <button className="wordmark" disabled={busy} onClick={startNewChat} aria-label="Medha home"><span className="brand-mark">M</span><span>medha<span className="brand-period">.</span></span><span className="version-tag">LAB</span></button>
           <button className="icon-button sidebar-close" onClick={() => setMobileSidebarOpen(false)} aria-label="Close sidebar"><X size={17} /></button>
         </div>
-        <button className="new-chat-button" onClick={startNewChat}><Plus size={16} /><span>New conversation</span><kbd>⌘ K</kbd></button>
+        <button className="new-chat-button" disabled={busy} onClick={startNewChat}><Plus size={16} /><span>New conversation</span><kbd>⌘ K</kbd></button>
         <label className="sidebar-search"><Search size={15} /><input value={searchText} maxLength={160} onChange={(event) => { setHistoryPage(0); setSearchText(event.target.value); }} placeholder="Search titles and messages" aria-label="Search conversations" /><kbd>/</kbd></label>
         <div className="sidebar-section-head"><span>MODES</span></div>
         <nav className="mode-nav" aria-label="Technical modes">
@@ -547,15 +582,15 @@ export function Workspace() {
         {catalog.gateway?.enabled && <Link href="/agent" className="mode-nav-item"><Activity size={16} /><span>Agent runs</span></Link>}
         <div className="sidebar-section-head projects-head"><span>PROJECTS</span><button onClick={() => setProjectDialog(true)} aria-label="Create project"><Plus size={15} /></button></div>
         <div className="project-list">
-          <button className={`project-row ${activeProjectId === null ? "selected" : ""}`} onClick={() => { setHistoryPage(0); setActiveProjectId(null); setDocuments([]); }}><FolderKanban size={15} /><span>All conversations</span></button>
-          {projects.map((project) => <button key={project.id} className={`project-row ${activeProjectId === project.id ? "selected" : ""}`} onClick={() => { setHistoryPage(0); setActiveProjectId(project.id); setDocuments([]); setActiveConversationId(null); setMessages([]); }}><span className="project-dot" /> <span>{project.name}</span><span className="project-count">{conversations.filter((item) => item.project_id === project.id).length}</span></button>)}
+          <button className={`project-row ${activeProjectId === null ? "selected" : ""}`} disabled={busy} onClick={() => { setHistoryPage(0); setActiveProjectId(null); setDocuments([]); }}><FolderKanban size={15} /><span>All conversations</span></button>
+          {projects.map((project) => <button key={project.id} className={`project-row ${activeProjectId === project.id ? "selected" : ""}`} disabled={busy} onClick={() => { setHistoryPage(0); setActiveProjectId(project.id); setDocuments([]); setActiveConversationId(null); setMessages([]); }}><span className="project-dot" /> <span>{project.name}</span><span className="project-count">{conversations.filter((item) => item.project_id === project.id).length}</span></button>)}
           {!projects.length && <p className="sidebar-empty">Create a project to keep files and conversations together.</p>}
         </div>
         <div className="sidebar-section-head recent-head"><span>RECENT</span><button aria-label="Refresh conversations" onClick={() => refreshWorkspace()}><MoreHorizontal size={16} /></button></div>
         <div className="conversation-list">
           {visibleConversations.map((conversation) => <div className={`conversation-row ${activeConversationId === conversation.id ? "selected" : ""}`} key={conversation.id}>
-            <button onClick={() => void openConversation(conversation)}><MessageSquareText size={14} /><span>{conversation.title}</span></button>
-            <button className="row-delete" aria-label={`Delete ${conversation.title}`} onClick={() => void deleteConversation(conversation)}><Trash2 size={13} /></button>
+            <button disabled={busy} onClick={() => void openConversation(conversation)}><MessageSquareText size={14} /><span>{conversation.title}</span></button>
+            <button className="row-delete" aria-label={`Delete ${conversation.title}`} disabled={busy} onClick={() => void deleteConversation(conversation)}><Trash2 size={13} /></button>
           </div>)}
           {!visibleConversations.length && <p role="status" className="sidebar-empty">{(!isRecent && !matchingHistory) ? "Searching history…" : matchingHistory?.error || (term ? "No conversations match your search." : "No saved conversations on this page.")}</p>}
           {(historyPage > 0 || historyItems.length > pageSize) && <div className="history-pager">
@@ -571,7 +606,7 @@ export function Workspace() {
             <Link className="profile-row" href="/workspaces" aria-label="Manage workspace memberships"><span>{user.plan === "free" ? "Free" : user.plan} · Workspaces</span><ChevronRight size={13} /></Link>
             <Link className="icon-button" title="Account settings" aria-label="Open settings" href="/settings"><Settings2 size={16} /></Link>
             <button className="icon-button" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
-            <button className="icon-button" title="Sign out" onClick={() => void logout()}><LogOut size={16} /></button>
+            <button className="icon-button" title="Sign out" disabled={busy} onClick={() => void logout()}><LogOut size={16} /></button>
           </div>
         </div>
       </aside>
@@ -606,7 +641,7 @@ export function Workspace() {
             )}
             {isLoadingMessages && <div className="loading-thread"><LoaderCircle className="spin" size={18} /> Loading conversation…</div>}
             <div className="message-stack">
-              {messages.map((message) => <MessageRow key={message.id} message={message} projectId={activeConversation?.project_id ?? null} streaming={isStreaming && message.id.startsWith("stream-")} disabled={isStreaming} onRegenerate={() => void regenerate(message)} onResend={(content) => void resendEdited(message, content)} />)}
+              {messages.map((message) => <MessageRow key={message.id} message={message} projectId={activeConversation?.project_id ?? null} streaming={isStreaming && message.id === streamMessageId} disabled={busy || isLoadingMessages} onRegenerate={() => void regenerate(message)} onResend={(content) => void resendEdited(message, content)} />)}
             </div>
             {streamError && <div className="stream-status" role="status"><span />{streamError}</div>}
             {authNotice && <div className="notice-banner"><span>{authNotice}</span><button onClick={() => setAuthNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
