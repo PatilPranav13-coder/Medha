@@ -7,6 +7,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from .foundation import PROFILES, Foundation
+
 
 # Load the repository-level .env for local development without overriding
 # variables already injected by the process or container runtime.
@@ -23,6 +25,7 @@ class Settings:
     database_url: str = os.getenv("MEDHA_DATABASE_URL", "sqlite:///./medha.db")
     auth_secret: str = os.getenv("MEDHA_AUTH_SECRET", "")
     cors_origins: tuple[str, ...] = _csv("MEDHA_CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+    foundation_profile: str = os.getenv("MEDHA_FOUNDATION_PROFILE", "").strip()
     ai_provider: str = os.getenv("MEDHA_AI_PROVIDER", "ollama").strip().lower()
     ai_base_url: str = os.getenv("MEDHA_AI_BASE_URL", "").rstrip("/")
     ai_api_key: str = os.getenv("MEDHA_AI_API_KEY", "")
@@ -80,6 +83,12 @@ class Settings:
     generation_queue_seconds: float = float(os.getenv("MEDHA_GENERATION_QUEUE_SECONDS", "15"))
 
     def __post_init__(self) -> None:
+        if self.foundation_profile:
+            if self.foundation_profile not in PROFILES:
+                raise ValueError("Unknown MEDHA_FOUNDATION_PROFILE.")
+            model = PROFILES[self.foundation_profile].model
+            if self.ai_provider != "ollama" or self.ai_model not in ("", model) or self.ai_models not in ((), (model,)):
+                raise ValueError("Foundation profiles require Ollama and no conflicting model selections.")
         if self.native_format not in {"decoder", "unified"}:
             raise ValueError("MEDHA_NATIVE_FORMAT must be decoder or unified.")
         if self.ai_provider == "native" and self.native_format == "unified" and len(self.configured_models) > 1:
@@ -104,7 +113,13 @@ class Settings:
         return min(self.model_context_tokens, 8192)
 
     @property
+    def foundation(self) -> Foundation | None:
+        return PROFILES.get(self.foundation_profile)
+
+    @property
     def configured_models(self) -> tuple[str, ...]:
+        if self.foundation:
+            return (self.foundation.model,)
         names = self.ai_models or ((self.ai_model,) if self.ai_model else ())
         return tuple(dict.fromkeys(name for name in names if name))
 

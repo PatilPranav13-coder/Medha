@@ -12,6 +12,7 @@ os.environ["MEDHA_DATABASE_URL"] = f"sqlite:///{_test_db_directory.name}/test_me
 if os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("MEDHA_CI_WORKSPACE_POSTGRES") == "1":
     # Only the disposable database created by the CI service can enter the destructive test fixture.
     os.environ["MEDHA_DATABASE_URL"] = "postgresql+psycopg2://medha_ci:local-ci-only@127.0.0.1:5432/medha_accounts_ci"
+os.environ["MEDHA_FOUNDATION_PROFILE"] = ""
 os.environ["MEDHA_AI_PROVIDER"] = "ollama"
 os.environ["MEDHA_AI_BASE_URL"] = "http://ollama.invalid:11434"
 os.environ["MEDHA_AI_API_KEY"] = ""

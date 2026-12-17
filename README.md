@@ -15,6 +15,7 @@ Medha should help a researcher move from an initial idea to a defensible result.
 The canonical product is now the **Next.js frontend in `frontend/` and modular FastAPI API in `backend/app/`**. The data factory, native model research, evaluations, and earlier prototypes are preserved. Start here:
 
 - [Local and Docker setup](docs/WORKSPACE_SETUP.md)
+- [Install, verify and compare self-hosted foundation models](docs/FOUNDATION.md)
 - [Implemented capabilities and remaining work](docs/IMPLEMENTATION_STATUS.md)
 - [Workspace architecture](docs/WORKSPACE_ARCHITECTURE.md)
 - [Validation evidence and limits](docs/VALIDATION.md)
