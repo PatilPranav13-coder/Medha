@@ -40,6 +40,11 @@ def records(path: Path) -> Iterator[tuple[str, str, str, str, str | None]]:
                 record_id, text = row["record_id"], row["text"]
                 source = provenance["source_dataset"]
                 cluster = provenance.get("duplicate_cluster_id")
+                expected_hash = provenance.get("content_sha256")
+                if expected_hash is not None:
+                    actual_hash = hashlib.sha256(normalize(text).strip().encode("utf-8")).hexdigest()
+                    if not isinstance(expected_hash, str) or expected_hash != actual_hash:
+                        raise ValueError("content SHA-256 does not match normalized record text")
                 if not all(isinstance(x, str) and x.strip() for x in
                            (record_id, text, source, provenance["underlying_license"])):
                     raise ValueError("missing record ID, content, provider or licence")

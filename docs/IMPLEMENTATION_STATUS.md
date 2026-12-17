@@ -130,7 +130,7 @@ frontier model or product.
 1. Maintain the consolidated CI gates; establish a deliberate release policy and branch protection.
 2. Complete a human-reviewed literature demonstration with reference answers and citation-quality measurements.
 3. Add an isolated queued scientific worker with approved dependencies, cancellation and recovery; preserve the existing fail-closed rule.
-4. Build an approved scientific corpus and measure actual 1B CUDA training/recovery on budgeted hardware.
+4. Run Phase 3's page-aware, rights-gated book extraction pipeline on a human-reviewed source batch; acquire a complete approved scientific corpus and then measure actual 1B CUDA training/recovery on budgeted hardware. The extraction tooling exists; corpus acquisition and owner review are still pending.
 5. Evaluate native capability against held-out science/coding/tool benchmarks before promoting it in the model gateway.
 6. Select one solver/domain and validate it against trusted reference cases before expanding disciplines.
 7. Harden one production region, restore backups and pilot with real researchers before global expansion or 1T scale.
