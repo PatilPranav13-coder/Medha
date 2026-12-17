@@ -134,3 +134,16 @@ frontier model or product.
 5. Evaluate native capability against held-out science/coding/tool benchmarks before promoting it in the model gateway.
 6. Select one solver/domain and validate it against trusted reference cases before expanding disciplines.
 7. Harden one production region, restore backups and pilot with real researchers before global expansion or 1T scale.
+
+## Milestone 1 — Useful Medha: chat reliability foundation
+
+A focused first implementation slice is being validated on `codex/milestone1-chat-reliability`.
+
+- The browser SSE client now accepts one terminal event, ignores events after termination, handles multi-line SSE data fields, and reports a stream that closes without an explicit completion event as interrupted.
+- Chat submission is guarded synchronously during conversation creation and edit/resend preparation, preventing rapid duplicate submissions.
+- Conversation/project navigation and sign-out are guarded while a generation is active; conversation loading uses an epoch so stale asynchronous loads cannot overwrite a newer selection.
+- The active assistant response is identified by its exact temporary message ID, so generation state is not accidentally applied to older assistant messages.
+- After completion, cancellation, or an interrupted stream, the workspace attempts to reconcile the visible transcript with server-persisted messages.
+- Added deterministic frontend tests for explicit stream completion, interrupted streams, and multi-line SSE payloads.
+
+**Validation status:** GitHub Actions workflows were triggered for this branch. Their results must be inspected before treating this slice as accepted. This change does not claim that live model quality, provider credentials, browser end-to-end behaviour, production deployment, or full Milestone 1 acceptance have been verified. The existing model gateway, research, retrieval, memory and agent systems remain governed by their documented enablement flags, permissions and owner-run gates.
