@@ -183,7 +183,8 @@ class SwiGLU(nn.Module):
 
     def __init__(self, config: ModelConfig) -> None:
         super().__init__()
-        hidden = int((8 * config.n_embed / 3 + 63) // 64 * 64)        self.gate_proj = nn.Linear(config.n_embed, hidden, bias=False)
+        hidden = int((8 * config.n_embed / 3 + 63) // 64 * 64)
+        self.gate_proj = nn.Linear(config.n_embed, hidden, bias=False)
         self.up_proj = nn.Linear(config.n_embed, hidden, bias=False)
         self.down_proj = nn.Linear(hidden, config.n_embed, bias=False)
         self.dropout = nn.Dropout(config.dropout)
@@ -362,7 +363,8 @@ class MedhaTransformer(nn.Module):
                 # retained K/V tensors are stored in the requested cache precision.
                 cache = tuple((key.to(dtype=cache_dtype), value.to(dtype=cache_dtype))
                               for key, value in cache)
-            elif static_cache and prefix_key_values is None:                # Allocate each layer's cache once at the context-window capacity.
+            elif static_cache and prefix_key_values is None:
+                # Allocate each layer's cache once at the context-window capacity.
                 # Decode writes new K/V rows in-place instead of torch.cat copying
                 # the entire history on every generated token.
                 cache = tuple(
