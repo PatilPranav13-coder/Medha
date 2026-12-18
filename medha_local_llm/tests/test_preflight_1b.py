@@ -125,7 +125,7 @@ class PretrainingPreflightTests(unittest.TestCase):
             patch("medha_local_llm.preflight_1b._cuda_info", return_value=self.hardware),
             self.assertRaisesRegex(ValueError, "token digest"),
         ):
-            preflight(self.data, device_name="cuda")
+            preflight(self.data, sequence=32, device_name="cuda")
 
     def test_refuses_symlinked_corpus_root(self):
         link = self.root / "linked-tokens"
