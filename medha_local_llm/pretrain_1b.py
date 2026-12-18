@@ -205,6 +205,7 @@ def train(args: argparse.Namespace) -> list[dict]:
     run_started = time.perf_counter()
     run_train_seconds = 0.0
     last_completed_step = step
+    last_checkpoint_step = step
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
     run_metadata = {
@@ -220,6 +221,8 @@ def train(args: argparse.Namespace) -> list[dict]:
         "tokenizer_sha256": _sha256(args.data / "tokenizer.json"),
         "train_tokens": int(datasets["train"].numel()),
         "validation_tokens": int(datasets["validation"].numel()),
+        "train_sha256": json.loads((args.data / "manifest.json").read_text(encoding="utf-8"))["splits"]["train"]["sha256"],
+        "validation_sha256": json.loads((args.data / "manifest.json").read_text(encoding="utf-8"))["splits"]["validation"]["sha256"],
         "settings": settings,
         "starting_step": step,
         "target_step": args.steps,
@@ -275,6 +278,7 @@ def train(args: argparse.Namespace) -> list[dict]:
                 })
                 checkpoint_seconds = time.perf_counter() - checkpoint_started
                 checkpoint_bytes = args.checkpoint.stat().st_size
+                last_checkpoint_step = current
                 run_tokens_seen = (current - step) * tokens_per_step
                 row = {
                     "step": current,
@@ -317,6 +321,7 @@ def train(args: argparse.Namespace) -> list[dict]:
             "event": "run_completed",
             "timestamp_utc": _utc_now(),
             "last_completed_step": last_completed_step,
+            "last_checkpoint_step": last_checkpoint_step,
             "steps_completed_this_invocation": last_completed_step - step,
             "run_tokens_seen": (last_completed_step - step) * tokens_per_step,
             "training_seconds_this_invocation": run_train_seconds,
@@ -337,6 +342,7 @@ def train(args: argparse.Namespace) -> list[dict]:
             "event": "run_failed",
             "timestamp_utc": _utc_now(),
             "last_completed_step": last_completed_step,
+            "last_checkpoint_step": last_checkpoint_step,
             "error_type": type(exc).__name__,
         })
         raise
