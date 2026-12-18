@@ -6,8 +6,10 @@ import hashlib
 import json
 import math
 import sys
+import time
 from contextlib import nullcontext
 from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 import torch
@@ -65,6 +67,37 @@ def learning_rate(step: int, peak: float, warmup: int, horizon: int) -> float:
     return peak * (0.1 + 0.9 * (1 + math.cos(math.pi * progress)) / 2)
 
 
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _device_snapshot(device: torch.device) -> dict:
+    snapshot = {"device": str(device), "device_type": device.type}
+    if device.type == "cuda":
+        properties = torch.cuda.get_device_properties(device)
+        free_bytes, total_bytes = torch.cuda.mem_get_info(device)
+        snapshot.update({
+            "name": properties.name,
+            "compute_capability": [properties.major, properties.minor],
+            "free_memory_bytes": int(free_bytes),
+            "total_memory_bytes": int(total_bytes),
+            "bf16_supported": bool(torch.cuda.is_bf16_supported()),
+        })
+    return snapshot
+
+
+def _cuda_memory_snapshot(device: torch.device) -> dict | None:
+    if device.type != "cuda":
+        return None
+    torch.cuda.synchronize(device)
+    return {
+        "current_allocated_bytes": int(torch.cuda.memory_allocated(device)),
+        "current_reserved_bytes": int(torch.cuda.memory_reserved(device)),
+        "peak_allocated_bytes": int(torch.cuda.max_memory_allocated(device)),
+        "peak_reserved_bytes": int(torch.cuda.max_memory_reserved(device)),
+    }
+
+
 def train(args: argparse.Namespace) -> list[dict]:
     if min(args.steps, args.sequence, args.micro_batch, args.accumulate, args.save_every, args.eval_batches) < 1:
         raise ValueError("Steps, sequence, batches, accumulation, and save interval must be positive.")
@@ -78,6 +111,15 @@ def train(args: argparse.Namespace) -> list[dict]:
         args.export.exists() or args.export.resolve() == args.checkpoint.resolve()
     ):
         raise ValueError("Export must be a new path distinct from the training checkpoint.")
+    metrics_path = args.metrics_out
+    if metrics_path is not None:
+        metrics_path = Path(metrics_path)
+        reserved_paths = [args.checkpoint, args.resume, args.export]
+        if metrics_path.exists() or metrics_path.is_symlink():
+            raise ValueError("Metrics output must be a new file; existing telemetry is never overwritten.")
+        if any(path is not None and metrics_path.resolve() == Path(path).resolve() for path in reserved_paths):
+            raise ValueError("Metrics output must be distinct from checkpoints and model exports.")
+        metrics_path.parent.mkdir(parents=True, exist_ok=True)
     device = torch.device(args.device)
     if device.type not in {"cpu", "cuda"}:
         raise ValueError("Expected a CPU or CUDA device.")
@@ -150,40 +192,163 @@ def train(args: argparse.Namespace) -> list[dict]:
         model.train()
         return sum(losses) / len(losses)
 
-    print(json.dumps({"parameters": sum(p.numel() for p in model.parameters()), "preset": args.preset,
+    metrics_stream = metrics_path.open("x", encoding="utf-8") if metrics_path is not None else None
+
+    def emit_metrics(event: dict) -> None:
+        if metrics_stream is None:
+            return
+        metrics_stream.write(json.dumps(event, ensure_ascii=False, allow_nan=False) + "\n")
+        metrics_stream.flush()
+
+    parameter_count = sum(p.numel() for p in model.parameters())
+    tokens_per_step = args.sequence * args.micro_batch * args.accumulate
+    run_started = time.perf_counter()
+    run_train_seconds = 0.0
+    last_completed_step = step
+    last_checkpoint_step = step
+    if device.type == "cuda":
+        torch.cuda.reset_peak_memory_stats(device)
+    run_metadata = {
+        "event": "run_started",
+        "timestamp_utc": _utc_now(),
+        "trainer_version": TRAINING_VERSION,
+        "torch_version": str(torch.__version__),
+        "cuda_version": torch.version.cuda,
+        "preset": args.preset,
+        "parameter_count": parameter_count,
+        "model_config": asdict(config),
+        "dataset_fingerprint": corpus_id,
+        "tokenizer_sha256": _sha256(args.data / "tokenizer.json"),
+        "train_tokens": int(datasets["train"].numel()),
+        "validation_tokens": int(datasets["validation"].numel()),
+        "train_sha256": json.loads((args.data / "manifest.json").read_text(encoding="utf-8"))["splits"]["train"]["sha256"],
+        "validation_sha256": json.loads((args.data / "manifest.json").read_text(encoding="utf-8"))["splits"]["validation"]["sha256"],
+        "settings": settings,
+        "starting_step": step,
+        "target_step": args.steps,
+        "device": _device_snapshot(device),
+        "metrics_scope": "This invocation only; resumed prior wall-clock timings are not inferred.",
+    }
+    emit_metrics(run_metadata)
+    print(json.dumps({"parameters": parameter_count, "preset": args.preset,
                       "device": str(device), "train_tokens": datasets["train"].numel(),
                       "validation_tokens": datasets["validation"].numel(), "starting_step": step}), flush=True)
     history = []
     model.train()
-    for current in range(step + 1, args.steps + 1):
-        optimizer.zero_grad(set_to_none=True)
-        rate = learning_rate(current, args.lr, args.warmup, args.schedule_steps)
-        for group in optimizer.param_groups:
-            group["lr"] = rate
-        for _ in range(args.accumulate):
-            x, y = batch(datasets["train"], args.sequence, args.micro_batch, train_rng, device)
-            with amp():
-                _, loss = model(x, y)
-            (loss / args.accumulate).backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
-        optimizer.step()
-        if current % args.save_every == 0 or current == args.steps:
-            validation_loss = validate()
-            if not math.isfinite(validation_loss):
-                raise ValueError("Validation loss is not finite; the last good checkpoint was not replaced.")
-            row = {"step": current, "tokens_seen": current * args.sequence * args.micro_batch * args.accumulate,
-                   "lr": rate, "validation_loss": validation_loss}
-            print(json.dumps(row), flush=True)
-            history.append(row)
-            save_checkpoint(args.checkpoint, model, tokenizer, training_state={
-                "version": TRAINING_VERSION, "step": current, "settings": settings,
-                "optimizer": optimizer.state_dict(), "sampling_rng": train_rng.get_state(),
-                "torch_rng": torch.get_rng_state(), "cuda_rng": torch.cuda.get_rng_state(device)
-                if device.type == "cuda" else None,
-            })
-    if args.export is not None:
-        save_checkpoint(args.export, model, tokenizer)
-    return history
+    try:
+        for current in range(step + 1, args.steps + 1):
+            step_started = time.perf_counter()
+            batch_prepare_seconds = 0.0
+            optimizer.zero_grad(set_to_none=True)
+            rate = learning_rate(current, args.lr, args.warmup, args.schedule_steps)
+            for group in optimizer.param_groups:
+                group["lr"] = rate
+            mean_loss = None
+            for _ in range(args.accumulate):
+                batch_started = time.perf_counter()
+                x, y = batch(datasets["train"], args.sequence, args.micro_batch, train_rng, device)
+                batch_prepare_seconds += time.perf_counter() - batch_started
+                with amp():
+                    _, loss = model(x, y)
+                detached_loss = loss.detach()
+                mean_loss = detached_loss if mean_loss is None else mean_loss + detached_loss
+                (loss / args.accumulate).backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+            optimizer.step()
+            if device.type == "cuda":
+                torch.cuda.synchronize(device)
+            step_seconds = max(time.perf_counter() - step_started, 1e-9)
+            run_train_seconds += step_seconds
+            train_loss = float(mean_loss / args.accumulate)
+            last_completed_step = current
+
+            if current % args.save_every == 0 or current == args.steps:
+                validation_started = time.perf_counter()
+                validation_loss = validate()
+                validation_seconds = time.perf_counter() - validation_started
+                if not math.isfinite(validation_loss):
+                    raise ValueError("Validation loss is not finite; the last good checkpoint was not replaced.")
+
+                checkpoint_started = time.perf_counter()
+                save_checkpoint(args.checkpoint, model, tokenizer, training_state={
+                    "version": TRAINING_VERSION, "step": current, "settings": settings,
+                    "optimizer": optimizer.state_dict(), "sampling_rng": train_rng.get_state(),
+                    "torch_rng": torch.get_rng_state(), "cuda_rng": torch.cuda.get_rng_state(device)
+                    if device.type == "cuda" else None,
+                })
+                checkpoint_seconds = time.perf_counter() - checkpoint_started
+                checkpoint_bytes = args.checkpoint.stat().st_size
+                last_checkpoint_step = current
+                run_tokens_seen = (current - step) * tokens_per_step
+                row = {
+                    "step": current,
+                    "tokens_seen": current * tokens_per_step,
+                    "run_tokens_seen": run_tokens_seen,
+                    "train_loss": train_loss,
+                    "lr": rate,
+                    "validation_loss": validation_loss,
+                    "step_seconds": step_seconds,
+                    "tokens_per_second": tokens_per_step / step_seconds,
+                    "run_average_tokens_per_second": run_tokens_seen / max(run_train_seconds, 1e-9),
+                    "batch_prepare_seconds": batch_prepare_seconds,
+                    "validation_seconds": validation_seconds,
+                    "checkpoint_seconds": checkpoint_seconds,
+                    "checkpoint_bytes": checkpoint_bytes,
+                }
+                cuda_memory = _cuda_memory_snapshot(device)
+                if cuda_memory is not None:
+                    row["cuda_memory"] = cuda_memory
+                row["event"] = "checkpoint_metrics"
+                row["timestamp_utc"] = _utc_now()
+                row["checkpoint_name"] = args.checkpoint.name
+                print(json.dumps({key: value for key, value in row.items()
+                                   if key not in {"event", "timestamp_utc", "cuda_memory", "checkpoint_name"}}
+                                  | ({"cuda_memory": cuda_memory} if cuda_memory is not None else {}), allow_nan=False),
+                      flush=True)
+                history.append(row)
+                emit_metrics(row)
+                if device.type == "cuda":
+                    torch.cuda.reset_peak_memory_stats(device)
+
+        export_seconds = None
+        export_bytes = None
+        if args.export is not None:
+            export_started = time.perf_counter()
+            save_checkpoint(args.export, model, tokenizer)
+            export_seconds = time.perf_counter() - export_started
+            export_bytes = args.export.stat().st_size
+        completed = {
+            "event": "run_completed",
+            "timestamp_utc": _utc_now(),
+            "last_completed_step": last_completed_step,
+            "last_checkpoint_step": last_checkpoint_step,
+            "steps_completed_this_invocation": last_completed_step - step,
+            "run_tokens_seen": (last_completed_step - step) * tokens_per_step,
+            "training_seconds_this_invocation": run_train_seconds,
+            "run_average_tokens_per_second": (
+                (last_completed_step - step) * tokens_per_step / max(run_train_seconds, 1e-9)
+            ),
+            "checkpoint_name": args.checkpoint.name,
+            "checkpoint_bytes": args.checkpoint.stat().st_size,
+            "export_name": args.export.name if args.export is not None else None,
+            "export_seconds": export_seconds,
+            "export_bytes": export_bytes,
+            "elapsed_seconds_including_validation_and_saves": time.perf_counter() - run_started,
+        }
+        emit_metrics(completed)
+        return history
+    except BaseException as exc:
+        emit_metrics({
+            "event": "run_failed",
+            "timestamp_utc": _utc_now(),
+            "last_completed_step": last_completed_step,
+            "last_checkpoint_step": last_checkpoint_step,
+            "error_type": type(exc).__name__,
+        })
+        raise
+    finally:
+        if metrics_stream is not None:
+            metrics_stream.close()
 
 
 def parser() -> argparse.ArgumentParser:
@@ -206,6 +371,7 @@ def parser() -> argparse.ArgumentParser:
     out.add_argument("--save-every", type=int, default=1000)
     out.add_argument("--eval-batches", type=int, default=8)
     out.add_argument("--seed", type=int, default=42)
+    out.add_argument("--metrics-out", type=Path, help="New JSONL telemetry file; existing files are never overwritten")
     return out
 
 

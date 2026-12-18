@@ -29,7 +29,7 @@ Only train on text you own, text with a compatible licence, or material you have
 
 The [Medha 1B research runbook](../docs/MEDHA_1B_RESEARCH.md) prepares approved starter-pack records, builds a native tokenizer, and trains the existing architecture from random initialization with resumable checkpoints. It is separate from the toy chat trainer above and does not supply trained weights.
 
-Before attempting a 1B run, use the [Phase 4 pretraining preflight](../docs/PHASE4_PRETRAINING_PREFLIGHT.md) to verify the token artifact and inspect the target CUDA device's static memory floor. A passing preflight still requires a short monitored pilot.
+Before attempting a 1B run, use the [Phase 4 pretraining preflight](../docs/PHASE4_PRETRAINING_PREFLIGHT.md) to verify the token artifact and inspect the target CUDA device's static memory floor. Use [Phase 5 run telemetry](../docs/PHASE5_PRETRAINING_TELEMETRY.md) to record pilot loss, throughput, CUDA memory and checkpoint measurements. A passing preflight still requires a short monitored pilot.
 
 ## Native one-trillion-parameter design
 
