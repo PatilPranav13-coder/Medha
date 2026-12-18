@@ -58,6 +58,7 @@ class PretrainingPreflightTests(unittest.TestCase):
 
     def run_preflight(self, **kwargs):
         data = kwargs.pop("data", self.data)
+        kwargs.setdefault("sequence", 32)
         with (
             patch("medha_local_llm.preflight_1b.research_config", return_value=self.config),
             patch("medha_local_llm.preflight_1b._cuda_info", return_value=self.hardware),
@@ -94,6 +95,15 @@ class PretrainingPreflightTests(unittest.TestCase):
         self.assertEqual(report["preflight_status"], "BLOCKED")
         self.assertFalse(report["static_preflight_passed"])
         self.assertTrue(any("static" in reason for reason in report["blockers"]))
+
+    def test_blocks_when_cuda_is_unavailable(self):
+        with (
+            patch("medha_local_llm.preflight_1b.research_config", return_value=self.config),
+            patch("medha_local_llm.preflight_1b._cuda_info", return_value={"available": False, "reason": "fixture has no CUDA"}),
+        ):
+            report = preflight(self.data, sequence=32, device_name="cuda")
+        self.assertEqual(report["preflight_status"], "BLOCKED")
+        self.assertIn("fixture has no CUDA", report["blockers"][0])
 
     def test_blocks_cpu_for_the_one_billion_preset(self):
         report = self.run_preflight(device_name="cpu")
