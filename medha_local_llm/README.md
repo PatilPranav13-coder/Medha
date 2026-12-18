@@ -6,44 +6,34 @@ This folder contains an experimental decoder-only Transformer trained from rando
 
 ## Development
 
-Use Python 3.11+ and install `requirements.txt` from the repository root. To run this folder's tests exactly as CI does:
+Use Python 3.11+ and install requirements.txt from the repository root. To run this folder's tests exactly as CI does:
 
-```powershell
-cd medha_local_llm
-python -m unittest discover -s tests
-```
+    cd medha_local_llm
+    python -m unittest discover -s tests
 
 Train only when intentionally working on the research track:
 
-```powershell
-cd ..
-python -m medha_local_llm.train --steps 2500
-```
+    cd ..
+    python -m medha_local_llm.train --steps 2500
 
-The development server loads a checkpoint from `checkpoints/medha.pt` (or `MEDHA_EXPERIMENTAL_CHECKPOINT`) and serves the small demo UI:
+The development server loads a checkpoint from checkpoints/medha.pt (or MEDHA_EXPERIMENTAL_CHECKPOINT) and serves the small demo UI:
 
-```powershell
-cd ..
-python -m medha_local_llm.app
-```
+    cd ..
+    python -m medha_local_llm.app
 
-The launch backend uses `medha_local_llm` as a library, but production chat should use the operator-selected local open-weights instruct model through the configured brain adapter.
+The launch backend uses medha_local_llm as a library, but production chat should use the operator-selected local open-weights instruct model through the configured brain adapter.
 
-Only train on text you own, text with a compatible licence, or material you have permission to use. Never commit `.pt` weights.
+Only train on text you own, text with a compatible licence, or material you have permission to use. Never commit .pt weights.
 
 ## Native one-billion-parameter track
 
-The [Medha 1B research runbook](../docs/MEDHA_1B_RESEARCH.md) prepares approved
-starter-pack records, builds a native tokenizer, and trains the existing
-architecture from random initialization with resumable checkpoints. It is
-separate from the toy chat trainer above and does not supply trained weights.
+The [Medha 1B research runbook](../docs/MEDHA_1B_RESEARCH.md) prepares approved starter-pack records, builds a native tokenizer, and trains the existing architecture from random initialization with resumable checkpoints. It is separate from the toy chat trainer above and does not supply trained weights.
+
+Before attempting a 1B run, use the [Phase 4 pretraining preflight](../docs/PHASE4_PRETRAINING_PREFLIGHT.md) to verify the token artifact and inspect the target CUDA device's static memory floor. A passing preflight still requires a short monitored pilot.
 
 ## Native one-trillion-parameter design
 
-The separate [Medha 1T design](../docs/MEDHA_1T_RESEARCH.md) verifies about one
-trillion unique dense parameters without allocating weights and estimates a
-sharded state floor. No 1T checkpoint or distributed training runtime is
-included.
+The separate [Medha 1T design](../docs/MEDHA_1T_RESEARCH.md) verifies about one trillion unique dense parameters without allocating weights and estimates a sharded state floor. No 1T checkpoint or distributed training runtime is included.
 
 ### Coding pilot
 
