@@ -103,6 +103,53 @@ class Browser:
         self.contains("main", "haven’t joined")
 
 
+def check_chat_tools(browser: Browser) -> None:
+    """Exercise saved chat controls and real Markdown rendering without a model."""
+    browser.element(".thread-title:enabled")
+    # Send line breaks as Shift+Enter so the desktop editor keeps one message.
+    newline = "\ue008\ue007\ue000"
+    code = "print('Orbit')\nprint('" + "Deep space " * 12 + "Orbit')"
+    message = "12 ohms and 2 amperes. Find voltage.\n\n~~~python\n" + code + "\n~~~"
+    browser.type(".composer textarea", message.replace("\n", newline))
+    browser.click("button[aria-label='Send message']")
+    browser.contains(".code-tools .language-label", "python")
+    browser.click("button[aria-label='Find in chat']:enabled")
+    browser.type(".thread-find input", "orbit")
+    browser.contains(".thread-find [role=status]", "1 / 2")
+    browser.click("button[aria-label='Next match']")
+    browser.contains(".thread-find [role=status]", "2 / 2")
+    wait(lambda: browser.evaluate("return document.querySelector('.search-target pre').scrollLeft > 0"),
+         "the matching end of the long line")
+    browser.click("button[aria-label='Close find']")
+    browser.click("button[aria-label='Wrap lines']")
+    browser.element(".code-frame.wrapped")
+    assert browser.evaluate("const p = document.querySelector('.code-frame'); return p.scrollWidth <= p.clientWidth")
+    browser.evaluate("""
+        Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {
+            writeText: async text => { window.copiedSnippet = text; }
+        }});
+    """)
+    browser.click("button[aria-label='Copy code']")
+    assert browser.evaluate("return window.copiedSnippet === arguments[0]", code)
+    browser.evaluate("delete navigator.clipboard; delete window.copiedSnippet")
+
+    browser.type(".composer textarea", "Draft notes")
+    browser.click(".thread-title:enabled")
+    browser.element(".chat-actions input")
+    browser.evaluate("document.querySelector('.chat-actions input').select()")
+    browser.type(".chat-actions input", "Resistor notes")
+    browser.click(".chat-actions .primary-button:enabled")
+    browser.contains(".thread-title", "Resistor notes")
+    browser.contains(".conversation-row.selected", "Resistor notes")
+    browser.click(".conversation-row.selected .row-actions")
+    browser.click(".request-delete")
+    browser.click(".chat-actions .secondary-button")
+    browser.click("button[aria-label='Close chat actions']")
+    assert browser.evaluate("return document.querySelector('.composer textarea').value === 'Draft notes'")
+    browser.element(".from-user .code-block")
+    print("Chrome found and copied code, renamed the chat and cancelled deletion without losing the draft.")
+
+
 def check_project_attachment(browser: Browser, root: Path) -> None:
     """Start a project from a personal chat without losing or sending a draft."""
     browser.viewport(390, 844)
@@ -248,6 +295,7 @@ def main() -> None:
         owner.contains(".from-assistant:last-child .message-content", "Voltage = 24 V.")
         owner.contains(".from-assistant:last-child .message-meta", "DC resistor calculator")
         print("Chrome displayed the calculated voltage and its tool attribution without a model.")
+        check_chat_tools(owner)
         # Reuse the same private project. No model or public search is required
         # to check that confirmation, a grounded result and reload all work.
         owner.click("a[href^='/intelligence']")
