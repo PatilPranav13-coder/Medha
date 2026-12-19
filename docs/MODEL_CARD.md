@@ -1,33 +1,30 @@
 # Medha model card
 
-## Production brain
+## Independent model objective
 
-- **Provider family:** local OpenAI-compatible chat server, intended for Ollama.
-- **Model, licence, source URL, quantisation:** **PENDING OWNER RUN**. The owner will select the exact model and quantisation after running `python -m evals.capability --brain openai_compat --model <tag> --out reports/<model>/` and reviewing licence terms on the model's source page.
-- **Weights:** supplied and installed by the operator; the application does not download model weights.
-- **Intended use:** research and coding assistance for students and engineers, with rule-routed web search and numbered source links when available.
-- **Measured results:** **PENDING OWNER RUN**. Run the capability suite and serving benchmark on the selected production brain and target hardware; this repository run uses deterministic fixtures only.
-- **Known limits:** no production-model quality or ChatGPT Nov 2022 parity result has been measured. Live provider behavior has not been verified from this build environment. Search can fail, miss sources, or return incomplete pages; the extractive path may be less fluent. Local models may be slow or unavailable on undersized hardware.
+Medha's intended core model is developed from its own architecture and training process. The native track uses:
+- A decoder-only Transformer implemented in this repository.
+- Medha's own byte-level BPE tokenizer.
+- Random initialization for pretraining; no external model weights are imported or used as a training base.
+- A rights-aware corpus preparation pipeline with train/validation/test separation, provenance and content-integrity checks.
+- Native inference and evaluation code tied to explicit checkpoint versions.
 
-## Experimental from-scratch model
+## Current status
 
-- **Architecture:** compact decoder-only Transformer with byte-level BPE, RoPE, RMSNorm, SwiGLU and grouped-query attention.
-- **Weights and licence:** no launch checkpoint is supplied; no production licence applies to the architecture implementation itself beyond the repository's project terms.
-- **Intended use:** education and model-training experiments only.
-- **Known limits:** the previously described 2.7M-parameter toy trained on nine conversations is not suitable as the production assistant. It is not retrained or presented as a capable general-purpose model.
+- **Small native prototypes:** training and inference mechanics have been tested on small, randomly initialized models.
+- **1B architecture:** defined in `medha_local_llm.research_1b`; the complete 1B training run has not been demonstrated.
+- **1T architecture:** parameter count and topology are design-time checks; there are no trained 1T weights.
+- **Distributed pretraining:** CPU/Gloo parity and resume tests are the current software validation target. CUDA/NCCL cluster validation, sustained throughput and full-scale training remain pending.
+- **Production readiness:** no native foundation model is currently qualified as Medha's production assistant.
 
-On 8 December 2026, a local signed-in engineering chat used the 337,632-parameter experimental checkpoint with a 320-token context. It used 70 input tokens and generated 36 output tokens. It gave an incorrect answer for the voltage across a 12-ohm resistor carrying 2 amperes (correct answer 24 V). Its saved answer had the checkpoint's version hash. A subsequent oversized question returned HTTP 422 and preserved both messages. This is one observed task on the experimental model. Production-model capability evaluation remains pending.
+## Training constraints
 
-## Native 1B research track
+- Training data must be owned, appropriately licensed, or explicitly permissioned. Keep provenance and attribution records with the corpus.
+- Keep evaluation questions and near-duplicate families out of training and checkpoint selection.
+- Store corpora, checkpoints and optimizer states outside Git.
+- Do not describe a parameter-count test, falling training loss, synthetic task success or a CPU distributed test as proof of general intelligence or research competence.
+- Do not use a checkpoint for safety-critical engineering sign-off.
 
-The [Medha 1B runbook](MEDHA_1B_RESEARCH.md) defines a 1,006,751,232-parameter
-random-initialization preset and a local pretraining pipeline. The parameter
-count and a tiny CPU training/resume fixture have been verified. The full 1B
-model has not been trained or validated, and this track does not select a
-production model.
+## External model boundary
 
-## Native 1T architecture design
-
-The [Medha 1T design](MEDHA_1T_RESEARCH.md) has 1,001,103,584,256 unique dense
-parameters verified on the metadata-only device. It has no trained weights,
-distributed runtime, or measured capability, and is not a production model.
+Third-party pretrained weights and hosted model APIs are not part of Medha's native-model training recipe and must not be presented as Medha's own intelligence. Optional external adapters elsewhere in the platform are separate infrastructure and do not establish native-model capability.
