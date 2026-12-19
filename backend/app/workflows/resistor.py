@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 
 NAME = "DC resistor calculator"
-VERSION = "dc-resistor-v1"
+VERSION = "dc-resistor-v2"
 ASSUMPTION = "One ideal ohmic resistor at steady DC, using positive magnitudes."
 UNITS = {"voltage": "V", "current": "A", "resistance": "Ω", "power": "W"}
 _SYMBOLS = {"V": "voltage", "I": "current", "R": "resistance", "P": "power"}
@@ -23,7 +23,9 @@ _TARGET = re.compile(
     r"\b(?i:find|calculate|compute|determine|solve for|what(?: is|'s)|how much)\s+"
     r"(?i:(?:the\s+)?(?:voltage drop|voltage|current|resistance|power))\b"
     r"|\b(?i:find|calculate|compute|determine|solve for)\s+[VIRP]\b"
+    r"|\b(?i:what\s+voltage)(?=\s+(?:in\b|drives\b))"
 )
+_OUTPUT_UNIT = re.compile(r"\s+(?i:in)\s+(?:[VAΩW]|(?i:volts?|amperes?|amps?|ohms?|watts?))\b")
 _GIVENS = re.compile(
     r"(?:given |with |for |if |using |through |across |in )?(?:an? (?:ideal )?(?:dc )?resistor (?:has |with )?)?"
     r"(?:an? )?@(?: resistor)?(?: and | at | with | carrying | carries | draws | dissipates | across | through |, ?| )"
@@ -102,14 +104,16 @@ def solve(first: str, second: str) -> Solution:
     ], frozenset(given))
 
 
-def _input_pair(clause: str) -> tuple[str, str] | None:
+def _input_pair(clause: str, target: str) -> tuple[str, str] | None:
     matches = list(_MEASURE.finditer(clause))
     if len(matches) != 2 or "@" in clause:
         return None
     shape = ""
+    quantities = []
     end = 0
     for item in matches:
         quantity, _ = measurement(item[0])
+        quantities.append(quantity)
         connector = clause[end:item.start()]
         label = _LABEL.search(connector)
         if label:
@@ -125,14 +129,28 @@ def _input_pair(clause: str) -> tuple[str, str] | None:
             return None
         shape += connector + "@"
         end = item.end()
-    if not _GIVENS.fullmatch(shape + clause[end:]):
+    shape = (shape + clause[end:]).lower()
+    # These verbs imply specific roles. Never infer those roles just from
+    # the order of the two numbers, or apply them to an arbitrary device.
+    if re.fullmatch(r"(?:a )?@ resistor sees @", shape):
+        if quantities != ["resistance", "voltage"]:
+            return None
+    elif re.fullmatch(r"(?:a )?(?:resistor|heater) draws @ at @", shape):
+        if quantities != ["current", "voltage"] or target != "resistance":
+            return None
+    elif re.fullmatch(r"drives @ through (?:a )?@(?: resistor)?", shape):
+        if quantities != ["current", "resistance"] or target != "voltage":
+            return None
+    elif not _GIVENS.fullmatch(shape):
         return None
     return matches[0][0], matches[1][0]
 
 
 def chat_answer(prompt: str) -> str | None:
     """Interpret only a complete, self-contained calculation. Never execute prose."""
-    if len(prompt) > 600 or re.search(r"\b(?:file|document|attachment|notebook|datasheet|paper|source|previous|earlier)s?\b", prompt, re.I):
+    if len(prompt) > 600 or re.search(
+        r"\b(?:file|document|attachment|notebook|datasheet|paper|source|previous|earlier)s?\b", prompt, re.I
+    ):
         return None
     request = _TARGET.search(prompt)
     if not request or not _MEASURE.search(prompt):
@@ -143,12 +161,22 @@ def chat_answer(prompt: str) -> str | None:
     # This prevents applying a single-resistor equation to a qualified circuit.
     # Do not strip a leading decimal point from a measurement such as .25 A.
     before = prompt[:request.start()].strip().rstrip(" \t\r\n,.?!:;")
-    after = prompt[request.end():].strip().lstrip(" \t\r\n,?:;").rstrip(" \t\r\n,.?!:;")
+    end = request.end()
+    # Chat reports base SI units. Never silently accept a different unit
+    # or strip an unsupported prefix such as the m in mA.
+    unit = _OUTPUT_UNIT.match(prompt, end)
+    if unit:
+        label = unit[0].split()[-1]
+        quantity = _BASE.get(label) or _WORDS.get(label.lower().removesuffix("s"))
+        if quantity != target:
+            return HELP
+        end = unit.end()
+    after = prompt[end:].strip().lstrip(" \t\r\n,?:;").rstrip(" \t\r\n,.?!:;")
     if before and after:
         return HELP
     givens = re.sub(r"\s+", " ", before or after)
     try:
-        pair = _input_pair(givens)
+        pair = _input_pair(givens, target)
         if pair is None:
             return HELP
         result = solve(*pair)

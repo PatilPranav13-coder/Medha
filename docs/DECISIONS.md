@@ -160,6 +160,8 @@ Engineering chat and Lab use the same equations for one ideal ohmic resistor at 
 
 Safety runs first. With web search set to Off or Auto, the calculator handles self-contained resistor questions locally without using a model slot. Always preserves an explicit web request. File and prior-turn references use the existing conversation path. Ambiguous values, inconsistent labels, unsupported circuit configurations and out-of-range inputs in recognized calculation requests receive clarification. Signed values, zero, AC impedances and resistor networks need a different solver.
 
+The second chat parser accepts a requested base unit only when it matches the unknown. A resistor can see a stated voltage. For a resistive heater drawing current at a stated DC voltage, the answer describes resistance at that operating point only. Reversed unit roles, alternating current, extra qualifiers and other loads still need clarification. The Lab equations are unchanged. Recheck any pending resistor review against its recorded tool fingerprint before approving a run.
+
 Chat saves the calculator name and version with its answer. Lab keeps the input snapshot and a hash of the calculator and its registry for review and replay. The existing four Lab tools retain their previous source fingerprints so pending runs still verify.
 
 ## Six-skill coding curriculum
