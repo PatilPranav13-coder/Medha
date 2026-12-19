@@ -48,10 +48,11 @@ body > main { overflow-wrap: anywhere; }
 .project-list, .conversation-list, .memory-list, .document-list, .source-card { grid-template-columns: minmax(0, 1fr); }
 .project-row, .conversation-row, .context-head > div, .topbar-left, .mode-heading, .mode-heading > div { min-width: 0; }
 .project-count, .project-dot { flex-shrink: 0; }
-.row-delete { display: grid; opacity: 0; pointer-events: none; }
-.conversation-row:is(:hover, :focus-within, .selected) .row-delete { opacity: 1; pointer-events: auto; }
+.row-actions { display: grid; opacity: 0; pointer-events: none; }
+.conversation-row:is(:hover, :focus-within, .selected) .row-actions { opacity: 1; pointer-events: auto; }
 .sidebar-footer { padding-top: 5px; }
-.sidebar-footer .profile-row { min-width: 0; font-size: 12px; }
+.sidebar-footer .profile-row { display: grid; gap: 0; align-content: center; min-width: 0; font-size: 12px; }
+.sidebar-footer .profile-row small { color: var(--muted); font-size: 11px; }
 .topbar { padding-inline: 18px; gap: 10px; }
 .topbar-right { flex-shrink: 0; }
 .mode-title { font-size: 14px; }
@@ -60,7 +61,7 @@ body > main { overflow-wrap: anywhere; }
 .mobile-menu, .sidebar-close { display: none; }
 [data-layout="compact"] :is(.mobile-menu, .sidebar-close) { display: inline-grid; }
 .icon-button { width: 36px; height: 36px; }
-.small-icon-button, .sidebar-section-head button, .row-delete { width: 32px; height: 32px; }
+.small-icon-button, .sidebar-section-head button, .row-actions { width: 32px; height: 32px; }
 .context-head h2 { font-size: 17px; }
 .context-empty p, .memory-row p, .context-footnote, .memory-form input, .memory-form textarea { font-size: 13px; }
 .context-empty button, .memory-form button { min-height: 34px; padding-inline: 10px; font-size: 12px; }
@@ -189,8 +190,8 @@ body > main { overflow-wrap: anywhere; }
   /* Prevent iOS Safari's focus zoom without disabling user zoom. */
   body main :is(input, select, textarea):not([type=checkbox], [type=radio], [type=range]) { font-size: 16px; }
   body main :is(button, select, .icon-button, .mode-nav-item, .save-reply, .project-row, .profile-row, .lib-upload) { min-height: 44px; }
-  .icon-button, .small-icon-button, .sidebar-section-head button, .row-delete { width: 44px; }
-  .row-delete { opacity: 1; pointer-events: auto; }
+  .icon-button, .small-icon-button, .sidebar-section-head button, .row-actions { width: 44px; }
+  .row-actions { opacity: 1; pointer-events: auto; }
   .sidebar-search, .send-button, .sidebar .conversation-row > button:first-child { height: 44px; }
   .send-button { width: 44px; }
   .sidebar-footer { padding-top: 2px; }
