@@ -1,0 +1,120 @@
+.medha-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-size: 24px; font-weight: 620; letter-spacing: -.045em; }
+.medha-brand svg { color: var(--accent); flex-shrink: 0; }
+.signin-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(480px, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: clamp(14px, 1.8vw, 32px);
+}
+.signin-art {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: space-between;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: clamp(26px, 3.5vw, 70px);
+  border: 1px solid #9cacf522;
+  background: radial-gradient(ellipse at 46% 48%, #323776 0%, #182249 43%, #101730 76%);
+}
+.signin-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(#a7c5ff33 .8px, transparent 1px) center / 21px 21px;
+  mask-image: linear-gradient(transparent, black 28%, black 72%, transparent);
+}
+.signin-art .medha-brand { color: #f2f4ff; font-size: 28px; }
+.signin-art .medha-brand svg { color: #adbeff; }
+.orbit-art {
+  position: absolute;
+  z-index: -1;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 94%;
+  height: 82%;
+  max-width: 900px;
+  overflow: visible;
+}
+.signin-caption {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  color: #bac8ea;
+  letter-spacing: .04em;
+}
+.signin-caption span { width: 3px; height: 3px; border-radius: 50%; background: #889ad0; }
+.signin-body { display: grid; align-items: center; justify-items: center; padding: 46px 32px; }
+.signin-card { width: min(100%, 388px); min-width: 0; }
+.signin-card h1 {
+  font: 500 clamp(36px, 3.7vw, 54px)/1.1 ui-serif, Georgia, serif;
+  text-wrap: balance;
+  letter-spacing: -.04em;
+}
+.signin-card .auth-copy { font-size: 15px; color: var(--text-soft); margin: 10px 0 32px; }
+.signin-card .auth-form { gap: 20px; }
+.signin-card .auth-form label { font-size: 14px; font-weight: 550; }
+.password-field { display: grid; gap: 7px; }
+.auth-field {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 52px;
+  padding-left: 15px;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  color: var(--muted);
+}
+.auth-field:focus-within { border-color: var(--accent-strong); box-shadow: 0 0 0 3px var(--accent-wash); }
+.auth-field svg { flex-shrink: 0; }
+.auth-form .auth-field input {
+  min-width: 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  font-weight: 400;
+  padding: 11px 0;
+  font-size: 16px;
+}
+.auth-field input::placeholder { color: var(--muted); }
+.auth-field button { display: grid; place-items: center; min-width: 46px; min-height: 46px; }
+.auth-field button:hover { color: var(--text); }
+.signin-card .field-hint { font-size: 13px; }
+.signin-card .auth-submit { min-height: 50px; font-size: 15px; gap: 10px; border-radius: 12px; }
+.signin-card .auth-switch { font-size: 14px; color: var(--text-soft); margin: 12px 0 0; }
+.signin-card .auth-switch button { min-height: 44px; }
+.signin-card .auth-security { font-size: 12px; justify-content: center; margin-top: 24px; padding-top: 24px; }
+.auth-security svg { flex-shrink: 0; }
+.signin-card .signup-consent { min-width: 0; }
+.signup-consent legend { padding-inline: 5px; color: var(--text-soft); }
+.signin-card .signup-consent label { min-height: 44px; margin-top: 6px; }
+.signin-card .signup-consent input { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--accent-strong); }
+@media (max-width: 899px) {
+  .signin-page { grid-template-columns: minmax(0,1fr); grid-template-rows: auto 1fr; padding: 0; }
+  .signin-art {
+    border: 0;
+    border-radius: 0;
+    justify-content: center;
+    min-height: clamp(94px, 19svh, 174px);
+    padding: 0 max(24px, (100% - 388px) / 2);
+    background: linear-gradient(120deg, #11182f, #1a2551 78%, #1e2a5c);
+  }
+  .signin-art .medha-brand { font-size: 24px; }
+  .signin-caption { display: none; }
+  .orbit-art { inset: 50% auto auto 86%; width: 65%; height: auto; max-width: 430px; }
+  .signin-body { align-items: start; padding: clamp(38px, 8svh, 88px) 24px 24px; }
+}
+@media (max-width: 899px) and (max-height: 640px) {
+  .signin-art { min-height: 72px; }
+  .signin-body { padding-block: 24px; }
+  .signin-card .auth-copy { margin-bottom: 16px; }
+  .signin-card .auth-form { gap: 14px; }
+  .signin-card .auth-security { margin-top: 8px; padding-top: 12px; }
+}

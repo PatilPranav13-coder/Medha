@@ -71,7 +71,7 @@
 .status:is([data-status=blocked],[data-status=unsupported],[data-status=failed]), .error { color: var(--red); }
 .notice { padding: 12px; border-left: 2px solid var(--accent); background: var(--input); }
 .error { margin-bottom: 16px; }
-@media (max-width: 780px) {
+@media (max-width: 780px), (horizontal-viewport-segments: 2) {
   .layout { grid-template-columns: minmax(0,1fr); }
   .page { padding-top: 16px; }
   .page h1 { margin-top: 12px; }

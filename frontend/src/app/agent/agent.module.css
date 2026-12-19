@@ -91,6 +91,6 @@
 .empty { text-align: center; border: 1px dashed var(--border-strong); border-radius: 14px; padding: 55px 28px; }
 .empty h2 { font-size: 1.4rem; line-height: 1.35; }
 .empty > p { max-width: 430px; color: var(--text-soft); line-height: 1.8; margin: 0 auto 18px; }
-@media (max-width: 940px) { .layout { grid-template-columns: minmax(250px, .9fr) minmax(0, 1.3fr); gap: 16px; }.budgets { grid-template-columns: 1fr; }.planner, .console { padding: 18px; }.approval { padding: 15px; } }
-@media (max-width: 720px) { .layout { grid-template-columns: 1fr; }.intro { padding-top: 36px; }.history ul { max-height: 240px; }.nav { align-items: start; flex-wrap: wrap; }.nav > span { font-size: .6rem; }.console { margin-top: 12px; }.budgets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 940px), (horizontal-viewport-segments: 2) { .layout { grid-template-columns: minmax(250px, .9fr) minmax(0, 1.3fr); gap: 16px; }.budgets { grid-template-columns: 1fr; }.planner, .console { padding: 18px; }.approval { padding: 15px; } }
+@media (max-width: 720px), (horizontal-viewport-segments: 2) { .layout { grid-template-columns: 1fr; }.intro { padding-top: 36px; }.history ul { max-height: 240px; }.nav { align-items: start; flex-wrap: wrap; }.nav > span { font-size: .6rem; }.console { margin-top: 12px; }.budgets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .budgets { grid-template-columns: 1fr; }.actions button { flex: 1 1 auto; }.sectionHead { align-items: start; }.shell { padding-left: 14px; padding-right: 14px; } }

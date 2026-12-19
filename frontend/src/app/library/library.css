@@ -41,4 +41,4 @@
 .library-plugin p { margin: 2px 0; }
 .lib-pages { justify-content: center; margin-top: 20px; }
 .lib-shell .secondary-button { text-decoration: none; }
-@media (max-width:600px) { .library-plugin { grid-template-columns: 22px 1fr; } .library-plugin-actions { grid-column: 2; } .lib-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .lib-thumb { height: 85px; } }
+@media (max-width:600px), (horizontal-viewport-segments: 2) { .library-plugin { grid-template-columns: 22px 1fr; } .library-plugin-actions { grid-column: 2; } .lib-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .lib-thumb { height: 85px; } }

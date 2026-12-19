@@ -29,7 +29,7 @@
 .status li { display: inline-block; background: #243044; border-radius: 99px; padding: 4px 9px; }
 .abstract { margin: 10px 0; white-space: pre-wrap; }
 .export { display: inline-block; margin: 10px 0; }
-@media (max-width: 760px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px), (horizontal-viewport-segments: 2) { .columns { grid-template-columns: minmax(0, 1fr); } }
 .evidence { margin-top: 28px; padding-top: 18px; border-top: 1px solid #334258; }
 .evidence label { margin-top: 12px; }
 .savedQuery { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 7px; }
@@ -79,7 +79,7 @@
 .readerColumns { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(260px, 1fr); gap: 24px; align-items: start; }
 .sourceText { white-space: pre-wrap; overflow-wrap: anywhere; border-top: 1px solid #334258; padding: 26px 0 8px; margin-top: 22px; color: #e0e7ef; font-family: ui-serif, Georgia, serif; font-size: 1rem; line-height: 1.85; min-height: 300px; }
 .shell :is(summary):focus-visible { outline: 2px solid #b3f0cb; outline-offset: 3px; }
-@media (max-width: 1000px) {
+@media (max-width: 1000px), (horizontal-viewport-segments: 2) {
   .workbenchColumns, .readerColumns { grid-template-columns: minmax(0, 1fr); }
   .workbenchColumns > section + section { border-left: 0; border-top: 1px solid #334258; padding-left: 0; padding-top: 26px; }
 }

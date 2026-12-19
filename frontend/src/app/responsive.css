@@ -1,0 +1,248 @@
+/* The page respects the safe area. Dialogs sit in the top layer and need
+   their own insets. Keep zoom available for reading diagrams and code. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --viewport: 100dvh;
+  --screen-height: calc(min(var(--viewport), var(--visible-height, var(--viewport))) - var(--safe-top) - var(--safe-bottom));
+  --pane-left: var(--safe-left);
+  --pane-width: calc(100vw - var(--safe-left) - var(--safe-right));
+  --pane-height: var(--screen-height);
+}
+@supports not (height: 100dvh) { :root { --viewport: 100vh; } }
+body { padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
+body:has(.workspace-shell) { overflow: hidden; }
+body > main { overflow-wrap: anywhere; }
+:where(button, a, input, textarea, select, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+:where(main) :where(input, textarea, select, fieldset, label, form, section, article, nav) { min-width: 0; }
+:where(main) :where(input, textarea, select, video, img, canvas, iframe, pre) { max-width: 100%; }
+:where(main) :where(pre) { overflow: auto; }
+.auth-screen, .signin-page, .boot-screen { min-height: calc(100dvh - var(--safe-top) - var(--safe-bottom)); }
+.auth-screen { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.auth-card { min-width: 0; }
+.workspace-shell {
+  position: fixed;
+  top: calc(var(--view-top, 0px) + var(--safe-top));
+  left: var(--safe-left);
+  right: var(--safe-right);
+  height: var(--screen-height);
+  width: auto;
+  --sidebar-width: clamp(238px, 19vw, 288px);
+  --context-width: clamp(268px, 21vw, 340px);
+}
+.center-column { container: chat / size; }
+.sidebar-scroll { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.sidebar > :not(.sidebar-scroll), .context-panel > * { flex: none; }
+.sidebar { gap: 6px; }
+.sidebar-head { padding-bottom: 6px; }
+.sidebar .medha-brand { font-size: 20px; }
+.sidebar .medha-brand svg { width: 29px; }
+.sidebar-section-head { margin: 16px 9px 6px; }
+.sidebar .mode-nav-item { font-size: 13px; }
+.sidebar .mode-nav-item svg, .conversation-row svg, .project-row svg { flex: none; }
+.sidebar :is(.new-chat-button, .sidebar-search input, .profile-details strong, .project-row, .conversation-row > button:first-child) { font-size: 13px; }
+.sidebar-search { margin-top: 0; }
+.sidebar-search input::placeholder { color: var(--muted); }
+.project-list, .conversation-list, .memory-list, .document-list, .source-card { grid-template-columns: minmax(0, 1fr); }
+.project-row, .conversation-row, .context-head > div, .topbar-left, .mode-heading, .mode-heading > div { min-width: 0; }
+.project-count, .project-dot { flex-shrink: 0; }
+.row-delete { display: grid; opacity: 0; pointer-events: none; }
+.conversation-row:is(:hover, :focus-within, .selected) .row-delete { opacity: 1; pointer-events: auto; }
+.sidebar-footer { padding-top: 5px; }
+.sidebar-footer .profile-row { min-width: 0; font-size: 12px; }
+.topbar { padding-inline: 18px; gap: 10px; }
+.topbar-right { flex-shrink: 0; }
+.mode-title { font-size: 14px; }
+.mode-subtitle { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mode-icon { flex: none; }
+.mobile-menu, .sidebar-close { display: none; }
+[data-layout="compact"] :is(.mobile-menu, .sidebar-close) { display: inline-grid; }
+.icon-button { width: 36px; height: 36px; }
+.small-icon-button, .sidebar-section-head button, .row-delete { width: 32px; height: 32px; }
+.context-head h2 { font-size: 17px; }
+.context-empty p, .memory-row p, .context-footnote, .memory-form input, .memory-form textarea { font-size: 13px; }
+.context-empty button, .memory-form button { min-height: 34px; padding-inline: 10px; font-size: 12px; }
+.memory-form { gap: 9px; }
+.context-section-head > div, .context-footer { flex-wrap: wrap; }
+.context-panel, .sidebar { overflow-wrap: anywhere; }
+.context-panel { scrollbar-width: thin; }
+.welcome-panel { padding-block: clamp(20px, 7cqh, 64px) 12px; }
+.welcome-panel .medha-brand svg { width: clamp(40px, 7cqi, 64px); height: auto; }
+.welcome-panel h1 { margin: 12px 0 34px; font: 500 clamp(30px, 5.8cqi, 50px)/1.1 ui-serif, Georgia, serif; letter-spacing: -.045em; text-wrap: balance; }
+.mode-card { min-width: 0; }
+.mode-card strong { font-size: 13px; }
+.mode-card small { font-size: 12px; }
+.mode-card > span { width: 32px; height: 32px; }
+:root[data-theme="light"] .mode-card > span, :root[data-theme="light"] .mode-icon { color: var(--accent); }
+.starter-prompts { margin-top: 26px; gap: 8px; }
+.starter-prompts > span { font-size: 12px; font-weight: 500; letter-spacing: 0; }
+.starter-prompts button { padding: 8px 11px; font-size: 12px; text-align: start; }
+.starter-prompts svg { transform: rotate(45deg); flex-shrink: 0; }
+.message-row, .message-main, .source-grid { min-width: 0; }
+.message-meta, .message-actions, .edit-message-form > div, .modal-actions { flex-wrap: wrap; }
+.message-meta strong { font-size: 14px; }
+.message-actions { gap: 6px; opacity: 1; }
+.message-actions button, .message-actions .save-reply { min-height: 32px; padding: 4px; font-size: 12px; }
+.message-content :is(table, .katex-display, .code-frame) { display: block; max-width: 100%; overflow-x: auto; }
+.message-content table { font-size: 13px; }
+.message-content :is(th, td) { min-width: 7em; }
+.message-content .katex { white-space: normal; }
+.message-content .katex-display .katex { white-space: nowrap; }
+.message-content .katex-html { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; }
+.source-card :is(a, strong, p) { font-size: 13px; }
+.composer-area { flex: none; max-height: 58%; overflow-y: auto; }
+.composer { border-radius: 18px; padding: 12px; }
+.composer textarea { field-sizing: content; resize: none; max-height: min(180px, 20cqh); }
+.composer-tools { gap: 4px; flex-wrap: nowrap; }
+.composer-tools select { font-size: 13px; min-width: 0; min-height: 38px; }
+.composer-tools .tool-button { flex: none; font-size: 13px; color: var(--text-soft); }
+.chat-settings { position: relative; }
+.chat-settings i { width: 6px; height: 6px; background: var(--green); border-radius: 50%; }
+.composer-footnote { font-size: 12px; }
+.send-button { border-radius: 12px; }
+.provider-callout { flex: none; font-size: 12px; line-height: 1.4; }
+.provider-callout svg { flex-shrink: 0; }
+:root[data-theme="light"] :is(.provider-callout,.composer-footnote span) { color: #805017; }
+
+/* Native modal dialogs trap keyboard focus and return it to the opener. */
+.workspace-overlay {
+  position: fixed;
+  inset: calc(var(--view-top, 0px) + var(--safe-top)) auto auto var(--pane-left);
+  max-width: var(--pane-width);
+  max-height: var(--pane-height);
+  margin: 0;
+  overscroll-behavior: contain;
+}
+.workspace-overlay { width: min(360px, 91vw); height: var(--pane-height); padding: 0; overflow: auto; color: var(--text); background: transparent; border: 0; }
+.workspace-overlay::backdrop { background: #030611aa; backdrop-filter: blur(3px); }
+.workspace-overlay :is(.sidebar,.context-panel) { width: 100%; height: 100%; min-width: 0; }
+.overlay-right { left: calc(var(--pane-left) + var(--pane-width)); transform: translateX(-100%); }
+.overlay-center {
+  left: calc(var(--pane-left) + var(--pane-width) / 2);
+  top: calc(var(--view-top, 0px) + var(--safe-top) + var(--pane-height) / 2);
+  transform: translate(-50%, -50%);
+  width: min(480px, var(--pane-width) - 24px);
+  height: auto;
+  max-height: calc(var(--pane-height) - 24px);
+  border-radius: 15px;
+  background: var(--panel);
+}
+.modal-card { width: 100%; }
+.modal-head h2 { font-size: 24px; }
+.modal-card :is(label, input, textarea), .chat-options p { font-size: 14px; }
+.chat-options, .chat-options label { display: grid; gap: 16px; }
+.chat-options label { color: var(--text-soft); gap: 6px; }
+.chat-options select { width: 100%; border-radius: 9px; padding: 10px; border: 1px solid var(--border-strong); background: var(--input); color: var(--text); }
+.chat-options p { color: var(--muted); }
+@container chat (max-width: 740px) {
+  .mode-cards { gap: 7px; }
+  .mode-card { min-height: 82px; flex-basis: 90px; justify-items: center; align-content: center; padding: 7px 3px; }
+  .mode-card small, .starter-prompts > span { display: none; }
+  .starter-prompts { flex-direction: column; }
+  .starter-prompts button { width: min(360px, 100%); border: 0; border-radius: 8px; border-bottom: 1px solid var(--border); justify-content: space-between; font-size: 14px; }
+  .starter-prompts button:hover { background: var(--panel); }
+}
+@container chat (max-width: 549px) {
+  .topbar { height: 56px; padding-inline: 8px; gap: 4px; }
+  .topbar-left, .topbar-right { gap: 4px; }
+  .mode-heading { gap: 6px; }
+  .mode-subtitle:not(.project-name), .mode-icon, .provider-indicator { display: none; }
+  .mode-subtitle.project-name { font-size: 12px; }
+  .mode-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 340px; }
+  .mode-card { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 14px; padding: 8px 6px; }
+  .mode-card > span { width: auto; height: auto; border: 0; }
+  .mode-card svg { width: 17px; }
+  .welcome-panel { padding-block: 22px 4px; }
+  .welcome-panel h1 { font-size: clamp(28px, 8cqi, 36px); margin: 10px auto 24px; }
+  .starter-prompts { margin-top: 18px; gap: 0; }
+  .message-stack { gap: 18px; padding-top: 16px; }
+  .message-row { grid-template-columns: 23px minmax(0,1fr); gap: 9px; }
+  .message-avatar { width: 23px; height: 23px; }
+  .composer-area { padding: 4px 10px 8px; }
+  .composer { padding: 9px 8px 7px; }
+  .composer-tools { gap: 0; }
+  .composer-tools select { flex: 1 1 auto; padding-inline: 1px; }
+  .composer-tools .tool-button { min-width: 44px; justify-content: center; }
+  .composer-tools .tool-button span, .composer-divider { display: none; }
+  .chat-settings i { position: absolute; margin: -22px 0 0 19px; }
+  .composer-footnote { font-size: 11px; }
+}
+@container chat (max-height: 650px) {
+  .welcome-panel { padding-top: 18px; }
+  .welcome-panel h1 { margin-bottom: 20px; }
+  .mode-card { min-height: 44px; }
+  .mode-card small { display: none; }
+  .starter-prompts { margin-top: 14px; }
+}
+@container chat (max-height: 500px) {
+  .topbar { height: 46px; }
+  .composer-area { max-height: calc(100% - 54px); padding-block: 3px; }
+  .composer { padding-block: 4px; }
+  .composer textarea { padding-block: 1px; min-height: 30px; }
+  .composer-footnote, .provider-callout { margin: 2px 0; }
+  .provider-callout { padding: 3px; }
+  .welcome-panel .medha-brand { display: none; }
+}
+@media (max-width: 740px), (pointer: coarse) {
+  /* Prevent iOS Safari's focus zoom without disabling user zoom. */
+  body main :is(input, select, textarea):not([type=checkbox], [type=radio], [type=range]) { font-size: 16px; }
+  body main :is(button, select, .icon-button, .mode-nav-item, .save-reply, .project-row, .profile-row, .lib-upload) { min-height: 44px; }
+  .icon-button, .small-icon-button, .sidebar-section-head button, .row-delete { width: 44px; }
+  .row-delete { opacity: 1; pointer-events: auto; }
+  .sidebar-search, .send-button, .sidebar .conversation-row > button:first-child { height: 44px; }
+  .send-button { width: 44px; }
+  .sidebar-footer { padding-top: 2px; }
+  .context-empty p, .memory-row p { font-size: 14px; }
+  .modal-card { padding: 15px; }
+  .auth-screen { padding: 12px; }
+  .auth-card { padding: 20px; }
+}
+@media (max-height: 530px) {
+  .sidebar { overflow-y: auto; padding-block: 6px; }
+  .sidebar-scroll { flex: none; overflow: visible; }
+  .sidebar-head, .context-head { position: sticky; top: 0; z-index: 1; background: var(--sidebar); }
+}
+
+/* Segment coordinates include the physical gap. Do not guess the hinge
+   width from the screen size or treat every landscape tablet as foldable. */
+@media (horizontal-viewport-segments: 2) {
+  :root {
+    --pane-left: env(viewport-segment-left 1 0);
+    --pane-width: calc(env(viewport-segment-width 1 0) - var(--safe-right));
+    --left-pane: calc(env(viewport-segment-width 0 0) - var(--safe-left));
+    --hinge: calc(var(--pane-left) - env(viewport-segment-right 0 0));
+  }
+  .workspace-shell[data-layout="dual"] { --sidebar-width: var(--left-pane); column-gap: var(--hinge); }
+  .signin-page { grid-template-columns: var(--left-pane) var(--pane-width); grid-template-rows: auto; padding: 0; gap: var(--hinge); }
+  .signin-art { border-radius: 0; }
+  .signin-body { padding-inline: 20px; }
+  body:has(> main:not(.workspace-shell, .signin-page)) { padding-left: var(--pane-left); }
+}
+@media (vertical-viewport-segments: 2) {
+  :root {
+    --pane-height: min(var(--screen-height), env(viewport-segment-height 0 0) - var(--safe-top));
+    --lower-top: env(viewport-segment-top 0 1);
+    --hinge: calc(var(--lower-top) - env(viewport-segment-bottom 0 0));
+    --lower-height: calc(env(viewport-segment-height 0 1) - var(--safe-bottom));
+  }
+  .workspace-shell { container: spread / size; }
+  .center-column {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) var(--hinge) min(var(--lower-height), var(--screen-height) + var(--safe-top) - var(--lower-top));
+  }
+  .composer-area { grid-row: 4; justify-self: center; align-self: start; max-height: 100%; padding-block: 24px; }
+  .composer textarea { min-height: min(150px, 22cqh); }
+  .signin-page { grid-template-rows: var(--pane-height) var(--lower-height); gap: var(--hinge); }
+  .signin-body { padding-block: 20px; overflow-y: auto; }
+  body > main:not(.workspace-shell, .signin-page) { min-height: 0; max-height: var(--pane-height); overflow: auto; }
+  /* If a software keyboard takes the bottom display, move the editor
+     back into the visible display with the message history. */
+  @container spread (max-height: 760px) {
+    .center-column { display: flex; height: var(--pane-height); }
+    .composer-area { padding-block: 4px; max-height: 65%; align-self: center; }
+    .composer textarea { min-height: 32px; }
+  }
+}
