@@ -69,7 +69,7 @@ export function Overlay({ name, side, close, children }: {
     return () => dialog.close();
   }, []);
   return <dialog ref={ref} aria-label={name} className={`workspace-overlay overlay-${side}`}
-    onCancel={close} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+    onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
     {children}
   </dialog>;
 }

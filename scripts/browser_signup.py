@@ -103,6 +103,44 @@ class Browser:
         self.contains("main", "haven’t joined")
 
 
+def check_project_attachment(browser: Browser, root: Path) -> None:
+    """Start a project from a personal chat without losing or sending a draft."""
+    browser.viewport(390, 844)
+    browser.element("button[aria-label='Send message']")
+    browser.contains(".from-user .message-avatar", "M")
+    draft = "Unsent measurement notes"
+    browser.type(".composer textarea", draft)
+    browser.click("button[aria-label='Attach a project file']:enabled")
+    browser.click("button[aria-label='Cancel attachment']")
+    assert browser.evaluate("return document.querySelector('.composer textarea').value") == draft
+
+    browser.click("button[aria-label='Attach a project file']")
+    file = root / "measurements.txt"
+    file.write_text("Reference measurement in a private project.", encoding="utf-8")
+    browser.type(".attach-form input[type=file]", str(file))
+    browser.type(".attach-form input[maxlength]", "Field measurements")
+    browser.click(".attach-form .primary-button:enabled")
+    browser.contains(".upload-notice[data-state=saved]", file.name)
+    browser.contains(".project-name", "Field measurements")
+    assert browser.evaluate("return !document.querySelector('.message-row')")
+    assert browser.evaluate("return document.querySelector('.composer textarea').value") == draft
+    browser.click("button[aria-label='Toggle context panel']")
+    browser.contains(".document-meta", file.name)
+    browser.click("button[aria-label='Close context panel']")
+    browser.click("button[aria-label='Open navigation']")
+    browser.click(".project-row:first-child")
+    browser.element("button[aria-label='Open navigation'][aria-expanded=false]")
+    assert browser.evaluate("return !document.querySelector('.upload-notice, .project-name')")
+    browser.click("button[aria-label='Open navigation']")
+    browser.click(".conversation-row > button:first-child")
+    browser.contains(".from-assistant .message-meta", "Medha safety")
+    assert browser.evaluate("return document.querySelector('.composer textarea').value") == draft
+    browser.click("button[aria-label='Open navigation']")
+    browser.click(".new-chat-button:enabled")
+    wait(lambda: browser.evaluate("return !document.querySelector('.composer textarea').value"), "fresh draft")
+    print("Chrome preserved an unsent draft and kept personal messages separate from project files.")
+
+
 def check_responsive_workspace(browser: Browser) -> None:
     """Keep the same signed-in tab and draft through rotation and unfolding."""
     browser.viewport(390, 844)
@@ -213,7 +251,8 @@ def main() -> None:
         owner.viewport(1024, 768)
         owner.click("button[aria-label='Toggle context panel'][aria-expanded=false]")
         owner.click("dialog[open] #workspace-context > details > summary")
-        owner.click("dialog[open] #workspace-context a[href^='#source-']")
+        owner.click("dialog[open] #workspace-context details[open] > details > summary")
+        owner.click("dialog[open] #workspace-context details[open] > a[href^='#source-']")
         wait(lambda: owner.evaluate("""
             const card = document.activeElement;
             return !document.querySelector('dialog[open]') && card.matches('.from-assistant .source-card')
@@ -278,6 +317,7 @@ def main() -> None:
         member.contains(".from-assistant .message-content", "Tele-MANAS")
         member.contains(".from-assistant .message-meta", "Medha safety")
         print("Mobile Chrome displayed the support response without an inference server.")
+        check_project_attachment(member, root)
         member.type(".composer textarea", "Remember that my preferred units are SI.")
         member.contains("#memory-notice", "Web search and data pool sharing are off")
         member.click("button[aria-label='Chat settings']")
