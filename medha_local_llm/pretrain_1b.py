@@ -24,7 +24,9 @@ def _sha256(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def load_dataset(root: Path, sequence: int) -> tuple[ByteBPETokenizer, dict[str, torch.Tensor], str]:
+def load_dataset(
+    root: Path, sequence: int, *, verify_token_files: bool = True,
+) -> tuple[ByteBPETokenizer, dict[str, torch.Tensor], str]:
     if sys.byteorder != "little":
         raise ValueError("The memory-mapped pretrainer currently requires a little-endian host.")
     metadata = (root / "manifest.json").read_bytes()
@@ -44,7 +46,7 @@ def load_dataset(root: Path, sequence: int) -> tuple[ByteBPETokenizer, dict[str,
         count = spec["tokens"]
         if type(count) is not int or count <= sequence or path.stat().st_size != 2 * count:
             raise ValueError(f"{split} size is invalid or too short for the requested context.")
-        if _sha256(path) != spec["sha256"]:
+        if verify_token_files and _sha256(path) != spec["sha256"]:
             raise ValueError(f"{split} token digest differs from manifest.")
         tokens[split] = torch.from_file(str(path), size=count, dtype=torch.int16)
     return tokenizer, tokens, hashlib.sha256(metadata).hexdigest()
@@ -186,13 +188,16 @@ def train(args: argparse.Namespace) -> list[dict]:
     return history
 
 
-def parser() -> argparse.ArgumentParser:
+def parser(*, distributed: bool = False) -> argparse.ArgumentParser:
     out = argparse.ArgumentParser(description=__doc__)
     out.add_argument("--data", type=Path, required=True)
     out.add_argument("--checkpoint", type=Path, required=True)
     out.add_argument("--resume", type=Path)
-    out.add_argument("--export", type=Path, help="Optional model-only checkpoint for evaluation")
-    out.add_argument("--preset", choices=("research-1b", "tiny"), default="research-1b")
+    if distributed:
+        out.add_argument("--preset", choices=("tiny", "research-1b", "research-1t"), default="tiny")
+    else:
+        out.add_argument("--export", type=Path, help="Optional model-only checkpoint for evaluation")
+        out.add_argument("--preset", choices=("research-1b", "tiny"), default="research-1b")
     out.add_argument("--device", default="cuda")
     out.add_argument("--bf16", action="store_true")
     out.add_argument("--no-activation-checkpointing", action="store_true")

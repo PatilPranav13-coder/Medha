@@ -94,6 +94,38 @@ def _apply_rope(q: Tensor, k: Tensor, positions: Tensor, base: float) -> tuple[T
     return q * cos + _rotate_half(q) * sin, k * cos + _rotate_half(k) * sin
 
 
+def grouped_attention(q: Tensor, k: Tensor, v: Tensor, past_len: int, dropout: float = 0.0) -> Tensor:
+    """Apply causal grouped-query attention for prefill and cached continuation."""
+    if k.shape[1] <= 0 or q.shape[1] % k.shape[1]:
+        raise ValueError("Query heads must be an integer multiple of key/value heads.")
+    if past_len < 0:
+        raise ValueError("past_len cannot be negative.")
+    group_size = q.shape[1] // k.shape[1]
+    if past_len == 0:
+        try:
+            return F.scaled_dot_product_attention(
+                q, k, v, is_causal=True, dropout_p=dropout, enable_gqa=group_size != 1
+            )
+        except TypeError:  # Compatibility with PyTorch versions before enable_gqa.
+            if group_size != 1:
+                k = k.repeat_interleave(group_size, dim=1)
+                v = v.repeat_interleave(group_size, dim=1)
+            return F.scaled_dot_product_attention(q, k, v, is_causal=True, dropout_p=dropout)
+
+    key_positions = torch.arange(k.shape[-2], device=q.device)
+    query_positions = past_len + torch.arange(q.shape[-2], device=q.device)
+    causal = key_positions[None, :] <= query_positions[:, None]
+    try:
+        return F.scaled_dot_product_attention(
+            q, k, v, attn_mask=causal, dropout_p=dropout, enable_gqa=group_size != 1
+        )
+    except TypeError:  # Compatibility with PyTorch versions before enable_gqa.
+        if group_size != 1:
+            k = k.repeat_interleave(group_size, dim=1)
+            v = v.repeat_interleave(group_size, dim=1)
+        return F.scaled_dot_product_attention(q, k, v, attn_mask=causal, dropout_p=dropout)
+
+
 class GroupedQueryAttention(nn.Module):
     """Use fewer key/value heads than query heads to reduce attention state."""
 
@@ -140,34 +172,8 @@ class GroupedQueryAttention(nn.Module):
         present = (past_key_value if cache_position is not None and past_key_value is not None
                    else (k, v)) if use_cache else None
 
-        group_size = self.n_heads // self.n_kv_heads
         dropout = self.dropout if self.training else 0.0
-        if past_len == 0:
-            # Newer PyTorch SDPA kernels can consume grouped KV heads directly,
-            # avoiding a temporary n_heads-sized copy during prefill.
-            try:
-                attended = F.scaled_dot_product_attention(
-                    q, k, v, is_causal=True, dropout_p=dropout, enable_gqa=group_size != 1
-                )
-            except TypeError:  # PyTorch versions before enable_gqa support.
-                if group_size != 1:
-                    k = k.repeat_interleave(group_size, dim=1)
-                    v = v.repeat_interleave(group_size, dim=1)
-                attended = F.scaled_dot_product_attention(q, k, v, is_causal=True, dropout_p=dropout)
-        else:
-            # Cached decoding uses an offset query window, not a top-left causal mask.
-            key_positions = torch.arange(k.shape[-2], device=x.device)
-            query_positions = past_len + torch.arange(query_len, device=x.device)
-            causal = key_positions[None, :] <= query_positions[:, None]
-            try:
-                attended = F.scaled_dot_product_attention(
-                    q, k, v, attn_mask=causal, dropout_p=dropout, enable_gqa=group_size != 1
-                )
-            except TypeError:  # Compatibility with older PyTorch releases.
-                if group_size != 1:
-                    k = k.repeat_interleave(group_size, dim=1)
-                    v = v.repeat_interleave(group_size, dim=1)
-                attended = F.scaled_dot_product_attention(q, k, v, attn_mask=causal, dropout_p=dropout)
+        attended = grouped_attention(q, k, v, past_len, dropout)
         attended = attended.transpose(1, 2).contiguous().view(batch, query_len, -1)
         return self.out_proj(attended), present
 
