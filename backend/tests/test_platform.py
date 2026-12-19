@@ -105,6 +105,16 @@ def test_native_inference_and_corrupt_checkpoint(tmp_path, monkeypatch, client):
     text, inputs, outputs, version = native_model.generate_native([{"role": "user", "content": "Hello"}])
     assert isinstance(text, str) and inputs > 0 and 1 <= outputs <= 4
     assert version == status["checkpoint_sha256"]
+    # Force one multibyte character across two actual sampling steps.
+    # No partial character, special token or duplicated final text may escape.
+    import torch
+    sampled_ids = iter([*tokenizer.encode("Δx"), tokenizer.eos_token_id])
+    with monkeypatch.context() as patch:
+        patch.setattr(torch, "multinomial", lambda *a, **kw: torch.tensor([[next(sampled_ids)]]))
+        deltas = []
+        streamed = native_model.generate_native(prepared, on_delta=deltas.append)
+        assert deltas == ["Δ", "x"]
+        assert streamed == ("Δx", exact, 4, version)
     checkpoint.write_bytes(b"corrupt checkpoint with private data")
     with pytest.raises(ValueError, match="corrupt or incompatible"):
         with TestClient(main.app):

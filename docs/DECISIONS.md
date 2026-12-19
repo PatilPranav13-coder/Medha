@@ -221,6 +221,15 @@ Keep the established factory API, project scopes, approval state machine, build 
 
 Use migration 0021 for paused-run recovery and recent worker capabilities. Build evidence belongs to the owner of the corresponding immutable source attempt. A successful Node download contains source, tests, build scripts and exact dependency locks. Do not expose generated files through a live host preview. Keep the small local coding experiment separate from the planner until it can generate broader projects reliably.
 
+## Native tokenization and supervision
+
+Use versioned tokenizer state independently of dataset width. Widen new training streams to signed little-endian int32 while keeping int16 input and the legacy checkpoint vocabulary readable. Preserve the original training objective only on an explicitly resumed legacy run. Record document isolation in every new pretraining checkpoint. The starter chat trainer isolates transcripts and learns assistant output with target-aligned masks. Existing 1B and 1T configurations retain their original vocabulary and context pending controlled data and GPU measurements. See [native training](NATIVE_TRAINING.md) for exact commands, an SI-symbol experiment and limitations.
+
+Use the same packed document boundaries across tensor, pipeline and data parallel training. Average summed losses over valid targets in each global update so a short document does not receive extra weight. Record the objective in the checkpoint. Reject incompatible distributed resumes and keep the older single-process resume behavior. See [distributed training](MEDHA_DISTRIBUTED_TRAINING.md) for the normalization and verification procedure.
+## Native response streaming
+
+Forward sampled token IDs to an incremental UTF-8 decoder for single-request chat. Preserve trimming, internal code indentation and the checkpoint hash in usage records. On cancellation, stop the producer even when the consumer closes between chunks. Hold back responses that require a full-answer check, including research citations and unified expert corrections. Generation still uses a single-model lock.
+
 ## Scientific catalogue consent and evidence
 
 - Require an operator opt-in and a per-search choice for PubMed. In Papers it supplements the existing catalogues. In Research an explicit PubMed request selects that catalogue alone. The agent tool keeps its existing three GET destinations. No new service credentials, dependencies or database migrations are needed.
