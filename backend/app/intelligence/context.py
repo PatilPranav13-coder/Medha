@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.api.projects import get_owned_project
 from app.intelligence.contracts import Context
 from app.intelligence.understanding import Task
+from app.services.chat_evidence import pubmed_topic
 from app.services.retrieval import retrieve_memories, search_evidence
 
 
@@ -12,7 +13,7 @@ async def references(db: Session, user_id: str, project_id: str | None, prompt: 
     if project_id:
         get_owned_project(db, project_id, user_id)
     refs = Context(project_id=project_id)
-    if safety or task.intent not in {"chat", "coding", "research"}:
+    if safety or pubmed_topic(prompt) is not None or task.intent not in {"chat", "coding", "research"}:
         return refs
     # Use the same lexical retrievers without embedding or searching the web.
     # Dispatch rechecks current permissions and fits full records to its budget.

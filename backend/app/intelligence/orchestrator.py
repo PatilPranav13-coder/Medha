@@ -22,6 +22,7 @@ from app.intelligence.planning import select_plan
 from app.intelligence.routing import RouteUnavailable
 from app.intelligence.understanding import Task, classify
 from app.models import User
+from app.services.chat_evidence import private_catalogue_query, pubmed_topic
 from app.services.generation_capacity import wait_for_disconnect
 from app.workflows import router as lab
 from safety.policy import classify_message
@@ -43,8 +44,11 @@ def understand(prompt: str) -> tuple[Task, bool]:
 async def preview(db: Session, user: User, body: Intake) -> Receipt:
     task, safety = understand(body.prompt)
     options = Options.model_validate(body.model_dump(exclude={"prompt"}))
+    topic = pubmed_topic(body.prompt)
     if safety:
         options = Options(project_id=body.project_id)
+    elif topic is not None and private_catalogue_query(topic):
+        raise HTTPException(422, "Use a public topic without private records or credentials.")
     elif clean(db, [body.prompt, options.inputs]) != [body.prompt, options.inputs]:
         raise HTTPException(422, "Remove credentials before submitting this task.")
     refs = await references(db, user.id, options.project_id, body.prompt, task, safety=safety)

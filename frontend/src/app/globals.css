@@ -216,6 +216,12 @@ a { color: var(--accent); }
 .source-card small { color: var(--faint); font-size: 12px; }
 .source-card.compact { padding: 8px; }
 .source-card.compact p { -webkit-line-clamp: 2; }
+.scientific-source { overflow-wrap: anywhere; line-height: 1.45; }
+.scientific-source .source-kind { font-size: 10px; letter-spacing: .05em; text-transform: none; }
+.scientific-source :is(a, strong) { display: block; font-size: 13px; }
+.scientific-source small { color: var(--muted); font-size: 11px; }
+.scientific-source summary { color: var(--accent); cursor: pointer; font-size: 12px; }
+.scientific-source details p { display: block; color: var(--text-soft); margin-top: 6px; font-size: 12px; }
 .edit-message-form { display: grid; gap: 7px; }
 .edit-message-form textarea { width: 100%; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--input); padding: 9px; color: var(--text); font-size: 11px; resize: vertical; }
 .edit-message-form > div { display: flex; justify-content: flex-end; gap: 6px; }

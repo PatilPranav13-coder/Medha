@@ -64,6 +64,7 @@ import {
 } from "@/lib/api";
 
 import { citationParts, remarkCitations } from "@/lib/citation-links.mjs";
+import { catalogueLink, providerName, publicationDates, publicationKind } from "@/lib/source-provenance";
 
 const MODE_INFO: { id: Mode; name: string; summary: string; icon: typeof Code2 }[] = [
   { id: "code", name: "Code", summary: "Write, debug and understand software.", icon: Code2 },
@@ -774,13 +775,27 @@ function MessageRow({
 function SourceCard({ source, messageId, compact = false }: { source: Source; messageId?: string; compact?: boolean }) {
   const external = source.url.startsWith("https://") || source.url.startsWith("http://");
   const privateSource = source.url.startsWith("/api/projects/");
-  const href = privateSource ? (source.reader_path?.startsWith("/papers/reader?") ? source.reader_path : `${apiBase}${source.url}`) : source.url;
-  return <div id={messageId && source.n ? `source-${messageId}-${source.n}` : undefined} className={`source-card ${compact ? "compact" : ""}`}>
-    <span className="source-kind">{source.n ? `[${source.n}] ` : ""}{source.kind || "REFERENCE"}</span>
-    {external || privateSource ? <a href={href} target="_blank" rel="noopener noreferrer">{source.title}</a> : <strong>{source.title}</strong>}
-    {(source.authors || source.year || source.published || source.venue) && <small>{[source.authors, source.published || source.year, source.venue].filter(Boolean).join(" · ")}</small>}
-    {source.snippet && <p>{source.snippet}</p>}
+  const scholarly = source.kind === "academic" || source.kind === "preprint";
+  const href = scholarly ? catalogueLink(source.url, source.provider)
+    : privateSource ? (source.reader_path?.startsWith("/papers/reader?") ? source.reader_path : `${apiBase}${source.url}`)
+    : external ? source.url : null;
+  const description = [source.authors, !scholarly && (source.published || source.year), source.venue].filter(Boolean).join(" · ");
+  return <div id={messageId && source.n ? `source-${messageId}-${source.n}` : undefined} className={`source-card ${compact ? "compact" : ""} ${scholarly ? "scientific-source" : ""}`}>
+    <span className="source-kind">
+      {source.n ? `[${source.n}] ` : ""}
+      {scholarly ? providerName(source.provider) : source.kind || "REFERENCE"}
+    </span>
+    {href ? <a href={href} target="_blank" rel="noopener noreferrer">{source.title}</a> : <strong>{source.title}</strong>}
+    {scholarly && <small>
+      {publicationKind(source.publication_type ?? (source.kind === "preprint" ? "preprint" : undefined))} · {publicationDates(source)}
+    </small>}
+    {description && <small>{description}</small>}
+    {scholarly && <small>Catalogue metadata</small>}
+    {source.snippet && (scholarly ? <details open={!compact && source.snippet.length <= 240}>
+      <summary>Abstract excerpt</summary>
+      <p>{source.snippet}</p>
+    </details> : <p>{source.snippet}</p>)}
     {source.attribution && <small>{source.attribution}</small>}
-    {!compact && source.retrieved_at && <small>Retrieved {source.retrieved_at.slice(0, 10)}</small>}
+    {!scholarly && !compact && source.retrieved_at && <small>Retrieved {source.retrieved_at.slice(0, 10)}</small>}
   </div>;
 }
