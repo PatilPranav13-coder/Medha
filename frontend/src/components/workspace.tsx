@@ -2,7 +2,9 @@
 
 import {
   Activity,
+  ArrowDown,
   ArrowUp,
+  Upload,
   Atom,
   BookOpenText,
   Check,
@@ -25,13 +27,13 @@ import {
   Menu,
   MessageSquareText,
   Moon,
-  MoreHorizontal,
+  RefreshCw,
+  ChevronDown,
   Pencil,
   Plus,
   Search,
   Send,
   Settings2,
-  Sparkles,
   Sun,
   Trash2,
   Waypoints,
@@ -40,6 +42,7 @@ import {
 import Link from "next/link";
 import { Brand, Credentials, OrbitArt, Overlay, useVisibleHeight, useWorkspaceLayout } from "./workspace-ui";
 import { conversationModel, isRecordId } from "@/lib/intelligence";
+import { ProjectAttachment, UploadNotice, fileProblem, fileSize, type UploadState } from "./project-attachment";
 import { supportedFiles } from "../app/library/types";
 import React, { FormEvent, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
@@ -84,12 +87,6 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(date);
 }
 
-function shortSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 export function Workspace() {
   const [user, setUser] = useState<User | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -116,9 +113,21 @@ export function Workspace() {
   const [streamError, setStreamError] = useState("");
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [searchText, setSearchText] = useState("");
+  const [expandedHistory, setExpandedHistory] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [historyPage, setHistoryPage] = useState(0);
   const [historyResult, setHistoryResult] = useState<{ key: string; items: Conversation[]; error: string } | null>(null);
-  const [documents, setDocuments] = useState<DocumentFile[]>([]);
+  const [fileList, setFileList] = useState<{ projectId: string; rows: DocumentFile[] } | null>(null);
+  const documents = fileList?.projectId === activeProjectId ? fileList.rows : [];
+  const [fileRevision, setFileRevision] = useState(0);
+  const [upload, setUpload] = useState<UploadState | null>(null);
+  const visibleUpload = upload?.projectId === activeProjectId ? upload : null;
+  const [attachment, setAttachment] = useState<{ file: File | null; multiple?: boolean } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const busy = isStreaming || saving || upload?.status === "uploading";
+  const [showLatest, setShowLatest] = useState(false);
+  const threadRequest = useRef<AbortController | null>(null);
   const [memories, setMemories] = useState<Memory[]>([]);
   const [memoryDraft, setMemoryDraft] = useState("");
   const [memoryLabel, setMemoryLabel] = useState("");
@@ -136,7 +145,6 @@ export function Workspace() {
     else setDrawer(rightOpen ? null : "context");
   };
   const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [authNotice, setAuthNotice] = useState("");
   const [sidebarError, setSidebarError] = useState("");
   const showProject = () => { closeDrawer(); setSidebarError(""); setProjectDialog(true); };
   const streamAbort = useRef<AbortController | null>(null);
@@ -148,9 +156,22 @@ export function Workspace() {
   useEffect(() => {
     const chat = chatRef.current;
     if (!chat) return;
-    if (!messages.length && !authNotice && !streamError) chat.scrollTop = 0;
-    else if (followLatest.current || authNotice || streamError) chat.scrollTop = chat.scrollHeight;
-  }, [messages, authNotice, streamError]);
+    if (!messages.length && !streamError) chat.scrollTop = 0;
+    else if (followLatest.current || streamError) chat.scrollTop = chat.scrollHeight;
+  }, [messages, streamError]);
+
+  useEffect(() => {
+    const view = chatRef.current;
+    if (!view || !messages.length) return;
+    // Keep the end of the answer visible as the keyboard opens or the
+    // composer grows, unless the reader has scrolled back in the thread.
+    const observer = new ResizeObserver(() => {
+      if (followLatest.current) view.scrollTop = view.scrollHeight;
+      setShowLatest(view.scrollHeight - view.scrollTop - view.clientHeight > 100);
+    });
+    observer.observe(view);
+    return () => observer.disconnect();
+  }, [messages.length]);
 
   const activeProject = projects.find((project) => project.id === activeProjectId) || null;
   const activeConversation = conversations.find((item) => item.id === activeConversationId) || null;
@@ -160,7 +181,24 @@ export function Workspace() {
   const isRecent = !term && !activeProjectId && historyPage === 0;
   const matchingHistory = historyResult?.key === historyKey ? historyResult : null;
   const historyItems = isRecent ? conversations : matchingHistory?.items || [];
-  const visibleConversations = historyItems.slice(0, pageSize);
+  const abbreviated = !term && !historyPage && !expandedHistory;
+  const visibleConversations = historyItems.slice(0, abbreviated ? 4 : pageSize);
+
+  const focusSearch = useEffectEvent((event: KeyboardEvent) => {
+    if (!user || event.isComposing || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey)
+        || event.key.toLowerCase() !== "k" || document.querySelector("dialog[open]:not(.overlay-left)")) return;
+    event.preventDefault();
+    if (layout === "compact") setDrawer("navigation");
+    requestAnimationFrame(() => {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    });
+  });
+  useEffect(() => {
+    const handle = (event: KeyboardEvent) => focusSearch(event);
+    window.addEventListener("keydown", handle);
+    return () => window.removeEventListener("keydown", handle);
+  }, []);
 
   useEffect(() => {
     if (!user || isRecent) return;
@@ -225,33 +263,71 @@ export function Workspace() {
       api<Memory[]>("/api/memories"),
     ]).then(([files, memoryList]) => {
       if (!active) return;
-      setDocuments(files);
+      setFileList({ projectId: activeProjectId, rows: files });
       setMemories(memoryList);
     }).catch((error) => {
       if (active) setSidebarError(error instanceof Error ? error.message : "Could not load project context.");
     });
     return () => { active = false; };
-  }, [activeProjectId]);
+  }, [activeProjectId, fileRevision]);
+
+  // A conversation stays in its original project. Retain an unsent draft
+  // when changing the destination, but never relabel the old transcript.
+  const changeProject = (id: string | null) => {
+    threadRequest.current?.abort();
+    setFileList(null);
+    setFileRevision(version => version + 1);
+    setIsLoadingMessages(false);
+    setActiveProjectId(id);
+    setActiveConversationId(null);
+    setMessages([]);
+    setStreamError("");
+    setSidebarError("");
+    setMemoryDraft("");
+    setMemoryLabel("");
+    setHistoryPage(0);
+    setSearchText("");
+    setExpandedHistory(false);
+    setUpload(null);
+    setShowLatest(false);
+    if (!id && prompt.trim()) setIncludeInPool(false);
+    closeDrawer();
+  };
 
   const openConversation = async (conversation: Conversation) => {
+    if (busy) return;
+    threadRequest.current?.abort();
+    const controller = new AbortController();
+    threadRequest.current = controller;
+    setMessages([]);
+    setShowLatest(false);
+    setUpload(null);
+    setSearchText("");
+    if (term) setHistoryPage(0);
     followLatest.current = true;
     setActiveConversationId(conversation.id);
-    setIncludeInPool(true);
+    if (prompt.trim()) setIncludeInPool(false);
     setConversations(current => current.some(item => item.id === conversation.id) ? current : [...current, conversation]);
-    if (activeProjectId !== conversation.project_id) setHistoryPage(0);
+    if (activeProjectId !== conversation.project_id) {
+      setFileList(null);
+      setHistoryPage(0);
+      setMemoryLabel("");
+      setMemoryDraft("");
+      setSidebarError("");
+    }
     setActiveProjectId(conversation.project_id);
-    setDocuments([]);
     setMode(conversation.mode);
     setModelName(conversationModel(conversation.model_name, catalog.models));
     closeDrawer();
     setStreamError("");
     setIsLoadingMessages(true);
     try {
-      setMessages(await api<Message[]>(`/api/conversations/${conversation.id}/messages`));
+      const rows = await api<Message[]>(`/api/conversations/${conversation.id}/messages`, { signal: controller.signal });
+      if (!controller.signal.aborted) setMessages(rows);
     } catch (error) {
-      setStreamError(error instanceof Error ? error.message : "Could not load this conversation.");
+      if (!controller.signal.aborted) setStreamError(error instanceof Error ? error.message : "Could not load this conversation.");
     } finally {
-      setIsLoadingMessages(false);
+      if (!controller.signal.aborted) setIsLoadingMessages(false);
     }
   };
 
@@ -261,6 +337,7 @@ export function Workspace() {
     const id = new URLSearchParams(window.location.search).get("conversation");
     if (!isRecordId(id)) return;
     const controller = new AbortController();
+    threadRequest.current = controller;
     // The linked conversation may be older than the first page of recent chats.
     api<Conversation>(`/api/conversations/${id}`, { signal: controller.signal })
       .then(item => { if (!controller.signal.aborted) return openLinkedConversation(item); })
@@ -269,6 +346,12 @@ export function Workspace() {
   }, [checkingSession, user]);
 
   const startNewChat = () => {
+    if (busy) return;
+    setHistoryPage(0);
+    threadRequest.current?.abort();
+    setIsLoadingMessages(false);
+    setShowLatest(false);
+    setUpload(null);
     setSearchText("");
     setIncludeInPool(true);
     setActiveConversationId(null);
@@ -324,17 +407,19 @@ export function Workspace() {
   const sendMessage = async (event?: FormEvent) => {
     event?.preventDefault();
     const content = prompt.trim();
-    if (!content || isStreaming) return;
+    if (!content || busy || isLoadingMessages) return;
     followLatest.current = true;
     setPrompt("");
     setStreamError("");
     let conversationId = activeConversationId;
     try {
       if (!conversationId) {
+        setSaving(true);
         const conversation = await api<Conversation>("/api/conversations", {
           method: "POST",
           body: JSON.stringify({ title: "New conversation", project_id: activeProjectId, mode, model_name: modelName || null }),
         });
+        setSaving(false);
         conversationId = conversation.id;
         setActiveConversationId(conversation.id);
         setConversations((current) => [conversation, ...current]);
@@ -354,40 +439,46 @@ export function Workspace() {
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not create the conversation.";
       setStreamError(message);
+      setSaving(false);
       setPrompt(content);
     }
   };
 
   const regenerate = async (message: Message) => {
-    if (!activeConversationId || isStreaming) return;
+    if (!activeConversationId || busy) return;
     setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content: "", sources: [] } : item));
     await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/regenerate`, { search_mode: searchMode }, activeConversationId, message.id);
   };
 
   const resendEdited = async (message: Message, content: string) => {
-    if (!activeConversationId || isStreaming) return;
+    if (!activeConversationId || busy) return;
+    setSaving(true);
     try {
       await api<Message>(`/api/conversations/${activeConversationId}/messages/${message.id}`, { method: "PATCH", body: JSON.stringify({ content }) });
+      setSaving(false);
       setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content } : item));
       const assistantId = `stream-${crypto.randomUUID()}`;
       setMessages((current) => [...current.filter((item) => item.created_at <= message.created_at), { id: assistantId, role: "assistant", content: "", model_name: modelName, input_tokens: null, output_tokens: null, sources: [], created_at: new Date().toISOString() }]);
       await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/resend`, { search_mode: searchMode, model_name: modelName || null, mode, build_target: buildTarget }, activeConversationId, assistantId);
     } catch (error) {
+      setSaving(false);
       setStreamError(error instanceof Error ? error.message : "Could not resend the edited message.");
     }
   };
 
+  const closeProject = () => { if (!saving) setProjectDialog(false); };
+
   const createProject = async (event: FormEvent) => {
     event.preventDefault();
-    if (!projectName.trim()) return;
+    if (!projectName.trim() || busy) return;
+    setSaving(true);
     try {
       const project = await api<Project>("/api/projects", {
         method: "POST",
         body: JSON.stringify({ name: projectName.trim(), description: projectDescription, instructions: projectInstructions }),
       });
       setProjects((current) => [project, ...current]);
-      setActiveProjectId(project.id);
-      setDocuments([]);
+      changeProject(project.id);
       setProjectDialog(false);
       setProjectName("");
       setProjectDescription("");
@@ -395,31 +486,57 @@ export function Workspace() {
       setSidebarError("");
     } catch (error) {
       setSidebarError(error instanceof Error ? error.message : "Could not create the project.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  const uploadFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || !activeProjectId) return;
+  const uploadFile = async (target: Project, file: File, created = false) => {
+    if (busy) return;
+    if (created) setProjects(current => [target, ...current]);
+    if (target.id !== activeProjectId) changeProject(target.id);
+    setAttachment(null);
+    setSidebarError("");
+    const scope = { projectId: target.id, filename: file.name };
+    const problem = fileProblem(file);
+    if (problem) {
+      setUpload({ ...scope, status: "failed", message: problem });
+      return;
+    }
+    setUpload({ ...scope, status: "uploading" });
     const formData = new FormData();
     formData.set("file", file);
     try {
-      const uploaded = await api<DocumentFile>(`/api/projects/${activeProjectId}/documents`, { method: "POST", body: formData });
-      setDocuments((current) => [uploaded, ...current]);
-      setSidebarError("");
+      const saved = await api<DocumentFile>(`/api/projects/${target.id}/documents`, { method: "POST", body: formData });
+      setUpload({ ...scope, status: "saved", documentId: saved.id });
+      setFileRevision(version => version + 1);
     } catch (error) {
-      setSidebarError(error instanceof Error ? error.message : "File upload failed.");
+      setUpload({ ...scope, status: "failed", message: error instanceof Error ? error.message : "File upload failed." });
+    }
+  };
+
+  const attach = () => {
+    if (busy) return;
+    if (activeProject) fileInput.current?.click();
+    else {
+      closeDrawer();
+      setAttachment({ file: null });
     }
   };
 
   const removeDocument = async (documentId: string) => {
-    if (!activeProjectId) return;
+    if (!activeProjectId || busy) return;
+    const file = documents.find(item => item.id === documentId);
+    if (!file || !window.confirm(`Delete “${file.filename}” from this project and its library?`)) return;
+    setSaving(true);
     try {
       await api(`/api/projects/${activeProjectId}/documents/${documentId}`, { method: "DELETE" });
-      setDocuments((current) => current.filter((item) => item.id !== documentId));
+      setFileRevision(version => version + 1);
+      if (visibleUpload?.status === "saved" && visibleUpload.documentId === documentId) setUpload(null);
     } catch (error) {
       setSidebarError(error instanceof Error ? error.message : "Could not delete this file.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -449,12 +566,16 @@ export function Workspace() {
   };
 
   const deleteConversation = async (conversation: Conversation) => {
+    if (busy || !window.confirm(`Delete “${conversation.title}” and its messages?`)) return;
+    setSaving(true);
     try {
       await api(`/api/conversations/${conversation.id}`, { method: "DELETE" });
       setConversations((current) => current.filter((item) => item.id !== conversation.id));
       if (activeConversationId === conversation.id) startNewChat();
     } catch (error) {
       setSidebarError(error instanceof Error ? error.message : "Could not delete this conversation.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -540,23 +661,57 @@ export function Workspace() {
 
   const currentMode = MODE_INFO.find((item) => item.id === mode) || MODE_INFO[0];
   const ModeIcon = currentMode.icon;
+  const relevantMemories = memories.filter(item => !item.project_id || item.project_id === activeProjectId);
+  const initial = Array.from(user.display_name.trim() || user.email)[0]?.toUpperCase() || "U";
   const navigation = (
       <aside className="sidebar">
         <div className="sidebar-head">
-          <button className="wordmark" onClick={startNewChat} aria-label="Medha home"><Brand /></button>
+          <button className="wordmark" disabled={busy} onClick={startNewChat} aria-label="Medha home"><Brand /></button>
           <button className="icon-button sidebar-close" onClick={closeDrawer} aria-label="Close sidebar"><X size={17} /></button>
         </div>
-        <button className="new-chat-button" onClick={startNewChat}><Plus size={16} /><span>New conversation</span></button>
-        <label className="sidebar-search"><Search size={15} /><input type="search" value={searchText} maxLength={160} onChange={(event) => { setHistoryPage(0); setSearchText(event.target.value); }} placeholder="Search titles and messages" aria-label="Search conversations" /></label>
-        <div className="sidebar-scroll">
+        <button className="new-chat-button" disabled={busy} onClick={startNewChat}><Plus size={16} /><span>New conversation</span></button>
+        <div className="sidebar-search">
+          <Search size={16} />
+          <input type="search" ref={searchRef} value={searchText} maxLength={160}
+            onChange={event => { setHistoryPage(0); setSearchText(event.target.value); }}
+            onKeyDown={event => {
+              if (event.key === "Escape" && searchText) {
+                event.preventDefault();
+                setSearchText("");
+                setHistoryPage(0);
+              }
+            }}
+            placeholder="Search chats" aria-label="Search conversations" aria-keyshortcuts="Control+k Meta+k" />
+          {searchText ? <button type="button" aria-label="Clear search" onClick={() => {
+            setSearchText(""); setHistoryPage(0); searchRef.current?.focus();
+          }}><X size={15} /></button> : <kbd aria-hidden="true">Ctrl / ⌘ K</kbd>}
+        </div>
+        <div className="sidebar-scroll" key={term ? "results" : "browse"}>
         {!term && <>
-        <div className="sidebar-section-head"><span>MODES</span></div>
-        <nav className="mode-nav" aria-label="Technical modes">
-          {MODE_INFO.map((item) => {
-            const Icon = item.icon;
-            return <button key={item.id} className={`mode-nav-item ${mode === item.id ? "active" : ""}`} aria-pressed={mode === item.id} onClick={() => { setMode(item.id); closeDrawer(); }}><Icon size={16} /><span>{item.name}</span>{mode === item.id && <span className="nav-current" />}</button>;
-          })}
-        </nav>
+        <div className="sidebar-section-head projects-head"><span>PROJECTS</span><button disabled={busy} onClick={showProject} aria-label="Create project"><Plus size={15} /></button></div>
+        <div className="project-list">
+          <button className={`project-row ${activeProjectId === null ? "selected" : ""}`} disabled={busy} onClick={() => changeProject(null)}><FolderKanban size={15} /><span>All conversations</span></button>
+          {projects.map((project) => <button key={project.id} className={`project-row ${activeProjectId === project.id ? "selected" : ""}`} disabled={busy} onClick={() => changeProject(project.id)}><span className="project-dot" /> <span>{project.name}</span><span className="project-count">{conversations.filter((item) => item.project_id === project.id).length}</span></button>)}
+        </div>
+        </>}
+        <div className="sidebar-section-head recent-head"><span>{term ? "SEARCH RESULTS" : "RECENT"}</span><button aria-label="Refresh conversations" onClick={() => refreshWorkspace()}><RefreshCw size={14} /></button></div>
+        <div className="conversation-list">
+          {visibleConversations.map((conversation) => <div className={`conversation-row ${activeConversationId === conversation.id ? "selected" : ""}`} key={conversation.id}>
+            <button disabled={busy} onClick={() => void openConversation(conversation)}><MessageSquareText size={14} /><span>{conversation.title}</span></button>
+            <button className="row-delete" disabled={busy} aria-label={`Delete ${conversation.title}`} onClick={() => void deleteConversation(conversation)}><Trash2 size={13} /></button>
+          </div>)}
+          {!visibleConversations.length && <p role="status" className="sidebar-empty">{(!isRecent && !matchingHistory) ? "Searching history…" : matchingHistory?.error || (term ? "No conversations match your search." : "No saved conversations on this page.")}</p>}
+          {!term && !historyPage && historyItems.length > 4 &&
+            <button className="history-expand" aria-expanded={expandedHistory} onClick={() => setExpandedHistory(value => !value)}>
+              <ChevronDown size={15} />{expandedHistory ? "Show fewer chats" : "Show more chats"}
+            </button>}
+          {!abbreviated && (historyPage > 0 || historyItems.length > pageSize) && <div className="history-pager">
+            <button type="button" disabled={historyPage === 0} onClick={() => setHistoryPage(page => page - 1)}>Previous</button>
+            <span>Page {historyPage + 1}</span>
+            <button type="button" disabled={historyItems.length <= pageSize} onClick={() => setHistoryPage(page => page + 1)}>Next</button>
+          </div>}
+        </div>
+        {!term && <>
         <div className="sidebar-section-head"><span>TOOLS</span></div>
         <Link href={activeProjectId ? `/intelligence?project=${encodeURIComponent(activeProjectId)}` : "/intelligence"} className="mode-nav-item"><Waypoints size={16} /><span>Medha Intelligence</span></Link>
         <Link href="/papers" className="mode-nav-item"><BookOpenText size={16} /><span>Paper Finder</span></Link>
@@ -566,30 +721,18 @@ export function Workspace() {
         <Link href="/studio" className="mode-nav-item"><Code2 size={16} /><span>Studio</span></Link>
         <Link href="/models" className="mode-nav-item"><Activity size={16} /><span>Model Lab & activity</span></Link>
         {catalog.gateway?.enabled && <Link href="/agent" className="mode-nav-item"><Activity size={16} /><span>Agent runs</span></Link>}
-        <div className="sidebar-section-head projects-head"><span>PROJECTS</span><button onClick={showProject} aria-label="Create project"><Plus size={15} /></button></div>
-        <div className="project-list">
-          <button className={`project-row ${activeProjectId === null ? "selected" : ""}`} onClick={() => { closeDrawer(); setHistoryPage(0); setActiveProjectId(null); setDocuments([]); }}><FolderKanban size={15} /><span>All conversations</span></button>
-          {projects.map((project) => <button key={project.id} className={`project-row ${activeProjectId === project.id ? "selected" : ""}`} onClick={() => { closeDrawer(); setHistoryPage(0); setActiveProjectId(project.id); setDocuments([]); setActiveConversationId(null); setMessages([]); }}><span className="project-dot" /> <span>{project.name}</span><span className="project-count">{conversations.filter((item) => item.project_id === project.id).length}</span></button>)}
-          {!projects.length && <p className="sidebar-empty">Create a project to keep files and conversations together.</p>}
-        </div>
+        <div className="sidebar-section-head"><span>MODES</span></div>
+        <nav className="mode-nav" aria-label="Technical modes">
+          {MODE_INFO.map((item) => {
+            const Icon = item.icon;
+            return <button key={item.id} className={`mode-nav-item ${mode === item.id ? "active" : ""}`} aria-pressed={mode === item.id} onClick={() => { setMode(item.id); closeDrawer(); }}><Icon size={16} /><span>{item.name}</span>{mode === item.id && <span className="nav-current" />}</button>;
+          })}
+        </nav>
         </>}
-        <div className="sidebar-section-head recent-head"><span>{term ? "SEARCH RESULTS" : "RECENT"}</span><button aria-label="Refresh conversations" onClick={() => refreshWorkspace()}><MoreHorizontal size={16} /></button></div>
-        <div className="conversation-list">
-          {visibleConversations.map((conversation) => <div className={`conversation-row ${activeConversationId === conversation.id ? "selected" : ""}`} key={conversation.id}>
-            <button onClick={() => void openConversation(conversation)}><MessageSquareText size={14} /><span>{conversation.title}</span></button>
-            <button className="row-delete" aria-label={`Delete ${conversation.title}`} onClick={() => void deleteConversation(conversation)}><Trash2 size={13} /></button>
-          </div>)}
-          {!visibleConversations.length && <p role="status" className="sidebar-empty">{(!isRecent && !matchingHistory) ? "Searching history…" : matchingHistory?.error || (term ? "No conversations match your search." : "No saved conversations on this page.")}</p>}
-          {(historyPage > 0 || historyItems.length > pageSize) && <div className="history-pager">
-            <button type="button" disabled={historyPage === 0} onClick={() => setHistoryPage(page => page - 1)}>Previous</button>
-            <span>Page {historyPage + 1}</span>
-            <button type="button" disabled={historyItems.length <= pageSize} onClick={() => setHistoryPage(page => page + 1)}>Next</button>
-          </div>}
-        </div>
         {sidebarError && <p className="sidebar-error" role="status">{sidebarError}</p>}
         </div>
         <div className="sidebar-footer">
-          <Link className="account-identity" href="/settings" aria-label="Account settings"><span className="profile-avatar">{(user.display_name || user.email).slice(0, 1).toUpperCase()}</span><span className="profile-details"><strong>{user.display_name || user.email.split("@")[0]}</strong><small>{user.email}</small></span><ChevronRight size={14} /></Link>
+          <Link className="account-identity" href="/settings" aria-label="Account settings"><span className="profile-avatar">{initial}</span><span className="profile-details"><strong>{user.display_name || user.email.split("@")[0]}</strong><small>{user.email}</small></span><ChevronRight size={14} /></Link>
           <div className="footer-tools">
             <Link className="profile-row" href="/workspaces" aria-label="Manage workspace memberships"><span>{user.plan === "free" ? "Free" : user.plan} · Workspaces</span><ChevronRight size={13} /></Link>
             <Link className="icon-button" title="Account settings" aria-label="Open settings" href="/settings"><Settings2 size={16} /></Link>
@@ -601,18 +744,28 @@ export function Workspace() {
   );
   const context = (
       <aside className="context-panel" id="workspace-context">
-        <div className="context-head"><div><span className="eyebrow">WORKSPACE CONTEXT</span><h2>{activeProject ? activeProject.name : "Project context"}</h2></div><button className="icon-button context-close" onClick={toggleContext} aria-label="Close context panel"><X size={16} /></button></div>
+        <div className="context-head"><div><span className="eyebrow">{activeProject ? "CURRENT PROJECT" : "WORKSPACE"}</span><h2>{activeProject ? activeProject.name : "Project context"}</h2></div><button className="icon-button context-close" onClick={toggleContext} aria-label="Close context panel"><X size={16} /></button></div>
         {sidebarError && <p role="alert" className="inline-error">{sidebarError}</p>}
         <section className="context-section">
-          <div className="context-section-head"><div><span>PROJECT FILES</span><small>{documents.length} saved</small></div><button className="small-icon-button" onClick={() => activeProjectId ? fileInput.current?.click() : showProject()} aria-label={activeProjectId ? "Add project file" : "Create a project to add files"}><Plus size={15} /></button></div>
-          {!activeProject && <div className="context-empty"><FileCode2 size={18} /><p>Choose a project to keep files, conversations and instructions together.</p><button onClick={showProject}>Create project</button></div>}
-          {activeProject && documents.length === 0 && <div className="context-empty"><FileText size={18} /><p>Upload code or research files for Medha to use as project context.</p><button onClick={() => fileInput.current?.click()}>Add a file</button></div>}
-          <div className="document-list">{documents.map((file) => <div className="document-row" key={file.id}><span className="file-type"><FileText size={15} /></span><span className="document-meta"><strong title={file.filename}>{file.filename}</strong><small>{shortSize(file.size_bytes)} · {file.chunk_count} passages</small></span><button onClick={() => void removeDocument(file.id)} className="small-icon-button" title={`Remove ${file.filename}`}><Trash2 size={14} /></button></div>)}</div>
+          <div className="context-section-head"><div><span>PROJECT FILES</span><small>{documents.length} saved</small></div><button className="small-icon-button" onClick={attach} disabled={busy} aria-label="Add project file"><Plus size={15} /></button></div>
+          {!activeProject && <div className="context-empty">
+            <FileCode2 size={20} /><p>Keep files and conversations together in a project.</p>
+            <div className="context-file-actions">
+              <button disabled={busy} onClick={attach}><FilePlus2 size={14} />Add a file</button>
+              <button disabled={busy} onClick={showProject}>Create project</button>
+            </div>
+          </div>}
+          {activeProject && documents.length === 0 && <div className="context-empty"><FileText size={18} /><p>Upload code or research files for Medha to use as project context.</p><button disabled={busy} onClick={attach}>Add a file</button></div>}
+          {drawer === "context" && visibleUpload && <UploadNotice upload={visibleUpload} dismiss={() => setUpload(null)} />}
+          <div className="document-list">{documents.map((file) => <div className="document-row" key={file.id}><span className="file-type"><FileText size={15} /></span><span className="document-meta"><strong title={file.filename}>{file.filename}</strong><small>{fileSize(file.size_bytes)} · {file.chunk_count} passages</small></span><button disabled={busy} onClick={() => void removeDocument(file.id)} className="small-icon-button" title={`Remove ${file.filename}`}><Trash2 size={14} /></button></div>)}</div>
         </section>
+        {activeProject && <Link className="project-library-link" href={`/library?project=${activeProject.id}`}>
+          <Library size={16} />Open project library<ArrowRight size={14} />
+        </Link>}
         <section className="context-section memory-section">
-          <div className="context-section-head"><div><span>MEMORY</span><small>{memories.length} saved</small></div></div>
+          <div className="context-section-head"><div><span>MEMORY</span><small>{relevantMemories.length} saved</small></div></div>
           <form className="memory-form" onSubmit={(event) => void addMemory(event)}><input value={memoryLabel} onChange={(event) => setMemoryLabel(event.target.value)} placeholder="Label" aria-label="Memory label" maxLength={120} /><textarea value={memoryDraft} onChange={(event) => setMemoryDraft(event.target.value)} placeholder="A preference or project fact to remember…" aria-label="Memory content" rows={3} maxLength={4000} /><button disabled={!memoryLabel.trim() || !memoryDraft.trim()}><Plus size={13} />Save memory</button></form>
-          <div className="memory-list">{memories.filter((item) => !item.project_id || item.project_id === activeProjectId).slice(0, 5).map((item) => <div className="memory-row" key={item.id}><div><strong>{item.label}</strong><p>{item.content}</p></div><button className="small-icon-button" onClick={() => void deleteMemory(item.id)} aria-label={`Delete memory ${item.label}`}><X size={13} /></button></div>)}{!memories.length && <p className="context-footnote">Saved preferences stay under your control.</p>}</div>
+          <div className="memory-list">{relevantMemories.slice(0, 5).map((item) => <div className="memory-row" key={item.id}><div><strong>{item.label}</strong><p>{item.content}</p></div><button className="small-icon-button" onClick={() => void deleteMemory(item.id)} aria-label={`Delete memory ${item.label}`}><X size={13} /></button></div>)}{!memories.length && <p className="context-footnote">Saved preferences stay under your control.</p>}</div>
         </section>
         {activeConversation && <section className="context-section reference-section"><div className="context-section-head"><div><span>REFERENCES</span><small>{messages.reduce((count, message) => count + message.sources.length, 0)} cited</small></div></div><div className="reference-list">{messages.flatMap((message) => message.sources).slice(-8).reverse().map((source, index) => <SourceCard key={`${source.url}-${index}`} source={source} compact />)}{!messages.some((message) => message.sources.length) && <p className="context-footnote">References from this conversation appear here.</p>}</div></section>}
         <div className="context-footer"><span className="privacy-mark"><span />PRIVATE WORKSPACE</span><span>Personal account</span></div>
@@ -624,7 +777,26 @@ export function Workspace() {
       {layout !== "compact" ? navigation : drawer === "navigation" &&
         <Overlay name="Navigation" side="left" close={closeDrawer}>{navigation}</Overlay>}
 
-      <section className="center-column">
+      <section className="center-column"
+        onDragOver={event => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = busy ? "none" : "copy";
+          if (!busy) setDragging(true);
+        }}
+        onDragLeave={event => {
+          if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+        }}
+        onDrop={event => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          setDragging(false);
+          if (!busy) setAttachment({
+            file: event.dataTransfer.files.length === 1 ? event.dataTransfer.files[0] : null,
+            multiple: event.dataTransfer.files.length > 1,
+          });
+        }}>
+        {dragging && <div className="chat-drop"><Upload size={32} />Drop a file to review before uploading</div>}
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button mobile-menu" aria-haspopup="dialog" aria-expanded={drawer === "navigation"} onClick={() => setDrawer("navigation")} aria-label="Open navigation"><Menu size={18} /></button><div className="mode-heading"><span className={`mode-icon mode-${mode}`}><ModeIcon size={15} /></span><div><div className="mode-title">Medha {currentMode.name}</div><div className={activeProject ? "mode-subtitle project-name" : "mode-subtitle"}>{activeProject ? activeProject.name : "Technical intelligence workspace"}</div></div></div></div>
           <div className="topbar-right"><span className={`provider-indicator ${catalog.configured ? "ready" : ""}`} title={catalog.configured ? `Configured provider: ${catalog.provider}; availability is checked when used` : "Configure an AI provider on the server"}><span />{catalog.configured ? catalog.provider : "Model setup needed"}</span><button className="icon-button" onClick={toggleContext} title={rightOpen ? "Hide context panel" : "Show context panel"} aria-label="Toggle context panel" aria-expanded={rightOpen} aria-controls={rightOpen ? "workspace-context" : undefined}><PanelRight size={19} /></button></div>
@@ -632,7 +804,9 @@ export function Workspace() {
 
         <div className="chat-scroll" id="chat-scroll" ref={chatRef} onScroll={event => {
           const view = event.currentTarget;
-          followLatest.current = view.scrollHeight - view.scrollTop - view.clientHeight < 48;
+          const remaining = view.scrollHeight - view.scrollTop - view.clientHeight;
+          followLatest.current = remaining < 48;
+          setShowLatest(remaining > 100);
         }}>
           <div className="chat-inner">
             {!activeConversationId && messages.length === 0 && (
@@ -655,17 +829,25 @@ export function Workspace() {
             )}
             {isLoadingMessages && <div className="loading-thread"><LoaderCircle className="spin" size={18} /> Loading conversation…</div>}
             <div className="message-stack">
-              {messages.map((message) => <MessageRow key={message.id} message={message} projectId={activeConversation?.project_id ?? null} streaming={isStreaming && message.id.startsWith("stream-")} disabled={isStreaming} onRegenerate={() => void regenerate(message)} onResend={(content) => void resendEdited(message, content)} />)}
+              {messages.map((message) => <MessageRow key={message.id} message={message} initial={initial} projectId={activeConversation?.project_id ?? null} streaming={isStreaming && message.id.startsWith("stream-")} disabled={busy} onRegenerate={() => void regenerate(message)} onResend={(content) => void resendEdited(message, content)} />)}
             </div>
             {streamError && <div className="stream-status" role="status"><span />{streamError}</div>}
-            {authNotice && <div className="notice-banner" role="status"><span>{authNotice}</span><button onClick={() => setAuthNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
             <div className="bottom-space" />
             {!catalog.configured && <div className="provider-callout"><Settings2 size={14} /><span>Open-ended chat needs a model. You can still search project files or calculate a resistor’s voltage drop.</span></div>}
             {catalog.native && <div className="provider-callout"><Activity size={14} /><span>{catalog.native.notice}</span></div>}
           </div>
         </div>
 
+        {showLatest && messages.length > 0 && <div className="jump-row">
+          <button className="jump-latest" onClick={() => {
+            const chat = chatRef.current;
+            if (chat) chat.scrollTop = chat.scrollHeight;
+            followLatest.current = true;
+            setShowLatest(false);
+          }}><ArrowDown size={15} />Latest message</button>
+        </div>}
         <div className="composer-area">
+          {drawer !== "context" && visibleUpload && <UploadNotice upload={visibleUpload} dismiss={() => setUpload(null)} />}
           {user.share_new_messages && !activeProjectId && <label className="message-pool-choice">
             <input type="checkbox" checked={includeInPool} disabled={isStreaming} onChange={event => setIncludeInPool(event.target.checked)} />
             Include this message in the data pool for review
@@ -674,8 +856,13 @@ export function Workspace() {
             <textarea ref={inputRef} value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && !window.matchMedia("(pointer: coarse)").matches) { event.preventDefault(); void sendMessage(); } }} placeholder={`Ask Medha ${currentMode.name.toLowerCase()}…`} rows={1} aria-label="Message Medha" />
             <div className="composer-bottom">
               <div className="composer-tools">
-                <button className="tool-button" type="button" aria-label="Attach a project file" onClick={() => activeProjectId ? fileInput.current?.click() : setAuthNotice("Select or create a project before adding files.")} title={activeProjectId ? "Attach a project file" : "Choose a project before attaching files"}><FilePlus2 size={18} /><span>Attach</span></button>
-                <input ref={fileInput} type="file" className="visually-hidden" accept={supportedFiles} onChange={(event) => void uploadFile(event)} />
+                <button className="tool-button" type="button" aria-label="Attach a project file" disabled={busy} onClick={attach} title={activeProject ? `Upload to ${activeProject.name}` : "Choose a project and file"}><FilePlus2 size={18} /><span>Attach</span></button>
+                <input ref={fileInput} type="file" tabIndex={-1} aria-label="Project file" className="visually-hidden" accept={supportedFiles}
+                  onChange={event => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file && activeProject) void uploadFile(activeProject, file);
+                  }} />
                 <span className="composer-divider" />
                 <select aria-label="Technical mode" value={mode} onChange={(event) => setMode(event.target.value as Mode)}>
                   {MODE_INFO.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -686,7 +873,7 @@ export function Workspace() {
                   {searchMode !== "off" && <i aria-label="Web enabled" />}
                 </button>
               </div>
-              {isStreaming ? <button className="send-button stop-button" type="button" onClick={() => streamAbort.current?.abort()} aria-label="Stop generation"><X size={17} /></button> : <button className="send-button" type="submit" disabled={!prompt.trim()} aria-label="Send message"><ArrowUp size={18} /></button>}
+              {isStreaming ? <button className="send-button stop-button" type="button" onClick={() => streamAbort.current?.abort()} aria-label="Stop generation"><X size={17} /></button> : <button className="send-button" type="submit" disabled={busy || isLoadingMessages || !prompt.trim()} aria-label="Send message"><ArrowUp size={18} /></button>}
             </div>
           </form>
           <div className="composer-footnote">AI-generated answers may be wrong.{searchMode !== "off" && <span> Public search receives your question when used.</span>}</div>
@@ -713,13 +900,16 @@ export function Workspace() {
           </div>
         </section>
       </Overlay>}
-      {projectDialog && <Overlay name="Create a project" side="center" close={() => setProjectDialog(false)}><section className="modal-card"><div className="modal-head"><div><span className="eyebrow">PROJECT WORKSPACE</span><h2 id="project-dialog-title">Create a project</h2></div><button className="icon-button" onClick={() => setProjectDialog(false)} aria-label="Close"><X size={17} /></button></div><form className="project-form" onSubmit={(event) => void createProject(event)}><label>Project name<input autoFocus value={projectName} onChange={(event) => setProjectName(event.target.value)} placeholder="e.g. Medha Development" maxLength={120} required /></label><label>Description<textarea value={projectDescription} onChange={(event) => setProjectDescription(event.target.value)} placeholder="What is this project about?" rows={3} maxLength={4000} /></label><label>Project instructions<textarea value={projectInstructions} onChange={(event) => setProjectInstructions(event.target.value)} placeholder="Tell Medha how to approach work in this project." rows={3} maxLength={8000} /></label>{sidebarError && <p className="inline-error" role="alert">{sidebarError}</p>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setProjectDialog(false)}>Cancel</button><button className="primary-button" disabled={!projectName.trim()}><Plus size={15} />Create project</button></div></form></section></Overlay>}
+      {attachment && <ProjectAttachment projects={projects} project={activeProject} initialFile={attachment.file} multiple={attachment.multiple}
+        hasConversation={!!activeConversationId} onSave={uploadFile} close={() => setAttachment(null)} />}
+      {projectDialog && <Overlay name="Create a project" side="center" close={closeProject}><section className="modal-card"><div className="modal-head"><div><span className="eyebrow">PROJECT WORKSPACE</span><h2 id="project-dialog-title">Create a project</h2></div><button className="icon-button" disabled={saving} onClick={closeProject} aria-label="Close"><X size={17} /></button></div><form className="project-form" onSubmit={(event) => void createProject(event)}><label>Project name<input autoFocus value={projectName} onChange={(event) => setProjectName(event.target.value)} placeholder="e.g. Medha Development" maxLength={120} required /></label><label>Description<textarea value={projectDescription} onChange={(event) => setProjectDescription(event.target.value)} placeholder="What is this project about?" rows={3} maxLength={4000} /></label><label>Project instructions<textarea value={projectInstructions} onChange={(event) => setProjectInstructions(event.target.value)} placeholder="Tell Medha how to approach work in this project." rows={3} maxLength={8000} /></label>{sidebarError && <p className="inline-error" role="alert">{sidebarError}</p>}<div className="modal-actions"><button type="button" className="secondary-button" disabled={saving} onClick={closeProject}>Cancel</button><button className="primary-button" disabled={busy || !projectName.trim()}><Plus size={15} />Create project</button></div></form></section></Overlay>}
     </main>
   );
 }
 
 function MessageRow({
   message,
+  initial,
   projectId,
   streaming,
   disabled,
@@ -727,6 +917,7 @@ function MessageRow({
   onResend,
 }: {
   message: Message;
+  initial: string;
   projectId: string | null;
   streaming: boolean;
   disabled: boolean;
@@ -750,7 +941,7 @@ function MessageRow({
 
   return (
     <article className={`message-row ${isUser ? "from-user" : "from-assistant"}`}>
-      <div className={`message-avatar ${isUser ? "user-avatar" : "assistant-avatar"}`}>{isUser ? "P" : <Sparkles size={15} />}</div>
+      <div aria-hidden="true" className={`message-avatar ${isUser ? "user-avatar" : "assistant-avatar"}`}>{isUser ? initial : <Brand iconOnly />}</div>
       <div className="message-main">
         <div className="message-meta"><strong>{isUser ? "You" : "Medha"}</strong>{!isUser && message.model_name && <span>{message.model_name}</span>}<time>{formatDate(message.created_at)}</time>{streaming && <span className="live-label"><span />GENERATING</span>}</div>
         {editing ? <form className="edit-message-form" onSubmit={(event) => { event.preventDefault(); onResend(draft); setEditing(false); }}><textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={Math.min(10, Math.max(3, draft.split("\n").length))} /><div><button type="button" className="secondary-button" onClick={() => { setEditing(false); setDraft(message.content); }}>Cancel</button><button className="primary-button" disabled={!draft.trim()}><Send size={13} />Save & resend</button></div></form> : <div className={`message-content ${isUser ? "user-content" : "assistant-content"}`}>

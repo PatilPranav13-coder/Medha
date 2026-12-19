@@ -233,3 +233,9 @@ Use migration 0021 for paused-run recovery and recent worker capabilities. Build
 Use a shared Next.js interface for desktop, laptop, tablet and phone browsers. Keep both side panels visible from 1200 CSS pixels, move project context to a dialog below that width and switch navigation to a dialog below 900. The chat controls adapt to the space remaining after those panels are laid out. Native dialogs contain keyboard focus. The visual viewport and safe area insets keep the editor reachable without disabling zoom.
 
 Treat Duo as a dual-screen device. Where the browser exposes viewport segments, keep the hinge clear and put the conversation and editor on separate screens when stacked. Use a single pane for forms and secondary tools. Browsers without segment information retain the ordinary responsive layout. No user-agent detection or additional packages are needed.
+
+## Chat navigation and project files
+
+A conversation keeps the project it was created in. Choosing a different project starts an empty chat and retains the unsent draft. A draft carried into a personal chat defaults to excluded from the data pool. Switching views cancels the previous message request. Scope the document list and upload feedback to their project.
+
+Keep the existing file picker for an active project. When no project is selected, or a user drops a file on the conversation, show the file and destination before upload. Reuse the project and document APIs. A newly created project remains available if the upload fails. Dismissing upload feedback leaves the saved file in the library.
