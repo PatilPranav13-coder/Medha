@@ -7,14 +7,13 @@ import {
   Upload,
   Atom,
   BookOpenText,
-  Check,
+  MoreHorizontal,
   ArrowRight,
   PanelRight,
   SlidersHorizontal,
   ShieldCheck,
   ChevronRight,
   Code2,
-  Copy,
   FileCode2,
   FilePlus2,
   FileText,
@@ -40,6 +39,8 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { ChatActions, FindInChat } from "./chat-actions";
+import { CodeBlock, CopyButton } from "./code-block";
 import { Brand, Credentials, OrbitArt, Overlay, useVisibleHeight, useWorkspaceLayout } from "./workspace-ui";
 import { conversationModel, isRecordId } from "@/lib/intelligence";
 import { ProjectAttachment, UploadNotice, fileProblem, fileSize, type UploadState } from "./project-attachment";
@@ -78,7 +79,7 @@ const MODE_INFO: { id: Mode; name: string; summary: string; icon: typeof Code2 }
 const MARKDOWN_COMPONENTS: Components = {
   a: ({ href, children }) => href?.startsWith("#source-") ? <a href={href}>{children}</a> : <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>,
   img: ({ alt }) => <span>{alt || "Image"}</span>,
-  pre: ({ children, ...props }) => <pre className="code-frame" {...props}>{children}</pre>,
+  pre: CodeBlock,
 };
 
 function formatDate(value: string) {
@@ -100,7 +101,12 @@ export function Workspace() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  // Linked and filtered chats can fall outside the recent page after refresh.
+  const [openedChat, setOpenedChat] = useState<Conversation | null>(null);
+  const activeConversationId = openedChat?.id ?? null;
+  const [editingChat, setEditingChat] = useState<Conversation | null>(null);
+  const [finding, setFinding] = useState(false);
+  const findButton = useRef<HTMLButtonElement>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [mode, setMode] = useState<Mode>("code");
   const [buildTarget, setBuildTarget] = useState<BuildTarget>("auto");
@@ -174,7 +180,7 @@ export function Workspace() {
   }, [messages.length]);
 
   const activeProject = projects.find((project) => project.id === activeProjectId) || null;
-  const activeConversation = conversations.find((item) => item.id === activeConversationId) || null;
+  const activeConversation = conversations.find(item => item.id === activeConversationId) ?? openedChat;
   const pageSize = 30;
   const term = searchText.trim();
   const historyKey = JSON.stringify([user?.id, activeProjectId, term, historyPage]);
@@ -274,12 +280,13 @@ export function Workspace() {
   // A conversation stays in its original project. Retain an unsent draft
   // when changing the destination, but never relabel the old transcript.
   const changeProject = (id: string | null) => {
+    setFinding(false);
     threadRequest.current?.abort();
     setFileList(null);
     setFileRevision(version => version + 1);
     setIsLoadingMessages(false);
     setActiveProjectId(id);
-    setActiveConversationId(null);
+    setOpenedChat(null);
     setMessages([]);
     setStreamError("");
     setSidebarError("");
@@ -296,6 +303,7 @@ export function Workspace() {
 
   const openConversation = async (conversation: Conversation) => {
     if (busy) return;
+    setFinding(false);
     threadRequest.current?.abort();
     const controller = new AbortController();
     threadRequest.current = controller;
@@ -303,11 +311,10 @@ export function Workspace() {
     setShowLatest(false);
     setUpload(null);
     setSearchText("");
-    if (term) setHistoryPage(0);
+    if (term) { setHistoryPage(0); setExpandedHistory(true); }
     followLatest.current = true;
-    setActiveConversationId(conversation.id);
+    setOpenedChat(conversation);
     if (prompt.trim()) setIncludeInPool(false);
-    setConversations(current => current.some(item => item.id === conversation.id) ? current : [...current, conversation]);
     if (activeProjectId !== conversation.project_id) {
       setFileList(null);
       setHistoryPage(0);
@@ -348,13 +355,14 @@ export function Workspace() {
   const startNewChat = () => {
     if (busy) return;
     setHistoryPage(0);
+    setFinding(false);
     threadRequest.current?.abort();
     setIsLoadingMessages(false);
     setShowLatest(false);
     setUpload(null);
     setSearchText("");
     setIncludeInPool(true);
-    setActiveConversationId(null);
+    setOpenedChat(null);
     setMessages([]);
     setMode("code");
     setPrompt("");
@@ -388,6 +396,8 @@ export function Workspace() {
       const savedMessages = await api<Message[]>(`/api/conversations/${conversationId}/messages`);
       setMessages(savedMessages);
       const savedConversations = await api<Conversation[]>("/api/conversations");
+      const saved = savedConversations.find(item => item.id === conversationId);
+      if (saved) setOpenedChat(current => current?.id === saved.id ? saved : current);
       setConversations(savedConversations);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
@@ -408,6 +418,7 @@ export function Workspace() {
     event?.preventDefault();
     const content = prompt.trim();
     if (!content || busy || isLoadingMessages) return;
+    setFinding(false);
     followLatest.current = true;
     setPrompt("");
     setStreamError("");
@@ -421,7 +432,7 @@ export function Workspace() {
         });
         setSaving(false);
         conversationId = conversation.id;
-        setActiveConversationId(conversation.id);
+        setOpenedChat(conversation);
         setConversations((current) => [conversation, ...current]);
       }
       const now = new Date().toISOString();
@@ -446,12 +457,14 @@ export function Workspace() {
 
   const regenerate = async (message: Message) => {
     if (!activeConversationId || busy) return;
+    setFinding(false);
     setMessages((current) => current.map((item) => item.id === message.id ? { ...item, content: "", sources: [] } : item));
     await runStream(`/api/conversations/${activeConversationId}/messages/${message.id}/regenerate`, { search_mode: searchMode }, activeConversationId, message.id);
   };
 
   const resendEdited = async (message: Message, content: string) => {
     if (!activeConversationId || busy) return;
+    setFinding(false);
     setSaving(true);
     try {
       await api<Message>(`/api/conversations/${activeConversationId}/messages/${message.id}`, { method: "PATCH", body: JSON.stringify({ content }) });
@@ -565,19 +578,39 @@ export function Workspace() {
     }
   };
 
-  const deleteConversation = async (conversation: Conversation) => {
-    if (busy || !window.confirm(`Delete “${conversation.title}” and its messages?`)) return;
-    setSaving(true);
-    try {
-      await api(`/api/conversations/${conversation.id}`, { method: "DELETE" });
-      setConversations((current) => current.filter((item) => item.id !== conversation.id));
-      if (activeConversationId === conversation.id) startNewChat();
-    } catch (error) {
-      setSidebarError(error instanceof Error ? error.message : "Could not delete this conversation.");
-    } finally {
-      setSaving(false);
+  function renamedChat(updated: Conversation) {
+    // The server orders the history by last change. Also update filtered
+    // results through their existing fetch when a title stops matching.
+    if (updated.id === activeConversationId) setOpenedChat(updated);
+    setConversations(current => [updated, ...current.filter(chat => chat.id !== updated.id)]);
+    setHistoryResult(null);
+    setHistoryPage(0);
+  }
+
+  function deletedChat(id: string) {
+    setConversations(current => current.filter(chat => chat.id !== id));
+    setHistoryResult(null);
+    if (historyPage && historyItems.length === 1) setHistoryPage(page => page - 1);
+    if (id !== activeConversationId) return;
+    // Deleting a stored transcript must not discard the unsent composer.
+    threadRequest.current?.abort();
+    setOpenedChat(null);
+    setIsLoadingMessages(false);
+    setMessages([]);
+    setStreamError("");
+    setFinding(false);
+    setShowLatest(false);
+    const location = new URL(window.location.href);
+    if (location.searchParams.get("conversation") === id) {
+      location.searchParams.delete("conversation");
+      window.history.replaceState(null, "", location);
     }
-  };
+  }
+
+  function closeFind() {
+    setFinding(false);
+    requestAnimationFrame(() => findButton.current?.focus());
+  }
 
   const logout = async () => {
     try {
@@ -697,8 +730,14 @@ export function Workspace() {
         <div className="sidebar-section-head recent-head"><span>{term ? "SEARCH RESULTS" : "RECENT"}</span><button aria-label="Refresh conversations" onClick={() => refreshWorkspace()}><RefreshCw size={14} /></button></div>
         <div className="conversation-list">
           {visibleConversations.map((conversation) => <div className={`conversation-row ${activeConversationId === conversation.id ? "selected" : ""}`} key={conversation.id}>
-            <button disabled={busy} onClick={() => void openConversation(conversation)}><MessageSquareText size={14} /><span>{conversation.title}</span></button>
-            <button className="row-delete" disabled={busy} aria-label={`Delete ${conversation.title}`} onClick={() => void deleteConversation(conversation)}><Trash2 size={13} /></button>
+            <button disabled={busy} onClick={() => void openConversation(conversation)} title={conversation.title}
+              aria-current={activeConversationId === conversation.id ? "page" : undefined}>
+              <MessageSquareText size={14} /><span>{conversation.title}</span>
+            </button>
+            <button className="row-actions" disabled={busy} aria-label={`Manage chat ${conversation.title}`}
+              title="Rename or delete chat" aria-haspopup="dialog" onClick={() => setEditingChat(conversation)}>
+              <MoreHorizontal size={17} />
+            </button>
           </div>)}
           {!visibleConversations.length && <p role="status" className="sidebar-empty">{(!isRecent && !matchingHistory) ? "Searching history…" : matchingHistory?.error || (term ? "No conversations match your search." : "No saved conversations on this page.")}</p>}
           {!term && !historyPage && historyItems.length > 4 &&
@@ -734,7 +773,7 @@ export function Workspace() {
         <div className="sidebar-footer">
           <Link className="account-identity" href="/settings" aria-label="Account settings"><span className="profile-avatar">{initial}</span><span className="profile-details"><strong>{user.display_name || user.email.split("@")[0]}</strong><small>{user.email}</small></span><ChevronRight size={14} /></Link>
           <div className="footer-tools">
-            <Link className="profile-row" href="/workspaces" aria-label="Manage workspace memberships"><span>{user.plan === "free" ? "Free" : user.plan} · Workspaces</span><ChevronRight size={13} /></Link>
+            <Link className="profile-row" href="/workspaces" aria-label="Manage workspace memberships"><small>{user.plan === "free" ? "Free" : user.plan}</small>Workspaces</Link>
             <Link className="icon-button" title="Account settings" aria-label="Open settings" href="/settings"><Settings2 size={16} /></Link>
             <button className="icon-button" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
             <button className="icon-button" title="Sign out" onClick={() => void logout()}><LogOut size={16} /></button>
@@ -798,8 +837,42 @@ export function Workspace() {
         }}>
         {dragging && <div className="chat-drop"><Upload size={32} />Drop a file to review before uploading</div>}
         <header className="topbar">
-          <div className="topbar-left"><button className="icon-button mobile-menu" aria-haspopup="dialog" aria-expanded={drawer === "navigation"} onClick={() => setDrawer("navigation")} aria-label="Open navigation"><Menu size={18} /></button><div className="mode-heading"><span className={`mode-icon mode-${mode}`}><ModeIcon size={15} /></span><div><div className="mode-title">Medha {currentMode.name}</div><div className={activeProject ? "mode-subtitle project-name" : "mode-subtitle"}>{activeProject ? activeProject.name : "Technical intelligence workspace"}</div></div></div></div>
-          <div className="topbar-right"><span className={`provider-indicator ${catalog.configured ? "ready" : ""}`} title={catalog.configured ? `Configured provider: ${catalog.provider}; availability is checked when used` : "Configure an AI provider on the server"}><span />{catalog.configured ? catalog.provider : "Model setup needed"}</span><button className="icon-button" onClick={toggleContext} title={rightOpen ? "Hide context panel" : "Show context panel"} aria-label="Toggle context panel" aria-expanded={rightOpen} aria-controls={rightOpen ? "workspace-context" : undefined}><PanelRight size={19} /></button></div>
+          {finding && activeConversation ? (
+            <FindInChat thread={chatRef} close={closeFind} />
+          ) : <>
+            <div className="topbar-left">
+              <button className="icon-button mobile-menu" aria-haspopup="dialog" aria-expanded={drawer === "navigation"}
+                onClick={() => setDrawer("navigation")} aria-label="Open navigation"><Menu size={18} /></button>
+              <div className="mode-heading">
+                <span className={`mode-icon mode-${mode}`}><ModeIcon size={15} /></span>
+                {activeConversation ?
+                  <button className="thread-title" disabled={busy} aria-haspopup="dialog" aria-label={`Manage current chat ${activeConversation.title}`}
+                    title={activeConversation.title} onClick={() => setEditingChat(activeConversation)}>
+                    <span className="mode-title"><span>{activeConversation.title}</span><ChevronDown size={14} /></span>
+                    <span className="mode-subtitle project-name">{currentMode.name} · {activeProject?.name || "Personal chat"}</span>
+                  </button> :
+                  <div>
+                    <div className="mode-title">Medha {currentMode.name}</div>
+                    <div className={activeProject ? "mode-subtitle project-name" : "mode-subtitle"}>
+                      {activeProject ? activeProject.name : "Technical intelligence workspace"}
+                    </div>
+                  </div>}
+              </div>
+            </div>
+            <div className="topbar-right">
+              <span className={`provider-indicator ${catalog.configured ? "ready" : ""}`}
+                title={catalog.configured ? `Configured provider: ${catalog.provider}; availability is checked when used` : "Configure an AI provider on the server"}>
+                <span />{catalog.configured ? catalog.provider : "Model setup needed"}
+              </span>
+              {activeConversation && messages.length > 0 &&
+                <button ref={findButton} className="icon-button" disabled={busy} onClick={() => setFinding(true)}
+                  aria-label="Find in chat" title="Find in chat"><Search size={18} /></button>}
+              <button className="icon-button" onClick={toggleContext} title={rightOpen ? "Hide context panel" : "Show context panel"}
+                aria-label="Toggle context panel" aria-expanded={rightOpen} aria-controls={rightOpen ? "workspace-context" : undefined}>
+                <PanelRight size={19} />
+              </button>
+            </div>
+          </>}
         </header>
 
         <div className="chat-scroll" id="chat-scroll" ref={chatRef} onScroll={event => {
@@ -900,6 +973,8 @@ export function Workspace() {
           </div>
         </section>
       </Overlay>}
+      {editingChat && <ChatActions chat={editingChat} projectName={projects.find(project => project.id === editingChat.project_id)?.name}
+        close={() => setEditingChat(null)} onRename={renamedChat} onDelete={() => deletedChat(editingChat.id)} />}
       {attachment && <ProjectAttachment projects={projects} project={activeProject} initialFile={attachment.file} multiple={attachment.multiple}
         hasConversation={!!activeConversationId} onSave={uploadFile} close={() => setAttachment(null)} />}
       {projectDialog && <Overlay name="Create a project" side="center" close={closeProject}><section className="modal-card"><div className="modal-head"><div><span className="eyebrow">PROJECT WORKSPACE</span><h2 id="project-dialog-title">Create a project</h2></div><button className="icon-button" disabled={saving} onClick={closeProject} aria-label="Close"><X size={17} /></button></div><form className="project-form" onSubmit={(event) => void createProject(event)}><label>Project name<input autoFocus value={projectName} onChange={(event) => setProjectName(event.target.value)} placeholder="e.g. Medha Development" maxLength={120} required /></label><label>Description<textarea value={projectDescription} onChange={(event) => setProjectDescription(event.target.value)} placeholder="What is this project about?" rows={3} maxLength={4000} /></label><label>Project instructions<textarea value={projectInstructions} onChange={(event) => setProjectInstructions(event.target.value)} placeholder="Tell Medha how to approach work in this project." rows={3} maxLength={8000} /></label>{sidebarError && <p className="inline-error" role="alert">{sidebarError}</p>}<div className="modal-actions"><button type="button" className="secondary-button" disabled={saving} onClick={closeProject}>Cancel</button><button className="primary-button" disabled={busy || !projectName.trim()}><Plus size={15} />Create project</button></div></form></section></Overlay>}
@@ -926,18 +1001,7 @@ function MessageRow({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
-  const [copied, setCopied] = useState(false);
   const isUser = message.role === "user";
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(message.content);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1200);
-    } catch {
-      setCopied(false);
-    }
-  };
 
   return (
     <article className={`message-row ${isUser ? "from-user" : "from-assistant"}`}>
@@ -952,7 +1016,7 @@ function MessageRow({
         </div>}
         {!isUser && message.sources?.length > 0 && <div className="source-grid">{message.sources.map((source, index) => <SourceCard key={`${source.url}-${index}`} source={source} messageId={message.id} />)}</div>}
         {!editing && <div className="message-actions">
-          <button onClick={() => void copy()} title="Copy message">{copied ? <Check size={13} /> : <Copy size={13} />}<span>{copied ? "Copied" : "Copy"}</span></button>
+          <CopyButton label="Copy message" read={() => message.content} />
           {message.role === "assistant" && !disabled && !message.id.startsWith("stream-") && <Link className="save-reply" href={`/library?reply=${encodeURIComponent(message.id)}${projectId ? "&project=" + encodeURIComponent(projectId) : ""}`}><Library size={13} />Save to library</Link>}
           {isUser && <button onClick={() => { setDraft(message.content); setEditing(true); }} disabled={disabled} title="Edit and resend"><Pencil size={13} /><span>Edit</span></button>}
           {!isUser && !streaming && <button onClick={onRegenerate} disabled={disabled} title="Regenerate response"><Activity size={13} /><span>Regenerate</span></button>}

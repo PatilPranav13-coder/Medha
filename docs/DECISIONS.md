@@ -239,3 +239,9 @@ Treat Duo as a dual-screen device. Where the browser exposes viewport segments, 
 A conversation keeps the project it was created in. Choosing a different project starts an empty chat and retains the unsent draft. A draft carried into a personal chat defaults to excluded from the data pool. Switching views cancels the previous message request. Scope the document list and upload feedback to their project.
 
 Keep the existing file picker for an active project. When no project is selected, or a user drops a file on the conversation, show the file and destination before upload. Reuse the project and document APIs. A newly created project remains available if the upload fails. Dismissing upload feedback leaves the saved file in the library.
+
+## Saved chats and code snippets
+
+Use the existing conversation API for renaming and deletion. Both the title and the history menu open the same dialog. Require a separate confirmation for deletion and keep unsent drafts in the editor. Search the open transcript locally so a lookup never sends message text to another service. Match rendered text across syntax highlighting, with an outline around the matching message for browsers without custom highlights.
+
+Wrap long lines per code block. Copy the original snippet independently of wrapping, Markdown fences and tool labels. If clipboard access fails, show selected text in a dialog for manual copying.

@@ -128,9 +128,9 @@ a { color: var(--accent); }
 .conversation-row > button:first-child { min-width: 0; min-height: 36px; display: flex; flex: 1; align-items: center; gap: 8px; overflow: hidden; border: 0; background: transparent; padding: 0 8px; color: var(--text-soft); font-size: 12px; text-align: left; }
 .conversation-row > button:first-child svg { flex: 0 0 auto; color: var(--muted); }
 .conversation-row > button:first-child span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-delete { display: none; width: 23px; height: 23px; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--muted); }
-.conversation-row:hover .row-delete, .conversation-row.selected .row-delete { display: grid; }
-.row-delete:hover { background: #e0808018; color: var(--red); }
+.row-actions { display: none; width: 23px; height: 23px; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--muted); }
+.conversation-row:hover .row-actions, .conversation-row.selected .row-actions { display: grid; }
+.row-actions:hover { background: var(--accent-wash); color: var(--accent); }
 .sidebar-empty { margin: 7px 8px; color: var(--faint); font-size: 12px; line-height: 1.45; }
 .sidebar-error { margin: 8px 5px; color: var(--red); font-size: 12px; }
 .sidebar-footer { margin-top: auto; border-top: 1px solid var(--border); padding-top: 9px; }
@@ -197,7 +197,7 @@ a { color: var(--accent); }
 .assistant-content th, .assistant-content td { border: 1px solid var(--border-strong); padding: 7px 9px; text-align: left; }
 .assistant-content th { background: var(--panel-raised); color: var(--text-soft); }
 .assistant-content :not(pre) > code { border: 1px solid var(--border); border-radius: 4px; background: var(--panel-raised); padding: 1px 5px; color: var(--accent); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-.code-frame { position: relative; overflow: auto; margin: 12px 0; border: 1px solid var(--border-strong); border-radius: 9px; background: #111722; padding: 14px 16px; color: #d6dced; font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; tab-size: 2; }
+.code-frame { position: relative; overflow: auto; margin: 0; color: #d6dced; font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; tab-size: 2; }
 .code-frame code { background: transparent !important; padding: 0 !important; color: inherit; font: inherit !important; }
 .assistant-content hr { margin: 16px 0; border: 0; border-top: 1px solid var(--border); }
 .assistant-content img { max-width: 100%; border-radius: 8px; }
