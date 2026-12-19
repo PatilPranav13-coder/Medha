@@ -74,6 +74,20 @@ class Browser:
     def contains(self, selector: str, text: str) -> None:
         wait(lambda: text in command("GET", self.element(selector) + "/text"), text)
 
+    def evaluate(self, script: str, *args: object):
+        return command("POST", self.path + "/execute/sync", {"script": script, "args": list(args)})
+
+    def viewport(self, width: int, height: int, hinge: str | None = None) -> None:
+        metrics = {
+            "mobile": width < 1200, "width": width, "height": height,
+            "deviceScaleFactor": 1, "screenWidth": width, "screenHeight": height,
+        }
+        if hinge:
+            metrics["displayFeature"] = {"orientation": hinge, "offset": 540, "maskLength": 34}
+        command("POST", self.path + "/goog/cdp/execute", {
+            "cmd": "Emulation.setDeviceMetricsOverride", "params": metrics,
+        })
+
     def signup(self, email: str) -> None:
         command("POST", self.path + "/url", {"url": WEB})
         self.click(".auth-switch button")
@@ -87,6 +101,55 @@ class Browser:
         self.contains("a.profile-row", "Free")
         self.click("a.profile-row")
         self.contains("main", "haven’t joined")
+
+
+def check_responsive_workspace(browser: Browser) -> None:
+    """Keep the same signed-in tab and draft through rotation and unfolding."""
+    browser.viewport(390, 844)
+    browser.click('button[aria-label="Chat settings"]')
+    browser.element('dialog[open] select[aria-label="Web sources"]')
+    browser.click('button[aria-label="Close chat settings"]')
+    browser.type(".composer textarea", "mobile draft " * 30)
+    browser.click('button[aria-label="Open navigation"]')
+    browser.element('dialog[open] .sidebar')
+    # Rotate while a modal is open. A stale modal can make the whole page inert.
+    for width, height, layout in (
+        (1024, 768, "medium"), (768, 1024, "compact"), (320, 568, "compact"),
+        (390, 844, "compact"), (390, 300, "compact"), (844, 390, "compact"),
+        (540, 720, "compact"), (1280, 720, "wide"), (1440, 900, "wide"),
+    ):
+        browser.viewport(width, height)
+        wait(lambda: browser.evaluate("""
+            const shell = document.querySelector('main');
+            const send = shell.querySelector('.send-button').getBoundingClientRect();
+            const editor = shell.querySelector('.composer textarea');
+            return innerWidth === arguments[0] && shell.dataset.layout === arguments[1]
+                && !document.querySelector('dialog[open]')
+                && document.documentElement.scrollWidth <= innerWidth
+                && !!shell.querySelector('.sidebar') === (arguments[1] !== 'compact')
+                && !!shell.querySelector('#workspace-context') === (arguments[1] === 'wide')
+                && editor.value.length === arguments[2] && editor.getBoundingClientRect().top >= 0
+                && send.bottom <= innerHeight + 1 && send.right <= innerWidth + 1
+                && send.width >= 36 && send.height >= 36
+                && document.elementFromPoint(send.x + send.width / 2, send.y + send.height / 2)
+                    ?.closest('.send-button') != null;
+        """, width, layout, len("mobile draft " * 30)), f"usable composer at {width}x{height}")
+
+    # Chrome exposes fold geometry through CDP. On older engines the fallback
+    # is the ordinary single-viewport layout tested above.
+    browser.viewport(1114, 720, "vertical")
+    if browser.evaluate('return matchMedia("(horizontal-viewport-segments: 2)").matches'):
+        wait(lambda: browser.evaluate("""
+            return document.querySelector('.sidebar')?.getBoundingClientRect().right === 540
+                && document.querySelector('.center-column').getBoundingClientRect().left === 574;
+        """), "navigation and chat on separate screens")
+        browser.viewport(720, 1114, "horizontal")
+        wait(lambda: browser.evaluate("""
+            return document.querySelector('.chat-scroll').getBoundingClientRect().bottom <= 540
+                && document.querySelector('.composer').getBoundingClientRect().top >= 574
+                && document.querySelector('.send-button').getBoundingClientRect().bottom <= 1114;
+        """), "editor below the hinge")
+    print("Chrome kept the draft and send control available across workspace layouts.")
 
 
 def main() -> None:
@@ -186,6 +249,7 @@ def main() -> None:
         member.contains(".from-assistant .message-content", "Tele-MANAS")
         member.contains(".from-assistant .message-meta", "Medha safety")
         print("Mobile Chrome displayed the support response without an inference server.")
+        check_responsive_workspace(member)
 
 
 if __name__ == "__main__":

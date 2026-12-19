@@ -227,3 +227,9 @@ Use migration 0021 for paused-run recovery and recent worker capabilities. Build
 - Classify locally first with English rules and fixed capability and risk floors. Optional structured review may only add exact prompt excerpts. Inference never edits the execution contract. Use the existing project retrieval boundaries and treat retrieved text as data.
 - Keep the existing chat model registry by default. Gateway routing is operator-controlled. Rank only authorized profiles with available budgets and authenticated benchmark evidence where present. Avoid invented scores. A changed selection requires a fresh preview.
 - Store one private task row because a plan can be blocked, refused or cancelled before any execution record exists. Keep messages, run evidence, cancellation, approvals and charges in their current systems. Show unavailable environments honestly. See [INT-01](INTELLIGENCE.md) for the demonstration and limitations.
+
+## Responsive web workspace
+
+Use a shared Next.js interface for desktop, laptop, tablet and phone browsers. Keep both side panels visible from 1200 CSS pixels, move project context to a dialog below that width and switch navigation to a dialog below 900. The chat controls adapt to the space remaining after those panels are laid out. Native dialogs contain keyboard focus. The visual viewport and safe area insets keep the editor reachable without disabling zoom.
+
+Treat Duo as a dual-screen device. Where the browser exposes viewport segments, keep the hinge clear and put the conversation and editor on separate screens when stacked. Use a single pane for forms and secondary tools. Browsers without segment information retain the ordinary responsive layout. No user-agent detection or additional packages are needed.

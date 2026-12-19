@@ -101,7 +101,7 @@
 .feed li { display: grid; grid-template-columns: minmax(100px,150px) 1fr; gap: 12px; }
 .feed time { color: var(--muted); font-size: 12px; }
 .feed strong { text-transform: capitalize; }
-@media(max-width:680px) {
+@media(max-width:680px), (horizontal-viewport-segments: 2) {
   .runtime, .optionGrid { grid-template-columns: 1fr; } .tabs { gap: 0; } .tabs button { padding: 7px; font-size: 12px; }
   .fileGrid { grid-template-columns: 1fr; } .tree { max-height: 160px; } .viewer { border-left: 0; border-top: 1px solid var(--border); }
   .feed li { grid-template-columns: 1fr; gap: 3px; } .metrics { gap: 5px; } .metrics > div:not(:first-child) { padding-left: 8px; }

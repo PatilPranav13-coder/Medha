@@ -21,7 +21,7 @@
 .account-switch { justify-content: space-between; font-weight: 600; cursor: pointer; }
 .account-switch input { width: 20px; height: 20px; accent-color: var(--accent-strong); }
 .account-session { border-top: 1px solid var(--border); margin-top: 24px; padding-top: 18px; }
-@media (max-width: 740px) {
+@media (max-width: 740px), (horizontal-viewport-segments: 2) {
   .account-page { display: block; padding: 18px clamp(16px, 5vw, 40px); }
   .account-nav { position: static; }
   .account-nav nav { display: flex; flex-wrap: wrap; margin: 8px 0 28px; gap: 0; }
