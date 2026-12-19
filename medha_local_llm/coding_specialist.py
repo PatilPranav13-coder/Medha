@@ -66,6 +66,10 @@ class Request:
             f"In {self.language}, {action} accepts(value).{bug} Allow integers {spec}.",
             # This word order is reserved for the out-of-template evaluation.
             f"{action} accepts(value).{bug} In {self.language}, accept integers {spec}.",
+            # Teach the model to read a language constraint even after code.
+            f"{action} the validator.{bug} Use {self.language}. Allow integers {spec}.",
+            f"{action} accepts(value) for integers {spec}.{bug} Write in {self.language}.",
+            f"{action} the validator.{bug} The {self.language} function should allow integers {spec}.",
         )
         return templates[self.wording]
 
@@ -181,11 +185,23 @@ def _write(path: Path, payload: Any) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def train(output: Path, steps: int = 1800) -> dict:
+def varied_training(training: list[Request]) -> list[Request]:
+    return training + [
+        Request(t.language, t.low, t.high, t.include_low, t.include_high, t.repair, wording)
+        for t in training if t.wording == 0 for wording in (4, 5, 6)
+    ]
+
+
+def train(output: Path, steps: int = 1800, *, adapt_steps: int = 0) -> dict:
     if not 1 <= steps <= 5000:
         raise ValueError("Use between 1 and 5000 training steps")
     output.mkdir(parents=True, exist_ok=False)
     training, evaluation = examples()
+    if not 0 <= adapt_steps <= 1500:
+        raise ValueError("Use at most 1500 additional adaptation steps.")
+    original = training
+    if adapt_steps:
+        training = varied_training(original)
     if {(t.low, t.high) for t in training}.intersection((t.low, t.high) for t in evaluation):
         raise ValueError("Training and evaluation intervals overlap")
     if any(check(t, t.answer) != "pass" for t in training + evaluation):
@@ -197,12 +213,12 @@ def train(output: Path, steps: int = 1800) -> dict:
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(SEED)
         # Fit the vocabulary to training texts only. Deduplicate repeated files.
-        texts = sorted({text for t in training for text in (t.prompt, t.answer)})
+        texts = sorted({text for t in original for text in (t.prompt, t.answer)})
         tokenizer = ByteBPETokenizer.train(texts, vocab_size=512)
         config = ModelConfig(vocab_size=tokenizer.vocab_size, block_size=160, n_embed=64, n_heads=4,
                              n_kv_heads=2, n_layers=3, dropout=0.0)
         model = MedhaTransformer(config)
-        inputs, targets = supervised_batch(tokenizer, training)
+        inputs, targets = supervised_batch(tokenizer, original)
         batch_size, learning_rate = 12, 0.002
         optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
         # Baseline decoding must not change the training sampler.
@@ -211,8 +227,17 @@ def train(output: Path, steps: int = 1800) -> dict:
         print(f"Random baseline: {summarize(evaluation, before)['all']}", flush=True)
         model.train()
         started = time.monotonic()
-        for step in range(1, steps + 1):
-            indices = torch.randint(len(training), (batch_size,), generator=generator)
+        control = None
+        for step in range(1, steps + adapt_steps + 1):
+            if step == steps + 1:
+                # Preserve the original training path, vocabulary and held-out split.
+                control = evaluate(model, tokenizer, evaluation)
+                model.train()
+                inputs, targets = supervised_batch(tokenizer, training)
+                if inputs.shape[1] > config.block_size:
+                    raise ValueError("Adaptation examples exceed the context window.")
+                optimizer.param_groups[0]["lr"] = learning_rate / 4
+            indices = torch.randint(len(inputs), (batch_size,), generator=generator)
             optimizer.zero_grad(set_to_none=True)
             logits, _ = model(inputs[indices])
             loss = nn.functional.cross_entropy(logits.flatten(0, 1), targets[indices].flatten(), ignore_index=-100)
@@ -224,6 +249,7 @@ def train(output: Path, steps: int = 1800) -> dict:
         elapsed = time.monotonic() - started
 
         provenance = {
+            "adapt_steps": adapt_steps, "adapt_lr": learning_rate / 4 if adapt_steps else None,
             "version": VERSION, "scope": "original synthetic integer validation and boundary repairs",
             "external_examples": 0, "training_examples": len(training), "evaluation_examples": len(evaluation),
             "training_intervals": len({(t.low, t.high) for t in training}),
@@ -245,6 +271,8 @@ def train(output: Path, steps: int = 1800) -> dict:
         "predictions_sha256": predictions_hash,
         "before": summarize(evaluation, before), "after": summarize(evaluation, after),
     }
+    if control is not None:
+        report["before_adaptation"] = summarize(evaluation, control)
     _write(output / "report.json", report)
     return report
 
@@ -253,7 +281,8 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--out", required=True, type=Path)
     cli.add_argument("--steps", type=int, default=1800)
+    cli.add_argument("--adapt-steps", type=int, default=0, help="Continue with varied language positions.")
     args = cli.parse_args()
     torch.set_num_threads(1)
-    result = train(args.out, args.steps)
+    result = train(args.out, args.steps, adapt_steps=args.adapt_steps)
     print(json.dumps({"before": result["before"], "after": result["after"]}, indent=2))

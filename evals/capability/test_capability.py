@@ -62,6 +62,14 @@ class CapabilityTests(unittest.TestCase):
             )
         )
 
+    def test_multi_turn_prompts_require_history(self):
+        tasks = [t for t in load_tasks() if t["checker"] == "multi_turn"]
+        self.assertEqual(len({t["turns"][-1] for t in tasks}), 1)
+        for task in tasks:
+            for value in task["expected"].split(" | "):
+                self.assertIn(value, " ".join(task["turns"][:-1]))
+                self.assertNotIn(value.casefold(), task["turns"][-1].casefold().split())
+
     def test_constraints_check_format_word_count_and_json(self):
         task = {
             "checker": "constraints",

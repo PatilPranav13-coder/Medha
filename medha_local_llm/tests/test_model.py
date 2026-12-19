@@ -4,6 +4,7 @@ import tempfile
 import unittest
 import pickle
 from pathlib import Path
+from dataclasses import replace
 
 import torch
 
@@ -49,6 +50,13 @@ class TokenizerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ByteBPETokenizer().encode_chat([{"role": "tool", "content": "text"}])
 
+    def test_corrupt_merge_ids_and_duplicate_merges_are_rejected(self):
+        for merges in ([(-1, 42)], [(True, 87)], [(65, 66), (65, 66)]):
+            with self.assertRaises(ValueError):
+                ByteBPETokenizer(merges)
+            with self.assertRaises(ValueError):
+                ByteBPETokenizer.from_state({"version": 1, "merges": [list(p) for p in merges]})
+
     def test_tokenizer_state_round_trip(self):
         tokenizer = ByteBPETokenizer.train("the same small corpus the same", vocab_size=275)
         loaded = ByteBPETokenizer.from_state(tokenizer.state())
@@ -70,6 +78,45 @@ class ModelTests(unittest.TestCase):
             dropout=0.0,
         )
         self.model = MedhaTransformer(self.config).eval()
+
+    def test_fully_masked_microbatch_is_differentiable_zero(self):
+        tokens = torch.randint(0, self.config.vocab_size, (2, 5))
+        logits, loss = self.model(tokens, torch.full_like(tokens, -100))
+        self.assertEqual(loss.item(), 0.)
+        loss.backward()
+        for parameter in self.model.parameters():
+            self.assertTrue((parameter.grad == 0).all())
+        targets = tokens.clone()
+        targets[0] = -100
+        expected = torch.nn.functional.cross_entropy(logits[1], tokens[1])
+        torch.testing.assert_close(self.model(tokens, targets)[1], expected)
+        for invalid in (tokens.T, tokens.float(), tokens.int()):
+            with self.assertRaises(ValueError):
+                self.model(tokens, invalid)
+
+    def test_nonfinite_hyperparameters_rejected(self):
+        tokens = torch.tensor([[42]])
+        for bad in (float("inf"), float("nan")):
+            for key in ("rotary_base", "rms_norm_eps"):
+                with self.assertRaises(ValueError):
+                    replace(self.config, **{key: bad})
+            with self.assertRaises(ValueError):
+                self.model.generate(tokens, 1, temperature=bad)
+
+    def test_greedy_ties_are_deterministic_and_do_not_advance_rng(self):
+        with torch.no_grad():
+            self.model.lm_head.weight.zero_()
+        rng = torch.get_rng_state()
+        result = self.model.generate(torch.tensor([[7]]), 3, top_k=1)
+        self.assertEqual(result.tolist(), [[7, 0, 0, 0]])
+        self.assertTrue(torch.equal(torch.get_rng_state(), rng))
+
+    def test_compressed_cache_respects_autocast_precision(self):
+        tokens = torch.tensor([[1, 2, 3]])
+        with torch.autocast(device_type="cpu", dtype=torch.bfloat16):
+            result = self.model.generate(tokens, 4, top_k=1, cache_dtype=torch.float32)
+            expected = self.model.generate(tokens, 4, top_k=1)
+        self.assertTrue(torch.equal(result, expected))
 
     def test_config_exposes_grouped_query_head_count(self):
         self.assertEqual(self.config.n_kv_heads, 2)
@@ -119,6 +166,35 @@ class ModelTests(unittest.TestCase):
                                        dynamic_key, atol=1e-5, rtol=1e-5)
             torch.testing.assert_close(static_value[..., :tokens.shape[1], :],
                                        dynamic_value, atol=1e-5, rtol=1e-5)
+
+    def test_offsets_cannot_unmask_future_tokens_without_a_cache(self):
+        ids = torch.tensor([[1, 2, 3]])
+        altered = torch.tensor([[1, 4, 5]])
+        torch.testing.assert_close(self.model(ids)[0][:, 0], self.model(altered)[0][:, 0])
+        with self.assertRaisesRegex(ValueError, "cache_position"):
+            self.model(ids, cache_position=2)
+        with self.assertRaisesRegex(ValueError, "cache_position"):
+            self.model.blocks[0](self.model.token_embedding(ids), cache_position=2)
+        _, _, cache = self.model(ids, use_cache=True)
+        for position in (-1, True, 1.5):
+            with self.assertRaisesRegex(ValueError, "cache_position"):
+                self.model(ids[:, :1], past_key_values=cache, cache_position=position)
+
+    def test_bad_cache_rejected_before_mutating_any_layer(self):
+        ids = torch.tensor([[1, 2, 3]])
+        _, _, cache = self.model(ids, use_cache=True)
+        first = tuple(torch.zeros_like(t) for t in cache[0])
+        k, v = cache[1]
+        for last in ((k[:, :, :1], v[:, :, :1]), (k, v[:, :1]), (k, v.half()), (k, v[..., :1]), (k,)):
+            with self.assertRaisesRegex(ValueError, "KV cache"):
+                self.model(ids[:, :1], past_key_values=(first, last), cache_position=1)
+            self.assertTrue(all(int(t.count_nonzero()) == 0 for t in first))
+        compressed = tuple(tuple(t.half() for t in layer) for layer in cache)
+        with self.assertRaisesRegex(ValueError, "KV cache"):
+            self.model(ids[:, :1], past_key_values=compressed, cache_position=1)
+        with self.assertRaisesRegex(ValueError, "KV cache"):
+            self.model.generate(torch.tensor([[1, 2, 3, 4]]).repeat(2, 1), 1,
+                                prefix_key_values=cache, prefix_length=3)
 
     def test_kv_cache_storage_precision_reduces_retained_bytes(self):
         tokens = torch.randint(0, self.config.vocab_size, (1, 8))

@@ -67,6 +67,8 @@ class Settings:
     sandbox_docker_host: str = os.getenv("MEDHA_SANDBOX_DOCKER_HOST", "unix:///var/run/docker.sock")
     agent_prompt_cache_hints: bool = os.getenv("MEDHA_AGENT_PROMPT_CACHE_HINTS", "false").lower() == "true"
 
+    symbol_checkpoint: str = os.getenv("MEDHA_SYMBOL_CHECKPOINT", "")
+    symbol_sha256: str = os.getenv("MEDHA_SYMBOL_SHA256", "")
     image_generation_url: str = os.getenv("MEDHA_IMAGE_GENERATION_URL", "").rstrip("/")
 
     stripe_secret: str = os.getenv("MEDHA_STRIPE_SECRET_KEY", "")

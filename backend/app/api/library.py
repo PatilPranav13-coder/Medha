@@ -1,4 +1,5 @@
 """One owner-scoped catalogue of project uploads, generated files and reports."""
+import asyncio
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
@@ -18,7 +19,7 @@ from app.workflows.models import ResearchRun
 router = APIRouter(prefix="/api/projects/{project_id}/library", tags=["library"])
 Db = Annotated[Session, Depends(get_db)]
 Account = Annotated[User, Depends(get_current_user)]
-PluginBody = Annotated[plugins.ChartInput | plugins.DraftInput | plugins.ImageInput, Body(discriminator="plugin")]
+PluginBody = Annotated[plugins.ChartInput | plugins.DraftInput | plugins.ImageInput | plugins.SymbolInput, Body(discriminator="plugin")]
 
 
 @router.get("")
@@ -90,6 +91,15 @@ def disable(project_id: str, plugin_id: str, db: Db, user: Account):
     db.commit()
 
 
+@router.post("/symbols/recognize")
+def recognize_symbol(project_id: str, body: plugins.SymbolCrop, db: Db, user: Account):
+    get_owned_project(db, project_id, user.id)
+    if db.get(ProjectPlugin, (project_id, "symbols")) is None:
+        raise HTTPException(409, "Enable Flowchart symbols in project plugins first.")
+    db.close()
+    return {"symbol": plugins.symbol_model().recognize(bytes(body.pixels))}
+
+
 def saved(db: Session, project_id: str, user_id: str, key: str):
     return db.scalar(select(Document).where(Document.project_id == project_id, Document.user_id == user_id,
                                             Document.library_key == key))
@@ -122,6 +132,8 @@ async def generate(project_id: str, body: PluginBody, db: Db, user: Account):
     db.commit()  # Release the read transaction while waiting for a provider.
     if isinstance(body, plugins.ChartInput):
         result = plugins.chart_file(body)
+    elif isinstance(body, plugins.SymbolInput):
+        result = await asyncio.to_thread(plugins.symbol_file, body)
     elif isinstance(body, plugins.DraftInput):
         result = await plugins.draft_file(body)
     else:

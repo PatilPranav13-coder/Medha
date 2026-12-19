@@ -4,7 +4,9 @@ import base64
 import json
 import math
 from dataclasses import dataclass
-from typing import Annotated, Literal
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated, Literal, Protocol
 from uuid import UUID
 from xml.sax.saxutils import escape
 
@@ -42,6 +44,39 @@ class ImageInput(PluginInput):
     prompt: Prompt
 
 
+class SymbolInput(PluginInput):
+    plugin: Literal["symbols"]
+    shape: Literal["process", "decision", "connector", "terminal", "data", "merge"]
+    stroke: int = Field(default=4, strict=True, ge=2, le=6)
+
+
+class SymbolCrop(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pixels: list[Annotated[int, Field(ge=0, le=255, strict=True)]] = Field(min_length=1024, max_length=1024)
+
+
+class SymbolModel(Protocol):
+    def recognize(self, pixels: bytes) -> str | None: ...
+    def png(self, name: str, stroke: int) -> bytes: ...
+
+
+@lru_cache(maxsize=1)
+def _load_symbols(path: str, digest: str) -> SymbolModel:
+    # Loading is operator controlled. The default installation needs no torch.
+    if not path or len(digest) != 64 or not Path(path).is_file():
+        raise ValueError("Missing symbol configuration.")
+    from medha_local_llm.symbols import load
+    return load(Path(path), digest)
+
+
+def symbol_model() -> SymbolModel:
+    try:
+        return _load_symbols(settings.symbol_checkpoint, settings.symbol_sha256)
+    except Exception:
+        # Do not expose paths or deserialization diagnostics to callers.
+        raise HTTPException(503, "The local flowchart model is unavailable.") from None
+
+
 @dataclass(frozen=True)
 class GeneratedFile:
     extension: str
@@ -49,11 +84,24 @@ class GeneratedFile:
     text: str = ""
 
 
-PLUGIN_NAMES = {"chart": "Chart maker", "document": "Document writer", "image": "Image generator"}
+PLUGIN_NAMES = {"chart": "Chart maker", "document": "Document writer", "image": "Image generator",
+                "symbols": "Flowchart symbols"}
 
 
 def availability() -> dict[str, bool]:
-    return {"chart": True, "document": bool(model_catalog()["configured"]), "image": bool(settings.image_generation_url)}
+    try:
+        symbol_model()
+        ready = True
+    except HTTPException:
+        ready = False
+    return {"chart": True, "document": bool(model_catalog()["configured"]),
+            "image": bool(settings.image_generation_url), "symbols": ready}
+
+
+def symbol_file(body: SymbolInput) -> GeneratedFile:
+    data = symbol_model().png(body.shape, body.stroke)
+    validate_image(".png", data)
+    return GeneratedFile(".png", data)
 
 
 def chart_file(body: ChartInput) -> GeneratedFile:

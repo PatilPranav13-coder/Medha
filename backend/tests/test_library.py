@@ -242,3 +242,47 @@ def test_disabling_plugin_while_it_runs_prevents_late_file(signed_in, monkeypatc
     })
     assert result.status_code == 409
     assert signed_in.get(library).json()["items"] == []
+
+
+def test_symbol_plugin_is_owner_scoped_opt_in_and_bounded(signed_in, monkeypatch):
+    client = signed_in
+    project = project_path(client)
+    library = project + "/library"
+    other = project_path(client, "Other") + "/library"
+    recognize = library + "/symbols/recognize"
+    crop = {"pixels": [200] * 1024}
+    body = {"plugin": "symbols", "shape": "data", "request_id": str(uuid.uuid4()), "title": "Source"}
+    monkeypatch.setattr(library_plugins, "settings", replace(library_plugins.settings, symbol_checkpoint=""))
+    assert client.post(recognize, json=crop).status_code == 409
+    assert client.post(library + "/plugins/symbols").status_code == 204
+    assert client.post(other + "/symbols/recognize", json=crop).status_code == 409
+    assert client.post(recognize, json=crop).status_code == 503
+    assert client.post(library + "/generate", json=body).status_code == 503
+    for bad in [[0]*1023, [0]*1025, *([0]*1023+[v] for v in [256, -1, False, 1.2, "1"])]:
+        assert client.post(recognize, json={"pixels": bad}).status_code == 422
+    assert client.post(recognize, json={**crop, "path": "x"}).status_code == 422
+    for invalid in [{"shape": "other"}, {"stroke": 1}, {"stroke": 7}, {"path": "x"}]:
+        assert client.post(library + "/generate", json={**body, **invalid}).status_code == 422
+
+    class Local:
+        def recognize(self, pixels):
+            assert pixels == bytes([200]*1024)
+            return None
+
+        def png(self, name, stroke):
+            assert (name, stroke) == ("data", 4)
+            return png()
+
+    monkeypatch.setattr(library_plugins, "symbol_model", Local)
+    assert client.post(recognize, json=crop).json() == {"symbol": None}
+    made = client.post(library + "/generate", json=body)
+    assert made.status_code == 201
+    assert client.post(library + "/generate", json=body).json()["id"] == made.json()["id"]
+    original = project + "/documents/" + made.json()["id"] + "/original"
+    assert client.get(original).content == png()
+    assert len(client.get(library).json()["items"]) == 1
+    client.post("/api/auth/logout")
+    assert client.post(recognize, json=crop).status_code == 401
+    assert client.post("/api/auth/register", json=signup_details("another@example.com", "another-test-password")).status_code == 201
+    assert client.post(recognize, json=crop).status_code == 404
+    assert client.get(original).status_code == 404

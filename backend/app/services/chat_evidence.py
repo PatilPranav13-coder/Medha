@@ -81,6 +81,34 @@ def number_sources(documents: list[Source], public: list[Source]) -> list[Source
     return sources
 
 
+# A marker being in range doesn't establish that the cited passage says
+# "12 V". Compare literal measurements before streaming a synthesized draft.
+_MEASUREMENT = re.compile(
+    r"(?<![\w.+-])([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)\s*"
+    r"((?:[pnumµμkMG]?(?:V|A|W|J|Pa|Hz|Ω|N|K|g|m|s)|°[CF]|%|"
+    r"(?i:volts?|amperes?|joules?|watts?|newtons?|kelvins?|pascals?|ohms?)))(?![\w/])"
+)
+
+
+def _measurements(text: str) -> set[tuple[str, str]]:
+    return {(value.lstrip("+").lower(), unit) for value, unit in _MEASUREMENT.findall(text.replace("−", "-"))}
+
+
+def measurements_supported(answer: str, used: list[Source]) -> bool:
+    """Conservative literal check only. Derived values need independent verification."""
+    evidence = {source["n"]: _measurements(source["snippet"]) for source in used}
+    for sentence in re.split(r"\n+|(?<=[.!?])[ \t]+(?![ \t\[])", answer):
+        claimed = _measurements(sentence)
+        if not claimed:
+            continue
+        support = set()
+        for marker in _NUMBER.finditer(sentence):
+            support.update(evidence.get(int(marker[1]), ()))
+        if not claimed.issubset(support):
+            return False
+    return True
+
+
 def cited_sources(answer: str, sources: list[Source]) -> list[Source]:
     """Accept only plain numeric citations into this turn's supplied snapshots."""
     if not citations_are_valid(answer, (source["n"] for source in sources)):

@@ -265,7 +265,10 @@ class MedhaExperimentalBrain:
         generated = model.generate(
             prompt,
             max_new_tokens=limit,
-            temperature=params.temperature,
+            # Temperature zero in the capability runner requests greedy decoding.
+            # The native sampler requires a positive divisor.
+            temperature=1.0 if params.temperature == 0 else params.temperature,
+            top_k=1 if params.temperature == 0 else 40,
             top_p=params.top_p,
             eos_token_id=tokenizer.eos_token_id,
         )

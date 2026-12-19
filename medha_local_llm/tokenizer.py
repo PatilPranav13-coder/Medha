@@ -20,7 +20,12 @@ class ByteBPETokenizer:
     """Train and apply a small byte-pair encoding vocabulary."""
 
     def __init__(self, merges: Iterable[tuple[int, int]] = ()) -> None:
-        self.merges = [(int(left), int(right)) for left, right in merges]
+        self.merges = list(merges)
+        if any(type(v) is not int or v < 0 for pair in self.merges for v in pair):
+            raise ValueError("BPE merge IDs must be nonnegative integers.")
+        self.merges = [(left, right) for left, right in self.merges]
+        if len(set(self.merges)) != len(self.merges):
+            raise ValueError("Duplicate BPE merge.")
         self._merge_ranks = {pair: rank for rank, pair in enumerate(self.merges)}
         self._merge_ids = {pair: BYTE_VOCAB_SIZE + rank for rank, pair in enumerate(self.merges)}
         self._token_bytes = [bytes((value,)) for value in range(BYTE_VOCAB_SIZE)]

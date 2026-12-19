@@ -6,6 +6,7 @@ locally served open-weights instruct model.
 """
 from __future__ import annotations
 
+import math
 import os
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -24,6 +25,15 @@ except ImportError:  # pragma: no cover - exercised only when run from this fold
 
 CHECKPOINT_VERSION = 2
 KVCache: TypeAlias = tuple[tuple[Tensor, Tensor], ...]
+
+
+def _past_length(pair: tuple[Tensor, Tensor] | None, position: int | None) -> int:
+    if position is None:
+        return 0 if pair is None else pair[0].shape[-2]
+    # An offset without actual keys shifts the causal mask into the future.
+    if pair is None or type(position) is not int or position < 0:
+        raise ValueError("cache_position requires a KV cache and a nonnegative integer offset.")
+    return position
 
 
 def kv_cache_nbytes(cache: KVCache) -> int:
@@ -57,7 +67,7 @@ class ModelConfig:
             raise ValueError("RoPE requires an even attention head dimension.")
         if not 0.0 <= self.dropout < 1.0:
             raise ValueError("dropout must be in the interval [0, 1).")
-        if self.rotary_base <= 0 or self.rms_norm_eps <= 0:
+        if not all(math.isfinite(v) and v > 0 for v in (self.rotary_base, self.rms_norm_eps)):
             raise ValueError("rotary_base and rms_norm_eps must be positive.")
 
     @property
@@ -121,11 +131,11 @@ class GroupedQueryAttention(nn.Module):
         k = self.k_proj(x).view(batch, query_len, self.n_kv_heads, self.head_dim).transpose(1, 2)
         v = self.v_proj(x).view(batch, query_len, self.n_kv_heads, self.head_dim).transpose(1, 2)
 
-        past_len = cache_position if cache_position is not None else (
-            0 if past_key_value is None else past_key_value[0].shape[-2]
-        )
+        past_len = _past_length(past_key_value, cache_position)
         positions = torch.arange(past_len, past_len + query_len, device=x.device)
         q, k = _apply_rope(q, k, positions, self.rotary_base)
+        if past_key_value is not None and (past_key_value[0].dtype != k.dtype or past_key_value[1].dtype != v.dtype):
+            raise ValueError("KV cache precision must match the attention projections.")
         if past_key_value is not None and cache_position is not None:
             end = cache_position + query_len
             if end > past_key_value[0].shape[-2]:
@@ -231,6 +241,28 @@ class MedhaTransformer(nn.Module):
         elif isinstance(module, nn.Embedding):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
+    def _validate_cache(self, cache: KVCache, tokens: Tensor, position: int | None = None) -> int:
+        """Check every layer before the first in-place write, including prefix reuse."""
+        if len(cache) != len(self.blocks):
+            raise ValueError("Expected one KV cache pair per layer.")
+        length = None
+        dtype = None
+        for pair in cache:
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                raise ValueError("Expected a KV cache pair.")
+            for value in pair:
+                if not isinstance(value, Tensor) or value.ndim != 4 or not value.is_floating_point():
+                    raise ValueError("Expected a floating point KV cache with four dimensions.")
+                if length is None:
+                    length, dtype = value.shape[2], value.dtype
+                expected = (tokens.shape[0], self.config.n_kv_heads, length, self.config.head_dim)
+                if value.shape != expected or value.device != tokens.device or value.dtype != dtype:
+                    raise ValueError("KV cache dimensions, device or precision do not match.")
+        past = _past_length(cache[0], position)
+        if position is not None and past + tokens.shape[1] > length:
+            raise ValueError("Static KV cache capacity exceeded.")
+        return past
+
     def forward(
         self,
         tokens: Tensor,
@@ -239,12 +271,13 @@ class MedhaTransformer(nn.Module):
         use_cache: bool = False,
         cache_position: int | None = None,
     ) -> tuple[Tensor, Tensor | None] | tuple[Tensor, Tensor | None, KVCache]:
-        if tokens.ndim != 2 or tokens.shape[1] == 0:
+        if tokens.ndim != 2 or not tokens.numel():
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
-        if past_key_values is not None and len(past_key_values) != len(self.blocks):
-            raise ValueError("past_key_values must contain one key/value pair per layer.")
-        past_len = cache_position if cache_position is not None else (
-            0 if past_key_values is None else past_key_values[0][0].shape[-2]
+        if targets is not None and (targets.shape != tokens.shape or targets.dtype != torch.long):
+            raise ValueError("Training targets must be int64 with the same shape as tokens.")
+        past_len = (
+            _past_length(None, cache_position) if past_key_values is None
+            else self._validate_cache(past_key_values, tokens, cache_position)
         )
         if past_len + tokens.shape[1] > self.config.block_size:
             raise ValueError(f"Context exceeds the configured {self.config.block_size}-token window.")
@@ -262,7 +295,13 @@ class MedhaTransformer(nn.Module):
         logits = self.lm_head(self.norm(hidden))
         loss = None
         if targets is not None:
-            loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), targets.reshape(-1))
+            # A fully masked microbatch contributes no loss or gradients. The
+            # default mean otherwise divides by zero and poisons accumulation.
+            flat = logits.reshape(-1, logits.size(-1))
+            if flat.dtype in (torch.float16, torch.bfloat16):
+                flat = flat.float()
+            total = F.cross_entropy(flat, targets.reshape(-1), ignore_index=-100, reduction="sum")
+            loss = total / targets.ne(-100).sum().clamp_min(1)
         if use_cache:
             return logits, loss, tuple(presents)
         return logits, loss
@@ -274,11 +313,12 @@ class MedhaTransformer(nn.Module):
             logits = logits.masked_fill(logits < cutoff, float("-inf"))
         if 0.0 < top_p < 1.0:
             sorted_logits, sorted_indices = torch.sort(logits, descending=True, dim=-1)
-            cumulative = F.softmax(sorted_logits, dim=-1).cumsum(dim=-1)
+            probabilities = F.softmax(sorted_logits, dim=-1)
+            cumulative = probabilities.cumsum(dim=-1)
             # Keep the smallest prefix whose mass reaches top_p, including the
             # crossing token. Subtracting its mass already shifts the boundary;
             # shifting the mask again would keep an extra, out-of-nucleus token.
-            remove = cumulative - F.softmax(sorted_logits, dim=-1) >= top_p
+            remove = cumulative - probabilities >= top_p
             remove[..., 0] = False
             mask = torch.zeros_like(remove).scatter(-1, sorted_indices, remove)
             logits = logits.masked_fill(mask, float("-inf"))
@@ -299,11 +339,11 @@ class MedhaTransformer(nn.Module):
         prefix_key_values: KVCache | None = None,
         prefix_length: int = 0,
     ) -> Tensor:
-        if tokens.ndim != 2 or tokens.shape[1] == 0:
+        if tokens.ndim != 2 or not tokens.numel():
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
         if max_new_tokens < 0:
             raise ValueError("max_new_tokens cannot be negative.")
-        if temperature <= 0:
+        if not math.isfinite(temperature) or temperature <= 0:
             raise ValueError("temperature must be positive.")
         if not 0.0 < top_p <= 1.0:
             raise ValueError("top_p must be in the interval (0, 1].")
@@ -322,12 +362,9 @@ class MedhaTransformer(nn.Module):
             if prefix_key_values is not None:
                 if not use_cache or cache_dtype is not None:
                     raise ValueError("Prefix KV reuse requires the default-precision cache path.")
-                if prefix_length <= 0 or prefix_length >= context.shape[1]:
+                if type(prefix_length) is not int or not 0 < prefix_length < context.shape[1]:
                     raise ValueError("prefix_length must be inside the prompt.")
-                if len(prefix_key_values) != len(self.blocks) or any(
-                    key.shape[-2] != prefix_length or value.shape[-2] != prefix_length
-                    for key, value in prefix_key_values
-                ):
+                if self._validate_cache(prefix_key_values, context) != prefix_length:
                     raise ValueError("Prefix KV cache length does not match prefix_length.")
                 cache = tuple(
                     (
@@ -351,6 +388,7 @@ class MedhaTransformer(nn.Module):
             static_cache = bool(use_cache and cache_dtype is None)
             cache_position = context.shape[1]
             if use_cache and cache_dtype is not None:
+                compute_dtype = cache[0][0].dtype  # autocast may differ from the embedding precision
                 if cache_dtype not in {torch.float16, torch.bfloat16, torch.float32}:
                     raise ValueError("cache_dtype must be float16, bfloat16, float32, or None.")
                 # Keep model weights and logits at their native precision. Only the
@@ -378,9 +416,14 @@ class MedhaTransformer(nn.Module):
             for step in range(max_new_tokens):
                 if cancelled and cancelled():
                     break
-                next_logits = logits[:, -1, :] / temperature
-                next_logits = self._filter_logits(next_logits, top_k, top_p)
-                next_token = torch.multinomial(F.softmax(next_logits, dim=-1), num_samples=1)
+                next_logits = logits[:, -1, :].float() / temperature
+                if top_k == 1:
+                    # A tied maximum must not consume random state or sample
+                    # an arbitrary number of equally scored candidates.
+                    next_token = next_logits.argmax(dim=-1, keepdim=True)
+                else:
+                    next_logits = self._filter_logits(next_logits, top_k, top_p)
+                    next_token = torch.multinomial(F.softmax(next_logits, dim=-1), num_samples=1)
                 if eos_token_id is not None:
                     next_token = torch.where(finished[:, None], eos_token_id, next_token)
                     finished |= next_token[:, 0].eq(eos_token_id)
@@ -394,7 +437,6 @@ class MedhaTransformer(nn.Module):
                         # tensors in the cache between decoding steps.
                         compute_cache = cache
                         if cache_dtype is not None:
-                            compute_dtype = self.token_embedding.weight.dtype
                             compute_cache = tuple((key.to(dtype=compute_dtype), value.to(dtype=compute_dtype))
                                                    for key, value in cache)
                         if static_cache:
