@@ -16,7 +16,7 @@ For the public beta acceptance run, point `MEDHA_BRAIN_BASE_URL` to the same pri
 python -m evals.capability --release-gate --brain openai_compat --model "$MODEL_TAG" --out "$MODEL_REPORT_DIR"
 ```
 
-The release command checks both pinned Docker workers before contacting the model. It returns 2 for blocked preflight and 1 when a measured run falls below [the category thresholds](bar.json), lacks a scored category, or encounters a provider or checker error. For a completed run, `metrics.json` and `report.md` retain the gate outcome. A pass covers the automated capability thresholds. The owner still reviews the human samples and verifies signed-in generation and capacity on the target host.
+The release command checks both pinned Docker workers before contacting the model. It returns 2 for blocked preflight and 1 when a measured run falls below [the category thresholds](bar.json), lacks a scored category, or encounters a provider or checker error. The gate checks every expected task ID and category against the full bank and recomputes totals from individual results. If either worker becomes unavailable after preflight, the run fails even when the remaining coding tasks exceed the required score. For a completed run, `metrics.json` and `report.md` retain the gate outcome. A pass covers the automated capability thresholds. The owner still reviews the human samples and verifies signed-in generation and capacity on the target host.
 
 ## Compare two served models
 
@@ -26,7 +26,7 @@ Run both models with `--release-gate` at the same Git revision. For a baseline t
 python -m evals.capability.compare reports/medha/metrics.json reports/claude/metrics.json
 ```
 
-The offline comparator pairs tasks by ID and rejects fixture, mismatched, or unscorable runs. It prints the paired counts and a one-sided exact sign-test result. Exit 0 requires a candidate capability-gate pass, a statistically significant win at 0.05, and no observed category losses in aggregate. Exit 1 means these criteria were not met. Exit 2 means the inputs could not be compared. The result applies to this task bank. See the [full public launch plan](../../docs/PUBLIC_RELEASE.md) for held-out workflows and deployment gates.
+The offline comparator pairs tasks by ID, checks both runs against the current task bank and thresholds, and rejects fixture, incomplete, inconsistent or unscorable runs. Use the matching repository revision to compare older reports. It prints the paired counts and a one-sided exact sign-test result. Exit 0 requires a candidate capability-gate pass, a statistically significant win at 0.05, and no observed category losses in aggregate. Exit 1 means these criteria were not met. Exit 2 means the inputs could not be compared. The result applies to this task bank. See the [full public launch plan](../../docs/PUBLIC_RELEASE.md) for held-out workflows and deployment gates.
 
 The Python and JavaScript checkers require a local Linux Docker worker. Prepare the versioned images before running the suite:
 
