@@ -186,6 +186,16 @@ def main() -> None:
         owner.type(".project-form input", "Circuit readings")
         owner.click(".project-form .primary-button")
         owner.contains(".project-row.selected", "Circuit readings")
+        owner.type(".memory-form input[name=label]", "Energy units")
+        owner.type(".memory-form textarea", "Show capacitor energy")
+        owner.click(".memory-form select option[value=technical]")
+        owner.click(".memory-form button")
+        owner.click("button[aria-label='Edit memory Energy units']")
+        owner.contains(".memory-form", "Save changes")
+        command("POST", owner.element(".memory-form textarea") + "/clear", {})
+        owner.type(".memory-form textarea", "Show capacitor energy in joules")
+        owner.click(".memory-form button")
+        owner.contains(".memory-row", "Show capacitor energy in joules")
         fact = "The capacitor retained 48 joules at the measured voltage."
         note = root / "circuit-reading.txt"
         note.write_text(fact, encoding="utf-8")
@@ -198,6 +208,18 @@ def main() -> None:
         owner.element("button[aria-label='Send message']")
         owner.click(".from-assistant .message-content a")
         owner.contains(".from-assistant .source-card:target", fact)
+        # Under the tablet breakpoint, the native context dialog makes
+        # the chat inert. Close it before focusing the original citation.
+        owner.viewport(1024, 768)
+        owner.click("button[aria-label='Toggle context panel'][aria-expanded=false]")
+        owner.click("dialog[open] #workspace-context > details > summary")
+        owner.click("dialog[open] #workspace-context a[href^='#source-']")
+        wait(lambda: owner.evaluate("""
+            const card = document.activeElement;
+            return !document.querySelector('dialog[open]') && card.matches('.from-assistant .source-card')
+                && card.textContent.includes(arguments[0]) && document.documentElement.scrollWidth <= innerWidth;
+        """, fact), "citation focus returned to the transcript")
+        owner.viewport(1440, 900)
         owner.click(".from-assistant .source-card a")
         handles = wait(lambda: (h if len(h := command("GET", owner.path + "/window/handles")) == 2 else None), "private reader tab")
         command("POST", owner.path + "/window", {"handle": handles[-1]})
@@ -217,6 +239,9 @@ def main() -> None:
         owner.click("form label:first-child select option:nth-child(2)")
         owner.click("form button.primary-button")
         owner.contains("#workflow", "Research")
+        owner.click("article details summary")
+        owner.contains("article", "Available context")
+        owner.contains("article", "Technical · saved memory")
         owner.click("article button.primary-button:not(:disabled)")
         owner.element("[data-status='completed']")
         owner.contains("main", fact + " [1]")
@@ -224,7 +249,11 @@ def main() -> None:
         command("POST", owner.path + "/refresh", {})
         owner.contains("main", fact + " [1]")
         owner.element("a[href^='/?conversation=']")
-        print("Chrome confirmed a research task and reopened its owner-scoped citation receipt.")
+        owner.click("article details:last-of-type summary")
+        owner.contains("article", "Selected context")
+        owner.contains("article", "Technical · project document · passage 1")
+        assert "saved memory" not in command("GET", owner.element("article") + "/text")
+        print("Chrome confirmed memory edits, research preview and selected citation provenance after reload.")
     with Browser(mobile=True) as member:
         member.signup("member@example.org")
         member.type("input[name=invitation]", "invalid-workspace-code")
@@ -249,6 +278,15 @@ def main() -> None:
         member.contains(".from-assistant .message-content", "Tele-MANAS")
         member.contains(".from-assistant .message-meta", "Medha safety")
         print("Mobile Chrome displayed the support response without an inference server.")
+        member.type(".composer textarea", "Remember that my preferred units are SI.")
+        member.contains("#memory-notice", "Web search and data pool sharing are off")
+        member.click("button[aria-label='Chat settings']")
+        member.element("dialog[open] select[aria-label='Web sources']:disabled")
+        member.element("dialog[open] select[aria-label='Web sources'] option[value=off]:checked")
+        member.click("button[aria-label='Close chat settings']")
+        member.click("button[aria-label='Open navigation']")
+        member.click("dialog[open] .new-chat-button:not(:disabled)")
+        member.element(".composer textarea:not([aria-describedby])")
         check_responsive_workspace(member)
 
 

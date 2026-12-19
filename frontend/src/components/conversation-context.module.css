@@ -1,0 +1,33 @@
+.panel {
+  flex: none;
+  min-width: 0;
+  padding: 4px 2px;
+  border-block: 1px solid var(--border);
+  color: var(--text-soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.panel[open] { padding-bottom: 12px; }
+.panel summary { cursor: pointer; padding: 8px 0; color: var(--text); }
+.panel > summary { font-weight: 600; }
+.panel summary::marker { color: var(--accent); }
+.panel h3 { margin: 12px 0 0; font-weight: 600; color: var(--text); }
+.panel p { margin: 6px 0; }
+.panel ul { margin: 10px 0; list-style: disc; padding-inline-start: 18px; }
+.panel li + li { margin-top: 6px; }
+.panel button {
+  display: block;
+  margin-top: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--panel-raised);
+  padding: 7px 10px;
+  color: var(--text);
+}
+.panel button:hover { border-color: var(--accent); }
+.panel :is(summary, button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.file { margin-top: 6px; padding: 0 8px; border-radius: 7px; background: var(--panel); }
+.file[open] { padding-bottom: 9px; }
+.file span { display: block; color: var(--text-soft); font-size: 12px; }
+.file code { display: block; font-size: 12px; }
+.file a { display: block; padding: 4px 0; text-decoration: underline; }
