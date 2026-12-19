@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import sys
@@ -14,40 +13,26 @@ import torch
 
 from medha_local_llm.model import CHECKPOINT_VERSION, MedhaTransformer, ModelConfig, save_checkpoint
 from medha_local_llm.research_1b import research_config
+from medha_local_llm.token_stream import V2, validate_corpus
 from medha_local_llm.tokenizer import ByteBPETokenizer
 
 TRAINING_VERSION = 1
 
 
-def _sha256(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def load_dataset(root: Path, sequence: int) -> tuple[ByteBPETokenizer, dict[str, torch.Tensor], str]:
+def load_dataset(
+    root: Path, sequence: int, *, verify_token_files: bool = True,
+) -> tuple[ByteBPETokenizer, dict[str, torch.Tensor], str]:
     if sys.byteorder != "little":
-        raise ValueError("The memory-mapped pretrainer currently requires a little-endian host.")
-    metadata = (root / "manifest.json").read_bytes()
-    manifest = json.loads(metadata)
-    if manifest.get("format") != "medha-token-stream-i16le-v1":
-        raise ValueError("Expected a prepared Medha pretraining corpus.")
-    tokenizer_path = root / "tokenizer.json"
-    if _sha256(tokenizer_path) != manifest["tokenizer_sha256"]:
-        raise ValueError("Tokenizer digest differs from manifest.")
-    tokenizer = ByteBPETokenizer.from_state(json.loads(tokenizer_path.read_bytes()))
-    if tokenizer.vocab_size != manifest["vocab_size"]:
-        raise ValueError("Tokenizer vocabulary differs from manifest.")
-    tokens = {}
-    for split in ("train", "validation"):
-        spec = manifest["splits"][split]
-        path = root / (split + ".bin")
-        count = spec["tokens"]
-        if type(count) is not int or count <= sequence or path.stat().st_size != 2 * count:
-            raise ValueError(f"{split} size is invalid or too short for the requested context.")
-        if _sha256(path) != spec["sha256"]:
-            raise ValueError(f"{split} token digest differs from manifest.")
-        tokens[split] = torch.from_file(str(path), size=count, dtype=torch.int16)
-    return tokenizer, tokens, hashlib.sha256(metadata).hexdigest()
+        raise ValueError("The memory-mapped pretrainer requires a little-endian host.")
+    tokenizer, manifest, fingerprint = validate_corpus(
+        root, sequence, verify_token_files=verify_token_files,
+    )
+    dtype = torch.int32 if manifest["format"] == V2 else torch.int16
+    tokens = {
+        split: torch.from_file(str(root / f"{split}.bin"), size=manifest["splits"][split]["tokens"], dtype=dtype)
+        for split in ("train", "validation")
+    }
+    return tokenizer, tokens, fingerprint
 
 
 def batch(data: torch.Tensor, sequence: int, size: int, rng: torch.Generator,
@@ -56,6 +41,32 @@ def batch(data: torch.Tensor, sequence: int, size: int, rng: torch.Generator,
     window = starts[:, None] + torch.arange(sequence + 1)
     tokens = data[window].to(device=device, dtype=torch.long)
     return tokens[:, :-1], tokens[:, 1:]
+
+
+def packed_batch(
+    data: torch.Tensor, sequence: int, size: int, rng: torch.Generator,
+    device: torch.device, bos_token_id: int,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Mark every new document, including the final next-token label.
+
+    Windows can start mid-document. Only a trusted BOS in the prepared stream
+    denotes a change, so literal role tokens in user text cannot reset attention.
+    """
+    x, y = batch(data, sequence, size, rng, device)
+    if sequence == 1:
+        # Every EOS -> BOS pair has zero valid targets. Resample those single
+        # positions uniformly to avoid a step with an undefined mean loss.
+        for _ in range(64):
+            invalid = y.eq(bos_token_id)
+            if not invalid.any():
+                break
+            a, b = batch(data, sequence, size, rng, device)
+            x = torch.where(invalid, a, x)
+            y = torch.where(invalid, b, y)
+        else:
+            raise ValueError("No scorable single-token sample found.")
+    documents = torch.cat((x[:, :1], y), dim=1).eq(bos_token_id).cumsum(dim=1)
+    return x, y, documents
 
 
 def learning_rate(step: int, peak: float, warmup: int, horizon: int) -> float:
@@ -111,6 +122,7 @@ def train(args: argparse.Namespace) -> list[dict]:
     model.gradient_checkpointing = not args.no_activation_checkpointing
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, fused=device.type == "cuda")
     settings = {
+        "document_isolation": True,
         "dataset_fingerprint": corpus_id, "sequence": args.sequence, "micro_batch": args.micro_batch,
         "accumulate": args.accumulate, "lr": args.lr, "warmup": args.warmup,
         "schedule_steps": args.schedule_steps, "bf16": args.bf16, "device_type": device.type,
@@ -120,6 +132,10 @@ def train(args: argparse.Namespace) -> list[dict]:
     if args.resume:
         state = torch.load(args.resume, map_location="cpu", weights_only=True, mmap=True)
         progress = state.get("training", {})
+        # Old checkpoints used cross-document attention. Reproduce their
+        # objective only on a matching legacy stream, never silently change it.
+        if datasets["train"].dtype == torch.int16 and "document_isolation" not in progress.get("settings", {}):
+            settings.pop("document_isolation")
         if (state.get("checkpoint_version") != CHECKPOINT_VERSION or state.get("config") != asdict(config)
                 or state.get("tokenizer") != tokenizer.state() or progress.get("version") != TRAINING_VERSION
                 or progress.get("settings") != settings):
@@ -138,19 +154,28 @@ def train(args: argparse.Namespace) -> list[dict]:
     def amp():
         return torch.autocast("cuda", dtype=torch.bfloat16) if args.bf16 else nullcontext()
 
+    def next_loss(split: str, rng: torch.Generator) -> torch.Tensor:
+        inputs = (datasets[split], args.sequence, args.micro_batch, rng, device)
+        if settings.get("document_isolation"):
+            x, y, documents = packed_batch(*inputs, tokenizer.bos_token_id)
+            _, loss = model(x, y, document_ids=documents)
+        else:
+            x, y = batch(*inputs)
+            _, loss = model(x, y)
+        return loss
+
     def validate() -> float:
         valid_rng = torch.Generator().manual_seed(args.seed + 2)
         model.eval()
         losses = []
         with torch.no_grad(), amp():
             for _ in range(args.eval_batches):
-                x, y = batch(datasets["validation"], args.sequence, args.micro_batch, valid_rng, device)
-                _, loss = model(x, y)
-                losses.append(float(loss))
+                losses.append(float(next_loss("validation", valid_rng)))
         model.train()
         return sum(losses) / len(losses)
 
     print(json.dumps({"parameters": sum(p.numel() for p in model.parameters()), "preset": args.preset,
+                      "document_isolation": settings.get("document_isolation", False),
                       "device": str(device), "train_tokens": datasets["train"].numel(),
                       "validation_tokens": datasets["validation"].numel(), "starting_step": step}), flush=True)
     history = []
@@ -161,9 +186,8 @@ def train(args: argparse.Namespace) -> list[dict]:
         for group in optimizer.param_groups:
             group["lr"] = rate
         for _ in range(args.accumulate):
-            x, y = batch(datasets["train"], args.sequence, args.micro_batch, train_rng, device)
             with amp():
-                _, loss = model(x, y)
+                loss = next_loss("train", train_rng)
             (loss / args.accumulate).backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
         optimizer.step()
