@@ -12,6 +12,36 @@ from torch.distributed.checkpoint.format_utils import dcp_to_torch_save
 
 from medha_local_llm.prepare_1b import prepare
 from medha_local_llm.tests.test_pretrain_1b import row
+from medha_local_llm.token_stream import V1, V2
+from medha_local_llm.tokenizer import BYTE_VOCAB_SIZE, special_tokens
+
+
+def restart_corpus(root: Path, version: int) -> Path:
+    # Byte-only fixtures keep documents short and put real boundaries in
+    # every window without assuming the sample supports arbitrary BPE merges.
+    source = root / "corpus.jsonl"
+    docs = [row(f"{split}-{i}", split, prefix + str(i)) for i in range(16)
+            for split, prefix in (("train", "V"), ("validation", "M"))]
+    source.write_text("".join(json.dumps(doc) + "\n" for doc in docs), encoding="utf-8")
+    corpus = root / "tokens"
+    size = BYTE_VOCAB_SIZE + len(special_tokens(version))
+    prepare(source, corpus, size, 4096, tokenizer_version=version, stream_format=V2 if version == 2 else V1)
+    return corpus
+
+
+class RestartCorpusTests(unittest.TestCase):
+    def test_every_restart_window_contains_scored_and_excluded_labels(self):
+        from medha_local_llm.pretrain_1b import load_dataset
+
+        for version in (1, 2):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as directory:
+                path = restart_corpus(Path(directory), version)
+                tokenizer, streams, _ = load_dataset(path, 8)
+                for tokens in streams.values():
+                    labels = tokens.unfold(0, 9, 1)[:, 1:]
+                    counts = labels.ne(tokenizer.bos_token_id).sum(dim=1)
+                    self.assertTrue(((counts > 0) & (counts < 8)).all().item())
+
 
 
 @unittest.skipUnless(dist.is_gloo_available(), "requires two local Gloo ranks")
@@ -25,13 +55,7 @@ class DistributedTrainingTests(unittest.TestCase):
     def check_restart(self, world_size: int, model_parallel: bool = False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "corpus.jsonl"
-            # Use short distinct texts so windows cross real document boundaries.
-            docs = [row(f"{split}-{i}", split, prefix + str(i)) for i in range(16)
-                    for split, prefix in (("train", "V"), ("validation", "M"))]
-            source.write_text("".join(json.dumps(doc) + "\n" for doc in docs), encoding="utf-8")
-            corpus = root / "tokens"
-            prepare(source, corpus, 270, 4096)
+            corpus = restart_corpus(root, 2 if model_parallel else 1)
             command = [
                 sys.executable, "-m", "torch.distributed.run", "--standalone", f"--nproc-per-node={world_size}",
                 "--module", "medha_local_llm.pretrain_distributed", "--device", "cpu", "--data", str(corpus),
