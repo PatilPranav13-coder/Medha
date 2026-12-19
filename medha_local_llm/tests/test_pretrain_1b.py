@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import unittest
@@ -55,6 +56,24 @@ class NativeTrainingTests(unittest.TestCase):
         report_without_test = prepare(self.source, self.root / "tokens2", 270, 4096)
         self.assertEqual(report, report_without_test)
         self.assertEqual(report["splits"]["train"]["documents"], 1)
+
+    def test_accepts_record_with_matching_content_hash(self):
+        good = row("a", "train", "verified provenance text " * 20)
+        good["provenance"]["content_sha256"] = hashlib.sha256(
+            good["text"].strip().encode("utf-8")
+        ).hexdigest()
+        self.write(good, self.validation_row)
+        report = prepare(self.source, self.out, 270, 4096)
+        self.assertEqual(report["splits"]["train"]["documents"], 1)
+        self.assertTrue((self.out / "train.bin").is_file())
+
+    def test_rejects_record_content_hash_mismatch(self):
+        bad = row("a", "train", "a rights-cleared source record " * 20)
+        bad["provenance"]["content_sha256"] = "0" * 64
+        self.write(bad, self.validation_row)
+        with self.assertRaisesRegex(ValueError, "content SHA-256"):
+            prepare(self.source, self.out, 270, 4096)
+        self.assertFalse(self.out.exists())
 
     def test_rejects_unapproved_and_cross_split_duplicates(self):
         bad = row("b", "validation", "unreviewed", status="hold")

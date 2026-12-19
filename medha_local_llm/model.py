@@ -83,26 +83,83 @@ def _rotate_half(x: Tensor) -> Tensor:
     return torch.cat((-second, first), dim=-1)
 
 
-def _apply_rope(q: Tensor, k: Tensor, positions: Tensor, base: float) -> tuple[Tensor, Tensor]:
-    """Apply rotary positions to query and key tensors, including cached steps."""
-    head_dim = q.shape[-1]
-    inv_freq = 1.0 / (base ** (torch.arange(0, head_dim, 2, device=q.device).float() / head_dim))
-    angles = torch.outer(positions.float(), inv_freq)
-    angles = torch.cat((angles, angles), dim=-1)[None, None, :, :]
-    cos = angles.cos().to(dtype=q.dtype)
-    sin = angles.sin().to(dtype=q.dtype)
+class RotaryCache:
+    """Keep one lazy pair of RoPE tables shared by all layers of this model."""
+
+    def __init__(self, config: ModelConfig) -> None:
+        self.head_dim = config.head_dim
+        self.capacity = config.block_size
+        self.base = config.rotary_base
+        # Derived tensors stay out of checkpoints. A new device or projection
+        # precision replaces the old pair instead of growing a cache per dtype.
+        self._tables: tuple[Tensor, Tensor] | None = None
+
+    def get(self, q: Tensor, start: int) -> tuple[Tensor, Tensor]:
+        end = start + q.shape[-2]
+        if start < 0 or end > self.capacity:
+            raise ValueError("Rotary positions exceed the configured context.")
+        tables = self._tables
+        if (tables is None or tables[0].device != q.device or tables[0].dtype != q.dtype
+                or tables[0].shape[-2] < end):
+            # Geometric growth avoids rebuilding on every decode step. Use
+            # ordinary tensors so a generation warmup can precede training.
+            size = min(self.capacity, 1 << (end - 1).bit_length())
+            with torch.inference_mode(False):
+                frequencies = torch.arange(0, self.head_dim, 2, device=q.device, dtype=torch.float32)
+                inv_freq = 1.0 / (self.base ** (frequencies / self.head_dim))
+                positions = torch.arange(size, device=q.device, dtype=torch.float32)
+                angles = torch.outer(positions, inv_freq)
+                angles = torch.cat((angles, angles), dim=-1)[None, None, :, :]
+                tables = angles.cos().to(q.dtype), angles.sin().to(q.dtype)
+            self._tables = tables
+        return tables[0][..., start:end, :], tables[1][..., start:end, :]
+
+
+def _apply_rope(q: Tensor, k: Tensor, cos: Tensor, sin: Tensor) -> tuple[Tensor, Tensor]:
     return q * cos + _rotate_half(q) * sin, k * cos + _rotate_half(k) * sin
+
+
+def grouped_attention(
+    q: Tensor, k: Tensor, v: Tensor, past_len: int, dropout: float = 0.0,
+    *, attention_mask: Tensor | None = None,
+) -> Tensor:
+    """Apply causal grouped-query attention for prefill and cached continuation."""
+    if k.shape[1] <= 0 or q.shape[1] % k.shape[1]:
+        raise ValueError("Query heads must be an integer multiple of key/value heads.")
+    if past_len < 0:
+        raise ValueError("past_len cannot be negative.")
+    group_size = q.shape[1] // k.shape[1]
+    if past_len:
+        if attention_mask is not None:
+            raise ValueError("Packed attention is incompatible with a cached prefix.")
+        # Cached queries start after the prefix. A top-left triangle would
+        # hide valid keys. Packed masks already include their own causality.
+        keys = torch.arange(k.shape[-2], device=q.device)
+        queries = past_len + torch.arange(q.shape[-2], device=q.device)
+        attention_mask = keys[None, :] <= queries[:, None]
+    try:
+        return F.scaled_dot_product_attention(
+            q, k, v, attn_mask=attention_mask, is_causal=attention_mask is None,
+            dropout_p=dropout, enable_gqa=group_size != 1,
+        )
+    except TypeError:  # PyTorch versions before enable_gqa support.
+        if group_size != 1:
+            k = k.repeat_interleave(group_size, dim=1)
+            v = v.repeat_interleave(group_size, dim=1)
+        return F.scaled_dot_product_attention(
+            q, k, v, attn_mask=attention_mask, is_causal=attention_mask is None, dropout_p=dropout,
+        )
 
 
 class GroupedQueryAttention(nn.Module):
     """Use fewer key/value heads than query heads to reduce attention state."""
 
-    def __init__(self, config: ModelConfig) -> None:
+    def __init__(self, config: ModelConfig, rotary_cache: RotaryCache | None = None) -> None:
         super().__init__()
+        self.rotary_cache = rotary_cache or RotaryCache(config)
         self.n_heads = config.n_heads
         self.n_kv_heads = config.n_kv_heads
         self.head_dim = config.head_dim
-        self.rotary_base = config.rotary_base
         self.dropout = config.dropout
         self.q_proj = nn.Linear(config.n_embed, self.n_heads * self.head_dim, bias=False)
         self.k_proj = nn.Linear(config.n_embed, self.n_kv_heads * self.head_dim, bias=False)
@@ -115,6 +172,7 @@ class GroupedQueryAttention(nn.Module):
         past_key_value: tuple[Tensor, Tensor] | None = None,
         use_cache: bool = False,
         cache_position: int | None = None,
+        attention_mask: Tensor | None = None,
     ) -> tuple[Tensor, tuple[Tensor, Tensor] | None]:
         batch, query_len, _ = x.shape
         q = self.q_proj(x).view(batch, query_len, self.n_heads, self.head_dim).transpose(1, 2)
@@ -124,8 +182,7 @@ class GroupedQueryAttention(nn.Module):
         past_len = cache_position if cache_position is not None else (
             0 if past_key_value is None else past_key_value[0].shape[-2]
         )
-        positions = torch.arange(past_len, past_len + query_len, device=x.device)
-        q, k = _apply_rope(q, k, positions, self.rotary_base)
+        q, k = _apply_rope(q, k, *self.rotary_cache.get(q, past_len))
         if past_key_value is not None and cache_position is not None:
             end = cache_position + query_len
             if end > past_key_value[0].shape[-2]:
@@ -140,34 +197,8 @@ class GroupedQueryAttention(nn.Module):
         present = (past_key_value if cache_position is not None and past_key_value is not None
                    else (k, v)) if use_cache else None
 
-        group_size = self.n_heads // self.n_kv_heads
         dropout = self.dropout if self.training else 0.0
-        if past_len == 0:
-            # Newer PyTorch SDPA kernels can consume grouped KV heads directly,
-            # avoiding a temporary n_heads-sized copy during prefill.
-            try:
-                attended = F.scaled_dot_product_attention(
-                    q, k, v, is_causal=True, dropout_p=dropout, enable_gqa=group_size != 1
-                )
-            except TypeError:  # PyTorch versions before enable_gqa support.
-                if group_size != 1:
-                    k = k.repeat_interleave(group_size, dim=1)
-                    v = v.repeat_interleave(group_size, dim=1)
-                attended = F.scaled_dot_product_attention(q, k, v, is_causal=True, dropout_p=dropout)
-        else:
-            # Cached decoding uses an offset query window, not a top-left causal mask.
-            key_positions = torch.arange(k.shape[-2], device=x.device)
-            query_positions = past_len + torch.arange(query_len, device=x.device)
-            causal = key_positions[None, :] <= query_positions[:, None]
-            try:
-                attended = F.scaled_dot_product_attention(
-                    q, k, v, attn_mask=causal, dropout_p=dropout, enable_gqa=group_size != 1
-                )
-            except TypeError:  # Compatibility with older PyTorch releases.
-                if group_size != 1:
-                    k = k.repeat_interleave(group_size, dim=1)
-                    v = v.repeat_interleave(group_size, dim=1)
-                attended = F.scaled_dot_product_attention(q, k, v, attn_mask=causal, dropout_p=dropout)
+        attended = grouped_attention(q, k, v, past_len, dropout, attention_mask=attention_mask)
         attended = attended.transpose(1, 2).contiguous().view(batch, query_len, -1)
         return self.out_proj(attended), present
 
@@ -188,10 +219,10 @@ class SwiGLU(nn.Module):
 
 
 class TransformerBlock(nn.Module):
-    def __init__(self, config: ModelConfig) -> None:
+    def __init__(self, config: ModelConfig, rotary_cache: RotaryCache | None = None) -> None:
         super().__init__()
         self.attention_norm = RMSNorm(config.n_embed, config.rms_norm_eps)
-        self.attention = GroupedQueryAttention(config)
+        self.attention = GroupedQueryAttention(config, rotary_cache)
         self.feed_forward_norm = RMSNorm(config.n_embed, config.rms_norm_eps)
         self.feed_forward = SwiGLU(config)
 
@@ -201,12 +232,51 @@ class TransformerBlock(nn.Module):
         past_key_value: tuple[Tensor, Tensor] | None = None,
         use_cache: bool = False,
         cache_position: int | None = None,
+        attention_mask: Tensor | None = None,
     ) -> tuple[Tensor, tuple[Tensor, Tensor] | None]:
         attended, present = self.attention(
-            self.attention_norm(x), past_key_value, use_cache, cache_position
+            self.attention_norm(x), past_key_value, use_cache, cache_position, attention_mask
         )
         x = x + attended
         return x + self.feed_forward(self.feed_forward_norm(x)), present
+
+
+def _document_masks(tokens: Tensor, document_ids: Tensor, *, predicting: bool) -> tuple[Tensor, Tensor]:
+    """Return a causal same-document mask and the within-document target positions."""
+    batch, length = tokens.shape
+    if (document_ids.shape != (batch, length + int(predicting))
+            or document_ids.dtype not in (torch.int32, torch.int64) or document_ids.device != tokens.device):
+        raise ValueError("document_ids must be int32/int64 on the token device with one ID per input "
+                         "and an extra ID for the final target when training.")
+    # Segment by *changes*, so repeated labels in [1, 1, 2, 1] cannot reopen
+    # attention to the first document. Compute once and share across layers.
+    boundaries = document_ids[:, 1:] != document_ids[:, :-1]
+    segments = F.pad(boundaries[:, :length - 1].long(), (1, 0)).cumsum(dim=1)
+    same_document = segments[:, None, :, None] == segments[:, None, None, :]
+    return same_document.tril_(), ~boundaries
+
+
+def _training_labels(
+    tokens: Tensor, targets: Tensor, loss_mask: Tensor | None, within_document: Tensor | None,
+    ignore_index: int, vocab_size: int,
+) -> Tensor:
+    if (targets.shape != tokens.shape or targets.device != tokens.device
+            or targets.dtype not in (torch.int32, torch.int64)):
+        raise ValueError("targets must match tokens in shape and device and contain int32/int64 IDs.")
+    targets = targets.long()
+    selected = targets != ignore_index
+    if within_document is not None:
+        selected &= within_document
+    if loss_mask is not None:
+        if (loss_mask.shape != tokens.shape or loss_mask.device != tokens.device
+                or loss_mask.is_complex() or not ((loss_mask == 0) | (loss_mask == 1)).all()):
+            raise ValueError("loss_mask must match targets in shape and device and contain only zeros and ones.")
+        selected &= loss_mask.bool()
+    if not selected.any():
+        raise ValueError("No targets remain after applying the loss mask and ignored labels.")
+    if (selected & ((targets < 0) | (targets >= vocab_size))).any():
+        raise ValueError("A selected target ID is outside the vocabulary.")
+    return targets.masked_fill(~selected, ignore_index)
 
 
 class MedhaTransformer(nn.Module):
@@ -215,7 +285,8 @@ class MedhaTransformer(nn.Module):
         self.config = config
         self.gradient_checkpointing = False
         self.token_embedding = nn.Embedding(config.vocab_size, config.n_embed)
-        self.blocks = nn.ModuleList(TransformerBlock(config) for _ in range(config.n_layers))
+        self.rotary_cache = RotaryCache(config)
+        self.blocks = nn.ModuleList(TransformerBlock(config, self.rotary_cache) for _ in range(config.n_layers))
         self.norm = RMSNorm(config.n_embed, config.rms_norm_eps)
         self.lm_head = nn.Linear(config.n_embed, config.vocab_size, bias=False)
         if config.tie_embeddings:
@@ -238,8 +309,23 @@ class MedhaTransformer(nn.Module):
         past_key_values: KVCache | None = None,
         use_cache: bool = False,
         cache_position: int | None = None,
+        *,
+        loss_mask: Tensor | None = None,
+        ignore_index: int = -100,
+        document_ids: Tensor | None = None,
     ) -> tuple[Tensor, Tensor | None] | tuple[Tensor, Tensor | None, KVCache]:
-        if tokens.ndim != 2 or tokens.shape[1] == 0:
+        """Predict next tokens, optionally limiting supervision and attention.
+
+        loss_mask selects target positions [batch, time]. A zero, an ignored
+        target ID or a document transition excludes that position from loss.
+        For packed training pass document_ids for the full [batch, time+1]
+        window before shifting. Without targets pass one ID per input token.
+        """
+        if type(ignore_index) is not int or not -(2**63) <= ignore_index < 2**63:
+            raise ValueError("ignore_index must be a signed 64-bit integer.")
+        if loss_mask is not None and targets is None:
+            raise ValueError("loss_mask requires targets.")
+        if tokens.ndim != 2 or not all(tokens.shape):
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
         if past_key_values is not None and len(past_key_values) != len(self.blocks):
             raise ValueError("past_key_values must contain one key/value pair per layer.")
@@ -249,20 +335,31 @@ class MedhaTransformer(nn.Module):
         if past_len + tokens.shape[1] > self.config.block_size:
             raise ValueError(f"Context exceeds the configured {self.config.block_size}-token window.")
 
+        attention_mask = within_document = None
+        if document_ids is not None:
+            if past_key_values is not None or cache_position is not None or use_cache:
+                raise ValueError("Packed document attention cannot reuse or return a KV cache.")
+            attention_mask, within_document = _document_masks(tokens, document_ids, predicting=targets is not None)
+        if targets is not None:
+            targets = _training_labels(
+                tokens, targets, loss_mask, within_document, ignore_index, self.config.vocab_size,
+            )
         hidden = self.token_embedding(tokens)
         presents: list[tuple[Tensor, Tensor]] = []
         for index, block in enumerate(self.blocks):
             past = None if past_key_values is None else past_key_values[index]
             if self.training and self.gradient_checkpointing and past is None and not use_cache:
-                hidden, present = checkpoint(block, hidden, use_reentrant=False)
+                hidden, present = checkpoint(block, hidden, attention_mask=attention_mask, use_reentrant=False)
             else:
-                hidden, present = block(hidden, past, use_cache, cache_position)
+                hidden, present = block(hidden, past, use_cache, cache_position, attention_mask)
             if present is not None:
                 presents.append(present)
         logits = self.lm_head(self.norm(hidden))
         loss = None
         if targets is not None:
-            loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), targets.reshape(-1))
+            loss = F.cross_entropy(
+                logits.reshape(-1, logits.size(-1)), targets.reshape(-1), ignore_index=ignore_index,
+            )
         if use_cache:
             return logits, loss, tuple(presents)
         return logits, loss

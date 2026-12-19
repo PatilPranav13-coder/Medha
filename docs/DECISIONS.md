@@ -239,3 +239,9 @@ Treat Duo as a dual-screen device. Where the browser exposes viewport segments, 
 A conversation keeps the project it was created in. Choosing a different project starts an empty chat and retains the unsent draft. A draft carried into a personal chat defaults to excluded from the data pool. Switching views cancels the previous message request. Scope the document list and upload feedback to their project.
 
 Keep the existing file picker for an active project. When no project is selected, or a user drops a file on the conversation, show the file and destination before upload. Reuse the project and document APIs. A newly created project remains available if the upload fails. Dismissing upload feedback leaves the saved file in the library.
+
+## Native tokenization and supervision
+
+Use versioned tokenizer state independently of dataset width. Widen new training streams to signed little-endian int32 while keeping int16 input and the legacy checkpoint vocabulary readable. Preserve the original training objective only on an explicitly resumed legacy run. Record document isolation in every new pretraining checkpoint. The starter chat trainer isolates transcripts and learns assistant output with target-aligned masks. Existing 1B and 1T configurations retain their original vocabulary and context pending controlled data and GPU measurements. See [native training](NATIVE_TRAINING.md) for exact commands, an SI-symbol experiment and limitations.
+
+Use the same packed document boundaries across tensor, pipeline and data parallel training. Average summed losses over valid targets in each global update so a short document does not receive extra weight. Record the objective in the checkpoint. Reject incompatible distributed resumes and keep the older single-process resume behavior. See [distributed training](MEDHA_DISTRIBUTED_TRAINING.md) for the normalization and verification procedure.

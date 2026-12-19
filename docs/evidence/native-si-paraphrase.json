@@ -1,0 +1,67 @@
+{
+  "study": "native-si-paraphrase-v1",
+  "device": "cpu",
+  "torch": "2.15.0+cpu",
+  "config": {
+    "vocab_size": 386,
+    "block_size": 128,
+    "n_embed": 64,
+    "n_heads": 4,
+    "n_kv_heads": 2,
+    "n_layers": 2,
+    "dropout": 0.0,
+    "rotary_base": 10000.0,
+    "rms_norm_eps": 1e-05,
+    "tie_embeddings": true
+  },
+  "parameters": 123328,
+  "steps": 300,
+  "batch": 8,
+  "lr": 0.002,
+  "train_count": 100,
+  "test_count": 100,
+  "train_sha256": "46597d36d543e18920e6c096d4770784c1034d586ab31c44c12c40d95b681579",
+  "test_sha256": "ab9bb8871e28acb7ee0ad7216468a4966a052754e1f35d11b535ba52407eaa66",
+  "tokenizer_sha256": "3252fa17ac8a3c31ac8a95ddbfad63791e701807c9c041f2d2b30c74bd555e3a",
+  "runs": [
+    {
+      "seed": 19,
+      "passed": {
+        "initial": 0,
+        "all_nonpadding": 11,
+        "assistant_only": 89
+      },
+      "outcomes": {
+        "initial": [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false],
+        "all_nonpadding": [false, false, false, false, false, false, true, true, false, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, true, false, false, false],
+        "assistant_only": [true, true, true, true, true, true, true, true, true, true, true, true, false, true, true, true, false, true, false, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, false, true, false, true, false, true, false, false, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, true, true, true, true, true, true, true, true, true, true, true]
+      }
+    },
+    {
+      "seed": 43,
+      "passed": {
+        "initial": 0,
+        "all_nonpadding": 65,
+        "assistant_only": 81
+      },
+      "outcomes": {
+        "initial": [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false],
+        "all_nonpadding": [false, false, true, false, true, false, true, true, true, true, false, false, true, true, true, false, true, true, true, true, false, false, true, false, true, false, true, true, true, true, false, false, true, true, true, false, true, true, true, true, false, false, true, true, true, false, true, true, true, true, false, false, true, true, true, false, true, true, true, true, false, false, true, true, true, false, true, true, true, true, false, false, true, false, true, false, true, true, true, true, false, false, true, false, true, false, true, true, true, true, false, false, true, false, true, false, true, true, true, true],
+        "assistant_only": [true, true, true, true, true, false, true, false, true, true, true, true, true, true, true, false, true, false, true, true, true, true, true, true, true, false, true, false, true, true, true, true, true, true, true, false, true, false, true, true, true, true, true, true, true, false, true, false, true, true, true, true, true, true, true, false, true, false, true, true, true, true, true, true, true, false, true, false, true, true, true, true, true, true, true, false, true, false, true, true, true, true, true, true, true, false, true, true, true, true, true, true, true, true, true, false, true, false, true, true]
+      }
+    },
+    {
+      "seed": 97,
+      "passed": {
+        "initial": 0,
+        "all_nonpadding": 7,
+        "assistant_only": 92
+      },
+      "outcomes": {
+        "initial": [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false],
+        "all_nonpadding": [false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, false, false, false, false, true, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false, true],
+        "assistant_only": [true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, true, true, true, true, true, true, false, true, false, false, true, true, false, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, true, true, true, true, true, true, true, true, true, true]
+      }
+    }
+  ]
+}
