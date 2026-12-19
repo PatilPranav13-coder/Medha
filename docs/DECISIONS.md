@@ -277,3 +277,9 @@ Keep the existing file picker for an active project. When no project is selected
 Use the existing conversation API for renaming and deletion. Both the title and the history menu open the same dialog. Require a separate confirmation for deletion and keep unsent drafts in the editor. Search the open transcript locally so a lookup never sends message text to another service. Match rendered text across syntax highlighting, with an outline around the matching message for browsers without custom highlights.
 
 Wrap long lines per code block. Copy the original snippet independently of wrapping, Markdown fences and tool labels. If clipboard access fails, show selected text in a dialog for manual copying.
+
+## Saved memory controls
+
+Keep private note contents collapsed until opened. Filter the personal and current project records locally before counting or searching them. Keep the edit form outside the responsive context drawer so a change of screen layout preserves the draft and its original scope. Show that scope when adding, editing or confirming deletion.
+
+Use the effective sharing settings for the search indicator. A saved preference for web search must stay off while the user enters a memory command.

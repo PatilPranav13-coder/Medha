@@ -42,7 +42,7 @@ import Link from "next/link";
 import { ChatActions, FindInChat } from "./chat-actions";
 import { CodeBlock, CopyButton } from "./code-block";
 import { Brand, Credentials, OrbitArt, Overlay, useVisibleHeight, useWorkspaceLayout } from "./workspace-ui";
-import { MemoryPanel } from "./memory-panel";
+import { MemoryDialog, MemoryPanel, type MemoryAction } from "./memory-panel";
 import { ConversationContextPanel } from "./conversation-context";
 import { chatSharing, conversationModel, conversationTitle, isMemoryCommand, isRecordId, promptContextLabel } from "@/lib/intelligence";
 import { ProjectAttachment, UploadNotice, fileProblem, fileSize, type UploadState } from "./project-attachment";
@@ -140,6 +140,7 @@ export function Workspace() {
   const busy = isStreaming || isPreparing || saving || upload?.status === "uploading";
   const [showLatest, setShowLatest] = useState(false);
   const threadRequest = useRef<AbortController | null>(null);
+  const [memoryAction, setMemoryAction] = useState<MemoryAction | null>(null);
   const [memories, setMemories] = useState<Memory[]>([]);
   const [projectDialog, setProjectDialog] = useState(false);
   const [projectName, setProjectName] = useState("");
@@ -825,7 +826,7 @@ export function Workspace() {
         {activeProject && <Link className="project-library-link" href={`/library?project=${activeProject.id}`}>
           <Library size={16} />Open project library<ArrowRight size={14} />
         </Link>}
-        <MemoryPanel key={activeProjectId ?? "global"} project={activeProjectId} memories={memories} update={setMemories} />
+        <MemoryPanel key={activeProjectId ?? "global"} project={activeProjectId} memories={memories} open={setMemoryAction} />
         {activeConversation && <section className="context-section reference-section"><div className="context-section-head"><div><span>REFERENCES</span><small>{messages.reduce((count, message) => count + message.sources.length, 0)} cited</small></div></div><div className="reference-list">{messages.flatMap((message) => message.sources).slice(-8).reverse().map((source, index) => <SourceCard key={`${source.url}-${index}`} source={source} compact />)}{!messages.some((message) => message.sources.length) && <p className="context-footnote">References from this conversation appear here.</p>}</div></section>}
         <div className="context-footer"><span className="privacy-mark"><span />PRIVATE WORKSPACE</span><span>Personal account</span></div>
       </aside>
@@ -967,7 +968,7 @@ export function Workspace() {
                 <button className="tool-button chat-settings" type="button" onClick={() => setDrawer("options")}
                   aria-label="Chat settings" aria-haspopup="dialog" aria-expanded={drawer === "options"} title="Web sources, app target and model">
                   <SlidersHorizontal size={17} /><span>Settings</span>
-                  {searchMode !== "off" && <i aria-label="Web enabled" />}
+                  {sharing.search_mode !== "off" && <i aria-label="Web enabled" />}
                 </button>
               </div>
               {isStreaming && !streamMessageId ? (
@@ -999,6 +1000,7 @@ export function Workspace() {
           </div>
         </section>
       </Overlay>}
+      {memoryAction && <MemoryDialog action={memoryAction} update={setMemories} close={() => setMemoryAction(null)} />}
       {editingChat && <ChatActions chat={{ ...editingChat, title: conversationTitle(editingChat.title) }} projectName={projects.find(project => project.id === editingChat.project_id)?.name}
         close={() => setEditingChat(null)} onRename={renamedChat} onDelete={() => deletedChat(editingChat.id)} />}
       {attachment && <ProjectAttachment projects={projects} project={activeProject} initialFile={attachment.file} multiple={attachment.multiple}
