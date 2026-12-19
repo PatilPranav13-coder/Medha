@@ -103,6 +103,38 @@ class Browser:
         self.contains("main", "haven’t joined")
 
 
+def check_memory_controls(browser: Browser) -> None:
+    """Keep a project note scoped while rotating, filtering and cancelling deletion."""
+    browser.click("button[aria-label='Add memory']")
+    browser.contains(".memory-form", "This project only")
+    browser.type(".memory-form input[name=label]", "Energy units")
+    browser.type(".memory-form textarea", "Show capacitor energy")
+    browser.click(".memory-form select option[value=technical]")
+    browser.viewport(390, 844)
+    browser.element("main[data-layout='compact'] .memory-form")
+    assert browser.evaluate("return document.querySelector('.memory-form textarea').value === 'Show capacitor energy'")
+    browser.viewport(1440, 900)
+    browser.element("main[data-layout='wide'] .memory-form")
+    browser.click(".memory-form button[type=submit]")
+    browser.contains(".memory-row summary", "Energy units")
+    assert browser.evaluate("return !document.querySelector('.memory-row').open")
+    browser.click(".memory-row summary")
+    browser.click("button[aria-label='Edit memory Energy units']")
+    browser.contains(".memory-form", "Save changes")
+    command("POST", browser.element(".memory-form textarea") + "/clear", {})
+    browser.type(".memory-form textarea", "Show capacitor energy in joules")
+    browser.click(".memory-form button[type=submit]")
+    browser.contains(".memory-row", "Show capacitor energy in joules")
+    browser.click("button[aria-label='Delete memory Energy units']")
+    browser.contains(".memory-form", "Delete memory?")
+    browser.click(".memory-form .secondary-button")
+    browser.type("input[aria-label='Search memories']", "JOULES")
+    browser.contains(".memory-row", "Energy units")
+    browser.type("input[aria-label='Search memories']", "X")
+    browser.contains(".memory-section", "No memories match")
+    print("Chrome kept a project memory scoped through rotation, editing, cancelled deletion and search.")
+
+
 def check_chat_tools(browser: Browser) -> None:
     """Exercise saved chat controls and real Markdown rendering without a model."""
     browser.element(".thread-title:enabled")
@@ -147,6 +179,22 @@ def check_chat_tools(browser: Browser) -> None:
     browser.click("button[aria-label='Close chat actions']")
     assert browser.evaluate("return document.querySelector('.composer textarea').value === 'Draft notes'")
     browser.element(".from-user .code-block")
+    # Earlier clients sometimes used a private memory command as the title.
+    # Mimic a legacy title and check every new place a title is displayed.
+    browser.click(".thread-title")
+    browser.element(".chat-actions input")
+    browser.evaluate("document.querySelector('.chat-actions input').select()")
+    browser.type(".chat-actions input", "Remember private fixture")
+    browser.click(".chat-actions .primary-button:enabled")
+    browser.contains(".thread-title", "Private conversation")
+    browser.contains(".conversation-row.selected", "Private conversation")
+    browser.click(".conversation-row.selected .row-actions")
+    browser.element(".chat-actions input")
+    assert browser.evaluate("return document.querySelector('.chat-actions input').value === 'Private conversation'")
+    browser.click(".request-delete")
+    browser.contains(".delete-explanation", "Private conversation")
+    assert browser.evaluate("return !document.querySelector('main').innerHTML.includes('private fixture')")
+    browser.click("button[aria-label='Close chat actions']")
     print("Chrome found and copied code, renamed the chat and cancelled deletion without losing the draft.")
 
 
@@ -271,16 +319,7 @@ def main() -> None:
         owner.type(".project-form input", "Circuit readings")
         owner.click(".project-form .primary-button")
         owner.contains(".project-row.selected", "Circuit readings")
-        owner.type(".memory-form input[name=label]", "Energy units")
-        owner.type(".memory-form textarea", "Show capacitor energy")
-        owner.click(".memory-form select option[value=technical]")
-        owner.click(".memory-form button")
-        owner.click("button[aria-label='Edit memory Energy units']")
-        owner.contains(".memory-form", "Save changes")
-        command("POST", owner.element(".memory-form textarea") + "/clear", {})
-        owner.type(".memory-form textarea", "Show capacitor energy in joules")
-        owner.click(".memory-form button")
-        owner.contains(".memory-row", "Show capacitor energy in joules")
+        check_memory_controls(owner)
         fact = "The capacitor retained 48 joules at the measured voltage."
         note = root / "circuit-reading.txt"
         note.write_text(fact, encoding="utf-8")
@@ -366,7 +405,12 @@ def main() -> None:
         member.contains(".from-assistant .message-meta", "Medha safety")
         print("Mobile Chrome displayed the support response without an inference server.")
         check_project_attachment(member, root)
+        member.click("button[aria-label='Chat settings']")
+        member.click("dialog[open] select[aria-label='Web sources'] option[value=always]")
+        member.click("button[aria-label='Close chat settings']")
+        member.element(".chat-settings [aria-label='Web enabled']")
         member.type(".composer textarea", "Remember that my preferred units are SI.")
+        assert member.evaluate("return !document.querySelector('.chat-settings [aria-label=\"Web enabled\"]')")
         member.contains("#memory-notice", "Web search and data pool sharing are off")
         member.click("button[aria-label='Chat settings']")
         member.element("dialog[open] select[aria-label='Web sources']:disabled")
