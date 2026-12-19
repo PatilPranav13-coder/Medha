@@ -1,8 +1,10 @@
 # Medha's from-scratch research model
 
+See [native training and compatibility](../docs/NATIVE_TRAINING.md) for 32-bit token streams, tokenizer v2, document isolation, assistant-only supervision and CPU measurements.
+
 The [unified native model](../docs/UNIFIED_NATIVE_MODEL.md) combines three native decoder checkpoints and a learned router into one artifact served through the main workspace. Its research design supports 100M-, 1B- and 1T-class decoders.
 
-This folder contains an experimental decoder-only Transformer trained from random initialization. Its byte-level BPE tokenizer, RoPE, RMSNorm, SwiGLU, grouped-query attention, KV cache, and versioned checkpoint format are learning and research code. The small model is not Medha's production assistant brain and is not retrained as part of the public-beta work.
+This folder contains an experimental decoder-only Transformer trained from random initialization. Its byte-level BPE tokenizer, RoPE, RMSNorm, SwiGLU, grouped-query attention, KV cache, and versioned checkpoint format are learning and research code. The native CPU experiments use temporary research models and leave the deployed assistant unchanged.
 
 ## Development
 
