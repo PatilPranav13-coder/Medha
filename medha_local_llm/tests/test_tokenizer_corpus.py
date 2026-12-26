@@ -1,6 +1,7 @@
 """Only local, authored text. No network or long model training."""
 import io
 import json
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -43,6 +44,7 @@ class CorpusTests(unittest.TestCase):
         (self.root / "f").write_text("unseen" * 800, encoding="utf-8")
         alternate = tokenizer_corpus.load_corpus(self.path)
         self.assertEqual(corpus.training_sha256, alternate.training_sha256)
+        self.assertNotEqual(corpus.heldout_sha256, alternate.heldout_sha256)
         self.assertEqual(corpus.fit(300).state(), alternate.fit(300).state())
 
     def test_size_checked_before_tokenizing_files(self):
@@ -51,6 +53,32 @@ class CorpusTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "vocab_size.*271"):
                 corpus.fit(270)
             self.assertEqual(corpus.fit(271).vocab_size, 271)
+
+    def test_balance_overrides_and_evaluation_only_groups(self):
+        self.manifest = {"ja-JP": {"train": ["a"]}, "zh_CN": {"train": ["b"]},
+                         "python": {"train": ["c"]}, "zh-Hant": {"train": ["e"], "weight": 1},
+                         "chat": {"heldout": ["d", "f"]}}
+        self.write()
+        plain = tokenizer_corpus.load_corpus(self.path)
+        balanced = tokenizer_corpus.load_corpus(self.path, balance="ja-zh-code")
+        self.assertEqual([d.weight for d in plain.training], [1] * 4)
+        self.assertEqual([d.weight for d in balanced.training], [3, 3, 2, 1])
+        self.assertEqual(plain.heldout_sha256, balanced.heldout_sha256)
+        self.assertNotEqual(plain.training_sha256, balanced.training_sha256)
+        expected = ByteBPETokenizer.train([self.files[c] for c in "aaabbbcce"], 342)
+        self.assertEqual(balanced.fit(342).state(), expected.state())
+        with self.assertRaisesRegex(ValueError, "balance"):
+            tokenizer_corpus.load_corpus(self.path, balance="unknown")
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            train.main(["--tokenizer-balance", "ja-zh-code"])
+        self.manifest = {"chat": {"heldout": ["d"]}}
+        self.write()
+        with self.assertRaisesRegex(ValueError, "training file"):
+            tokenizer_corpus.load_corpus(self.path)
+        self.manifest["chat"]["weight"] = 2
+        self.write()
+        with self.assertRaisesRegex(ValueError, "Evaluation-only"):
+            tokenizer_corpus.load_corpus(self.path)
 
     def test_canonical_file_duplicates_and_bad_weights_are_errors(self):
         for weight in (0, -2, "2", True, 1.5):
@@ -78,6 +106,8 @@ class CorpusTests(unittest.TestCase):
             self.assertLess(run["actual_size"], run["requested_size"])
             self.assertEqual(run["total"]["files"], 3)
             self.assertGreaterEqual(run["train_seconds"], 0)
+            if sys.platform in ("linux", "darwin"):
+                self.assertGreater(run["process_peak_bytes_after_fit"], 0)
             for group, names in (("hi", "d"), ("code", "ef")):
                 row = run["languages"][group]
                 self.assertEqual(row["characters"], sum(len(self.files[k]) for k in names))

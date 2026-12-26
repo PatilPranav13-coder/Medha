@@ -12,6 +12,16 @@ from pathlib import Path
 from .tokenizer import TOKENIZER_VERSION, ByteBPETokenizer, learn_bpe, pretokenize, validate_training_options
 
 
+# Explicit manifest weights always override a preset. Count changes happen
+# only at the corpus boundary, keeping the BPE ranking rules identical.
+BALANCE_PRESETS = {"uniform": {}, "ja-zh-code": {"ja": 3, "zh": 3, "python": 2}}
+
+
+def add_balance_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--tokenizer-balance", default="uniform", choices=BALANCE_PRESETS,
+                        help="Default file weights. ja-zh-code triples Japanese and Chinese and doubles Python.")
+
+
 @dataclass(frozen=True)
 class Document:
     language: str
@@ -25,6 +35,7 @@ class Corpus:
     training: list[Document]
     heldout: list[Document]
     training_sha256: str
+    heldout_sha256: str = ""
 
     def fit(self, size: int, *, version: int = TOKENIZER_VERSION, min_frequency: int = 2) -> ByteBPETokenizer:
         """Integer weights reproduce whole-file repetition without copying the text."""
@@ -48,22 +59,31 @@ def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
-def load_corpus(path: Path, *, require_heldout: bool = False) -> Corpus:
+def load_corpus(path: Path, *, require_heldout: bool = False, balance: str = "uniform") -> Corpus:
     """Snapshot files before fitting. Hash canonical copies but tokenize original bytes."""
+    if balance not in BALANCE_PRESETS:
+        raise ValueError("Unknown tokenizer balance preset.")
     manifest = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique)
     if not isinstance(manifest, dict) or not manifest:
         raise ValueError("Expected a nonempty object keyed by language.")
     seen: set[bytes] = set()
     training, heldout = [], []
     digest = hashlib.sha256()
+    test_digest = hashlib.sha256()
     for language, entry in manifest.items():
         if (not language.strip() or not isinstance(entry, dict)
                 or entry.keys() - {"train", "heldout", "weight"}):
-            raise ValueError("Each language needs train files and optional heldout files and weight.")
-        weight = entry.get("weight", 1)
+            raise ValueError("Each language needs train or heldout files and an optional training weight.")
+        if "train" not in entry and set(entry) != {"heldout"}:
+            raise ValueError("Evaluation-only groups must contain only heldout files.")
+        # Support language tags such as ja-JP, zh_CN and zh-Hant.
+        code = language.strip().lower().replace("_", "-").split("-", 1)[0]
+        weight = entry.get("weight", BALANCE_PRESETS[balance].get(code, 1))
         if type(weight) is not int or weight < 1:
             raise ValueError("Language weight must be a positive integer.")
         for split in ("train", "heldout"):
+            if split == "train" and split not in entry:
+                continue
             if split == "heldout" and not require_heldout and split not in entry:
                 continue
             files = entry.get(split)
@@ -89,7 +109,10 @@ def load_corpus(path: Path, *, require_heldout: bool = False) -> Corpus:
                     digest.update(json.dumps([language, weight, hashlib.sha256(raw).hexdigest()]).encode())
                 else:
                     heldout.append(Document(language, text, 1, source.resolve()))
-    return Corpus(training, heldout, digest.hexdigest())
+                    test_digest.update(json.dumps([language, hashlib.sha256(raw).hexdigest()]).encode())
+    if not training:
+        raise ValueError("At least one training file is required.")
+    return Corpus(training, heldout, digest.hexdigest(), test_digest.hexdigest())
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -99,8 +122,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--vocab-size", type=int, default=4096)
     parser.add_argument("--min-frequency", type=int, default=2)
     parser.add_argument("--tokenizer-version", type=int, choices=(1, 2), default=TOKENIZER_VERSION)
+    add_balance_argument(parser)
     args = parser.parse_args(argv)
-    corpus = load_corpus(args.manifest)
+    corpus = load_corpus(args.manifest, balance=args.tokenizer_balance)
     tokenizer = corpus.fit(args.vocab_size, version=args.tokenizer_version, min_frequency=args.min_frequency)
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(tokenizer.state(), stream, separators=(",", ":"))

@@ -4,12 +4,13 @@ from __future__ import annotations
 import argparse
 import json
 import statistics
+import sys
 import time
 import unicodedata
 from pathlib import Path
 
 from .tokenizer import TOKENIZER_VERSION
-from .tokenizer_corpus import Corpus, load_corpus
+from .tokenizer_corpus import Corpus, add_balance_argument, load_corpus
 
 SIZES = (4096, 8192, 16384, 32768)
 
@@ -21,6 +22,14 @@ def evaluate(corpus: Corpus, size: int, *, version: int = TOKENIZER_VERSION, rep
     start = time.perf_counter()
     tokenizer = corpus.fit(size, version=version, min_frequency=min_frequency)
     train_seconds = time.perf_counter() - start
+    # ru_maxrss is a process high-water mark. For comparisons invoke one
+    # size per fresh process. Measure before encoding any held-out text.
+    peak = None
+    if sys.platform in ("linux", "darwin"):
+        import resource
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        if sys.platform == "linux":
+            peak *= 1024
     languages: dict[str, dict] = {}
     for doc in corpus.heldout:
         row = languages.setdefault(doc.language, dict(characters=0, tokens=0, files=0,
@@ -40,7 +49,8 @@ def evaluate(corpus: Corpus, size: int, *, version: int = TOKENIZER_VERSION, rep
         row["tokens_per_1000_chars"] = 1000 * row["tokens"] / row["characters"]
         row["round_trip_accuracy"] = row["round_trips"] / row["files"]
     return {"requested_size": size, "actual_size": tokenizer.vocab_size,
-            "train_seconds": train_seconds, "languages": languages, "total": totals}
+            "train_seconds": train_seconds, "process_peak_bytes_after_fit": peak,
+            "languages": languages, "total": totals}
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -50,13 +60,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--min-frequency", type=int, default=2)
     parser.add_argument("--tokenizer-version", type=int, choices=(1, 2), default=TOKENIZER_VERSION)
+    add_balance_argument(parser)
     args = parser.parse_args(argv)
-    corpus = load_corpus(args.manifest, require_heldout=True)
+    corpus = load_corpus(args.manifest, require_heldout=True, balance=args.tokenizer_balance)
     runs = [evaluate(corpus, size, version=args.tokenizer_version, repeats=args.repeats,
                      min_frequency=args.min_frequency) for size in args.sizes]
     print(json.dumps({
         "version": args.tokenizer_version, "unicode": unicodedata.unidata_version,
         "training_sha256": corpus.training_sha256, "min_frequency": args.min_frequency,
+        "heldout_sha256": corpus.heldout_sha256,
+        "training_weights": {doc.language: doc.weight for doc in corpus.training},
         "encoding_repeats": args.repeats, "runs": runs,
     }, indent=2, ensure_ascii=False))
     if any(run["total"]["round_trip_accuracy"] != 1 for run in runs):

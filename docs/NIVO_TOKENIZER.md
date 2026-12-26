@@ -52,6 +52,8 @@ See [the v2 chat pilot](NIVO_CHAT_PILOT.md) for training, evaluation and replay.
 
 ## Train and evaluate on local files
 
+For the latest comparison see [training memory, Japanese, Chinese, papers, Python and conversations](NIVO_TOKENIZER_DOMAINS.md).
+
 Create a JSON manifest next to UTF-8 text or source files. Each label can identify a language or code domain. Relative paths resolve from the manifest directory.
 
 ```json
@@ -62,16 +64,31 @@ Create a JSON manifest next to UTF-8 text or source files. Each label can identi
 }
 ```
 
-`weight` is a positive integer, default 1. Weight 2 doubles all training counts for that language without duplicating the files. Larger files still contribute more text. Held-out files are optional for training, required per language for evaluation and always scored once regardless of weight. The loader rejects duplicate whole files after NFC, line-ending and outer whitespace normalization. It does not detect overlapping passages or translations. Make the split by source before preparing the files. Both the corpus snapshot and the trainer's pair index use RAM.
+`weight` is a positive integer, default 1. Weight 2 doubles all training counts for that language without duplicating the files. Larger files still contribute more text. Held-out files are optional for training, required per language for evaluation and always scored once regardless of weight. The loader rejects duplicate whole files after NFC, line-ending and outer whitespace normalization. It does not detect overlapping passages or translations. Make the split by source before preparing the files. The corpus snapshot stays in RAM. Packed integer arrays hold positions instead of a Python set per pair. A removed position is skipped when its previous pair is selected. No change to the saved format or encoder is needed.
+
+To score a domain that has no training data, give its entry only a `heldout` list. At least one other entry needs training files. Separate SHA-256 digests identify the ordered training files with weights and the ordered evaluation files without weights.
+
+### Japanese, Chinese and code
+
+For a new vocabulary trained from a labeled corpus, add `--tokenizer-balance ja-zh-code`. This preset gives three times the frequency to `ja` and `zh` files and twice the frequency to `python`. It recognizes tags such as `ja-JP`, `zh_CN` and `zh-Hant`. Use explicit weights for other labels. Any explicit `weight` wins, including 1. With no preset, unspecified weights remain 1. A fixed vocabulary has a limited number of merges, so compare the results on every language that matters to your application.
+
+```bash
+python -m medha_local_llm.tokenizer_corpus mix.json --vocab-size 32768 --tokenizer-balance ja-zh-code --output balanced.json
+python -m medha_local_llm.eval_tokenizer mix.json --tokenizer-balance ja-zh-code --sizes 32768 > balanced-results.json
+```
+
+For peak memory comparisons run one size per fresh process. `process_peak_bytes_after_fit` is the process high-water mark in bytes immediately after fitting. It includes interpreter and corpus memory, as well as all previous sizes if the same process ran several. Linux and macOS report this metric. Other platforms return null.
+
+### Default weights
 
 ```bash
 python -m medha_local_llm.tokenizer_corpus mix.json --vocab-size 8192 --output vocab.json
 python -m medha_local_llm.eval_tokenizer mix.json --sizes 4096 8192 16384 32768 --repeats 3 > results.json
 ```
 
-Neither command starts model training or downloads data. The first creates a new file and refuses to overwrite one. Load it with `ByteBPETokenizer.from_state(json.loads(path.read_text()))`. The second fits a fresh tokenizer per size and reports actual vocabulary size, fit time, per-language encoding time, tokens per 1,000 Unicode code points and the fraction of files decoded exactly. It exits unsuccessfully on a round-trip failure. See the [held-out comparison and corpus recipe](NIVO_TOKENIZER_EVAL.md).
+Neither command starts model training or downloads data. The first creates a new file and refuses to overwrite one. Load it with `ByteBPETokenizer.from_state(json.loads(path.read_text()))`. The second fits a fresh tokenizer per size and reports actual vocabulary size, fit time, per-language encoding time, tokens per 1,000 Unicode code points and the fraction of files decoded exactly. It exits unsuccessfully on a round-trip failure. See the [original multilingual comparison](NIVO_TOKENIZER_EVAL.md) and the [expanded evaluation](NIVO_TOKENIZER_DOMAINS.md).
 
-In the supervised chat trainer, `--tokenizer-corpus mix.json` fits BPE from the training files while `--corpus` still supplies model examples. Without the new option, BPE learns from training messages as before. A warm start always reuses the saved tokenizer and rejects a replacement manifest.
+In the supervised chat trainer, `--tokenizer-corpus mix.json` fits BPE from the training files while `--corpus` still supplies model examples. Use the same `--tokenizer-balance` flag with `--tokenizer-corpus` to select a preset. Without a manifest, BPE learns from training messages as before. A warm start always reuses the saved tokenizer and rejects a replacement manifest.
 
 ## Historical CPU check
 

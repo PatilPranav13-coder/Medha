@@ -14,7 +14,7 @@ import torch
 from medha_local_llm.model import MedhaTransformer, ModelConfig, load_checkpoint, save_checkpoint
 from medha_local_llm.numeric_copy import aligned_loss, decimal_ids
 from medha_local_llm.tokenizer import ByteBPETokenizer, TOKENIZER_VERSION
-from medha_local_llm.tokenizer_corpus import load_corpus
+from medha_local_llm.tokenizer_corpus import add_balance_argument, load_corpus
 
 ROOT = Path(__file__).parent
 Conversation = list[dict[str, str]]
@@ -151,6 +151,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--checkpoint", type=Path, default=ROOT / "checkpoints" / "medha.pt")
     parser.add_argument("--corpus", type=Path, default=ROOT / "data" / "training.txt")
     parser.add_argument("--tokenizer-version", type=int, choices=(1, 2), default=TOKENIZER_VERSION)
+    add_balance_argument(parser)
     parser.add_argument("--tokenizer-corpus", type=Path,
                         help="Optional weighted local UTF-8 manifest for BPE only. --corpus supplies chat examples.")
     parser.add_argument("--format", choices=("text", "jsonl"), default="text")
@@ -167,6 +168,8 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--numeric-copy-weight must be finite and nonnegative.")
     if args.numeric_copy_weight and args.tokenizer_version != 2:
         parser.error("Numeric alignment requires tokenizer version 2.")
+    if args.tokenizer_balance != "uniform" and not args.tokenizer_corpus:
+        parser.error("--tokenizer-balance needs a labeled --tokenizer-corpus manifest.")
     if args.warm_start and args.tokenizer_corpus:
         parser.error("A warm start must reuse the checkpoint vocabulary. Omit --tokenizer-corpus.")
     if args.warm_start and args.warm_start.resolve() == args.checkpoint.resolve():
@@ -194,7 +197,7 @@ def main(argv: list[str] | None = None) -> None:
         config = model.config
     else:
         if args.tokenizer_corpus:
-            corpus = load_corpus(args.tokenizer_corpus)
+            corpus = load_corpus(args.tokenizer_corpus, balance=args.tokenizer_balance)
             sources = {doc.source for doc in corpus.training + corpus.heldout}
             if args.checkpoint.resolve() in sources | {args.tokenizer_corpus.resolve()}:
                 parser.error("The checkpoint must not replace a tokenizer corpus file.")

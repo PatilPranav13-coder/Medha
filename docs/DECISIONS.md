@@ -265,3 +265,9 @@ Use an optional training-only alignment loss for copying decimal tokens in autho
 Default the low-level API to v2. Version 2 already shipped with another splitting pattern, so tag new states with `splitter: unicode`. Preserve both v1 and untagged v2 states as written. Keep historical coding pilot recipes on v1. Update all readers before using newly fitted models.
 
 Track live occurrences of adjacent pairs to avoid rescanning even the unaffected parts of a changed word. The index trades higher peak memory for faster fitting. Use explicit local files, integer frequency weights and separate held-out files. Record a digest of the ordered training inputs and weights independently of evaluation data. See the [tokenizer measurements](NIVO_TOKENIZER_EVAL.md).
+
+## Compact pair indexes and corpus balance
+
+Keep merge ranking, checkpoints and inference unchanged. Use packed arrays for links and occurrence positions. Validate obsolete edges when selecting a pair. Once a merge changes an edge, the new token ID exceeds all previous IDs, so the old pair cannot return at that position. Only pairs with identical components require overlap ordering. Keep frequency counts as Python integers.
+
+Apply the optional `ja-zh-code` preset to labeled training files only. Explicit weights take priority. The default remains uniform because better Japanese and Chinese compression can cost tokens in other scripts. Separate evaluation-only groups allow comparisons on the same held-out data even if training domains differ. See the [measurements and trade-offs](NIVO_TOKENIZER_DOMAINS.md).

@@ -1,5 +1,7 @@
 # Nivo tokenizer comparison
 
+For the follow-up with compact training indexes, more domains and a Japanese and Chinese preset, see [the expanded benchmark](NIVO_TOKENIZER_DOMAINS.md).
+
 Across 406,240 held-out characters, the 32k Unicode tokenizer used **26.4% fewer IDs**. All 15 files decoded exactly at every size in both implementations. Japanese and Simplified Chinese used more IDs at 32k with weight 1. These measurements cover translation strings and Python. They cannot establish model quality or generalize to all domains.
 
 ## Before and after

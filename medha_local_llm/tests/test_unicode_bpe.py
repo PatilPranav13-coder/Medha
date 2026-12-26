@@ -105,6 +105,16 @@ class UnicodeBPETests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "positive integers"):
             learn_bpe(Counter({"abc": -1}), 300)
 
+    def test_packed_postings_skip_stale_edges_and_preserve_large_counts(self):
+        pieces = Counter({"aababbaba": 5, "abababababab": 8, "babaaaab": 3, "abcаб": 6})
+        for threshold in (1, 3, 9, 21):
+            expected = recount(pieces, 315, 2, threshold)
+            self.assertEqual(learn_bpe(pieces, 315, threshold).merges, expected)
+            # Positions are packed integers, frequency weights must remain unbounded.
+            scale = 1 << 70
+            heavy = Counter({word: n * scale for word, n in reversed(pieces.items())})
+            self.assertEqual(learn_bpe(heavy, 315, threshold * scale).merges, expected)
+
     def test_incremental_training_matches_full_recount_with_overlaps_ties_and_weights(self):
         rng = random.Random(7722)
         fixtures = [Counter({"aaaaaaa": 3, "abababa": 3, "bababa": 2, "x": 100}),

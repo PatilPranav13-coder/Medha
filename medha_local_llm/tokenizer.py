@@ -7,6 +7,7 @@ import operator
 import re
 import sys
 import unicodedata
+from array import array
 from collections import Counter, defaultdict, deque
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from functools import lru_cache
@@ -488,11 +489,15 @@ def learn_bpe(
 
     # Store one linked sequence per unique piece. Positions never move, so
     # leftmost non-overlapping replacements are deterministic even for "aaaa".
-    symbols: list[int] = []
-    previous: list[int] = []
-    following: list[int] = []
+    # Each character takes at most four UTF-8 bytes. Use 64-bit offsets only
+    # when the upper bound on the number of positions needs them.
+    offset = "i" if sum(map(len, pieces)) < 1 << 29 else "q"
+    symbols = array("i")
+    previous = array(offset)
+    following = array(offset)
+    # These are references to the original (potentially arbitrary-size) counts.
     multiplicity: list[int] = []
-    locations: dict[tuple[int, int], set[int]] = defaultdict(set)
+    locations: dict[tuple[int, int], array] = defaultdict(lambda: array(offset))
     weights: Counter[tuple[int, int]] = Counter()
     for piece, count in pieces.items():
         if type(count) is not int or count <= 0:
@@ -502,7 +507,7 @@ def learn_bpe(
             continue
         start = len(symbols)
         end = start + len(raw)
-        symbols.extend(raw)
+        symbols.extend(memoryview(raw))
         previous.append(-1)
         previous.extend(range(start, end - 1))
         following.extend(range(start + 1, end))
@@ -510,7 +515,7 @@ def learn_bpe(
         multiplicity.extend([count] * len(raw))
         for pos in range(start, end - 1):
             pair = symbols[pos], symbols[pos + 1]
-            locations[pair].add(pos)
+            locations[pair].append(pos)
             weights[pair] += count
 
     token_bytes = [bytes((value,)) for value in range(BYTE_VOCAB_SIZE)]
@@ -521,19 +526,20 @@ def learn_bpe(
 
     def remove(pos: int) -> None:
         pair = symbols[pos], symbols[following[pos]]
-        locations[pair].remove(pos)
+        # Leave the old offset in the packed array. A live position can
+        # never regain this pair because either component can only increase.
         weights[pair] -= multiplicity[pos]
-        if not locations[pair]:
+        if not weights[pair]:
             del locations[pair], weights[pair]
         changed.add(pair)
 
     def add(pos: int) -> None:
         pair = symbols[pos], symbols[following[pos]]
-        locations[pair].add(pos)
+        locations[pair].append(pos)
         weights[pair] += multiplicity[pos]
         changed.add(pair)
 
-    heap = [key(pair) for pair in weights]
+    heap = [key(pair) for pair, count in weights.items() if count >= min_frequency]
     heapq.heapify(heap)
     merges = []
     while heap and len(merges) < size - minimum:
@@ -550,10 +556,12 @@ def learn_bpe(
         # since every newly created edge includes the new token ID.
         starts = locations.pop(pair)
         del weights[pair]
-        for left in sorted(starts):
-            if symbols[left] == -1:
-                continue  # Right half of the previous overlapping occurrence.
+        # Only equal symbols can overlap. Process those left to right.
+        a, b = pair
+        for left in sorted(starts) if a == b else starts:
             right = following[left]
+            if symbols[left] != a or right == -1 or symbols[right] != b:
+                continue  # This edge disappeared during an earlier merge.
             before, after = previous[left], following[right]
             if before != -1 and (symbols[before], symbols[left]) != pair:
                 remove(before)
@@ -567,9 +575,9 @@ def learn_bpe(
             if before != -1:
                 add(before)
         for other in changed:
-            if other in weights:
+            if weights[other] >= min_frequency:
                 heapq.heappush(heap, key(other))
         if len(heap) > 4 * len(weights) + 1000:
-            heap = [key(other) for other in weights]
+            heap = [key(other) for other, count in weights.items() if count >= min_frequency]
             heapq.heapify(heap)
     return ByteBPETokenizer(merges, version=version)
