@@ -51,7 +51,7 @@ def workspace_rate_limits(config: Settings) -> dict[str, TokenBucketLimiter]:
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     if len(settings.auth_secret.encode("utf-8")) < 32 or settings.auth_secret.startswith("replace-with-"):
-        raise RuntimeError("Set MEDHA_AUTH_SECRET to a unique secret of at least 32 bytes before starting Medha.")
+        raise RuntimeError("Set MEDHA_AUTH_SECRET to a unique secret of at least 32 bytes before starting Nivo.")
     if settings.environment == "production" and not settings.cookie_secure:
         raise RuntimeError("Set MEDHA_COOKIE_SECURE=true when MEDHA_ENV=production.")
     init_db()
@@ -61,7 +61,7 @@ async def lifespan(application: FastAPI):
     yield
 
 
-app = FastAPI(title="Medha Research and Engineering Lab", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Nivo Research and Engineering Lab", version="0.2.0", lifespan=lifespan)
 app.state.rate_limits = workspace_rate_limits(settings)
 app.add_middleware(RequestSizeLimitMiddleware)
 app.add_middleware(

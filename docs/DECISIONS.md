@@ -269,8 +269,20 @@ Use the existing conversation API for renaming and deletion. Both the title and 
 
 Wrap long lines per code block. Copy the original snippet independently of wrapping, Markdown fences and tool labels. If clipboard access fails, show selected text in a dialog for manual copying.
 
+## Nivo product name
+
+Use Nivo on the product, in assistant prompts and in new sample conversations. Accept both assistant prefixes on import. Issue a new signup notice version for the display-name change and leave recorded acceptances intact. Keep the repository URL, Python imports, storage keys, deployment variables, model identifiers, checkpoint formats and historical evidence compatible. Do not rewrite user content or replace text in generated answers.
+
+## Native tokenization
+
+Reuse the versioned tokenizer and stable merge order from the native training work. Keep v1 as the default. Opt in to v2 at training time, save the version with the vocabulary, and read it from the checkpoint at inference. Bound per-request caching by both entry and ID count. Count tokens directly for prompt admission and iterate IDs into the corpus writer. The main branch's signed 16-bit writer rejects sizes above 32,768 before preparing any data.
+
 ## Saved memory controls
 
 Keep private note contents collapsed until opened. Filter the personal and current project records locally before counting or searching them. Keep the edit form outside the responsive context drawer so a change of screen layout preserves the draft and its original scope. Show that scope when adding, editing or confirming deletion.
 
 Use the effective sharing settings for the search indicator. A saved preference for web search must stay off while the user enters a memory command.
+
+## INT-02 build evidence
+
+Show a completed build as verified only when its recorded checks and platform builds passed and its source archive still matches the recorded SHA-256 digest. Apply the same test before using code in project history. A missing or changed archive leaves the original run intact and makes the task receipt report missing build evidence. No rebuild runs automatically.

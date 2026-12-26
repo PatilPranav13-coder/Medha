@@ -1,4 +1,4 @@
-"""Small decoder-only Transformer used for Medha's from-scratch research track.
+"""Small decoder-only Transformer used for Nivo's from-scratch research track.
 
 The model stays deliberately separate from the launch brain. Its architecture is
 useful for learning and experiments, while the production adapter can point at a

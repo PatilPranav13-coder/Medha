@@ -88,7 +88,7 @@ export function ResearchTools({ projectId, activeSearch, onLoadSearch }: {
 
   function download(result: Comparison) {
     const oneLine = (value: string) => value.replace(/[\r\n]+/g, " ");
-    const parts = ["Medha | Evidence comparison", "", "Search terms: " + oneLine(result.query), result.method];
+    const parts = ["Nivo | Evidence comparison", "", "Search terms: " + oneLine(result.query), result.method];
     for (const doc of result.documents) {
       parts.push("", oneLine(doc.filename));
       if (!doc.passages.length) parts.push("No matching passage was found. This does not establish that evidence is absent from the source.");
@@ -97,7 +97,7 @@ export function ResearchTools({ projectId, activeSearch, onLoadSearch }: {
     const url = URL.createObjectURL(new Blob([parts.join("\n") + "\n"], { type: "text/plain;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "medha-evidence-comparison.txt";
+    link.download = "nivo-evidence-comparison.txt";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -118,7 +118,7 @@ export function ResearchTools({ projectId, activeSearch, onLoadSearch }: {
     </section>
     <section className={styles.evidence} aria-labelledby="comparison">
       <h2 id="comparison">Compare evidence across files</h2>
-      <p className={styles.meta}>Choose two to five uploaded documents. Medha finds matching excerpts in each file without sending your data to a model.</p>
+      <p className={styles.meta}>Choose two to five uploaded documents. Nivo finds matching excerpts in each file without sending your data to a model.</p>
       {docs.length < 2 ? <p>Add at least two files to the source library below to compare their evidence.</p> : <form className={styles.form} onSubmit={run}>
         <fieldset className={styles.documentList}>
           <legend>Documents to compare</legend>

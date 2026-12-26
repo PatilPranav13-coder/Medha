@@ -107,14 +107,26 @@ class NativeTrainingTests(unittest.TestCase):
 
     def test_held_out_text_never_reaches_the_tokenizer(self):
         self.write(self.train_row, self.validation_row, self.test_row)
-        original = ByteBPETokenizer.encode
+        original = ByteBPETokenizer.iter_encode
 
         def tracked_encode(tokenizer, text, *args, **kwargs):
             self.assertNotIn("sealed text", text)
             return original(tokenizer, text, *args, **kwargs)
 
-        with patch.object(ByteBPETokenizer, "encode", tracked_encode):
+        with patch.object(ByteBPETokenizer, "iter_encode", tracked_encode):
             prepare(self.source, self.out, 270, 4096)
+
+    def test_v2_streams_match_serialized_tokenizer_and_reject_wide_ids(self):
+        self.write(self.train_row, self.validation_row, self.test_row)
+        with self.assertRaisesRegex(ValueError, "int16"):
+            prepare(self.source, self.out, 32769, 4096, tokenizer_version=2)
+        with patch.object(ByteBPETokenizer, "encode", side_effect=AssertionError("List allocation")):
+            prepare(self.source, self.out, 279, 4096, tokenizer_version=2)
+        tokenizer, data, _ = load_dataset(self.out, 8)
+        self.assertEqual(tokenizer.version, 2)
+        for split, row in (("train", self.train_row), ("validation", self.validation_row)):
+            ids = [tokenizer.bos_token_id, *tokenizer.encode(row["text"]), tokenizer.eos_token_id]
+            self.assertEqual(data[split].tolist(), ids)
 
     def test_preflight_rejects_unicode_normalized_holdout_duplicates(self):
         self.write(row("a", "train", "cafe\u0301 engineering " * 20), self.validation_row,

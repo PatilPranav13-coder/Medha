@@ -53,7 +53,7 @@ def http_client() -> OpenerDirector:
 
 def request(url: str, body: dict | None = None) -> Request:
     return Request(url, data=json.dumps(body).encode() if body is not None else None,
-                   headers={"Content-Type": "application/json", "User-Agent": "MedhaCapacityCheck/1.0"})
+                   headers={"Content-Type": "application/json", "User-Agent": "NivoCapacityCheck/1.0"})
 
 
 def api(client: OpenerDirector, url: str, body: dict | None = None, expected_status: int = 200) -> Any:

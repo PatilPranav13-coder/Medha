@@ -298,7 +298,7 @@ def experiment_tracker(name: str, brief: str) -> dict[str, str]:
         "Dockerfile": "FROM python:3.11.18-slim-bookworm\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY . .\nRUN useradd --uid 10001 --create-home tracker && mkdir -p /data && chown tracker:tracker /data\nENV TRACKER_DATA_DIR=/data PYTHONDONTWRITEBYTECODE=1\nUSER 10001:10001\nEXPOSE 8000\nCMD [\"uvicorn\", \"app:app\", \"--host\", \"0.0.0.0\", \"--port\", \"8000\"]\n",
         "README.md": """# Experiment Tracker
 
-A local personal experiment notebook generated from Medha's reviewed experiment-tracker template.
+A local personal experiment notebook generated from Nivo's reviewed experiment-tracker template.
 The requested name and brief are recorded in `project.json`. Arbitrary features in the brief
 are requirements to review; the template implements experiment CRUD, hypotheses, status,
 notes/results, SQLite persistence, and JSON export. It does not run experiments or AI models.
@@ -331,7 +331,7 @@ docker run --rm --cpus=1 --memory=256m --pids-limit=64 --read-only --tmpfs /tmp 
 ```
 
 Building installs the pinned packages from the package registry. No dependency installation
-or code execution occurred in the Medha API. The Studio preview shows static HTML/CSS;
+or code execution occurred in the Nivo API. The Studio preview shows static HTML/CSS;
 the exported app runs its JavaScript and backend when you launch it yourself.
 
 ## Verification and changes
@@ -339,6 +339,6 @@ the exported app runs its JavaScript and backend when you launch it yourself.
 The included tests cover CRUD, persistence, validation, cross-origin write rejection,
 and parameterized SQL. Run them again after editing. A source ZIP is not a record that
 your edited version passed tests. `medha-manifest.json` records the exported source hashes
-and the Studio revision. No credentials, private Medha data, or model weights are included.
+and the Studio revision. No credentials, private Nivo data, or model weights are included.
 """,
     }

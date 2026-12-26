@@ -93,7 +93,7 @@ async def create_report(project_id: str, body: ResearchSearch, db: Db, user: Cur
         "summary": (
             f"Located {len(evidence)} source passages for human review. These are source excerpts, not independently verified conclusions."
             if evidence else
-            "No matching evidence was found in this project's indexed passages. Medha cannot support a conclusion from these sources."
+            "No matching evidence was found in this project's indexed passages. Nivo cannot support a conclusion from these sources."
         ),
         "limitations": [
             "This report extracts matching passages; it does not infer causality, assess study quality, or establish scientific truth.",
@@ -131,7 +131,7 @@ def export_report(project_id: str, report_id: str, db: Db, user: CurrentUser) ->
         return html.escape(value).replace("\r", "").replace("\n", " ")
 
     parts = [
-        "# Medha evidence report", "", f"Research question: {plain(payload['query'])}",
+        "# Nivo evidence report", "", f"Research question: {plain(payload['query'])}",
         f"Project: {plain(payload['project_name'])}", f"Generated: {payload['generated_at']}",
         f"Status: {payload['status']}", "Evidence level: source excerpt; human review pending", "",
         payload["summary"], "", "## Method", "",
@@ -153,8 +153,8 @@ def export_report(project_id: str, report_id: str, db: Db, user: CurrentUser) ->
     parts += ["## Limitations", "", *["- " + item for item in payload["limitations"]], "",
               "## Next steps", "", *["- " + item for item in payload["next_steps"]], "",
               f"Report SHA-256: {payload['report_sha256']}",
-              "Private citation links require access to this Medha project. Source snapshots remain part of this export."]
+              "Private citation links require access to this Nivo project. Source snapshots remain part of this export."]
     return Response("\n".join(parts) + "\n", media_type="text/markdown; charset=utf-8", headers={
-        "Content-Disposition": f'attachment; filename="medha-report-{report_id}.md"',
+        "Content-Disposition": f'attachment; filename="nivo-report-{report_id}.md"',
         "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
     })

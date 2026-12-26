@@ -1,4 +1,4 @@
-# Medha model card
+# Nivo model card
 
 ## Production brain
 
@@ -20,7 +20,7 @@ On 8 December 2026, a local signed-in engineering chat used the 337,632-paramete
 
 ## Native 1B research track
 
-The [Medha 1B runbook](MEDHA_1B_RESEARCH.md) defines a 1,006,751,232-parameter
+The [Nivo 1B runbook](MEDHA_1B_RESEARCH.md) defines a 1,006,751,232-parameter
 random-initialization preset and a local pretraining pipeline. The parameter
 count and a tiny CPU training/resume fixture have been verified. The full 1B
 model has not been trained or validated, and this track does not select a
@@ -28,6 +28,6 @@ production model.
 
 ## Native 1T architecture design
 
-The [Medha 1T design](MEDHA_1T_RESEARCH.md) has 1,001,103,584,256 unique dense
+The [Nivo 1T design](MEDHA_1T_RESEARCH.md) has 1,001,103,584,256 unique dense
 parameters verified on the metadata-only device. It has no trained weights,
 distributed runtime, or measured capability, and is not a production model.

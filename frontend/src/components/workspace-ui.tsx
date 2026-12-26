@@ -79,7 +79,7 @@ export function Brand({ iconOnly = false }: { iconOnly?: boolean }) {
     <svg viewBox="0 0 42 42" width="36" height="36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.7">
       {[0, 60, 120].map(angle => <ellipse key={angle} cx="21" cy="21" rx="8.8" ry="19" transform={`rotate(${angle} 21 21)`} />)}
     </svg>
-    {!iconOnly && <span>Medha</span>}
+    {!iconOnly && <span>Nivo</span>}
   </span>;
 }
 

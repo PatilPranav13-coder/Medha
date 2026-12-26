@@ -1,4 +1,4 @@
-# Medha Intelligence
+# Nivo Intelligence
 
 [INT-02 project continuity](#int-02-project-continuity) extends the INT-01 dispatch and evidence flow below.
 

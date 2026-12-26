@@ -166,7 +166,7 @@ export async function streamPost(
       }
     } catch {
       terminal = true;
-      handlers.onError("Medha received an invalid stream event.");
+      handlers.onError("Nivo received an invalid stream event.");
     }
   };
   try {
@@ -185,7 +185,7 @@ export async function streamPost(
     }
     if (buffer.trim()) consume(buffer);
     if (!terminal) {
-      throw new Error("The response stream ended before Medha confirmed completion. Reopen the conversation to check saved messages.");
+      throw new Error("The response stream ended before Nivo confirmed completion. Reopen the conversation to check saved messages.");
     }
   } finally {
     reader.releaseLock();

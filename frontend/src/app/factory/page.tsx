@@ -125,7 +125,7 @@ function DeveloperPage() {
   const project = requested ? projects.find(item => item.id === requested) : projects[0];
   return <main className={styles.page}>
     <header><Link className={styles.back} href="/"><ArrowLeft size={15} /> Workspace</Link>
-      <div className={styles.masthead}><h1>Medha App Developer</h1>
+      <div className={styles.masthead}><h1>Nivo App Developer</h1>
         {!signedOut && !loading && <div className={styles.projectControls}>
           {projects.length > 0 && <label className={styles.inlineField}><Folder size={16} /><span className="visually-hidden">Project</span>
             <select aria-label="Project" value={project?.id || ""} onChange={e => router.push(href(e.target.value), { scroll: false })}>
@@ -136,7 +136,7 @@ function DeveloperPage() {
       </div>
     </header>
     {loading && <p role="status">Loading projects…</p>}
-    {signedOut && <p className={styles.panel}><Link href="/">Sign in to Medha</Link> to open your App Developer workspace.</p>}
+    {signedOut && <p className={styles.panel}><Link href="/">Sign in to Nivo</Link> to open your App Developer workspace.</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     {create && !signedOut && <form className={`${styles.panel} ${styles.createProject}`} onSubmit={createProject}>
       <label className={styles.field}>Project name<input required maxLength={120} value={name} onChange={e => setName(e.target.value)} autoFocus /></label>

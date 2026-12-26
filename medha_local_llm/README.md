@@ -1,8 +1,12 @@
-# Medha's from-scratch research model
+# Nivo's from-scratch research model
 
 The [unified native model](../docs/UNIFIED_NATIVE_MODEL.md) combines three native decoder checkpoints and a learned router into one artifact served through the main workspace. Its research design supports 100M-, 1B- and 1T-class decoders.
 
-This folder contains an experimental decoder-only Transformer trained from random initialization. Its byte-level BPE tokenizer, RoPE, RMSNorm, SwiGLU, grouped-query attention, KV cache, and versioned checkpoint format are learning and research code. The small model is not Medha's production assistant brain and is not retrained as part of the public-beta work.
+This folder contains an experimental decoder-only Transformer trained from random initialization. Its byte-level BPE tokenizer, RoPE, RMSNorm, SwiGLU, grouped-query attention, KV cache, and versioned checkpoint format are learning and research code. The small model is not Nivo's production assistant brain and is not retrained as part of the public-beta work.
+
+## Tokenization
+
+The [native tokenizer guide](../docs/NIVO_TOKENIZER.md) covers version selection, checkpoint compatibility, protected roles, and the CPU benchmark.
 
 ## Development
 
@@ -33,14 +37,14 @@ Only train on text you own, text with a compatible licence, or material you have
 
 ## Native one-billion-parameter track
 
-The [Medha 1B research runbook](../docs/MEDHA_1B_RESEARCH.md) prepares approved
+The [Nivo 1B research runbook](../docs/MEDHA_1B_RESEARCH.md) prepares approved
 starter-pack records, builds a native tokenizer, and trains the existing
 architecture from random initialization with resumable checkpoints. It is
 separate from the toy chat trainer above and does not supply trained weights.
 
 ## Native one-trillion-parameter design
 
-The separate [Medha 1T design](../docs/MEDHA_1T_RESEARCH.md) verifies about one
+The separate [Nivo 1T design](../docs/MEDHA_1T_RESEARCH.md) verifies about one
 trillion unique dense parameters without allocating weights and estimates a
 sharded state floor. No 1T checkpoint or distributed training runtime is
 included.

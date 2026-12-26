@@ -125,7 +125,7 @@ export default function SettingsPage() {
         <section id="profile">
           <h2>Profile</h2>
           <form className="project-form" onSubmit={save}>
-            <label>Preferred name<input maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder="What should Medha call you?" /></label>
+            <label>Preferred name<input maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder="What should Nivo call you?" /></label>
             <label>Response preferences<textarea maxLength={2000} rows={3} value={preferences} onChange={e => setPreferences(e.target.value)} placeholder="For example, use SI units and show the derivation." /></label>
             <div className="account-actions"><button className="primary-button" disabled={!!busy || (name === account.display_name && preferences === account.response_preferences)}>Save profile</button>{notice("profile")}</div>
           </form>
@@ -133,9 +133,9 @@ export default function SettingsPage() {
         <section id="subscription">
           <h2>Subscription</h2>
           {plan ? <>
-            <div className="account-plan"><strong>{plan.plan === "supporter" ? "Medha Supporter" : "Free workspace"}</strong>
+            <div className="account-plan"><strong>{plan.plan === "supporter" ? "Nivo Supporter" : "Free workspace"}</strong>
               <span>{plan.cancel_at_period_end ? "Cancellation scheduled" : plan.status === "free" ? "Free" : plan.status.replaceAll("_", " ")}</span></div>
-            <p>{plan.checkout_available ? "A recurring Supporter subscription helps fund Medha. Review the price and billing interval at checkout." :
+            <p>{plan.checkout_available ? "A recurring Supporter subscription helps fund Nivo. Review the price and billing interval at checkout." :
               plan.portal_available ? "Manage your payment method, invoices and subscription in the billing portal." : "Paid subscriptions are unavailable on this deployment."}</p>
             <div className="account-actions">
               {plan.checkout_available && <button className="primary-button" disabled={!!busy} onClick={() => billing("checkout")}>View subscription offer</button>}
@@ -157,7 +157,7 @@ export default function SettingsPage() {
           <p>{account.pending_messages.toLocaleString()} pending. Switching off withdraws all pending messages. Editing a message or deleting its chat also removes it from review.</p>
           {notice("privacy")}
           <div className="account-session"><h3>Sessions</h3>
-            {confirmLogout ? <><p>End every Medha session for this account, including this one?</p><div className="account-actions">
+            {confirmLogout ? <><p>End every Nivo session for this account, including this one?</p><div className="account-actions">
               <button className="secondary-button" disabled={!!busy} onClick={() => setConfirmLogout(false)}>Keep sessions</button>
               <button className="primary-button" disabled={!!busy} onClick={() => void perform("sessions", async () => {
                 await api("/api/account/sessions", { method: "DELETE" }); window.location.replace("/");

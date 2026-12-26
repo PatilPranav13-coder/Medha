@@ -34,11 +34,13 @@ def terms(value: str) -> set[str]:
     return set(re.findall(r"[^\W_]{3,}", value.casefold())) - _STOP
 
 
-def _verified(run: FactoryRun) -> bool:
-    if not run.platforms or not verification_passed(run.verification, run.platforms):
+def verified_build(run: FactoryRun) -> bool:
+    """Receipts and project history must describe the same verified source archive."""
+    digest = run.verification.get("source_sha256")
+    if not digest or not run.platforms or not verification_passed(run.verification, run.platforms):
         return False
     try:
-        return run.verification.get("source_sha256") == source_digest(source_zip(run.files))
+        return digest == source_digest(source_zip(run.files))
     except (ValueError, TypeError, UnicodeError):
         return False
 
@@ -116,7 +118,7 @@ def episodes(db: Session, user_id: str, project_id: str | None, query: str) -> l
             if inspected >= 2:
                 continue
             inspected += 1
-            if not _verified(run):
+            if not verified_build(run):
                 continue
             summary += f" passed build checks after {run.repair_rounds} repair rounds."
             # A passing build binds the files. Its approved plan describes

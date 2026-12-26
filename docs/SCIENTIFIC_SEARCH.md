@@ -1,12 +1,12 @@
 # Scientific source discovery
 
-Medha lists bibliographic records and links to their sources. A listing identifies a publication. It cannot establish peer review, the validity of a finding, or what the full text says. Review the original before relying on any scientific claim.
+Nivo lists bibliographic records and links to their sources. A listing identifies a publication. It cannot establish peer review, the validity of a finding, or what the full text says. Review the original before relying on any scientific claim.
 
 ## Using the workspace
 
 - In **Papers**, search for a title, topic or DOI. Crossref is the default catalogue. OpenAlex and Semantic Scholar depend on the existing deployment settings. **Include PubMed** applies to one submission. Checking it adds PubMed to the other enabled providers. The checkbox resets after submission. Provider status distinguishes a completed search, a disabled provider and an unavailable service.
-- In **Research**, set **Web sources** to **Auto** or **Always** and ask “Find PubMed papers on wearable pressure sensors”. The explicit catalogue request uses PubMed alone. With web sources off, the service makes no public request. A disabled, busy or unavailable catalogue produces a notice. Medha does not substitute another index. The same rule applies to an owner-confirmed Intelligence task.
-- Use a short public topic. Medha rejects common private record phrases and credential patterns. Detection is incomplete. Leave out personal data, project secrets and unpublished measurements.
+- In **Research**, set **Web sources** to **Auto** or **Always** and ask “Find PubMed papers on wearable pressure sensors”. The explicit catalogue request uses PubMed alone. With web sources off, the service makes no public request. A disabled, busy or unavailable catalogue produces a notice. Nivo does not substitute another index. The same rule applies to an owner-confirmed Intelligence task.
+- Use a short public topic. Nivo rejects common private record phrases and credential patterns. Detection is incomplete. Leave out personal data, project secrets and unpublished measurements.
 - Open a source to review its original catalogue record. Saving a paper preserves a project snapshot. The RIS export includes known publication precision, retrieval date and any classified type. Saving again does not overwrite an earlier snapshot. Check the current catalogue for corrections and retractions.
 
 ## Operator settings
@@ -26,7 +26,7 @@ A PubMed lookup has a 6.5-second wall limit, including the wait. Both POSTs requ
 
 ## Evidence and limitations
 
-- Publication dates can be a year, a year and month, or a complete date. Invalid calendar dates are discarded. Medha never fills in an unknown month or day for display. Sources that disagree about publication dates get a visible conflict label. Online and print dates can differ legitimately.
+- Publication dates can be a year, a year and month, or a complete date. Invalid calendar dates are discarded. Nivo never fills in an unknown month or day for display. Sources that disagree about publication dates get a visible conflict label. Online and print dates can differ legitimately.
 - Explicit provider labels identify preprints, reviews, commentary, selected original study types and known withdrawals. A generic journal article has an unconfirmed type. A retraction takes precedence when merging records. Conflicting types and known withdrawals remain reviewable in Papers and stay out of Research chat. Coverage depends on the records supplied by each service.
 - DOI matches can combine provider links. An abstract excerpt links back to the provider that supplied it. PubMed ESummary supplies catalogue metadata here. A PubMed-only answer quotes matching titles and lists the corresponding source numbers. Metadata and saved snapshots are untrusted, and a saved copy can be edited by its owner.
 - The ingestion path uses [Crossref metadata](https://www.crossref.org/documentation/retrieve-metadata/rest-api/), [OpenAlex work attributes](https://help.openalex.org/data/works/attributes/) and [Semantic Scholar fields](https://api.semanticscholar.org/api-docs/). A syntactically valid link or date cannot establish factual accuracy.

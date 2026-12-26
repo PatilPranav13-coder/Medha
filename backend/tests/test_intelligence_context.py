@@ -6,6 +6,7 @@ import json
 from dataclasses import replace
 from datetime import timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -231,7 +232,8 @@ def test_factory_uses_reviewed_project_evidence_without_changing_authority(signe
         assert "FastAPI" not in json.dumps(task.context_refs)
 
 
-def test_code_recall_needs_exact_verified_source_and_is_project_local(signed_in, gateway):
+@pytest.mark.parametrize("change", ["modified_source", "missing_digest", "empty_source"])
+def test_code_recall_needs_exact_verified_source_and_is_project_local(signed_in, gateway, change):
     pid, owner = project(signed_in), _owner(signed_in)
     result = submit(signed_in, preview(signed_in, BUILD, project_id=pid), BUILD)
     files = {"src/calculator.ts": "export const capacitance = 3;", "other.ts": "const unrelated = 800;"}
@@ -240,13 +242,25 @@ def test_code_recall_needs_exact_verified_source_and_is_project_local(signed_in,
         run.status, run.files = "completed", files
         run.verification = {"passed": True, "source_sha256": source_digest(source_zip(files)),
                             "checks": [{"status": "passed"}], "builds": [{"platform": "web", "status": "passed"}]}
+    url = f"{ROOT}/{result['id']}"
+    receipt = signed_in.get(url).raise_for_status().json()
+    assert receipt["status"] == "completed" and receipt["verification"]["passed"] is True
     with SessionLocal.begin() as db:
         [excerpt] = episodes(db, owner, pid, "capacitance")
         assert excerpt.kind == "code" and "capacitance" in excerpt.text and "unrelated" not in excerpt.text
         assert not episodes(db, owner, project(signed_in), "capacitance")
-        db.get(FactoryRun, run.id).files = {"other.ts": "const capacitance = 100;"}
+        run = db.get(FactoryRun, run.id)
+        if change == "missing_digest":
+            run.verification = {key: value for key, value in run.verification.items() if key != "source_sha256"}
+        elif change == "empty_source":
+            run.files = {}
+        else:
+            run.files = {"other.ts": "const capacitance = 100;"}
     with SessionLocal() as db:
         assert not episodes(db, owner, pid, "capacitance")
+    receipt = signed_in.get(url).raise_for_status().json()
+    assert receipt["status"] == "failed" and receipt["reason"] == "missing_build_evidence"
+    assert receipt["verification"]["passed"] is False
 
 
 def test_unrelated_technical_notes_do_not_fill_free_space(signed_in, gateway):

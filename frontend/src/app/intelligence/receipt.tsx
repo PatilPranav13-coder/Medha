@@ -58,7 +58,7 @@ export function Plan({ receipt }: { receipt: Receipt }) {
       </dl>
       <List title={breakdown.title} items={breakdown.rows} />
       {context.stage === "preview" && breakdown.rows.length > 0 &&
-        <p className={styles.hint}>Medha checks access and available space again when the task runs.</p>}
+        <p className={styles.hint}>Nivo checks access and available space again when the task runs.</p>}
       {Boolean(context.budget) && breakdown.cost > 0 &&
         <p className={styles.hint}>Estimated context use {breakdown.cost} of {context.budget} units. Billing uses the model’s own token counts.</p>}
       {!!context.conflicts && <p className={styles.hint}>Conflicting memory labels found · {context.conflicts}.

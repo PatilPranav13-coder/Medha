@@ -149,16 +149,16 @@ export default function PaperFinder() {
 
   return <main className={styles.shell}>
     <header className={styles.header}>
-      <Link href="/">← Medha workspace</Link>
+      <Link href="/">← Nivo workspace</Link>
       <Link href="/lab">Computational Lab →</Link>
     </header>
     <section className={styles.intro}>
-      <p>MEDHA RESEARCH / 01</p>
+      <p>NIVO RESEARCH / 01</p>
       <h1>Research Lab</h1>
       <p>Discover literature, read original sources, compare evidence and preserve a reproducible report.</p>
     </section>
     {session === "checking" && <p role="status">Checking your session…</p>}
-    {session === "signed-out" && <p><Link href="/">Sign in to Medha</Link> to search and organise papers.</p>}
+    {session === "signed-out" && <p><Link href="/">Sign in to Nivo</Link> to search and organise papers.</p>}
     {session === "error" && <p role="alert">Could not open the workspace. Check that the API is running and reload.</p>}
     {session === "signed-in" && <>
     <div className={styles.columns}>

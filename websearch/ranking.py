@@ -29,7 +29,7 @@ class _PlainTextParser(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         tag = tag.lower()
         # Publishers number their own bibliography. Those numbers have a
-        # different meaning from the source list returned by Medha.
+        # different meaning from the source list returned by Nivo.
         if self._reference_depth:
             if tag == "sup":
                 self._reference_depth += 1

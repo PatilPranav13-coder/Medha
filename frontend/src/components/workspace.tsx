@@ -412,7 +412,7 @@ export function Workspace() {
         onError: (message) => {
           setStreamMessageId(null);
           setStreamError(message);
-          setMessages((current) => current.map((item) => item.id === temporaryId ? { ...item, content: item.content || `Medha could not finish: ${message}` } : item));
+          setMessages((current) => current.map((item) => item.id === temporaryId ? { ...item, content: item.content || `Nivo could not finish: ${message}` } : item));
         },
       }, controller.signal);
     } catch (error) {
@@ -421,7 +421,7 @@ export function Workspace() {
       } else {
         const message = error instanceof Error ? error.message : "The model request failed.";
         setStreamError(message);
-        setMessages((current) => current.map((item) => item.id === temporaryId ? { ...item, content: item.content || `Medha is not ready: ${message}` } : item));
+        setMessages((current) => current.map((item) => item.id === temporaryId ? { ...item, content: item.content || `Nivo is not ready: ${message}` } : item));
       }
     } finally {
       // Keep navigation locked until the confirmed transcript is installed.
@@ -683,20 +683,20 @@ export function Workspace() {
         <div className="signin-body">
         <section className="signin-card">
           <h1>{authMode === "register" ? "Create your Free account" : "Welcome back"}</h1>
-          <p className="auth-copy">{authMode === "register" ? "Set up your personal workspace." : "Sign in to your Medha workspace."}</p>
+          <p className="auth-copy">{authMode === "register" ? "Set up your personal workspace." : "Sign in to your Nivo workspace."}</p>
           <form className="auth-form" onSubmit={submitAuth}>
             <Credentials key={authMode} registering={authMode === "register"} email={authEmail} password={authPassword}
               setEmail={setAuthEmail} setPassword={setAuthPassword} />
             {authMode === "register" && <span className="field-hint">Use at least 10 characters.</span>}
             {authMode === "register" && <fieldset className="signup-consent">
-              <legend>How Medha uses your data</legend>
+              <legend>How Nivo uses your data</legend>
               <p>{notice?.notice ?? "Loading signup notice…"}</p>
               <label><input type="checkbox" checked={consent} disabled={!notice} required onChange={event => setConsent(event.target.checked)} />I agree to this use of my data.</label>
             </fieldset>}
             {authError && <div className="inline-error" role="alert">{authError}</div>}
             <button className="primary-button auth-submit" disabled={authBusy || (authMode === "register" && (!notice || !consent))}>{authBusy ? <LoaderCircle size={16} className="spin" /> : null}{authMode === "register" ? "Start on Free" : "Sign in"}<ArrowRight size={18} /></button>
           </form>
-          <p className="auth-switch">{authMode === "register" ? "Already have an account?" : "New to Medha?"} <button disabled={authBusy} onClick={() => void switchAuth()}>{authMode === "register" ? "Sign in" : "Create a Free account"}</button></p>
+          <p className="auth-switch">{authMode === "register" ? "Already have an account?" : "New to Nivo?"} <button disabled={authBusy} onClick={() => void switchAuth()}>{authMode === "register" ? "Sign in" : "Create a Free account"}</button></p>
           <div className="auth-security"><ShieldCheck size={16} /> Personal projects are private to your account.</div>
         </section>
         </div>
@@ -710,7 +710,7 @@ export function Workspace() {
   const navigation = (
       <aside className="sidebar">
         <div className="sidebar-head">
-          <button className="wordmark" disabled={busy} onClick={startNewChat} aria-label="Medha home"><Brand /></button>
+          <button className="wordmark" disabled={busy} onClick={startNewChat} aria-label="Nivo home"><Brand /></button>
           <button className="icon-button sidebar-close" onClick={closeDrawer} aria-label="Close sidebar"><X size={17} /></button>
         </div>
         <button className="new-chat-button" disabled={busy} onClick={startNewChat}><Plus size={16} /><span>New conversation</span></button>
@@ -763,7 +763,7 @@ export function Workspace() {
         </div>
         {!term && <>
         <div className="sidebar-section-head"><span>TOOLS</span></div>
-        <Link href={activeProjectId ? `/intelligence?project=${encodeURIComponent(activeProjectId)}` : "/intelligence"} className="mode-nav-item"><Waypoints size={16} /><span>Medha Intelligence</span></Link>
+        <Link href={activeProjectId ? `/intelligence?project=${encodeURIComponent(activeProjectId)}` : "/intelligence"} className="mode-nav-item"><Waypoints size={16} /><span>Nivo Intelligence</span></Link>
         <Link href="/papers" className="mode-nav-item"><BookOpenText size={16} /><span>Paper Finder</span></Link>
         <Link href="/lab" className="mode-nav-item"><Atom size={16} /><span>Computational Lab</span></Link>
         <Link href={activeProjectId ? `/library?project=${activeProjectId}` : "/library"} className="mode-nav-item"><Library size={16} /><span>Project library</span></Link>
@@ -819,7 +819,7 @@ export function Workspace() {
               <button disabled={busy} onClick={showProject}>Create project</button>
             </div>
           </div>}
-          {activeProject && documents.length === 0 && <div className="context-empty"><FileText size={18} /><p>Upload code or research files for Medha to use as project context.</p><button disabled={busy} onClick={attach}>Add a file</button></div>}
+          {activeProject && documents.length === 0 && <div className="context-empty"><FileText size={18} /><p>Upload code or research files for Nivo to use as project context.</p><button disabled={busy} onClick={attach}>Add a file</button></div>}
           {drawer === "context" && visibleUpload && <UploadNotice upload={visibleUpload} dismiss={() => setUpload(null)} />}
           <div className="document-list">{documents.map((file) => <div className="document-row" key={file.id}><span className="file-type"><FileText size={15} /></span><span className="document-meta"><strong title={file.filename}>{file.filename}</strong><small>{fileSize(file.size_bytes)} · {file.chunk_count} passages</small></span><button disabled={busy} onClick={() => void removeDocument(file.id)} className="small-icon-button" title={`Remove ${file.filename}`}><Trash2 size={14} /></button></div>)}</div>
         </section>
@@ -873,7 +873,7 @@ export function Workspace() {
                     <span className="mode-subtitle project-name">{currentMode.name} · {activeProject?.name || "Personal chat"}</span>
                   </button> :
                   <div>
-                    <div className="mode-title">Medha {currentMode.name}</div>
+                    <div className="mode-title">Nivo {currentMode.name}</div>
                     <div className={activeProject ? "mode-subtitle project-name" : "mode-subtitle"}>
                       {activeProject ? activeProject.name : "Technical intelligence workspace"}
                     </div>
@@ -943,7 +943,7 @@ export function Workspace() {
         <div className="composer-area">
           {drawer !== "context" && visibleUpload && <UploadNotice upload={visibleUpload} dismiss={() => setUpload(null)} />}
           {memoryCommand && <div className="provider-callout" id="memory-notice" role="status" style={{ color: "var(--text-soft)", fontSize: "12px" }}>
-            Medha saves accepted memories locally and keeps the chat transcript separately. Web search and data pool sharing are off.
+            Nivo saves accepted memories locally and keeps the chat transcript separately. Web search and data pool sharing are off.
             If enabled, semantic indexing sends the saved fact to the embedding service.
           </div>}
           {user.share_new_messages && !activeProjectId && !memoryCommand && <label className="message-pool-choice">
@@ -951,7 +951,7 @@ export function Workspace() {
             Include this message in the data pool for review
           </label>}
           <form className="composer" onSubmit={(event) => void sendMessage(event)}>
-            <textarea ref={inputRef} value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && !window.matchMedia("(pointer: coarse)").matches) { event.preventDefault(); void sendMessage(); } }} placeholder={`Ask Medha ${currentMode.name.toLowerCase()}…`} rows={1} aria-label="Message Medha" aria-describedby={memoryCommand ? "memory-notice" : undefined} />
+            <textarea ref={inputRef} value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && !window.matchMedia("(pointer: coarse)").matches) { event.preventDefault(); void sendMessage(); } }} placeholder={`Ask Nivo ${currentMode.name.toLowerCase()}…`} rows={1} aria-label="Message Nivo" aria-describedby={memoryCommand ? "memory-notice" : undefined} />
             <div className="composer-bottom">
               <div className="composer-tools">
                 <button className="tool-button" type="button" aria-label="Attach a project file" disabled={busy} onClick={attach} title={activeProject ? `Upload to ${activeProject.name}` : "Choose a project and file"}><FilePlus2 size={18} /><span>Attach</span></button>
@@ -1005,7 +1005,7 @@ export function Workspace() {
         close={() => setEditingChat(null)} onRename={renamedChat} onDelete={() => deletedChat(editingChat.id)} />}
       {attachment && <ProjectAttachment projects={projects} project={activeProject} initialFile={attachment.file} multiple={attachment.multiple}
         hasConversation={!!activeConversationId} onSave={uploadFile} close={() => setAttachment(null)} />}
-      {projectDialog && <Overlay name="Create a project" side="center" close={closeProject}><section className="modal-card"><div className="modal-head"><div><span className="eyebrow">PROJECT WORKSPACE</span><h2 id="project-dialog-title">Create a project</h2></div><button className="icon-button" disabled={saving} onClick={closeProject} aria-label="Close"><X size={17} /></button></div><form className="project-form" onSubmit={(event) => void createProject(event)}><label>Project name<input autoFocus value={projectName} onChange={(event) => setProjectName(event.target.value)} placeholder="e.g. Medha Development" maxLength={120} required /></label><label>Description<textarea value={projectDescription} onChange={(event) => setProjectDescription(event.target.value)} placeholder="What is this project about?" rows={3} maxLength={4000} /></label><label>Project instructions<textarea value={projectInstructions} onChange={(event) => setProjectInstructions(event.target.value)} placeholder="Tell Medha how to approach work in this project." rows={3} maxLength={8000} /></label>{sidebarError && <p className="inline-error" role="alert">{sidebarError}</p>}<div className="modal-actions"><button type="button" className="secondary-button" disabled={saving} onClick={closeProject}>Cancel</button><button className="primary-button" disabled={busy || !projectName.trim()}><Plus size={15} />Create project</button></div></form></section></Overlay>}
+      {projectDialog && <Overlay name="Create a project" side="center" close={closeProject}><section className="modal-card"><div className="modal-head"><div><span className="eyebrow">PROJECT WORKSPACE</span><h2 id="project-dialog-title">Create a project</h2></div><button className="icon-button" disabled={saving} onClick={closeProject} aria-label="Close"><X size={17} /></button></div><form className="project-form" onSubmit={(event) => void createProject(event)}><label>Project name<input autoFocus value={projectName} onChange={(event) => setProjectName(event.target.value)} placeholder="e.g. Nivo Development" maxLength={120} required /></label><label>Description<textarea value={projectDescription} onChange={(event) => setProjectDescription(event.target.value)} placeholder="What is this project about?" rows={3} maxLength={4000} /></label><label>Project instructions<textarea value={projectInstructions} onChange={(event) => setProjectInstructions(event.target.value)} placeholder="Tell Nivo how to approach work in this project." rows={3} maxLength={8000} /></label>{sidebarError && <p className="inline-error" role="alert">{sidebarError}</p>}<div className="modal-actions"><button type="button" className="secondary-button" disabled={saving} onClick={closeProject}>Cancel</button><button className="primary-button" disabled={busy || !projectName.trim()}><Plus size={15} />Create project</button></div></form></section></Overlay>}
     </main>
   );
 }
@@ -1036,7 +1036,7 @@ function MessageRow({
     <article className={`message-row ${isUser ? "from-user" : "from-assistant"}`}>
       <div aria-hidden="true" className={`message-avatar ${isUser ? "user-avatar" : "assistant-avatar"}`}>{isUser ? initial : <Brand iconOnly />}</div>
       <div className="message-main">
-        <div className="message-meta"><strong>{isUser ? "You" : "Medha"}</strong>{!isUser && message.model_name && <span>{message.model_name}</span>}<time>{formatDate(message.created_at)}</time>{streaming && <span className="live-label"><span />GENERATING</span>}</div>
+        <div className="message-meta"><strong>{isUser ? "You" : "Nivo"}</strong>{!isUser && message.model_name && <span>{message.model_name}</span>}<time>{formatDate(message.created_at)}</time>{streaming && <span className="live-label"><span />GENERATING</span>}</div>
         {editing ? <form className="edit-message-form" onSubmit={(event) => { event.preventDefault(); onResend(draft); setEditing(false); }}><textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={Math.min(10, Math.max(3, draft.split("\n").length))} /><div><button type="button" className="secondary-button" onClick={() => { setEditing(false); setDraft(message.content); }}>Cancel</button><button className="primary-button" disabled={!draft.trim()}><Send size={13} />Save & resend</button></div></form> : <div className={`message-content ${isUser ? "user-content" : "assistant-content"}`}>
           {message.content && message.model_provider === "extractive" ? <div style={{ whiteSpace: "pre-wrap" }}>{citationParts(message.content, message.id, message.sources).map((part, index) => part.href ? <a key={index} href={part.href}>{part.value}</a> : part.value)}</div>
             : message.content ? <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, [remarkCitations, { messageId: message.id, sources: message.sources }]]} rehypePlugins={[rehypeHighlight, rehypeKatex]} components={MARKDOWN_COMPONENTS}>{message.content}</ReactMarkdown>

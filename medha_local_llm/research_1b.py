@@ -1,4 +1,4 @@
-"""Describe and verify Medha's from-scratch 1B-class architecture without allocating weights."""
+"""Describe and verify Nivo's from-scratch 1B-class architecture without allocating weights."""
 from __future__ import annotations
 
 import json

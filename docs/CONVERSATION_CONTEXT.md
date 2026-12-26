@@ -4,7 +4,7 @@
 
 Sign in and open a chat. Expand **Conversation context** in the right panel. On a phone, use **Toggle context panel**. The older messages section shows the current extractive summary. **Turn off and erase summary** clears the selection and stops summarization for this chat. After **Enable summaries**, only new exchanges become eligible. Full chat history, recent context, previous answers and the separate Memory list remain available. Delete the conversation to remove its transcript and linked context.
 
-The summary is a collection of selected sentences from your own earlier messages. Medha can miss a detail, carry forward an outdated requirement or omit a question. Check original messages before relying on a value. For an enduring preference use an explicit memory command and review the saved value in Memory.
+The summary is a collection of selected sentences from your own earlier messages. Nivo can miss a detail, carry forward an outdated requirement or omit a question. Check original messages before relying on a value. For an enduring preference use an explicit memory command and review the saved value in Memory.
 
 The label under a completed reply describes the context supplied to the model. It cannot prove that the model understood a statement or used it correctly. A prior count can remain after you remove a memory. Older replies without this information have no label. Extractive fallbacks omit it even if a discarded draft used memories.
 

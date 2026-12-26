@@ -162,7 +162,7 @@ def matching_evidence(question: str, sources: list[Source]) -> list[Source]:
 
 
 def extract_answer(query: str, sources: list[Source]) -> str:
-    # Rank individual sentences. A publisher's own reference numbers cannot become Medha citations.
+    # Rank individual sentences. A publisher's own reference numbers cannot become Nivo citations.
     passages = []
     topic = publication_topic(query)
     if topic is not None:
