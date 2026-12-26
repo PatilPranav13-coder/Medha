@@ -8,18 +8,30 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from backend.medha_brain import OpenAICompatBrain, StubBrain
+from evals.capability.bank import load_tasks
 from evals.capability.compare import compare, main
-from evals.capability.runner import run_suite
+from evals.capability.runner import benchmark_digest, run_suite
 
 
-def _report(model, outcomes, *, gate_passed=True):
+def _report(model, outcomes):
+    tasks = load_tasks()
     rows = [
-        {"id": f"task-{index}", "category": category, "passed": passed, "error_type": None, "checker_note": ""}
-        for index, (category, passed) in enumerate(outcomes)
+        {"id": t["id"], "category": t["category"], "passed": True, "error_type": None, "checker_note": "",
+         "turns_answered": len(t.get("turns", [None]))}
+        for t in tasks
     ]
+    indices = {name: iter([r for r in rows if r["category"] == category])
+               for name, category in (("code", "coding"), ("research", "knowledge_reasoning"))}
+    for name, passed in outcomes:
+        next(indices[name])["passed"] = passed
+    categories = {}
+    for name in {t["category"] for t in tasks}:
+        scores = [r["passed"] for r in rows if r["category"] == name]
+        categories[name] = {"passed": sum(scores), "total": len(scores), "rate": sum(scores) / len(scores)}
     return {
-        "model": model, "provider": "openai_compat", "benchmark_sha256": "a" * 64,
-        "task_count": len(rows), "results": rows, "release_gate": {"passed": gate_passed},
+        "model": model, "provider": "openai_compat", "generation": {},
+        "benchmark_sha256": benchmark_digest(tasks, {}, native=False), "categories": categories,
+        "task_count": len(rows), "results": rows, "release_gate": {"passed": True, "failures": []},
     }
 
 
@@ -29,7 +41,7 @@ class PairedComparisonTests(unittest.TestCase):
         baseline = _report("baseline", [("code", False)] * 8 + [("research", False), ("research", True)])
         baseline["results"].reverse()
         result = compare(candidate, baseline)
-        self.assertEqual(result["overall"], {"wins": 8, "losses": 0, "ties": 2})
+        self.assertEqual(result["overall"], {"wins": 8, "losses": 0, "ties": 202})
         self.assertEqual(result["one_sided_p_value"], 1 / 256)
         self.assertTrue(result["candidate_win_on_task_bank"])
 
@@ -38,10 +50,10 @@ class PairedComparisonTests(unittest.TestCase):
         baseline = _report("baseline", [("code", False)] * 8 + [("research", True)])
         result = compare(candidate, baseline)
         self.assertLess(result["one_sided_p_value"], 0.05)
-        self.assertEqual(result["observed_category_regressions"], ["research"])
+        self.assertEqual(result["observed_category_regressions"], ["knowledge_reasoning"])
         self.assertFalse(result["candidate_win_on_task_bank"])
 
-        candidate["results"][-1]["passed"] = True
+        candidate = _report("candidate", [("code", True)] * 8)
         candidate["release_gate"]["passed"] = False
         self.assertFalse(compare(candidate, baseline)["candidate_win_on_task_bank"])
         few_wins = _report("candidate", [("code", True)] * 4)
@@ -71,6 +83,23 @@ class PairedComparisonTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     compare(candidate, baseline)
 
+    def test_equal_truncation_and_invented_gate_pass_are_not_wins(self):
+        left = _report("one", [("code", True)] * 5)
+        right = _report("two", [("code", False)] * 5)
+        for report in (left, right):
+            report["results"] = [r for r in report["results"] if r["category"] == "coding"][:5]
+            report["task_count"] = 5
+        with self.assertRaises(ValueError):
+            compare(left, right)
+        low = _report("one", [("code", False)] * 39)
+        baseline = _report("two", [("code", False)] * 40)
+        baseline["release_gate"]["passed"] = False
+        with self.assertRaises(ValueError):
+            compare(low, baseline)
+        low["categories"]["coding"].update(rate=1.0, passed=40)
+        with self.assertRaises(ValueError):
+            compare(low, baseline)
+
     def test_cli_keeps_inconclusive_scores_and_reports_invalid_inputs(self):
         with tempfile.TemporaryDirectory() as directory:
             candidate, baseline = Path(directory, "candidate.json"), Path(directory, "baseline.json")
@@ -78,7 +107,7 @@ class PairedComparisonTests(unittest.TestCase):
             baseline.write_text(json.dumps(_report("baseline", [("code", True)])), encoding="utf-8")
             with redirect_stdout(io.StringIO()) as stdout:
                 self.assertEqual(main([str(candidate), str(baseline)]), 1)
-            self.assertEqual(json.loads(stdout.getvalue())["overall"]["ties"], 1)
+            self.assertEqual(json.loads(stdout.getvalue())["overall"]["ties"], 210)
             baseline.write_text("[]", encoding="utf-8")
             with redirect_stderr(io.StringIO()) as stderr:
                 self.assertEqual(main([str(candidate), str(baseline)]), 2)

@@ -285,3 +285,31 @@ Wrap long lines per code block. Copy the original snippet independently of wrapp
 Keep private note contents collapsed until opened. Filter the personal and current project records locally before counting or searching them. Keep the edit form outside the responsive context drawer so a change of screen layout preserves the draft and its original scope. Show that scope when adding, editing or confirming deletion.
 
 Use the effective sharing settings for the search indicator. A saved preference for web search must stay off while the user enters a memory command.
+
+## Native post-training and checked research answers
+
+Use the native decoder, its own tokenizer and a frozen copy of the same checkpoint for preference comparisons. Supervised training uses the existing role mask. Pairwise and online updates score only the final response. A verifier can compare observed values, units, source numbers and missing or conflicting evidence without executing a generated command. Unknown reward types fail closed.
+
+Train and compare experiment candidates in fresh local directories. Keep weights, input records and individual outputs outside Git. A validation or test run must never select a live chat model automatically. See [post-training](NATIVE_POSTTRAINING.md) and the [preference review guide](MEDHA_CONSTITUTION.md).
+
+## Source supervision for measured answers
+
+Keep the study in the native training branch. Use extra attention and token losses only on reviewed training rows. The regular decoder receives just the question at evaluation time. A matching citation or a correct unit alone cannot pass a numerical answer. Record a change in observations separately from a change in specimen names. The latter exposed a transfer failure in every candidate. See the [matched comparison](NATIVE_POSTTRAINING.md#learning-which-row-supports-an-answer).
+
+## Training variation and transfer
+
+Use the same initial checkpoint, targets, tokenizer and sampled records for both arms. Vary the names and prompt lengths only in training for the second arm. Reserve separate transfer labels. Publish each test condition independently so improvements on unfamiliar wording cannot hide losses in numerical accuracy. See the [variation study](NATIVE_POSTTRAINING.md#how-much-does-the-wording-matter).
+
+## Measure the native checkpoint behind chat
+
+Use the canonical native loader for `--brain medha` in the capability and timing commands. The previous experimental adapter could measure a different checkpoint under the requested model label. Bind the run to the loaded bytes, verify every completed turn and count checked replies separately from decoder work. Keep the served release gate distinct because local inference bypasses admission, storage, retrieval and transport. Exclude incomplete and mismatched runs from model comparisons. Keep review text in the private spreadsheet only.
+
+See the [native measurements](NATIVE_CHECKPOINT_EVAL.md) and [reproduction procedure](CAPACITY.md#check-a-local-medha-file).
+
+## Requested physical quantity
+
+A learned formula must pass the arithmetic verifier before the native planner can approve it. Require compatible physical dimensions when the user explicitly names a supported quantity. Keep operand scale checks independent. A mismatch causes abstention, with no substitution of an unverified formula. See the [signed-in regression](NATIVE_QUANTITY_CHECKS.md).
+
+## Evidence for permitting a calculation
+
+Keep the [paired scientific classifier](PAIRED_SCIENCE_EVALUATION.md) offline. Count a matched pair as successful only when the complete question is solved and the incomplete twin is declined. The candidate passed more pairs but gave more unsupported answers than the installed system. Do not replace the installed checkpoint or change the default planner.

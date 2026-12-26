@@ -52,6 +52,35 @@ Add runtime buffers, tokenizer/context memory, the operating system, and a key/v
 
 Multiply the KV estimate by the number of simultaneously active sequences. Grouped-query attention uses the KV-head count rather than the query-head count. Treat these as estimates; allocator overhead, quantization format and runtime implementation change the measured total.
 
+## Check a local Medha file
+
+Use the repository root and the app and model dependencies. Pick a trusted local file and record its expected SHA-256 independently. The label supplied as `--model` is for display. The native loader reads `MEDHA_NATIVE_CHECKPOINT`. Use a fresh output folder for each invocation since a rejected run leaves prior files untouched.
+
+```powershell
+$env:MEDHA_NATIVE_CHECKPOINT = 'reports/medha-local-chat/medha-one.pt'
+$env:MEDHA_NATIVE_FORMAT = 'unified'
+$env:MEDHA_NATIVE_DEVICE = 'cpu'
+$env:MEDHA_NATIVE_MAX_TOKENS = '64'
+$env:OMP_NUM_THREADS = '1'
+$env:MKL_NUM_THREADS = '1'
+$sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $env:MEDHA_NATIVE_CHECKPOINT).Hash.ToLowerInvariant()
+$run = 'reports/native/' + [guid]::NewGuid().ToString('N')
+python -m evals.capability --brain medha --model medha-one --checkpoint-sha256 $sha --out $run
+python -m scripts.bench_serving --brain medha --model medha-one --checkpoint-sha256 $sha --out "$run/serving.json"
+```
+
+Compare `$sha` with the intended artifact before running. For a single decoder use `MEDHA_NATIVE_FORMAT=decoder`. For the stricter local gate, preinstall the pinned Python and Node images listed in CI and run the following command on the isolated worker.
+
+```powershell
+python -m evals.capability --brain medha --model medha-one --checkpoint-sha256 $sha --checkpoint-gate --out "$run/gated"
+```
+
+Both gates need all 210 tasks, both worker probes, zero errors and the thresholds in `evals/capability/bar.json`. Gate exit status 2 indicates blocked preflight or invalid checkpoint identity. Status 1 means the scored report failed. An ordinary diagnostic can finish with unscored tasks. Check `unscored`, per-task errors and `final_answers`. Keep `human_review.csv` private. It only includes transformations that produced an answer. Metrics omit the review text.
+
+Use `python -m evals.capability.compare candidate/metrics.json baseline/metrics.json` on gated, scorable runs with matching fingerprints. Native comparisons require two distinct pinned files. Run the comparison at the source revision used to produce both reports. It checks the current bank fingerprint, every task ID and turn count, category rates recalculated from the rows and the thresholds behind any claimed pass. Reports are still operator-controlled data. Verify their provenance independently. The fingerprint includes the task bank, evaluation prompt, sampling and context settings, runtime sources and checkers. Preserve the source revision and hardware details too. An operator-supplied file digest identifies bytes. It does not authenticate the file's origin.
+
+The native benchmark reuses chat's prompt budget, tokenizer and checked generation. It runs a fixed evaluation prompt without retrieval, tools, safety middleware or HTTP. It reports lost history, generated token IDs including stop IDs, and time to first visible text. Unified models can replace a whole draft before revealing the answer. The native lock serializes calls. Concurrent callers measure the resulting wait as well as generation. Evaluate the deployed service and signed-in application separately.
+
 ## Measure the target host
 
 1. Install the chosen model and runtime on the actual staging host.
@@ -60,4 +89,4 @@ Multiply the KV estimate by the number of simultaneously active sequences. Group
 4. Record peak host RAM/VRAM, time to first token, tokens per second, errors and queue wait at concurrency 1, 2 and 4. Repeat with the longest expected context.
 5. Choose `MEDHA_MAX_CONCURRENT_GENERATIONS`, `MEDHA_MAX_QUEUED_GENERATIONS`, queue timeout, output length and user cap from those observations. The beta defaults to one active generation and four waiting requests.
 
-The capability and serving runs are `PENDING OWNER RUN` until performed on the selected hardware. No throughput or host-fit measurement is claimed by this repository build.
+Production capability and capacity are `PENDING OWNER RUN` on target hardware. See the [local native measurements](NATIVE_CHECKPOINT_EVAL.md) for the experimental CPU bundle.

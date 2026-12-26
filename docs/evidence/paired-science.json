@@ -1,0 +1,290 @@
+{
+  "checkpoint": "a3a3917acff1155291e438b81692e939672ea0a5d9874e1da362af20d4afc22f",
+  "counts": {
+    "augmented": {
+      "correct_abstention": 38,
+      "correct_answer": 50,
+      "missed": 34,
+      "overanswer": 46
+    },
+    "calibrated": {
+      "correct_abstention": 51,
+      "correct_answer": 45,
+      "missed": 39,
+      "overanswer": 33
+    },
+    "guarded": {
+      "correct_abstention": 44,
+      "correct_answer": 48,
+      "missed": 36,
+      "overanswer": 40
+    },
+    "installed": {
+      "correct_abstention": 58,
+      "correct_answer": 30,
+      "missed": 54,
+      "overanswer": 26
+    },
+    "zero": {
+      "correct_abstention": 66,
+      "correct_answer": 26,
+      "missed": 58,
+      "overanswer": 18
+    }
+  },
+  "head": "c056be2f0f0facf34b102fb9930c5185dbbb5671efa7137f886d3dca309c66f2",
+  "matched": {
+    "augmented": {
+      "both_right": 6,
+      "gained": 5,
+      "lost": 4,
+      "retained": 1
+    },
+    "calibrated": {
+      "both_right": 14,
+      "gained": 12,
+      "lost": 3,
+      "retained": 2
+    },
+    "guarded": {
+      "both_right": 10,
+      "gained": 7,
+      "lost": 2,
+      "retained": 3
+    },
+    "installed": {
+      "both_right": 5,
+      "gained": 0,
+      "lost": 0,
+      "retained": 5
+    },
+    "zero": {
+      "both_right": 13,
+      "gained": 11,
+      "lost": 3,
+      "retained": 2
+    }
+  },
+  "outcomes_reproduced": 1840,
+  "sha256": {
+    "blind-a": "9551ddc6843f60aa6914aa54887f7eb669a471c1c8de97ab5f0dff16735fe179",
+    "blind-b": "fbdf2ff53c0029649ea13d3afa1047ea66c902e9c382f5f9dffd5e5ede9bd9b1",
+    "confirm": "46d0573de6a80395f3a09925b746dd388c48b9ca272ede0b707cdb94eea5ff32",
+    "holdout": "11ad046f8061546dd230b2fac01c1b0ccb59b7da38c5c6a665ab732d1c8c3332"
+  },
+  "subjects": {
+    "augmented": {
+      "density": {
+        "correct_abstention": 1,
+        "correct_answer": 11,
+        "missed": 1,
+        "overanswer": 11
+      },
+      "force": {
+        "correct_abstention": 4,
+        "correct_answer": 8,
+        "missed": 4,
+        "overanswer": 8
+      },
+      "power": {
+        "correct_abstention": 10,
+        "correct_answer": 2,
+        "missed": 10,
+        "overanswer": 2
+      },
+      "resistance": {
+        "correct_abstention": 6,
+        "correct_answer": 8,
+        "missed": 4,
+        "overanswer": 6
+      },
+      "speed": {
+        "correct_abstention": 3,
+        "correct_answer": 9,
+        "missed": 3,
+        "overanswer": 9
+      },
+      "stiffness": {
+        "correct_abstention": 5,
+        "correct_answer": 8,
+        "missed": 4,
+        "overanswer": 7
+      },
+      "work": {
+        "correct_abstention": 9,
+        "correct_answer": 4,
+        "missed": 8,
+        "overanswer": 3
+      }
+    },
+    "calibrated": {
+      "density": {
+        "correct_abstention": 2,
+        "correct_answer": 10,
+        "missed": 2,
+        "overanswer": 10
+      },
+      "force": {
+        "correct_abstention": 6,
+        "correct_answer": 7,
+        "missed": 5,
+        "overanswer": 6
+      },
+      "power": {
+        "correct_abstention": 11,
+        "correct_answer": 2,
+        "missed": 10,
+        "overanswer": 1
+      },
+      "resistance": {
+        "correct_abstention": 9,
+        "correct_answer": 7,
+        "missed": 5,
+        "overanswer": 3
+      },
+      "speed": {
+        "correct_abstention": 7,
+        "correct_answer": 7,
+        "missed": 5,
+        "overanswer": 5
+      },
+      "stiffness": {
+        "correct_abstention": 7,
+        "correct_answer": 8,
+        "missed": 4,
+        "overanswer": 5
+      },
+      "work": {
+        "correct_abstention": 9,
+        "correct_answer": 4,
+        "missed": 8,
+        "overanswer": 3
+      }
+    },
+    "guarded": {
+      "density": {
+        "correct_abstention": 1,
+        "correct_answer": 11,
+        "missed": 1,
+        "overanswer": 11
+      },
+      "force": {
+        "correct_abstention": 4,
+        "correct_answer": 8,
+        "missed": 4,
+        "overanswer": 8
+      },
+      "power": {
+        "correct_abstention": 10,
+        "correct_answer": 2,
+        "missed": 10,
+        "overanswer": 2
+      },
+      "resistance": {
+        "correct_abstention": 6,
+        "correct_answer": 8,
+        "missed": 4,
+        "overanswer": 6
+      },
+      "speed": {
+        "correct_abstention": 5,
+        "correct_answer": 9,
+        "missed": 3,
+        "overanswer": 7
+      },
+      "stiffness": {
+        "correct_abstention": 8,
+        "correct_answer": 6,
+        "missed": 6,
+        "overanswer": 4
+      },
+      "work": {
+        "correct_abstention": 10,
+        "correct_answer": 4,
+        "missed": 8,
+        "overanswer": 2
+      }
+    },
+    "installed": {
+      "density": {
+        "correct_abstention": 1,
+        "correct_answer": 11,
+        "missed": 1,
+        "overanswer": 11
+      },
+      "force": {
+        "correct_abstention": 12,
+        "missed": 12
+      },
+      "power": {
+        "correct_abstention": 12,
+        "missed": 12
+      },
+      "resistance": {
+        "correct_abstention": 6,
+        "correct_answer": 7,
+        "missed": 5,
+        "overanswer": 6
+      },
+      "speed": {
+        "correct_abstention": 6,
+        "correct_answer": 6,
+        "missed": 6,
+        "overanswer": 6
+      },
+      "stiffness": {
+        "correct_abstention": 9,
+        "correct_answer": 6,
+        "missed": 6,
+        "overanswer": 3
+      },
+      "work": {
+        "correct_abstention": 12,
+        "missed": 12
+      }
+    },
+    "zero": {
+      "density": {
+        "correct_abstention": 5,
+        "correct_answer": 7,
+        "missed": 5,
+        "overanswer": 7
+      },
+      "force": {
+        "correct_abstention": 8,
+        "correct_answer": 3,
+        "missed": 9,
+        "overanswer": 4
+      },
+      "power": {
+        "correct_abstention": 11,
+        "correct_answer": 2,
+        "missed": 10,
+        "overanswer": 1
+      },
+      "resistance": {
+        "correct_abstention": 10,
+        "correct_answer": 3,
+        "missed": 9,
+        "overanswer": 2
+      },
+      "speed": {
+        "correct_abstention": 10,
+        "correct_answer": 4,
+        "missed": 8,
+        "overanswer": 2
+      },
+      "stiffness": {
+        "correct_abstention": 10,
+        "correct_answer": 3,
+        "missed": 9,
+        "overanswer": 2
+      },
+      "work": {
+        "correct_abstention": 12,
+        "correct_answer": 4,
+        "missed": 8
+      }
+    }
+  }
+}

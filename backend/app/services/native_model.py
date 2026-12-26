@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import codecs
 import hashlib
-from collections.abc import Callable
 import importlib.util
 from collections import OrderedDict
+from collections.abc import Callable
 from contextlib import nullcontext
 from pathlib import Path
 from threading import Event, Lock
@@ -43,7 +43,8 @@ def native_status() -> dict:
         "capability_evaluated": False,
         "kv_cache_storage_dtype": settings.native_kv_cache_dtype,
         "evidence_level": "experimental_checkpoint",
-        "notice": ("Medha automatically selects an internal decoder for each question. The installed bundle is experimental."
+        "notice": ("Medha automatically selects an internal decoder for each question. "
+                   "The installed bundle is experimental."
                    if settings.native_format == "unified" else
                    "Checkpoint inference is experimental. A loaded model is not evidence of research capability."),
         **(_metadata if status == "loaded" else {}),
@@ -67,6 +68,7 @@ def _load() -> tuple:
         return _loaded
     try:
         import torch
+
         from medha_local_llm.model import load_checkpoint
     except ImportError as exc:
         raise ValueError("Install medha_local_llm/requirements.txt to enable native inference.") from exc
@@ -83,7 +85,8 @@ def _load() -> tuple:
             net.to(device)
             window = max(expert.config.block_size for expert in net.experts.values())
             extra = {"format": "unified", "profile": profile, "science_planner": net.science_planner is not None,
-                     "expert_parameters": {key: sum(p.numel() for p in expert.parameters()) for key, expert in net.experts.items()}}
+                     "expert_parameters": {key: sum(p.numel() for p in expert.parameters())
+                                           for key, expert in net.experts.items()}}
             if net.science_planner:
                 planner = net.science_planner
                 heads = (planner.topic, planner.role, *planner.form.values())
@@ -98,6 +101,9 @@ def _load() -> tuple:
     except Exception as exc:
         # Pickle errors can include arbitrary checkpoint strings: expose no raw exception.
         raise ValueError("The native checkpoint is corrupt or incompatible with this model runtime.") from exc
+    # A file replaced between loading and hashing would mislabel the weights.
+    if identity != _file_identity(path):
+        raise ValueError("Native checkpoint changed during loading.")
     _loaded = (net, tokenizer, device)
     _identity = identity
     _metadata = {
@@ -154,6 +160,11 @@ def verify_native() -> dict:
     with _lock:
         _load()
         return native_status()
+
+
+def native_sampling(has_planner: bool) -> dict[str, float | int]:
+    """Keep benchmark receipts and the chat decoder on the same sampling policy."""
+    return {"top_k": 1} if has_planner else {"temperature": 0.7, "top_p": 0.9}
 
 
 def _native_limits(block_size: int) -> tuple[int, int]:
@@ -253,7 +264,7 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
                     net, tokenizer, device, messages, checkpoint_sha256
                 )
             # Use the verified decoder settings for the science planner.
-            sampling = {"top_k": 1} if unified is not None and unified.science_planner else {"temperature": 0.7, "top_p": 0.9}
+            sampling = native_sampling(unified is not None and unified.science_planner is not None)
             # A unified expert can revise the entire draft during checked_answer.
             # Keep that path private until validation finishes.
             stream = _TextStream(on_delta) if on_delta is not None and unified is None else None

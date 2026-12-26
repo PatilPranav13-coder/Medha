@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
@@ -24,6 +24,7 @@ from app.intelligence.routing import RouteUnavailable, capability_registry, sele
 from app.intelligence.understanding import classify
 from app.models import Base, User
 from app.services import native_model
+from backend.medha_brain import GenerationParams, Message, StubBrain
 from evals.capability import runner
 
 
@@ -229,14 +230,20 @@ def test_cache_write_premium_is_reserved_in_preflight(db: Session, monkeypatch: 
 
 def report_fixture(directory: Path, model: str, miss: str) -> dict:
     """Use the actual 210-task report writer with fake generation and offline checks."""
-    def generate(_brain, messages):
-        return messages[-1]["content"].split("Return exactly: ")[-1], 0.01, 0.02
+    conversations = {
+        tuple(task["turns"]): task["expected"] for task in runner.load_tasks() if task["checker"] == "multi_turn"
+    }
+
+    class OfflineBrain(StubBrain):
+        def generate_stream(self, messages: Sequence[Message], params: GenerationParams) -> Iterator[str]:
+            history = tuple(m["content"] for m in messages if m["role"] == "user")
+            yield conversations.get(history, "offline answer")
 
     def check(task, _generated):
         return task["id"] != miss, ""
 
-    with patch.object(runner, "_generate", generate), patch.object(runner, "check_answer", check):
-        report = runner.run_suite(object())
+    with patch.object(runner, "check_answer", check):
+        report = runner.run_suite(OfflineBrain())
     report["provider"] = "openai_compat"
     runner.write_report(model, directory / model, report, release_gate=True)
     assert report["release_gate"]["passed"]
@@ -287,6 +294,7 @@ def test_untrusted_modified_and_incomplete_evidence_cannot_change_ranking(
     assert choose(db) == "fallback"
     first, *others = report["results"]
     for changes in (
+        {"provider": "medha", "checkpoint_gate": {"passed": True, "failures": []}},
         {"provider": "stub"}, {"model": "other"}, {"benchmark_sha256": "0" * 64},
         {"release_gate": {"passed": False, "failures": []}}, {"results": others},
         {"results": [others[0], *others]}, {"results": [{**first, "passed": "false"}, *others]},
