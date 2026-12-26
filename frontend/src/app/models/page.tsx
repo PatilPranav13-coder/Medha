@@ -33,18 +33,18 @@ export default function ModelLab() {
   }
 
   return <main className={styles.shell}>
-    <header className={styles.header}><Link href="/" className={styles.brand}>medha<span>.</span></Link><nav aria-label="Lab navigation"><Link href="/papers">Research</Link><Link href="/lab">Compute</Link><Link href="/">Workspace ↗</Link></nav></header>
+    <header className={styles.header}><Link href="/" className={styles.brand}>nivo<span>.</span></Link><nav aria-label="Lab navigation"><Link href="/papers">Research</Link><Link href="/lab">Compute</Link><Link href="/">Workspace ↗</Link></nav></header>
     <section className={styles.hero}><p className={styles.eyebrow}>MODEL LAB / SYSTEM RECORD</p><h1>Capability is measured.<br /><span>Progress is recorded.</span></h1><p>Inspect the model behind your work, the platform’s current capabilities, and the actions saved to your account.</p></section>
     {error && <div role="alert" className={styles.error}>{error} <Link href="/">Open workspace to sign in</Link></div>}
     {!status && !error && <p role="status">Loading your system record…</p>}
     {status && <>
       <section className={styles.model}>
         <div><p className={styles.eyebrow}>CONFIGURED MODEL</p><h2>{status.model.provider || "No provider"}</h2><p>{status.model.configured ? "Configuration is present. Inference and model quality are separate checks." : "Model configuration is incomplete. Research files and deterministic calculations remain available."}</p><div className={styles.tags}>{status.model.models.map((model) => <span key={model.id}>{model.name}</span>)}</div></div>
-        <div className={styles.native}><h3>Native checkpoint</h3>{status.model.native ? <><p><strong>{status.model.native.status.replaceAll("_", " ")}</strong></p><p>{status.model.native.notice}</p>{status.model.native.parameters && <p>{status.model.native.parameters.toLocaleString()} parameters · {status.model.native.context_tokens} context tokens · {status.model.native.device}</p>}{status.model.native.checkpoint_sha256 && <code>{status.model.native.checkpoint_sha256}</code>}<button onClick={() => void verify()} disabled={checking || !status.model.native.configured}>{checking ? "Loading checkpoint…" : "Verify checkpoint loads"}</button></> : <p>Select the native provider and supply a compatible Medha checkpoint in deployment configuration. No weights are downloaded or trained by this page.</p>}</div>
+        <div className={styles.native}><h3>Native checkpoint</h3>{status.model.native ? <><p><strong>{status.model.native.status.replaceAll("_", " ")}</strong></p><p>{status.model.native.notice}</p>{status.model.native.parameters && <p>{status.model.native.parameters.toLocaleString()} parameters · {status.model.native.context_tokens} context tokens · {status.model.native.device}</p>}{status.model.native.checkpoint_sha256 && <code>{status.model.native.checkpoint_sha256}</code>}<button onClick={() => void verify()} disabled={checking || !status.model.native.configured}>{checking ? "Loading checkpoint…" : "Verify checkpoint loads"}</button></> : <p>Select the native provider and supply a compatible Nivo checkpoint in deployment configuration. No weights are downloaded or trained by this page.</p>}</div>
       </section>
       {status.model.native?.format === "unified" && <section className={styles.card}>
         <h2>{status.model.native.profile === "local-prototype" ? "Installed local prototype" : "Installed research model"}</h2>
-        <p>One checkpoint serves the workspace. For each question, Medha selects a decoder internally.</p>
+        <p>One checkpoint serves the workspace. For each question, Nivo selects a decoder internally.</p>
         <ul>{Object.entries(status.model.native.expert_parameters ?? {}).map(([name, count]) =>
           <li key={name}>{name} decoder · {count.toLocaleString()} parameters</li>)}</ul>
         {status.model.native.planner_parameters !== undefined && <p>Science planner · {status.model.native.planner_parameters.toLocaleString()} learned coefficients</p>}

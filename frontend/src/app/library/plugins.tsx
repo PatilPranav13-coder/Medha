@@ -5,7 +5,7 @@ import { InstalledPlugin, PluginId } from "./types";
 
 const info = {
   chart: { icon: ChartLine, detail: "Plot a series of x,y measurements as an SVG image.", setup: "" },
-  document: { icon: FilePenLine, detail: "Draft a Markdown document with the configured Medha model.", setup: "A text model must be configured on this deployment." },
+  document: { icon: FilePenLine, detail: "Draft a Markdown document with the configured Nivo model.", setup: "A text model must be configured on this deployment." },
   image: { icon: ImageIcon, detail: "Generate a PNG from a prompt with the configured image service.", setup: "An image service must be configured on this deployment." },
 };
 

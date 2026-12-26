@@ -42,7 +42,7 @@ def native_status() -> dict:
         "capability_evaluated": False,
         "kv_cache_storage_dtype": settings.native_kv_cache_dtype,
         "evidence_level": "experimental_checkpoint",
-        "notice": ("Medha automatically selects an internal decoder for each question. The installed bundle is experimental."
+        "notice": ("Nivo automatically selects an internal decoder for each question. The installed bundle is experimental."
                    if settings.native_format == "unified" else
                    "Checkpoint inference is experimental. A loaded model is not evidence of research capability."),
         **(_metadata if status == "loaded" else {}),

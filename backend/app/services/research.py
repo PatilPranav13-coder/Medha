@@ -52,7 +52,7 @@ async def search_preprints(topic: str) -> list[dict[str, str]]:
         try:
             async with httpx.AsyncClient(timeout=5, follow_redirects=False, trust_env=False) as client:
                 async with client.stream("GET", "https://export.arxiv.org/api/query", params=params,
-                                         headers={"User-Agent": "MedhaResearch/2.0", "Accept-Encoding": "identity"}) as res:
+                                         headers={"User-Agent": "NivoResearch/2.0", "Accept-Encoding": "identity"}) as res:
                     if res.status_code != 200 or res.headers.get("Content-Encoding", "identity").lower() != "identity":
                         return []
                     raw = bytearray()
@@ -73,7 +73,7 @@ async def search_academic(query: str, limit: int = 6) -> list[dict[str, str]]:
     if not query.strip():
         return []
     async with httpx.AsyncClient(timeout=7.0, follow_redirects=False, trust_env=False,
-                                 headers={"User-Agent": "MedhaResearch/2.0 (scholarly metadata lookup)"}) as client:
+                                 headers={"User-Agent": "NivoResearch/2.0 (scholarly metadata lookup)"}) as client:
         result = await discover(client, query[:300], limit, openalex=settings.openalex_enabled,
                                 openalex_key=settings.openalex_api_key, semantic_key=settings.semantic_scholar_api_key)
     return [{"title": paper.title, "url": paper.sources[0].url, "authors": ", ".join(paper.authors),

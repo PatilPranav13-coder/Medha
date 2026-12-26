@@ -199,7 +199,7 @@ async def upload_document(
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=422, detail="Medha could not read this file in the selected format.") from exc
+        raise HTTPException(status_code=422, detail="Nivo could not read this file in the selected format.") from exc
     text = text.strip()
     if not text and extension not in {*IMAGE_TYPES, *WORD_TYPES, ".pdf"}:
         raise HTTPException(status_code=422, detail="No readable text was found in this file.")
@@ -258,7 +258,7 @@ def download_original(
     return Response(content, media_type=media_type, headers={
         "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(document.filename, safe='')}",
         "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
-        # Uploaded HTML/SVG must never execute with Medha's authenticated origin.
+        # Uploaded HTML/SVG must never execute with Nivo's authenticated origin.
         "Content-Security-Policy": "sandbox; default-src 'none'",
         "X-Document-SHA256": document.sha256 or "",
     })

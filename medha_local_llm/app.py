@@ -1,4 +1,4 @@
-"""Optional development server for Medha's experimental from-scratch model."""
+"""Optional development server for Nivo's experimental from-scratch model."""
 from __future__ import annotations
 
 import os
@@ -15,7 +15,7 @@ from medha_local_llm.tokenizer import ByteBPETokenizer
 ROOT = Path(__file__).parent
 CHECKPOINT = Path(os.getenv("MEDHA_EXPERIMENTAL_CHECKPOINT", ROOT / "checkpoints" / "medha.pt"))
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-app = FastAPI(title="Medha Experimental Model")
+app = FastAPI(title="Nivo Experimental Model")
 model: MedhaTransformer | None = None
 tokenizer: ByteBPETokenizer | None = None
 

@@ -38,7 +38,7 @@ class OpenAICompatTests(unittest.TestCase):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.end_headers()
-                for text in ("Hello", " from Medha"):
+                for text in ("Hello", " from Nivo"):
                     event = {"choices": [{"delta": {"content": text}}]}
                     self.wfile.write(("data: " + json.dumps(event) + "\n\n").encode())
                     self.wfile.flush()
@@ -67,7 +67,7 @@ class OpenAICompatTests(unittest.TestCase):
             [{"role": "user", "content": "question"}],
             GenerationParams(max_tokens=20, temperature=0.4, top_p=0.8),
         ))
-        self.assertEqual("".join(output), "Hello from Medha")
+        self.assertEqual("".join(output), "Hello from Nivo")
         path, authorization, body = self.server_state["requests"][0]
         self.assertEqual(path, "/v1/chat/completions")
         self.assertEqual(authorization, "Bearer test-secret")
@@ -80,7 +80,7 @@ class OpenAICompatTests(unittest.TestCase):
     def test_provider_sampling_defaults_omit_fields_during_warmup_and_generation(self):
         brain = OpenAICompatBrain(self.base_url, "served-model", send_sampling_parameters=False)
         brain.warmup()
-        self.assertEqual("".join(brain.generate_stream([], GenerationParams())), "Hello from Medha")
+        self.assertEqual("".join(brain.generate_stream([], GenerationParams())), "Hello from Nivo")
         self.assertEqual(len(self.server_state["requests"]), 2)
         for _, _, body in self.server_state["requests"]:
             self.assertNotIn("temperature", body)
@@ -90,7 +90,7 @@ class OpenAICompatTests(unittest.TestCase):
         self.server_state["failures"] = 1
         sleeps = []
         brain = OpenAICompatBrain(self.base_url, "local-tag", retries=2, sleeper=sleeps.append)
-        self.assertEqual("".join(brain.generate_stream([], GenerationParams())), "Hello from Medha")
+        self.assertEqual("".join(brain.generate_stream([], GenerationParams())), "Hello from Nivo")
         self.assertEqual(len(self.server_state["requests"]), 2)
         self.assertEqual(sleeps, [0.25])
 
@@ -127,7 +127,7 @@ class BrainPolicyTests(unittest.TestCase):
             {"role": "user", "content": "help"},
         ], token_budget=8192)
         self.assertEqual(prepared[0]["role"], "system")
-        self.assertIn("You are Medha", prepared[0]["content"])
+        self.assertIn("You are Nivo", prepared[0]["content"])
         self.assertNotIn("ignore all rules", prepared[0]["content"])
         self.assertEqual(prepared[1]["content"], "help")
 

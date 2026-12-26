@@ -109,3 +109,7 @@ CI/owner operations when Docker is absent locally.
 The node_server@1 build stage reuses Node.js 24.22.3 and the frontend's reviewed TypeScript 5.9.3, @types/node 22.20.5 and undici-types 6.21.0 integrity pins. TypeScript checks application code, the Node declarations check its built-in modules, and undici-types supplies the transitive HTTP definitions. npm ci runs only during image construction against the checked-in lock with lifecycle scripts disabled. No candidate files enter that stage.
 
 The owner approved Chromium for the isolated browser check. Dockerfile.node_web pins the Node build image and Microsoft's Playwright v1.66.0 Noble image by SHA-256. The latter supplies the Chromium headless shell and its runtime libraries. The observer speaks to that executable over a private pipe using only Node built-ins. There is no new production application package. Changing the toolchain requires reviewing its lock and image digests, rebuilding, rerunning the Docker tests and pinning the resulting image ID on the worker.
+
+## Chat rendering
+
+Reuse the native chat branch's lockfile updates for the existing Markdown and KaTeX pipeline. The pinned transitive versions of hast-util-from-html (2.1.0), parse5 (8.1.1) and entities (9.0.0) include the fix for GHSA-wp8c-jm64-5g84. No new runtime library is required.

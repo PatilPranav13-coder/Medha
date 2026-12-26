@@ -293,7 +293,7 @@ async def serve_queues(queues: str, once: bool = False):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Separate Docker-capable Medha sandbox worker.")
+    parser = argparse.ArgumentParser(description="Separate Docker-capable Nivo sandbox worker.")
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--queues", choices=("sandbox", "factory", "both"), default="sandbox")
     args = parser.parse_args()

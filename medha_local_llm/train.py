@@ -1,4 +1,4 @@
-"""Train Medha's experimental model from a local text corpus."""
+"""Train Nivo's experimental model from a local text corpus."""
 from __future__ import annotations
 
 import argparse
@@ -13,16 +13,16 @@ ROOT = Path(__file__).parent
 
 
 def parse_conversations(text: str) -> list[list[dict[str, str]]]:
-    """Read the simple User:/Medha: starter format without assuming one pair per file."""
+    """Read the simple User:/Nivo: starter format without assuming one pair per file."""
     conversations: list[list[dict[str, str]]] = []
     pending_user: str | None = None
     for line in text.splitlines():
         if line.startswith("User: "):
             pending_user = line[6:].strip()
-        elif line.startswith("Medha: ") and pending_user is not None:
+        elif line.startswith(("Nivo: ", "Medha: ")) and pending_user is not None:
             conversations.append([
                 {"role": "user", "content": pending_user},
-                {"role": "assistant", "content": line[7:].strip()},
+                {"role": "assistant", "content": line.partition(":")[2].strip()},
             ])
             pending_user = None
     if pending_user is not None:
@@ -31,7 +31,7 @@ def parse_conversations(text: str) -> list[list[dict[str, str]]]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Train the experimental Medha research model.")
+    parser = argparse.ArgumentParser(description="Train the experimental Nivo research model.")
     parser.add_argument("--steps", type=int, default=2500)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
@@ -51,7 +51,7 @@ def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     conversations = parse_conversations(args.corpus.read_text(encoding="utf-8"))
     if not conversations:
-        raise ValueError("The corpus has no User:/Medha: training pairs.")
+        raise ValueError("The corpus has no User:/Nivo: training pairs.")
     tokenizer = ByteBPETokenizer.train(
         (message["content"] for conversation in conversations for message in conversation),
         vocab_size=args.vocab_size,
@@ -94,7 +94,7 @@ def main() -> None:
         if step == 1 or step % 100 == 0:
             print(f"step {step:5d}/{args.steps} | loss {loss.item():.4f}")
     save_checkpoint(args.checkpoint, model, tokenizer)
-    print(f"Saved experimental Medha weights to {args.checkpoint}")
+    print(f"Saved experimental Nivo weights to {args.checkpoint}")
 
 
 if __name__ == "__main__":

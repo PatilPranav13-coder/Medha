@@ -65,7 +65,7 @@ def require_model(model_name: str | None = None) -> str:
         raise AIConfigurationError("MEDHA_AI_PROVIDER must be native, ollama or openai-compatible.")
     selected = model_name or catalog[0]
     if selected not in catalog:
-        raise AIConfigurationError("Select a model listed by Medha's configured model registry.")
+        raise AIConfigurationError("Select a model listed by Nivo's configured model registry.")
     return selected
 
 
@@ -234,7 +234,7 @@ async def stream_chat(
                         if isinstance(token, str) and token:
                             yield token
     except (httpx.TimeoutException, httpx.ConnectError) as exc:
-        raise AIProviderError("Medha could not reach the configured model provider. Check its URL and service status.") from exc
+        raise AIProviderError("Nivo could not reach the configured model provider. Check its URL and service status.") from exc
     except httpx.HTTPError as exc:
         raise AIProviderError("The model provider request failed. Check the provider configuration and logs.") from exc
 

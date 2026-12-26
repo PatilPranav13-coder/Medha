@@ -20,7 +20,7 @@ function ProjectFiles({ project, reply, clearReply }: { project: string; reply: 
   const [result, setResult] = useState<{ key: string; items: LibraryItem[]; has_more: boolean; error?: string } | null>(null);
   const [selected, setSelected] = useState<LibraryItem | null>(null);
   const [notice, setNotice] = useState("");
-  const [replyTitle, setReplyTitle] = useState("Medha reply");
+  const [replyTitle, setReplyTitle] = useState("Nivo reply");
   const [savingReply, setSavingReply] = useState(false);
   const [uploading, setUploading] = useState(false);
   const key = JSON.stringify([search, kind, origin, page, revision]);
@@ -162,7 +162,7 @@ export default function LibraryPage() {
     </header>
     {creating && <form className="lib-new project-form" onSubmit={create}><label>Project name<input autoFocus required maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
       <button className="primary-button" disabled={busy || !name.trim()}>Create project</button></form>}
-    {error && <p role="alert">{error} {auth && <Link href="/">Sign in to Medha</Link>}</p>}
+    {error && <p role="alert">{error} {auth && <Link href="/">Sign in to Nivo</Link>}</p>}
     {loading ? <p role="status">Loading projects…</p> : project ? <ProjectFiles project={project} key={project} reply={reply} clearReply={() => {
       setReply(""); window.history.replaceState(null, "", "/library?project=" + encodeURIComponent(project));
     }} /> :
