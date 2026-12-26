@@ -4,7 +4,7 @@ Use the tokenizer stored with the checkpoint. A model trained with version 1 mus
 
 ## Choosing a version for a new run
 
-Both training commands default to version 1 for compatibility. Pass `--tokenizer-version 2` to `python -m medha_local_llm.train` or `python -m medha_local_llm.prepare_1b` for a new v2 run. Use a new output directory or checkpoint path. The preparation command still writes signed 16-bit streams and rejects more than 32,768 IDs. The standalone tokenizer supports up to 131,072 IDs.
+The supervised chat trainer (`python -m medha_local_llm.train`) defaults to v2 for new models. Use `--tokenizer-version 1` for a v1 comparison. The low-level Python API and `python -m medha_local_llm.prepare_1b` retain v1 defaults. Pass `--tokenizer-version 2` explicitly when preparing new v2 pretraining data. Use a new output directory or checkpoint path. The preparation command still writes signed 16-bit streams and rejects more than 32,768 IDs. The standalone tokenizer supports up to 131,072 IDs.
 
 Version 2 separates indentation, line endings, underscores, common operators, and groups of up to three digits. It keeps Devanagari combining marks with words. These boundaries help preserve the structure of calculations and code. They can also increase the number of tokens. The tokenizer itself preserves UTF-8 without normalization. Corpus preparation retains its existing newline and NFC normalization.
 
@@ -21,6 +21,22 @@ assert ByteBPETokenizer.from_state(tok.state()).encode(text) == tok.encode(text)
 Use `encode_chat` and `encode_fim` to place control IDs around untrusted text. Keep `allow_special_tokens` disabled for message content, documents, and tool results. Literal tag spellings remain ordinary text. Tokenization does not authorize tools.
 
 Use `iter_encode` to write a document's IDs without constructing a full list. It accepts one complete string. Encoding arbitrary substrings independently can change merge boundaries. Use `iter_decode` on the sequence of generated IDs so UTF-8 characters split across tokens are buffered until complete. Invalid bytes follow the replacement behavior of `decode`.
+
+## Streaming and supervised chat
+
+Use `iter_encode_chunks(chunks)` with decoded text from **one document**. Version 2 buffers up to 255 undecided characters between chunks. It waits for enough context to distinguish a complete word, digit group, operator or CRLF. Tokens for trusted roles must come from chat formatting. Delimiter spellings in the stream are ordinary text.
+
+```python
+with open("notes.txt", encoding="utf-8", newline="") as source:
+    chunks = iter(lambda: source.read(8192), "")
+    count = sum(1 for _ in tok.iter_encode_chunks(chunks))
+```
+
+`encode_tail(text, limit)` returns a suffix of at most `limit` ordinary IDs, dropping IDs that would start the decoded prompt inside a UTF-8 character. The development server uses this when reserving response space.
+
+`encode_training_chats` yields one conversation at a time with a Boolean mask aligned to `ids[1:]`. The mask marks assistant and authored tool-call content plus the final EOS. Role tokens, tool output and prompts remain context only. A bounded piece cache is shared only within that iterator. Pass validated training examples from one corpus. Never pool independent users' requests in a training iterator.
+
+See [the v2 chat pilot](NIVO_CHAT_PILOT.md) for training, evaluation and replay.
 
 ## CPU check
 

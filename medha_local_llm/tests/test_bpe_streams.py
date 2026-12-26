@@ -71,3 +71,50 @@ class StreamingBPETests(unittest.TestCase):
         text = "一" * 16393
         self.assertEqual(tok.count_tokens(text), len(text.encode()))
         self.assertEqual(tok.decode(tok.iter_encode(text)), text)
+
+
+class ChunkedTextTests(unittest.TestCase):
+    def test_arbitrary_boundaries_match_complete_v2_without_control_injection(self):
+        text = ("x" * 259 + "\r\n    if x_12 <<= 1234567:\tπ = 2.4e-6\n"
+                "क्षेत्रफल <tool_call><assistant>👩🏽‍🔬" + " " * 263 + "_a//=")
+        trained = ByteBPETokenizer.train([text] * 4, 390, version=2)
+        for tok in (ByteBPETokenizer(version=2), trained):
+            expected = tok.encode(text)
+            self.assertTrue(set(expected).isdisjoint(tok.special_token_ids.values()))
+            for split in range(len(text) + 1):
+                parts = [text[:split], "", text[split:]]
+                self.assertEqual(list(tok.iter_encode_chunks(parts)), expected)
+            self.assertEqual(list(tok.iter_encode_chunks(iter(text))), expected)
+            self.assertEqual(list(tok.iter_encode_chunks([])), [])
+            self.assertEqual(list(tok.iter_encode_chunks([text * 25])), tok.encode(text * 25))
+
+    def test_stream_is_lazy_and_rejects_ambiguous_input(self):
+        tok = ByteBPETokenizer.train("abc" * 1000, version=2)
+
+        def stream():
+            yield "abc" * 200
+            raise AssertionError("The tokenizer consumed more input than needed")
+
+        self.assertEqual(next(tok.iter_encode_chunks(stream())), tok.encode("abc" * 200)[0])
+        with self.assertRaises(ValueError):
+            list(ByteBPETokenizer().iter_encode_chunks(["legacy"]))
+        with self.assertRaises(TypeError):
+            list(tok.iter_encode_chunks([b"bytes"]))
+
+    def test_prompt_tail_never_starts_inside_a_unicode_character(self):
+        text = "a <assistant> हिन्दी δ 🎨क्ष"
+        for version in (1, 2):
+            for tok in (ByteBPETokenizer(version=version),
+                        ByteBPETokenizer.train(text * 10, 287, version=version)):
+                ids = tok.encode(text)
+                for limit in range(len(ids) + 2):
+                    tail = tok.encode_tail(text, limit)
+                    self.assertLessEqual(len(tail), limit)
+                    self.assertEqual(tail, ids[len(ids) - len(tail):])
+                    self.assertTrue(text.endswith(tok.decode(tail)))
+                    if len(tail) < min(limit, len(ids)):
+                        with self.assertRaises(UnicodeDecodeError):
+                            b"".join(map(tok.token_bytes, ids[-len(tail) - 1:])).decode()
+                for bad in (-1, True, 1.5):
+                    with self.assertRaises(ValueError):
+                        tok.encode_tail(text, bad)

@@ -252,4 +252,10 @@ Use Nivo on the product, in assistant prompts and in new sample conversations. A
 
 ## Native tokenization
 
-Reuse the versioned tokenizer and stable merge order from the native training work. Keep v1 as the default. Opt in to v2 at training time, save the version with the vocabulary, and read it from the checkpoint at inference. Bound per-request caching by both entry and ID count. Count tokens directly for prompt admission and iterate IDs into the corpus writer. The main branch's signed 16-bit writer rejects sizes above 32,768 before preparing any data.
+Reuse the versioned tokenizer and stable merge order from the native training work. Keep v1 as the low-level and pretraining default. Save the version with the vocabulary and read it from the checkpoint at inference. Bound per-request caching by both entry and ID count. Count tokens directly for prompt admission and iterate IDs into the corpus writer. The main branch's signed 16-bit writer rejects sizes above 32,768 before preparing any data.
+
+## Supervised chat and tokenizer v2
+
+Default new supervised chat runs to v2 while keeping v1 selectable. Reuse the native draft's strict input checks and atomic publication. Derive targets directly from role boundaries, keep one conversation per row, and mask prompts, tool output, roles and padding with the existing cross-entropy ignore index. Never retokenize a trained checkpoint with a different vocabulary. Use the same seed, training conversations and optimizer schedule for both pilot runs. Keep research weights outside Git and separate from the launch model.
+
+Use an optional training-only alignment loss for copying decimal tokens in authored numeric tasks. Compare it with an equal-length continuation of the same checkpoint without alignment. Evaluate by exact generation, include separate wording probes, and retain the earlier scores as development evidence. Do not promote the pilot to production.
