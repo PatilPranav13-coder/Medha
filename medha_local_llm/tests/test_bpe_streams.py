@@ -97,7 +97,7 @@ class ChunkedTextTests(unittest.TestCase):
 
         self.assertEqual(next(tok.iter_encode_chunks(stream())), tok.encode("abc" * 200)[0])
         with self.assertRaises(ValueError):
-            list(ByteBPETokenizer().iter_encode_chunks(["legacy"]))
+            list(ByteBPETokenizer(version=1).iter_encode_chunks(["legacy"]))
         with self.assertRaises(TypeError):
             list(tok.iter_encode_chunks([b"bytes"]))
 

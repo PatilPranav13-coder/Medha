@@ -29,8 +29,8 @@ class TokenizerTests(unittest.TestCase):
         self.assertEqual(tokenizer.decode(tokenizer.encode(text)), text)
 
     def test_training_is_deterministic_and_compresses_repetition(self):
-        first = ByteBPETokenizer.train(["abab abab", "abab"], vocab_size=270)
-        second = ByteBPETokenizer.train(["abab abab", "abab"], vocab_size=270)
+        first = ByteBPETokenizer.train(["abab abab", "abab"], vocab_size=270, version=1)
+        second = ByteBPETokenizer.train(["abab abab", "abab"], vocab_size=270, version=1)
         self.assertEqual(first.state(), second.state())
         self.assertLess(len(first.encode("abab abab")), len(ByteBPETokenizer().encode("abab abab")))
 
@@ -47,7 +47,7 @@ class TokenizerTests(unittest.TestCase):
 
     def test_invalid_chat_role_is_rejected(self):
         with self.assertRaises(ValueError):
-            ByteBPETokenizer().encode_chat([{"role": "tool", "content": "text"}])
+            ByteBPETokenizer(version=1).encode_chat([{"role": "tool", "content": "text"}])
 
     def test_tokenizer_state_round_trip(self):
         tokenizer = ByteBPETokenizer.train("the same small corpus the same", vocab_size=275)
@@ -59,7 +59,7 @@ class TokenizerTests(unittest.TestCase):
 class ModelTests(unittest.TestCase):
     def setUp(self):
         torch.manual_seed(7)
-        self.tokenizer = ByteBPETokenizer.train("Medha can explain code. Medha can help.", vocab_size=264)
+        self.tokenizer = ByteBPETokenizer.train("Medha can explain code. Medha can help.", vocab_size=264, version=1)
         self.config = ModelConfig(
             vocab_size=self.tokenizer.vocab_size,
             block_size=16,

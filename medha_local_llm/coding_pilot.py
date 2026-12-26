@@ -174,7 +174,7 @@ def run_pilot(output: Path, catalogue: dict, steps: int, diverse_prompts: bool =
     (output / "original-fixtures.json").write_bytes(encoded_fixture)
     torch.set_num_threads(1)
     torch.manual_seed(128)
-    tokenizer = ByteBPETokenizer.train([text for task in train for text in (task.prompt, task.answer)], vocab_size=320)
+    tokenizer = ByteBPETokenizer.train([text for task in train for text in (task.prompt, task.answer)], vocab_size=320, version=1)
     config = ModelConfig(vocab_size=tokenizer.vocab_size, block_size=96, n_embed=48, n_heads=4,
                          n_kv_heads=2, n_layers=2, dropout=0.0)
     model = MedhaTransformer(config)

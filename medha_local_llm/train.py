@@ -13,7 +13,8 @@ import torch
 
 from medha_local_llm.model import MedhaTransformer, ModelConfig, load_checkpoint, save_checkpoint
 from medha_local_llm.numeric_copy import aligned_loss, decimal_ids
-from medha_local_llm.tokenizer import ByteBPETokenizer
+from medha_local_llm.tokenizer import ByteBPETokenizer, TOKENIZER_VERSION
+from medha_local_llm.tokenizer_corpus import load_corpus
 
 ROOT = Path(__file__).parent
 Conversation = list[dict[str, str]]
@@ -149,7 +150,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--n-layers", type=int, default=6)
     parser.add_argument("--checkpoint", type=Path, default=ROOT / "checkpoints" / "medha.pt")
     parser.add_argument("--corpus", type=Path, default=ROOT / "data" / "training.txt")
-    parser.add_argument("--tokenizer-version", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--tokenizer-version", type=int, choices=(1, 2), default=TOKENIZER_VERSION)
+    parser.add_argument("--tokenizer-corpus", type=Path,
+                        help="Optional weighted local UTF-8 manifest for BPE only. --corpus supplies chat examples.")
     parser.add_argument("--format", choices=("text", "jsonl"), default="text")
     parser.add_argument("--warm-start", type=Path, help="Load the paired model and vocabulary with a fresh optimizer.")
     parser.add_argument("--numeric-copy-weight", type=float, default=0.0,
@@ -164,6 +167,8 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--numeric-copy-weight must be finite and nonnegative.")
     if args.numeric_copy_weight and args.tokenizer_version != 2:
         parser.error("Numeric alignment requires tokenizer version 2.")
+    if args.warm_start and args.tokenizer_corpus:
+        parser.error("A warm start must reuse the checkpoint vocabulary. Omit --tokenizer-corpus.")
     if args.warm_start and args.warm_start.resolve() == args.checkpoint.resolve():
         parser.error("Use a separate output path to preserve the source checkpoint.")
     if args.checkpoint.resolve() == args.corpus.resolve():
@@ -179,6 +184,7 @@ def main(argv: list[str] | None = None) -> None:
     digest = hashlib.sha256(raw).hexdigest()
     del raw
     source_digest = None
+    vocabulary_digest = None
     if args.warm_start:
         with args.warm_start.open("rb") as stream:
             source_digest = hashlib.file_digest(stream, "sha256").hexdigest()
@@ -187,10 +193,19 @@ def main(argv: list[str] | None = None) -> None:
             parser.error("The tokenizer version must match the source checkpoint.")
         config = model.config
     else:
-        tokenizer = ByteBPETokenizer.train(
-            (message["content"] for conversation in conversations for message in conversation),
-            vocab_size=args.vocab_size, version=args.tokenizer_version,
-        )
+        if args.tokenizer_corpus:
+            corpus = load_corpus(args.tokenizer_corpus)
+            sources = {doc.source for doc in corpus.training + corpus.heldout}
+            if args.checkpoint.resolve() in sources | {args.tokenizer_corpus.resolve()}:
+                parser.error("The checkpoint must not replace a tokenizer corpus file.")
+            tokenizer = corpus.fit(args.vocab_size, version=args.tokenizer_version)
+            vocabulary_digest = corpus.training_sha256
+            del corpus
+        else:
+            tokenizer = ByteBPETokenizer.train(
+                (message["content"] for conversation in conversations for message in conversation),
+                vocab_size=args.vocab_size, version=args.tokenizer_version,
+            )
         config = ModelConfig(
             vocab_size=tokenizer.vocab_size,
             block_size=args.block_size,
@@ -236,6 +251,7 @@ def main(argv: list[str] | None = None) -> None:
         "corpus_sha256": digest, "examples": len(inputs), "tokenizer_version": tokenizer.version,
         "seed": 42, "steps": args.steps, "batch_size": args.batch_size,
         "initial_learning_rate": args.learning_rate, "schedule": "cosine to 10%",
+        "tokenizer_corpus_sha256": vocabulary_digest,
         "warm_start_sha256": source_digest, "numeric_copy_weight": args.numeric_copy_weight,
         "supervised_targets_seen": supervised, "device": str(device), "torch": str(torch.__version__),
     }

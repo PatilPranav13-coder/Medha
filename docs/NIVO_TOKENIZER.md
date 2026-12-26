@@ -4,9 +4,21 @@ Use the tokenizer stored with the checkpoint. A model trained with version 1 mus
 
 ## Choosing a version for a new run
 
-The supervised chat trainer (`python -m medha_local_llm.train`) defaults to v2 for new models. Use `--tokenizer-version 1` for a v1 comparison. The low-level Python API and `python -m medha_local_llm.prepare_1b` retain v1 defaults. Pass `--tokenizer-version 2` explicitly when preparing new v2 pretraining data. Use a new output directory or checkpoint path. The preparation command still writes signed 16-bit streams and rejects more than 32,768 IDs. The standalone tokenizer supports up to 131,072 IDs.
+New Python API calls and supervised chat runs default to version 2. Use `version=1` or `--tokenizer-version 1` for legacy training. The pretraining stream writer (`python -m medha_local_llm.prepare_1b`) keeps its v1 default. Select `--tokenizer-version 2` explicitly for new v2 streams. The writer's signed 16-bit format caps the vocabulary at 32,768 IDs.
 
-Version 2 separates indentation, line endings, underscores, common operators, and groups of up to three digits. It keeps Devanagari combining marks with words. These boundaries help preserve the structure of calculations and code. They can also increase the number of tokens. The tokenizer itself preserves UTF-8 without normalization. Corpus preparation retains its existing newline and NFC normalization.
+| Stored state | Boundaries | Minimum vocabulary |
+| --- | --- | ---: |
+| v1 | Original unbounded regular expression | 262 |
+| v2 without a splitter field | Original v2 code and Devanagari pattern | 271 |
+| v2 with `"splitter": "unicode"` | Space-prefixed words and Unicode marks | 271 |
+
+The loader preserves the original state on re-save. Update readers before deploying newly tagged vocabularies. Earlier readers can ignore the extra field and split text incorrectly. Never add the tag by hand to an existing model.
+
+The minimum covers 256 bytes and all reserved IDs. It learns zero merges. Smaller requests raise an error. The standalone upper limit is 131,072. BPE can stop below the requested size when too few pairs meet the frequency threshold.
+
+The Unicode splitter groups the final ordinary space with the next word, so `"    if"` splits into `"   "` and `" if"`. It keeps combining marks (Mn, Mc and Me) and ZWJ/ZWNJ with letters across scripts. It separates tabs, CRLF, underscores, common operators and groups of up to three digits. It handles common joined emoji and flag pairs. This is a bounded lexical split, with no guarantee of full Unicode grapheme segmentation. Very long clusters can cross the 256-code-point limit. The installed Python Unicode database determines character classes. Pin the Python runtime to reproduce boundaries exactly.
+
+The tokenizer preserves original UTF-8 without normalization. The separate pretraining stream writer retains its existing input normalization.
 
 ```python
 from medha_local_llm.tokenizer import ByteBPETokenizer
@@ -24,7 +36,7 @@ Use `iter_encode` to write a document's IDs without constructing a full list. It
 
 ## Streaming and supervised chat
 
-Use `iter_encode_chunks(chunks)` with decoded text from **one document**. Version 2 buffers up to 255 undecided characters between chunks. It waits for enough context to distinguish a complete word, digit group, operator or CRLF. Tokens for trusted roles must come from chat formatting. Delimiter spellings in the stream are ordinary text.
+Use `iter_encode_chunks(chunks)` with decoded text from **one document**. Version 2 buffers up to 256 undecided characters between chunks. It waits for enough context to distinguish a complete word, digit group, operator or CRLF. Tokens for trusted roles must come from chat formatting. Delimiter spellings in the stream are ordinary text.
 
 ```python
 with open("notes.txt", encoding="utf-8", newline="") as source:
@@ -38,13 +50,38 @@ with open("notes.txt", encoding="utf-8", newline="") as source:
 
 See [the v2 chat pilot](NIVO_CHAT_PILOT.md) for training, evaluation and replay.
 
-## CPU check
+## Train and evaluate on local files
 
-Run `python -m medha_local_llm.bench_tokenizer_paths`. The script fits a deterministic 518-entry vocabulary on synthetic samples, checks round trips, records ID digests, and measures the median of seven warmed encoding calls. The count probe measures peak Python allocations during prompt sizing with the input and vocabulary already loaded. It does not measure total process memory.
+Create a JSON manifest next to UTF-8 text or source files. Each label can identify a language or code domain. Relative paths resolve from the manifest directory.
 
-Two local runs used the same script on the [native draft](https://github.com/PatilPranav13-coder/Medha/blob/f82f0e2521b48c5b57e19274b804d88e131dbb87/medha_local_llm/tokenizer.py) and the new code, reversing the order on the second run. ID digests matched for all six version and fixture combinations.
+```json
+{
+  "en": {"train": ["en.txt"], "heldout": ["en-test.txt"]},
+  "hi": {"weight": 2, "train": ["hi-a.txt", "hi-b.txt"], "heldout": ["hi-test.txt"]},
+  "python": {"train": ["sample.py"], "heldout": ["different.py"]}
+}
+```
 
-| Version 2 fixture | Draft | New |
+`weight` is a positive integer, default 1. Weight 2 doubles all training counts for that language without duplicating the files. Larger files still contribute more text. Held-out files are optional for training, required per language for evaluation and always scored once regardless of weight. The loader rejects duplicate whole files after NFC, line-ending and outer whitespace normalization. It does not detect overlapping passages or translations. Make the split by source before preparing the files. Both the corpus snapshot and the trainer's pair index use RAM.
+
+```bash
+python -m medha_local_llm.tokenizer_corpus mix.json --vocab-size 8192 --output vocab.json
+python -m medha_local_llm.eval_tokenizer mix.json --sizes 4096 8192 16384 32768 --repeats 3 > results.json
+```
+
+Neither command starts model training or downloads data. The first creates a new file and refuses to overwrite one. Load it with `ByteBPETokenizer.from_state(json.loads(path.read_text()))`. The second fits a fresh tokenizer per size and reports actual vocabulary size, fit time, per-language encoding time, tokens per 1,000 Unicode code points and the fraction of files decoded exactly. It exits unsuccessfully on a round-trip failure. See the [held-out comparison and corpus recipe](NIVO_TOKENIZER_EVAL.md).
+
+In the supervised chat trainer, `--tokenizer-corpus mix.json` fits BPE from the training files while `--corpus` still supplies model examples. Without the new option, BPE learns from training messages as before. A warm start always reuses the saved tokenizer and rejects a replacement manifest.
+
+## Historical CPU check
+
+The following numbers describe the previous v2 boundaries. See the [held-out comparison](NIVO_TOKENIZER_EVAL.md) for the Unicode splitter.
+
+At revision `de19746`, run `python -m medha_local_llm.bench_tokenizer_paths`. The script fits a deterministic 518-entry vocabulary on synthetic samples, checks round trips, records ID digests, and measures the median of seven warmed encoding calls. The count probe measures peak Python allocations during prompt sizing with the input and vocabulary already loaded. It does not measure total process memory.
+
+Two local runs used the same script on the [native draft](https://github.com/PatilPranav13-coder/Medha/blob/f82f0e2521b48c5b57e19274b804d88e131dbb87/medha_local_llm/tokenizer.py) and `de19746`, reversing the order on the second run. ID digests matched for all six version and fixture combinations.
+
+| Version 2 fixture | Draft | de19746 |
 | --- | ---: | ---: |
 | Mixed code and multilingual text, 35,040 bytes | 10.32–12.51 ms | 7.72–9.33 ms |
 | Synthetic long identifiers, 20,543 bytes | 360.67–367.41 ms | 22.57–24.35 ms |

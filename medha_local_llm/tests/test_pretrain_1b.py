@@ -45,8 +45,8 @@ class NativeTrainingTests(unittest.TestCase):
 
     def test_weighted_bpe_matches_existing_exact_merge_order(self):
         source = "habab habab café café हे हे हे -- --"
-        expected = ByteBPETokenizer.train(source, vocab_size=286)
-        self.assertEqual(learn_bpe(Counter(_PRETOKEN.findall(source)), 286).state(), expected.state())
+        expected = ByteBPETokenizer.train(source, vocab_size=286, version=1)
+        self.assertEqual(learn_bpe(Counter(_PRETOKEN.findall(source)), 286, version=1).state(), expected.state())
 
     def test_test_split_never_affects_tokenizer_or_training_files(self):
         self.write(self.train_row, self.validation_row, self.test_row)

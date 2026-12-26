@@ -4,6 +4,8 @@ This CPU experiment uses a native 366,240-parameter Transformer with three layer
 
 ## Reproduce
 
+Use revision `de19746` to retrain with the historical v2 split. New runs use [Unicode word boundaries](NIVO_TOKENIZER.md). Replaying a stored checkpoint retains its own split.
+
 Run from the repository root in the existing PyTorch environment. Use a new output directory per run. The example commands use a single CPU thread and seed 42. Each stage takes 1,600 optimizer steps with 16 examples per batch. The two continuation runs start from the same saved v2 weights, tokenizer and training rows. They reset AdamW and the cosine learning rate schedule. There is no optimizer-state resume.
 
 ```bash
