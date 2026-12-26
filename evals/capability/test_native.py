@@ -17,6 +17,7 @@ from unittest.mock import Mock, patch
 
 from backend.medha_brain import StubBrain
 from evals.capability import __main__ as cli
+from evals.capability.bank import load_tasks
 from evals.capability.compare import compare
 from evals.capability.inference import CheckpointError, NativeCheckpoint
 from evals.capability.runner import make_brain, run_suite, write_report
@@ -122,7 +123,7 @@ class EvidenceTests(unittest.TestCase):
             report["provider"] = "medha"
             write_report("one", Path(directory) / "one", report, checkpoint_gate=True)
             self.assertNotIn("release_gate", report)
-            self.assertIn("Expected the complete starter task bank in order", report["checkpoint_gate"]["failures"])
+            self.assertIn("Expected the complete starter task bank", report["checkpoint_gate"]["failures"])
             self.assertNotIn("one (", Path(directory, "comparison.md").read_text("utf-8"))
         with self.assertRaises(CheckpointError):
             make_brain("stub", "fixture", checkpoint_sha256=DIGEST)
@@ -131,14 +132,15 @@ class EvidenceTests(unittest.TestCase):
 
     def test_comparison_rejects_relabelled_mixed_and_unpinned_weights(self):
         def report(name, digest):
-            return dict(run_suite(_brain(digest), [TASK]), model=name,
-                        provider="medha", checkpoint_gate={"passed": False})
+            with patch("evals.capability.runner.check_answer", return_value=(False, "")):
+                return dict(run_suite(_brain(digest)), model=name,
+                            provider="medha", checkpoint_gate={"passed": False})
 
         left = report("candidate", DIGEST)
         with self.assertRaises(ValueError):
             compare(left, report("alias", DIGEST))
         right = report("baseline", "b" * 64)
-        self.assertEqual(compare(left, right)["overall"]["ties"], 1)
+        self.assertEqual(compare(left, right)["overall"]["ties"], len(load_tasks()))
         right["native"]["pinned"] = False
         with self.assertRaises(ValueError):
             compare(left, right)

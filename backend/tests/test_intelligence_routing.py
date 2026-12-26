@@ -230,9 +230,14 @@ def test_cache_write_premium_is_reserved_in_preflight(db: Session, monkeypatch: 
 
 def report_fixture(directory: Path, model: str, miss: str) -> dict:
     """Use the actual 210-task report writer with fake generation and offline checks."""
+    conversations = {
+        tuple(task["turns"]): task["expected"] for task in runner.load_tasks() if task["checker"] == "multi_turn"
+    }
+
     class OfflineBrain(StubBrain):
         def generate_stream(self, messages: Sequence[Message], params: GenerationParams) -> Iterator[str]:
-            yield messages[-1]["content"].split("Return exactly: ")[-1]
+            history = tuple(m["content"] for m in messages if m["role"] == "user")
+            yield conversations.get(history, "offline answer")
 
     def check(task, _generated):
         return task["id"] != miss, ""

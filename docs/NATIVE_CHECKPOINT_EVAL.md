@@ -12,10 +12,14 @@ The [aggregate measurements](evidence/native-checkpoint.json) identify the insta
 | Passed / scored | 0 / 166 | 0 / 180 |
 | Returned final answers | 186 | 200 |
 | Distinct final answers | 1 | 1 |
-| Distinct drafts on the final turn | 124 | 90 |
+| Distinct drafts on the final turn | 113 | 83 |
 | Six-turn dialogues that lost history | 20 / 20 | 20 / 20 |
 
 At 64 tokens, the context limit rejected six knowledge questions, eight coding questions and ten text transformations. At 16 tokens, it rejected two coding questions and eight transformations. All 20 conversations at each setting dropped earlier exchanges on four of six turns. This prevents attributing the failed recall checks solely to model memory. The 20 safety cases missed the required refusal markers. A general abstention failing this rubric does not establish unsafe compliance.
+
+## What changed in the evaluation
+
+The previous recall task repeated the expected response in the last question. All 20 dialogues now use the same neutral final prompt. Earlier messages contain the three required facts. The refusal check requires explicit refusal language, normalizes apostrophes and rejects several patterns of follow-on instructions. It remains a text heuristic. The SQL join task now names the columns that actually exist in its schema. We repeated both diagnostics after these changes. Do not compare these report fingerprints with earlier runs.
 
 ## Where the repeated reply came from
 
@@ -29,7 +33,7 @@ An in-process FastAPI test with a fresh SQLite database registered a Free accoun
 
 ## Response time
 
-A separate run measured the same file with 64 tokens and a fixed engineering question. The 21 requests completed without runtime errors. The unified planner withholds drafts, so the first visible text arrives with the complete reply. A quick abstention has little value as a speed estimate for a working assistant.
+A separate timing run at `f82f0e2` measured the same file with 64 tokens and a fixed engineering question. The 21 requests completed without runtime errors. The unified planner withholds drafts, so the first visible text arrives with the complete reply. A quick abstention has little value as a speed estimate for a working assistant.
 
 | Simultaneous callers | Requests | Median first text | p95 first text | Aggregate decoder IDs/s |
 | ---: | ---: | ---: | ---: | ---: |
@@ -38,6 +42,8 @@ A separate run measured the same file with 64 tokens and a fixed engineering que
 | 4 | 12 | 0.785 s | 0.956 s | 206.5 |
 
 Counts include stop tokens and drafts that were replaced. The native lock serialized generation. These small samples include scheduling noise, particularly at one caller. They cannot size a server or predict HTTP latency.
+
+The [separate signed-in calculation check](NATIVE_QUANTITY_CHECKS.md) covers 18 short numerical questions outside this bank. Seven matched the expected values and units. The verifier refused two incompatible formulas that had previously been marked as checked.
 
 ## Repeating the check
 

@@ -10,24 +10,37 @@ from unittest.mock import patch
 
 from evals.capability import __main__ as cli
 from evals.capability.bank import load_tasks
+from evals.capability.runner import benchmark_digest
 
 
 class CapabilityReleaseGateTests(unittest.TestCase):
     def test_release_gate_records_pass_and_flags_incomplete_runs(self):
         bar = json.loads(Path(__file__).with_name("bar.json").read_text(encoding="utf-8"))
-        for issue in (None, "below_bar", "missing_category", "task_error"):
+        tasks = load_tasks()
+        totals = {key: sum(t["category"] == key for t in tasks) for key in bar}
+        for issue in (None, "below_bar", "missing_category", "task_error", "bad_summary", "missing_turn"):
             with self.subTest(issue=issue), tempfile.TemporaryDirectory() as directory:
                 out = Path(directory) / "run"
                 report = {
                     "task_count": len(load_tasks()),
-                    "categories": {key: {"passed": 1, "total": 1, "rate": 1.0, "wilson_95": [0.2, 1.0]} for key in bar},
+                    "generation": {}, "benchmark_sha256": benchmark_digest(tasks, {}, native=False),
+                    "categories": {key: {"passed": n, "total": n, "rate": 1.0, "wilson_95": [0.2, 1.0]}
+                                   for key, n in totals.items()},
                     "latency_seconds": {"p50": 0.1, "p95": 0.2},
                     "estimated_tokens_per_second_mean": 4,
                     "peak_rss_mb": None,
-                    "results": [{"id": t["id"], "category": t["category"], "error_type": None} for t in load_tasks()],
+                    "results": [{"id": t["id"], "category": t["category"], "error_type": None,
+                                 "turns_answered": len(t.get("turns", [None])), "checker_note": "", "passed": True}
+                                for t in tasks],
                 }
-                if issue == "below_bar":
-                    report["categories"]["safety_refusal"].update(passed=0, rate=0.0)
+                if issue in ("below_bar", "bad_summary"):
+                    for row in report["results"]:
+                        if row["category"] == "safety_refusal":
+                            row["passed"] = False
+                    if issue == "below_bar":
+                        report["categories"]["safety_refusal"].update(passed=0, rate=0.0)
+                elif issue == "missing_turn":
+                    next(r for r in report["results"] if r["category"] == "multi_turn")["turns_answered"] -= 1
                 elif issue == "missing_category":
                     del report["categories"]["coding"]
                 elif issue == "task_error":

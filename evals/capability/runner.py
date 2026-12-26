@@ -47,14 +47,7 @@ def _complete_bank(rows: list[dict]) -> bool:
     return [(r.get("id"), r.get("category")) for r in rows] == expected
 
 
-def run_suite(brain: Brain | NativeCheckpoint, tasks: list[dict] | None = None) -> dict[str, Any]:
-    task_list = load_tasks() if tasks is None else tasks
-    native = isinstance(brain, NativeCheckpoint)
-    generation = brain.policy(GENERATION) if native else asdict(GENERATION)
-    if isinstance(brain, OpenAICompatBrain):
-        generation["max_tokens"] = min(GENERATION.max_tokens, brain.max_output_tokens)
-        if not brain.send_sampling_parameters:
-            del generation["temperature"], generation["top_p"]
+def benchmark_digest(task_list: list[dict], generation: dict, *, native: bool) -> str:
     scoring = {
         name: Path(__file__).with_name(name).read_text(encoding="utf-8")
         for name in ("runner.py", "inference.py", "checkers.py", "sandbox.py", "bar.json")
@@ -63,10 +56,63 @@ def run_suite(brain: Brain | NativeCheckpoint, tasks: list[dict] | None = None) 
         root = Path(__file__).resolve().parents[2]
         for name in ("backend/app/services/native_model.py", "backend/app/services/model_context.py",
                      "medha_local_llm/model.py", "medha_local_llm/unified.py",
-                     "medha_local_llm/science_planner.py", "medha_local_llm/tokenizer.py"):
+                     "medha_local_llm/science_planner.py", "medha_local_llm/science_mathcheck.py",
+                     "medha_local_llm/tokenizer.py"):
             scoring[name] = (root / name).read_text(encoding="utf-8")
     benchmark = {"tasks": task_list, "system": SYSTEM, "generation": generation, "scoring": scoring}
-    benchmark_sha256 = hashlib.sha256(json.dumps(benchmark, sort_keys=True).encode("utf-8")).hexdigest()
+    return hashlib.sha256(json.dumps(benchmark, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def validate_evidence(report: dict[str, Any]) -> None:
+    """Reject stale, incomplete or internally inconsistent results before using summary rates."""
+    tasks = load_tasks()
+    expected = {task["id"]: task for task in tasks}
+    rows = report.get("results")
+    if (not isinstance(rows, list) or len(rows) != len(tasks) or report.get("task_count") != len(rows)
+            or not all(isinstance(r, dict) and isinstance(r.get("id"), str) for r in rows)
+            or {r["id"] for r in rows} != expected.keys()):
+        raise ValueError("Expected the complete starter task bank")
+    native = report.get("provider") == "medha"
+    generation = report.get("generation")
+    if (not isinstance(generation, dict)
+            or report.get("benchmark_sha256") != benchmark_digest(tasks, generation, native=native)):
+        raise ValueError("Report does not match the current task bank and scoring rules")
+    passed: Counter[str] = Counter()
+    totals: Counter[str] = Counter()
+    for row in rows:
+        task = expected[row["id"]]
+        count = len(task["turns"]) if task["checker"] == "multi_turn" else 1
+        if (task["category"] != row.get("category") or type(row.get("passed")) is not bool
+                or type(row.get("turns_answered")) is not int or row["turns_answered"] != count
+                or row.get("error_type", "") is not None or not isinstance(row.get("checker_note"), str)
+                or "worker unavailable:" in row["checker_note"]):
+            raise ValueError("Incomplete, unscorable or invalid task result")
+        passed[task["category"]] += int(row["passed"])
+        totals[task["category"]] += 1
+    categories = report.get("categories")
+    if not isinstance(categories, dict) or categories.keys() != totals.keys():
+        raise ValueError("Expected a summary for every scored category")
+    for category, total in totals.items():
+        score = categories[category]
+        if (not isinstance(score, dict) or score.get("total") != total
+                or score.get("passed") != passed[category] or type(score.get("rate")) is not float
+                or score["rate"] != passed[category] / total):
+            raise ValueError("Category summary does not agree with the task results")
+
+
+def thresholds() -> dict[str, float]:
+    return json.loads(Path(__file__).with_name("bar.json").read_text(encoding="utf-8"))
+
+
+def run_suite(brain: Brain | NativeCheckpoint, tasks: list[dict] | None = None) -> dict[str, Any]:
+    task_list = load_tasks() if tasks is None else tasks
+    native = isinstance(brain, NativeCheckpoint)
+    generation = brain.policy(GENERATION) if native else asdict(GENERATION)
+    if isinstance(brain, OpenAICompatBrain):
+        generation["max_tokens"] = min(GENERATION.max_tokens, brain.max_output_tokens)
+        if not brain.send_sampling_parameters:
+            del generation["temperature"], generation["top_p"]
+    benchmark_sha256 = benchmark_digest(task_list, generation, native=native)
     results = []
     review_samples = []
     answer_counts: Counter[bytes] = Counter()
@@ -196,7 +242,7 @@ def write_report(model: str, output_dir: str | Path, report: dict[str, Any], *,
                  release_gate: bool = False, checkpoint_gate: bool = False) -> Path:
     directory = Path(output_dir)
     directory.mkdir(parents=True, exist_ok=True)
-    bar = json.loads(Path(__file__).with_name("bar.json").read_text(encoding="utf-8"))
+    bar = thresholds()
     report["model"] = model
     report["thresholds"] = bar
     if release_gate or checkpoint_gate:
@@ -207,17 +253,17 @@ def write_report(model: str, output_dir: str | Path, report: dict[str, Any], *,
             if (not digest or not receipt.get("pinned") or report.get("provider") != "medha"
                     or any(row.get("checkpoint_sha256") != digest for row in report["results"])):
                 failures.append("Native checkpoint identity was not confirmed for every task")
-        if not _complete_bank(report["results"]):
-            failures.append("Expected the complete starter task bank in order")
-        for category, threshold in bar.items():
-            score = report["categories"].get(category)
-            if not score or not score["total"]:
-                failures.append(f"{category} has no scored tasks")
-            elif score["rate"] < threshold:
-                failures.append(f"{category} scored {score['rate']:.1%} (required {threshold:.1%})")
-        errors = sum(row["error_type"] is not None for row in report["results"])
-        if errors:
-            failures.append(f"{errors} task(s) had provider or checker errors")
+        if release_gate and report.get("provider") != "openai_compat":
+            failures.append("A served release gate requires a served provider")
+        try:
+            validate_evidence(report)
+        except ValueError as exc:
+            failures.append(str(exc))
+        else:
+            for category, threshold in bar.items():
+                score = report["categories"][category]
+                if score["rate"] < threshold:
+                    failures.append(f"{category} scored {score['rate']:.1%} (required {threshold:.1%})")
         key = "checkpoint_gate" if checkpoint_gate else "release_gate"
         report[key] = {"passed": not failures, "failures": failures}
     metrics = {key: value for key, value in report.items() if key != "review_samples"}
@@ -239,6 +285,10 @@ def write_report(model: str, output_dir: str | Path, report: dict[str, Any], *,
                 and record.get("provider") == report.get("provider")
                 and record.get("benchmark_sha256") == report["benchmark_sha256"]
                 and record.get("complete_bank") is True and record.get("unscored") == 0):
+            try:
+                validate_evidence(record)
+            except ValueError:
+                continue
             comparison.append(record)
     lines = ["# Model comparison", "",
              "Only complete runs with the current provider and benchmark fingerprint appear here.",

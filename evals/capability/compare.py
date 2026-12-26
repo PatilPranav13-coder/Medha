@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from evals.capability.runner import thresholds, validate_evidence
+
 
 def _task_scores(report: dict[str, Any], label: str) -> dict[str, tuple[str, bool]]:
     model = report.get("model")
@@ -22,6 +24,10 @@ def _task_scores(report: dict[str, Any], label: str) -> dict[str, tuple[str, boo
         if (not isinstance(receipt, dict) or receipt.get("pinned") is not True
                 or not re.fullmatch(r"[0-9a-f]{64}", str(receipt.get("checkpoint_sha256")))):
             raise ValueError(f"{label} does not identify a pinned checkpoint")
+    validate_evidence(report)
+    actual = all(report["categories"][name]["rate"] >= cut for name, cut in thresholds().items())
+    if gate["passed"] and (not actual or gate.get("failures") != []):
+        raise ValueError(f"{label} claims a gate pass unsupported by the results")
     scores: dict[str, tuple[str, bool]] = {}
     rows = report.get("results")
     if not isinstance(rows, list) or not rows or len(rows) != report.get("task_count"):
