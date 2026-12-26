@@ -1,39 +1,92 @@
-"""A dependency-free byte-level BPE tokenizer with explicit chat tokens.
-
-The byte vocabulary guarantees that any UTF-8 input remains representable,
-including text outside the tiny research corpus. The merge table is stored as
-plain data so it can be safely loaded from a versioned model checkpoint.
-"""
+"""Native byte BPE with versioned lexical boundaries and protected control IDs."""
 from __future__ import annotations
 
+import codecs
+import heapq
+import operator
 import re
-from collections import Counter
-from typing import Iterable, Mapping
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from itertools import chain
 
-TOKENIZER_VERSION = 1
+TOKENIZER_VERSION = 2
+MAX_VOCAB_SIZE = 131_072
 BYTE_VOCAB_SIZE = 256
+
+# Version 1 remains the Python API default so existing chat and specialist
+# checkpoints see exactly the byte IDs, merge ranks and role IDs they learned.
 SPECIAL_TOKENS = ("<pad>", "<bos>", "<eos>", "<system>", "<user>", "<assistant>")
+SPECIAL_TOKENS_V2 = SPECIAL_TOKENS + (
+    "<pre>", "<mid>", "<suf>", "<tool_call>", "<tool_result>",
+    "<think>", "</think>", "<cite>", "</cite>",
+)
 _PRETOKEN = re.compile(r"\s+| ?\w+| ?[^\w\s]+", re.UNICODE)
+
+# Preserve each newline and keep indentation separate from the next identifier.
+# Decimal digits form groups of at most three, independent of the surrounding
+# name, exponent, decimal point or sign. Keep combining marks in Hindi words.
+_PRETOKEN_V2 = re.compile(
+    r"\r\n|[\r\n]| {1,256}|\t{1,256}|[^\S \t\r\n]{1,256}"
+    r"|\d{1,3}|[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{1,3}|[\u2080-\u2089]{1,3}|_{1,256}"
+    r"|(?:(?![\u2070\u00b9\u00b2\u00b3\u2074-\u2079\u2080-\u2089])"
+    r"[^\W\d_]|[\u0300-\u036f\u0900-\u0903\u093a-\u094f\u0951-\u0957\u0962\u0963\u200c\u200d]){1,256}"
+    r"|\*\*=|//=|<<=|>>=|\*\*|//|<<|>>|::|:=|->|=>|==|!=|<=|>=|&&|\|\||[+\-*/%&|^]="
+    r"|."
+)
+# A v2 lexical piece has at most 256 Unicode scalars, each up to four UTF-8
+# bytes. A malformed merge table can double the byte length at each step.
+_MAX_V2_TOKEN_BYTES = 256 * 4
+_MAX_LEGACY_EXPANDED_BYTES = 64 * 1024 * 1024
+
+
+def special_tokens(version: int = 1) -> tuple[str, ...]:
+    if type(version) is not int or version not in (1, 2):
+        raise ValueError("Unsupported tokenizer version.")
+    return SPECIAL_TOKENS if version == 1 else SPECIAL_TOKENS_V2
+
+
+def pretokenize(text: str, *, version: int = 1) -> Iterator[str]:
+    """Use the same lossless partition for merge training and encoding."""
+    special_tokens(version)
+    if not isinstance(text, str):
+        raise TypeError("text must be a string.")
+    pattern = _PRETOKEN if version == 1 else _PRETOKEN_V2
+    return (match.group() for match in pattern.finditer(text))
 
 
 class ByteBPETokenizer:
-    """Train and apply a small byte-pair encoding vocabulary."""
+    """Train and apply Nivo's byte-pair encoding vocabulary."""
 
-    def __init__(self, merges: Iterable[tuple[int, int]] = ()) -> None:
-        self.merges = [(int(left), int(right)) for left, right in merges]
-        self._merge_ranks = {pair: rank for rank, pair in enumerate(self.merges)}
-        self._merge_ids = {pair: BYTE_VOCAB_SIZE + rank for rank, pair in enumerate(self.merges)}
+    def __init__(self, merges: Iterable[tuple[int, int]] = (), *, version: int = 1) -> None:
+        specials = special_tokens(version)
+        self.version = version
+        self.merges: list[tuple[int, int]] = []
+        self._merge_ranks: dict[tuple[int, int], int] = {}
         self._token_bytes = [bytes((value,)) for value in range(BYTE_VOCAB_SIZE)]
-        for left, right in self.merges:
-            if left >= len(self._token_bytes) or right >= len(self._token_bytes):
-                raise ValueError("BPE merge references a token that has not been created yet.")
+        expanded_bytes = BYTE_VOCAB_SIZE
+        for pair in merges:
+            next_id = len(self._token_bytes)
+            if next_id + len(specials) >= MAX_VOCAB_SIZE:
+                raise ValueError("Tokenizer vocabulary exceeds the supported size.")
+            if (not isinstance(pair, (tuple, list)) or len(pair) != 2
+                    or any(type(value) is not int or not 0 <= value < next_id for value in pair)):
+                raise ValueError("BPE merge must reference two earlier token IDs.")
+            left, right = pair
+            if (left, right) in self._merge_ranks:
+                raise ValueError("Duplicate BPE merge.")
+            size = len(self._token_bytes[left]) + len(self._token_bytes[right])
+            expanded_bytes += size
+            if ((version == 2 and size > _MAX_V2_TOKEN_BYTES)
+                    or (version == 1 and expanded_bytes > _MAX_LEGACY_EXPANDED_BYTES)):
+                raise ValueError("BPE merge expansion exceeds the supported byte limit.")
+            self._merge_ranks[left, right] = len(self.merges)
+            self.merges.append((left, right))
             self._token_bytes.append(self._token_bytes[left] + self._token_bytes[right])
         self._special_ids = {
-            token: BYTE_VOCAB_SIZE + len(self.merges) + index
-            for index, token in enumerate(SPECIAL_TOKENS)
+            token: len(self._token_bytes) + index for index, token in enumerate(specials)
         }
         self._special_by_id = {index: token for token, index in self._special_ids.items()}
-        pattern = "|".join(re.escape(token) for token in sorted(SPECIAL_TOKENS, key=len, reverse=True))
+        pattern = "|".join(re.escape(token) for token in sorted(specials, key=len, reverse=True))
         self._special_pattern = re.compile(f"({pattern})")
 
     @classmethod
@@ -42,60 +95,22 @@ class ByteBPETokenizer:
         texts: str | Iterable[str],
         vocab_size: int = 512,
         min_frequency: int = 2,
+        *,
+        version: int = 1,
     ) -> "ByteBPETokenizer":
-        """Learn frequent adjacent byte-token pairs with deterministic tie breaks."""
-        if vocab_size <= BYTE_VOCAB_SIZE + len(SPECIAL_TOKENS):
+        """Count lexical pieces once. Later merges update only the affected pieces."""
+        minimum = BYTE_VOCAB_SIZE + len(special_tokens(version))
+        if version == 1 and vocab_size <= minimum:
             return cls()
-        if min_frequency < 1:
-            raise ValueError("min_frequency must be at least one.")
-        if isinstance(texts, str):
-            corpus = [texts]
-        else:
-            corpus = [text for text in texts if isinstance(text, str)]
-
-        sequences: list[list[int]] = []
+        if (type(vocab_size) is not int or not minimum <= vocab_size <= MAX_VOCAB_SIZE
+                or type(min_frequency) is not int or min_frequency < 1):
+            raise ValueError("Invalid tokenizer size or merge frequency.")
+        corpus = (texts,) if isinstance(texts, str) else texts
+        pieces: Counter[str] = Counter()
         for text in corpus:
-            # BPE merges stay inside simple lexical pieces so merges do not span
-            # arbitrary whitespace or punctuation boundaries.
-            for piece in _PRETOKEN.findall(text):
-                encoded = list(piece.encode("utf-8"))
-                if encoded:
-                    sequences.append(encoded)
-
-        merges: list[tuple[int, int]] = []
-        token_bytes = [bytes((value,)) for value in range(BYTE_VOCAB_SIZE)]
-        merge_limit = vocab_size - BYTE_VOCAB_SIZE - len(SPECIAL_TOKENS)
-        for _ in range(merge_limit):
-            counts: Counter[tuple[int, int]] = Counter()
-            for sequence in sequences:
-                counts.update(zip(sequence, sequence[1:]))
-            if not counts:
-                break
-            best = min(
-                counts,
-                key=lambda pair: (-counts[pair], token_bytes[pair[0]] + token_bytes[pair[1]], pair),
-            )
-            if counts[best] < min_frequency:
-                break
-
-            merged_id = len(token_bytes)
-            merged_bytes = token_bytes[best[0]] + token_bytes[best[1]]
-            updated: list[list[int]] = []
-            for sequence in sequences:
-                output: list[int] = []
-                index = 0
-                while index < len(sequence):
-                    if index + 1 < len(sequence) and (sequence[index], sequence[index + 1]) == best:
-                        output.append(merged_id)
-                        index += 2
-                    else:
-                        output.append(sequence[index])
-                        index += 1
-                updated.append(output)
-            sequences = updated
-            merges.append(best)
-            token_bytes.append(merged_bytes)
-        return cls(merges)
+            if isinstance(text, str):
+                pieces.update(pretokenize(text, version=version))
+        return learn_bpe(pieces, vocab_size, min_frequency, version=version)
 
     @property
     def vocab_size(self) -> int:
@@ -119,22 +134,27 @@ class ByteBPETokenizer:
 
     def _encode_piece(self, piece: str) -> list[int]:
         symbols = list(piece.encode("utf-8"))
+        # A single scan can collapse most of a repeated run (indentation,
+        # separators) at once. Avoid a heap entry per repeated pair there.
+        if len(symbols) >= 32 and (len(symbols) > 1024 or len(set(symbols)) > 2):
+            return self._encode_long(symbols)
+        # Short words dominate everyday prompts. A scan avoids setting up a
+        # priority queue. Ranks are unique, so ties always mean the same pair.
+        ranks = self._merge_ranks
         while len(symbols) > 1:
-            candidates = (
-                (self._merge_ranks[pair], index, pair)
-                for index, pair in enumerate(zip(symbols, symbols[1:]))
-                if pair in self._merge_ranks
-            )
-            best = min(candidates, default=None)
-            if best is None:
+            best = len(ranks)
+            for pair in zip(symbols, symbols[1:]):
+                rank = ranks.get(pair)
+                if rank is not None and rank < best:
+                    best = rank
+            if best == len(ranks):
                 break
-            _, _, pair = best
-            merged_id = self._merge_ids[pair]
-            output: list[int] = []
+            left, right = self.merges[best]
+            output = []
             index = 0
             while index < len(symbols):
-                if index + 1 < len(symbols) and (symbols[index], symbols[index + 1]) == pair:
-                    output.append(merged_id)
+                if symbols[index] == left and index + 1 < len(symbols) and symbols[index + 1] == right:
+                    output.append(BYTE_VOCAB_SIZE + best)
                     index += 2
                 else:
                     output.append(symbols[index])
@@ -142,22 +162,92 @@ class ByteBPETokenizer:
             symbols = output
         return symbols
 
-    def encode(self, text: str, allow_special_tokens: bool = False) -> list[int]:
-        """Encode text; user content treats special-token spellings as ordinary text."""
+    def _encode_long(self, symbols: list[int]) -> list[int]:
+        """Update only the two adjacent pairs after merging a long identifier."""
+        ranks = self._merge_ranks
+        queue = [(ranks[pair], i) for i, pair in enumerate(zip(symbols, symbols[1:])) if pair in ranks]
+        if not queue:
+            return symbols
+        heapq.heapify(queue)
+        size = len(symbols)
+        previous = list(range(-1, size - 1))
+        following = list(range(1, size + 1))
+        # Every merge references earlier IDs. A newly formed pair must rank
+        # after this merge. Original positions break overlapping ties leftmost.
+        while queue:
+            rank, left = heapq.heappop(queue)
+            right = following[left]
+            if right == size or (symbols[left], symbols[right]) != self.merges[rank]:
+                continue  # Stale entry after a neighboring merge.
+            symbols[left] = BYTE_VOCAB_SIZE + rank
+            following[left] = after = following[right]
+            following[right] = size
+            symbols[right] = -1
+            if after != size:
+                previous[after] = left
+                candidate = ranks.get((symbols[left], symbols[after]))
+                if candidate is not None:
+                    heapq.heappush(queue, (candidate, left))
+            before = previous[left]
+            if before >= 0:
+                candidate = ranks.get((symbols[before], symbols[left]))
+                if candidate is not None:
+                    heapq.heappush(queue, (candidate, before))
+        return [token for token in symbols if token >= 0]
+
+    def _parts(self, text: str, allow_special_tokens: bool) -> Iterator[Sequence[int]]:
         if not isinstance(text, str):
             raise TypeError("text must be a string.")
-        if not allow_special_tokens:
-            return [token for piece in _PRETOKEN.findall(text) for token in self._encode_piece(piece)]
-
-        result: list[int] = []
-        for piece in self._special_pattern.split(text):
-            if not piece:
-                continue
-            special_id = self._special_ids.get(piece)
-            if special_id is not None:
-                result.append(special_id)
+        # The cache is scoped to a single call, never shared between users.
+        cache: dict[str, list[int]] = {}
+        remaining = 65536
+        pattern = _PRETOKEN if self.version == 1 else _PRETOKEN_V2
+        markers = self._special_pattern.finditer(text) if allow_special_tokens else ()
+        start = 0
+        for marker in chain(markers, (None,)):
+            end = marker.start() if marker else len(text)
+            if not self.merges:
+                for offset in range(start, end, 8192):
+                    yield text[offset:min(end, offset + 8192)].encode("utf-8")
             else:
-                result.extend(token for word in _PRETOKEN.findall(piece) for token in self._encode_piece(word))
+                for match in pattern.finditer(text, start, end):
+                    word = match[0]
+                    tokens = cache.get(word)
+                    if tokens is None:
+                        tokens = self._encode_piece(word)
+                        if len(cache) < 4096 and len(word) <= 256 and len(tokens) <= remaining:
+                            cache[word] = tokens
+                            remaining -= len(tokens)
+                    yield tokens
+            if marker:
+                yield (self._special_ids[marker.group()],)
+                start = marker.end()
+
+    def encode(self, text: str, allow_special_tokens: bool = False) -> list[int]:
+        """Recognize control spellings only in explicitly trusted templates."""
+        result: list[int] = []
+        for part in self._parts(text, allow_special_tokens):
+            result.extend(part)
+        return result
+
+    def iter_encode(self, text: str, allow_special_tokens: bool = False) -> Iterator[int]:
+        """Emit the same IDs as encode without building a document-sized list."""
+        return chain.from_iterable(self._parts(text, allow_special_tokens))
+
+    def count_tokens(self, text: str, allow_special_tokens: bool = False) -> int:
+        """Measure an exact prompt cost using only per-piece token buffers."""
+        return sum(map(len, self._parts(text, allow_special_tokens)))
+
+    def encode_fim(self, prefix: str, suffix: str, middle: str | None = None) -> list[int]:
+        """Supply a completion prompt or a complete prefix/suffix/middle example."""
+        if self.version != 2:
+            raise ValueError("Fill-in-the-middle requires tokenizer version 2.")
+        ids = self._special_ids
+        result = [self.bos_token_id, ids["<pre>"], *self.encode(prefix),
+                  ids["<suf>"], *self.encode(suffix), ids["<mid>"]]
+        if middle is not None:
+            result.extend(self.encode(middle))
+            result.append(self.eos_token_id)
         return result
 
     def encode_chat(
@@ -171,11 +261,14 @@ class ByteBPETokenizer:
             "user": self._special_ids["<user>"],
             "assistant": self._special_ids["<assistant>"],
         }
+        if self.version == 2:
+            role_tokens["tool_call"] = self._special_ids["<tool_call>"]
+            role_tokens["tool"] = role_tokens["tool_result"] = self._special_ids["<tool_result>"]
         result = [self.bos_token_id]
         for message in messages:
             role = message.get("role")
             content = message.get("content")
-            if role not in role_tokens or not isinstance(content, str):
+            if not isinstance(role, str) or role not in role_tokens or not isinstance(content, str):
                 raise ValueError("Each chat message needs a supported role and string content.")
             result.append(role_tokens[role])
             result.extend(self.encode(content))
@@ -185,39 +278,119 @@ class ByteBPETokenizer:
             result.append(self.eos_token_id)
         return result
 
+    def token_bytes(self, token: int, *, skip_special_tokens: bool = False) -> bytes:
+        """A byte token can end in the middle of a UTF-8 character."""
+        if isinstance(token, bool):
+            raise ValueError("A Boolean is not a token ID.")
+        try:
+            token = operator.index(token)
+        except TypeError as exc:
+            raise ValueError("Token IDs must be integers.") from exc
+        if token in self._special_by_id:
+            return b"" if skip_special_tokens else self._special_by_id[token].encode("utf-8")
+        if 0 <= token < len(self._token_bytes):
+            return self._token_bytes[token]
+        raise ValueError(f"Token id {token} is outside this vocabulary.")
+
     def decode(self, token_ids: Iterable[int], skip_special_tokens: bool = False) -> str:
-        chunks: list[bytes] = []
-        for value in token_ids:
-            token = int(value)
-            if token in self._special_by_id:
-                if not skip_special_tokens:
-                    chunks.append(self._special_by_id[token].encode("utf-8"))
-            elif 0 <= token < len(self._token_bytes):
-                chunks.append(self._token_bytes[token])
-            else:
-                raise ValueError(f"Token id {token} is outside this vocabulary.")
-        return b"".join(chunks).decode("utf-8", errors="replace")
+        raw = b"".join(self.token_bytes(t, skip_special_tokens=skip_special_tokens) for t in token_ids)
+        return raw.decode("utf-8", errors="replace")
+
+    def iter_decode(self, token_ids: Iterable[int], skip_special_tokens: bool = False) -> Iterator[str]:
+        """Decode generated tokens without corrupting characters split across IDs."""
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        for token in token_ids:
+            data = self.token_bytes(token, skip_special_tokens=skip_special_tokens)
+            if text := decoder.decode(data):
+                yield text
+        if tail := decoder.decode(b"", final=True):
+            yield tail
 
     def state(self) -> dict[str, object]:
         return {
-            "version": TOKENIZER_VERSION,
+            "version": self.version,
             "merges": [[left, right] for left, right in self.merges],
         }
 
     @classmethod
     def from_state(cls, state: object) -> "ByteBPETokenizer":
-        if not isinstance(state, dict) or state.get("version") != TOKENIZER_VERSION:
-            raise ValueError(f"Expected tokenizer version {TOKENIZER_VERSION}.")
+        if not isinstance(state, dict) or type(state.get("version")) is not int:
+            raise ValueError("Expected a versioned tokenizer state.")
         raw_merges = state.get("merges")
-        if not isinstance(raw_merges, list):
-            raise ValueError("Tokenizer checkpoint is missing its BPE merge table.")
-        merges: list[tuple[int, int]] = []
-        for pair in raw_merges:
-            if (
-                not isinstance(pair, list)
-                or len(pair) != 2
-                or any(not isinstance(value, int) or value < 0 for value in pair)
-            ):
-                raise ValueError("Tokenizer checkpoint contains an invalid BPE merge.")
-            merges.append((pair[0], pair[1]))
-        return cls(merges)
+        if not isinstance(raw_merges, list) or not all(isinstance(pair, list) for pair in raw_merges):
+            raise ValueError("Tokenizer checkpoint is missing its list of BPE merges.")
+        return cls(raw_merges, version=state["version"])
+
+
+def learn_bpe(
+    pieces: Counter[str], size: int, min_frequency: int = 2, *, version: int = 1,
+) -> ByteBPETokenizer:
+    """Use weighted unique pieces and update only words touched by each merge."""
+    minimum = BYTE_VOCAB_SIZE + len(special_tokens(version))
+    if (type(size) is not int or not minimum <= size <= MAX_VOCAB_SIZE
+            or type(min_frequency) is not int or min_frequency < 1):
+        raise ValueError("Invalid tokenizer size or merge frequency.")
+    words = [list(piece.encode("utf-8")) for piece in pieces]
+    frequencies = list(pieces.values())
+    weights: Counter[tuple[int, int]] = Counter()
+    users: dict[tuple[int, int], set[int]] = defaultdict(set)
+    token_bytes = [bytes((value,)) for value in range(BYTE_VOCAB_SIZE)]
+    for index, word in enumerate(words):
+        for pair, count in Counter(zip(word, word[1:])).items():
+            weights[pair] += frequencies[index] * count
+            users[pair].add(index)
+
+    def key(pair: tuple[int, int]) -> tuple[int, bytes, tuple[int, int]]:
+        return -weights[pair], token_bytes[pair[0]] + token_bytes[pair[1]], pair
+
+    heap = [key(pair) for pair in weights]
+    heapq.heapify(heap)
+    merges = []
+    for _ in range(size - minimum):
+        while heap:
+            frequency, _, pair = heapq.heappop(heap)
+            if frequency == -weights[pair]:
+                break
+        else:
+            break
+        if -frequency < min_frequency:
+            break
+        token_id = len(token_bytes)
+        token_bytes.append(token_bytes[pair[0]] + token_bytes[pair[1]])
+        merges.append(pair)
+        touched = set()
+        for index in tuple(users[pair]):
+            word = words[index]
+            old = Counter(zip(word, word[1:]))
+            output: list[int] = []
+            offset = 0
+            while offset < len(word):
+                if offset + 1 < len(word) and (word[offset], word[offset + 1]) == pair:
+                    output.append(token_id)
+                    offset += 2
+                else:
+                    output.append(word[offset])
+                    offset += 1
+            words[index] = output
+            new = Counter(zip(output, output[1:]))
+            for changed in old.keys() | new.keys():
+                difference = new[changed] - old[changed]
+                if not difference:
+                    continue
+                weights[changed] += frequencies[index] * difference
+                if new[changed]:
+                    users[changed].add(index)
+                else:
+                    users[changed].discard(index)
+                    if not users[changed]:
+                        del users[changed]
+                if not weights[changed]:
+                    del weights[changed]
+                touched.add(changed)
+        for changed in touched:
+            if weights[changed]:
+                heapq.heappush(heap, key(changed))
+        if len(heap) > 4 * len(weights) + 1000:
+            heap = [key(pair) for pair in weights]
+            heapq.heapify(heap)
+    return ByteBPETokenizer(merges, version=version)

@@ -68,7 +68,8 @@ def test_model_output_has_latency_and_provider(signed_in, monkeypatch):
     assert message["model_version"] == "test-model"
 
 
-def test_native_inference_and_corrupt_checkpoint(tmp_path, monkeypatch, client):
+@pytest.mark.parametrize("tokenizer_version", [1, 2])
+def test_native_inference_and_corrupt_checkpoint(tmp_path, monkeypatch, client, tokenizer_version):
     pytest.importorskip("torch")
     from app import main
     from app.services import ai, native_model
@@ -76,7 +77,8 @@ def test_native_inference_and_corrupt_checkpoint(tmp_path, monkeypatch, client):
     from medha_local_llm.model import MedhaTransformer, ModelConfig, save_checkpoint
     from medha_local_llm.tokenizer import ByteBPETokenizer
 
-    tokenizer = ByteBPETokenizer()
+    tokenizer = (ByteBPETokenizer() if tokenizer_version == 1 else
+                 ByteBPETokenizer.train("Hello Nivo " * 5, vocab_size=284, version=2))
     model = MedhaTransformer(ModelConfig(vocab_size=tokenizer.vocab_size, block_size=32,
                                         n_embed=32, n_heads=4, n_layers=1, dropout=0.0))
     checkpoint = tmp_path / "tiny.pt"

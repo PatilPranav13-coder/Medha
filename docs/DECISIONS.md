@@ -249,3 +249,7 @@ Wrap long lines per code block. Copy the original snippet independently of wrapp
 ## Nivo product name
 
 Use Nivo on the product, in assistant prompts and in new sample conversations. Accept both assistant prefixes on import. Issue a new signup notice version for the display-name change and leave recorded acceptances intact. Keep the repository URL, Python imports, storage keys, deployment variables, model identifiers, checkpoint formats and historical evidence compatible. Do not rewrite user content or replace text in generated answers.
+
+## Native tokenization
+
+Reuse the versioned tokenizer and stable merge order from the native training work. Keep v1 as the default. Opt in to v2 at training time, save the version with the vocabulary, and read it from the checkpoint at inference. Bound per-request caching by both entry and ID count. Count tokens directly for prompt admission and iterate IDs into the corpus writer. The main branch's signed 16-bit writer rejects sizes above 32,768 before preparing any data.

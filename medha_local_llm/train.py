@@ -35,6 +35,7 @@ def main() -> None:
     parser.add_argument("--steps", type=int, default=2500)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--tokenizer-version", type=int, choices=(1, 2), default=1)
     parser.add_argument("--vocab-size", type=int, default=512)
     parser.add_argument("--block-size", type=int, default=128)
     parser.add_argument("--n-embed", type=int, default=192)
@@ -54,7 +55,7 @@ def main() -> None:
         raise ValueError("The corpus has no User:/Nivo: training pairs.")
     tokenizer = ByteBPETokenizer.train(
         (message["content"] for conversation in conversations for message in conversation),
-        vocab_size=args.vocab_size,
+        vocab_size=args.vocab_size, version=args.tokenizer_version,
     )
     token_stream = [
         token

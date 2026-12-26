@@ -4,6 +4,10 @@ The [unified native model](../docs/UNIFIED_NATIVE_MODEL.md) combines three nativ
 
 This folder contains an experimental decoder-only Transformer trained from random initialization. Its byte-level BPE tokenizer, RoPE, RMSNorm, SwiGLU, grouped-query attention, KV cache, and versioned checkpoint format are learning and research code. The small model is not Nivo's production assistant brain and is not retrained as part of the public-beta work.
 
+## Tokenization
+
+The [native tokenizer guide](../docs/NIVO_TOKENIZER.md) covers version selection, checkpoint compatibility, protected roles, and the CPU benchmark.
+
 ## Development
 
 Use Python 3.11+ and install `requirements.txt` from the repository root. To run this folder's tests exactly as CI does:

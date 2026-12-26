@@ -172,11 +172,11 @@ def native_prompt_budget() -> PromptBudget:
         window, output = _native_limits(max(expert.config.block_size for expert in net.experts.values()))
         # The prompt must fit at least the longest-context expert, even when each
         # branch learned a different BPE vocabulary.
-        return PromptBudget(window, output, lambda text: max(len(v.encode(text)) for v in tokenizer.values()),
+        return PromptBudget(window, output, lambda text: max(v.count_tokens(text) for v in tokenizer.values()),
                             per_message=1, template=2)
     window, output = _native_limits(net.config.block_size)
     # encode_chat uses one role marker per turn, a BOS and an assistant prefix.
-    return PromptBudget(window, output, lambda text: len(tokenizer.encode(text)), per_message=1, template=2)
+    return PromptBudget(window, output, tokenizer.count_tokens, per_message=1, template=2)
 
 
 def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *, max_tokens: int | None = None,
