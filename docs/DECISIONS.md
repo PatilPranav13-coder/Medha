@@ -160,6 +160,8 @@ Engineering chat and Lab use the same equations for one ideal ohmic resistor at 
 
 Safety runs first. With web search set to Off or Auto, the calculator handles self-contained resistor questions locally without using a model slot. Always preserves an explicit web request. File and prior-turn references use the existing conversation path. Ambiguous values, inconsistent labels, unsupported circuit configurations and out-of-range inputs in recognized calculation requests receive clarification. Signed values, zero, AC impedances and resistor networks need a different solver.
 
+The second chat parser accepts a requested base unit only when it matches the unknown. A resistor can see a stated voltage. For a resistive heater drawing current at a stated DC voltage, the answer describes resistance at that operating point only. Reversed unit roles, alternating current, extra qualifiers and other loads still need clarification. The Lab equations are unchanged. Recheck any pending resistor review against its recorded tool fingerprint before approving a run.
+
 Chat saves the calculator name and version with its answer. Lab keeps the input snapshot and a hash of the calculator and its registry for review and replay. The existing four Lab tools retain their previous source fingerprints so pending runs still verify.
 
 ## Six-skill coding curriculum
@@ -221,12 +223,44 @@ Keep the established factory API, project scopes, approval state machine, build 
 
 Use migration 0021 for paused-run recovery and recent worker capabilities. Build evidence belongs to the owner of the corresponding immutable source attempt. A successful Node download contains source, tests, build scripts and exact dependency locks. Do not expose generated files through a live host preview. Keep the small local coding experiment separate from the planner until it can generate broader projects reliably.
 
+## Native tokenization and supervision
+
+Use versioned tokenizer state independently of dataset width. Widen new training streams to signed little-endian int32 while keeping int16 input and the legacy checkpoint vocabulary readable. Preserve the original training objective only on an explicitly resumed legacy run. Record document isolation in every new pretraining checkpoint. The starter chat trainer isolates transcripts and learns assistant output with target-aligned masks. Existing 1B and 1T configurations retain their original vocabulary and context pending controlled data and GPU measurements. See [native training](NATIVE_TRAINING.md) for exact commands, an SI-symbol experiment and limitations.
+
+Use the same packed document boundaries across tensor, pipeline and data parallel training. Average summed losses over valid targets in each global update so a short document does not receive extra weight. Record the objective in the checkpoint. Reject incompatible distributed resumes and keep the older single-process resume behavior. See [distributed training](MEDHA_DISTRIBUTED_TRAINING.md) for the normalization and verification procedure.
+## Native response streaming
+
+Forward sampled token IDs to an incremental UTF-8 decoder for single-request chat. Preserve trimming, internal code indentation and the checkpoint hash in usage records. On cancellation, stop the producer even when the consumer closes between chunks. Hold back responses that require a full-answer check, including research citations and unified expert corrections. Generation still uses a single-model lock.
+
+## Scientific catalogue consent and evidence
+
+- Require an operator opt-in and a per-search choice for PubMed. In Papers it supplements the existing catalogues. In Research an explicit PubMed request selects that catalogue alone. The agent tool keeps its existing three GET destinations. No new service credentials, dependencies or database migrations are needed.
+- Use local title ranking for PubMed requests. Keep work on a named topic separate from executing that work. Keep date precision, warnings and provenance when merging records, and retain the actual source of an abstract. See [scientific discovery](SCIENTIFIC_SEARCH.md) for operating limits and verification.
+
 ## INT-01 request routing
 
 - Add explicit, signed-in task preview and confirmation. This keeps ordinary chat intact and prevents a pasted request from starting paid inference, a project build or Lab execution without confirmation. Public search is opt-in.
 - Classify locally first with English rules and fixed capability and risk floors. Optional structured review may only add exact prompt excerpts. Inference never edits the execution contract. Use the existing project retrieval boundaries and treat retrieved text as data.
 - Keep the existing chat model registry by default. Gateway routing is operator-controlled. Rank only authorized profiles with available budgets and authenticated benchmark evidence where present. Avoid invented scores. A changed selection requires a fresh preview.
 - Store one private task row because a plan can be blocked, refused or cancelled before any execution record exists. Keep messages, run evidence, cancellation, approvals and charges in their current systems. Show unavailable environments honestly. See [INT-01](INTELLIGENCE.md) for the demonstration and limitations.
+
+## INT-02 project continuity
+
+- Derive recent project outcomes from the existing owner-scoped rows. This preserves deletion and approval boundaries and avoids copying private transcripts into a second index. Receipts keep references and selection metadata. Referenced content can later change or disappear.
+- Resolve conflicting keyed memories before ranking. Project specificity takes precedence over global defaults and a newer value wins within a scope. Keep general notes and episodes independent. A correction invalidates old embeddings. Limit the claim to explicit keys and the bounded candidate set.
+- Use deterministic extractive windows for long values. Keep evidence numbering separate from personalization and past work. A task receipt distinguishes local preview from selection. Model usage and verified results come from the existing ledgers and outcome records.
+- App Developer can use reviewed project records in its initial planning request. It rechecks ownership, source integrity, expiry and available budget in the existing worker. Revisions continue through the existing repair workflow. No new dependencies, stores or execution permissions are required.
+- Treat an explicit memory command as a local account or project operation after safety checks. Ignore web, contribution and tool settings for the command. Private text stays out of Intelligence classification, prior-task recall and chat replay. The owner's transcript and the live memory have separate deletion controls.
+- Commit the memory in the same transaction as its acknowledgement and task receipt. A rejected receipt or changed project cancels that save. Regeneration cannot restore an older preference. Index only committed values when semantic memory is enabled and condition the update on the same record revision.
+
+## INT-02 conversation history and scientific search
+
+- Resolve the four overlapping chat and Intelligence paths together. Safety and private memory handling take precedence. An explicit PubMed request uses only its named catalogue. Check the full text and extracted topic for recognized private content before public searches, including agent paper lookups. Keep private observation questions on the project evidence path.
+- Use [versioned extractive summaries](CONVERSATION_CONTEXT.md) in the same chat to avoid a second model call. Store a bounded selection of message identifiers and resolve it against the owner's live transcript. Keep saved memories separate. A disabled selection stays off across reloads and re-enabling starts a new window.
+- Keep per-reply memory counts and summary usage independent of eligibility or discarded drafts. Project attachment receipts link only actual citations to verified passages. A changed citation cancels the save. An unavailable source cannot create a new reader link.
+- Migration `0023_conversation_context` is additive and can run on SQLite and PostgreSQL. Rehearse it on a disposable restore before production. No new dependencies or model weights are required.
+
+Keep the conversation controls and memory editor in the shared context panel on every screen size. On smaller devices, close the modal before focusing a citation in the transcript. Keep memory commands local, even when web sources were previously enabled. Only an explicit end event confirms a completed stream. After any terminal event or interruption, refresh the persisted transcript before enabling another send.
 
 ## Responsive web workspace
 
@@ -245,3 +279,9 @@ Keep the existing file picker for an active project. When no project is selected
 Use the existing conversation API for renaming and deletion. Both the title and the history menu open the same dialog. Require a separate confirmation for deletion and keep unsent drafts in the editor. Search the open transcript locally so a lookup never sends message text to another service. Match rendered text across syntax highlighting, with an outline around the matching message for browsers without custom highlights.
 
 Wrap long lines per code block. Copy the original snippet independently of wrapping, Markdown fences and tool labels. If clipboard access fails, show selected text in a dialog for manual copying.
+
+## Saved memory controls
+
+Keep private note contents collapsed until opened. Filter the personal and current project records locally before counting or searching them. Keep the edit form outside the responsive context drawer so a change of screen layout preserves the draft and its original scope. Show that scope when adding, editing or confirming deletion.
+
+Use the effective sharing settings for the search indicator. A saved preference for web search must stay off while the user enters a memory command.

@@ -16,6 +16,8 @@ The canonical product is now the **Next.js frontend in `frontend/` and modular F
 
 - [Local and Docker setup](docs/WORKSPACE_SETUP.md)
 - [Implemented capabilities and remaining work](docs/IMPLEMENTATION_STATUS.md)
+- [Phase 3: approved scientific corpus pipeline](docs/PHASE3_SCIENTIFIC_CORPUS.md)
+- [Native Medha pretraining and distributed training](docs/MEDHA_DISTRIBUTED_TRAINING.md)
 - [Workspace architecture](docs/WORKSPACE_ARCHITECTURE.md)
 - [Validation evidence and limits](docs/VALIDATION.md)
 - [API reference](docs/api.md)

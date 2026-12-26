@@ -1,4 +1,4 @@
-import { verificationSummary, type Receipt } from "@/lib/intelligence";
+import { contextBreakdown, verificationSummary, type Receipt } from "@/lib/intelligence";
 import { platformNames } from "../factory/types";
 import styles from "./intelligence.module.css";
 
@@ -33,10 +33,11 @@ function List({ title, items }: { title: string; items: string[] }) {
 
 export function Plan({ receipt }: { receipt: Receipt }) {
   const { task, model_profile, provider, context, platforms } = receipt;
-  const modelFree = provider === "lab" || provider === "extractive" || provider === "safety";
+  const breakdown = contextBreakdown(context);
+  const modelFree = provider === "lab" || provider === "extractive" || provider === "safety" || provider === "memory";
   return <>
     <dl className={styles.facts}>
-      <div><dt>Model profile</dt><dd>{model_profile ?? (modelFree ? "No model required" : "None selected")}</dd></div>
+      <div><dt>Model profile</dt><dd>{model_profile ?? (modelFree ? "No chat model required" : "None selected")}</dd></div>
       {receipt.classifier_profile && <div><dt>Task review model</dt><dd>{receipt.classifier_profile}</dd></div>}
       {provider && <div><dt>Provider</dt><dd>{provider}</dd></div>}
       {receipt.workflow === "factory" && <div><dt>Platforms</dt><dd>{platforms.map(id => platformNames[id]).join(", ")}</dd></div>}
@@ -55,6 +56,13 @@ export function Plan({ receipt }: { receipt: Receipt }) {
         <div><dt>Memory references</dt><dd>{context.memory_ids.length}</dd></div>
         <div><dt>Document references</dt><dd>{context.document_ids.length}</dd></div>
       </dl>
+      <List title={breakdown.title} items={breakdown.rows} />
+      {context.stage === "preview" && breakdown.rows.length > 0 &&
+        <p className={styles.hint}>Medha checks access and available space again when the task runs.</p>}
+      {Boolean(context.budget) && breakdown.cost > 0 &&
+        <p className={styles.hint}>Estimated context use {breakdown.cost} of {context.budget} units. Billing uses the model’s own token counts.</p>}
+      {!!context.conflicts && <p className={styles.hint}>Conflicting memory labels found · {context.conflicts}.
+        Project notes take priority, followed by the most recent value. Review saved memories in the workspace.</p>}
       <List title="Requirements" items={task.requirements} />
       <List title="Constraints" items={task.constraints} />
       <List title="Acceptance criteria" items={task.acceptance_criteria} />

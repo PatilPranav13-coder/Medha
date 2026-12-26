@@ -6,14 +6,17 @@ import hashlib
 import json
 import math
 import sys
+import time
 from contextlib import nullcontext
 from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 import torch
 
 from medha_local_llm.model import CHECKPOINT_VERSION, MedhaTransformer, ModelConfig, save_checkpoint
 from medha_local_llm.research_1b import research_config
+from medha_local_llm.token_stream import V2, validate_corpus
 from medha_local_llm.tokenizer import ByteBPETokenizer
 
 TRAINING_VERSION = 1
@@ -24,30 +27,20 @@ def _sha256(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def load_dataset(root: Path, sequence: int) -> tuple[ByteBPETokenizer, dict[str, torch.Tensor], str]:
+def load_dataset(
+    root: Path, sequence: int, *, verify_token_files: bool = True,
+) -> tuple[ByteBPETokenizer, dict[str, torch.Tensor], str]:
     if sys.byteorder != "little":
-        raise ValueError("The memory-mapped pretrainer currently requires a little-endian host.")
-    metadata = (root / "manifest.json").read_bytes()
-    manifest = json.loads(metadata)
-    if manifest.get("format") != "medha-token-stream-i16le-v1":
-        raise ValueError("Expected a prepared Medha pretraining corpus.")
-    tokenizer_path = root / "tokenizer.json"
-    if _sha256(tokenizer_path) != manifest["tokenizer_sha256"]:
-        raise ValueError("Tokenizer digest differs from manifest.")
-    tokenizer = ByteBPETokenizer.from_state(json.loads(tokenizer_path.read_bytes()))
-    if tokenizer.vocab_size != manifest["vocab_size"]:
-        raise ValueError("Tokenizer vocabulary differs from manifest.")
-    tokens = {}
-    for split in ("train", "validation"):
-        spec = manifest["splits"][split]
-        path = root / (split + ".bin")
-        count = spec["tokens"]
-        if type(count) is not int or count <= sequence or path.stat().st_size != 2 * count:
-            raise ValueError(f"{split} size is invalid or too short for the requested context.")
-        if _sha256(path) != spec["sha256"]:
-            raise ValueError(f"{split} token digest differs from manifest.")
-        tokens[split] = torch.from_file(str(path), size=count, dtype=torch.int16)
-    return tokenizer, tokens, hashlib.sha256(metadata).hexdigest()
+        raise ValueError("The memory-mapped pretrainer requires a little-endian host.")
+    tokenizer, manifest, fingerprint = validate_corpus(
+        root, sequence, verify_token_files=verify_token_files,
+    )
+    dtype = torch.int32 if manifest["format"] == V2 else torch.int16
+    tokens = {
+        split: torch.from_file(str(root / f"{split}.bin"), size=manifest["splits"][split]["tokens"], dtype=dtype)
+        for split in ("train", "validation")
+    }
+    return tokenizer, tokens, fingerprint
 
 
 def batch(data: torch.Tensor, sequence: int, size: int, rng: torch.Generator,
@@ -58,11 +51,79 @@ def batch(data: torch.Tensor, sequence: int, size: int, rng: torch.Generator,
     return tokens[:, :-1], tokens[:, 1:]
 
 
+def packed_batch(
+    data: torch.Tensor, sequence: int, size: int, rng: torch.Generator,
+    device: torch.device, bos_token_id: int,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Mark every new document, including the final next-token label.
+
+    Windows can start mid-document. Only a trusted BOS in the prepared stream
+    denotes a change, so literal role tokens in user text cannot reset attention.
+    """
+    x, y = batch(data, sequence, size, rng, device)
+    if sequence == 1:
+        # Every EOS -> BOS pair has zero valid targets. Resample those single
+        # positions uniformly to avoid a step with an undefined mean loss.
+        for _ in range(64):
+            invalid = y.eq(bos_token_id)
+            if not invalid.any():
+                break
+            a, b = batch(data, sequence, size, rng, device)
+            x = torch.where(invalid, a, x)
+            y = torch.where(invalid, b, y)
+        else:
+            raise ValueError("No scorable single-token sample found.")
+    documents = torch.cat((x[:, :1], y), dim=1).eq(bos_token_id).cumsum(dim=1)
+    return x, y, documents
+
+
+def scored_batch(
+    data: torch.Tensor, sequence: int, size: int, rng: torch.Generator,
+    device: torch.device, bos_token_id: int,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Keep integer segment IDs for attention and drop cross-document labels before splitting."""
+    x, y, docs = packed_batch(data, sequence, size, rng, device, bos_token_id)
+    # The final label may be the first token of the following document.
+    boundaries = docs[:, 1:] != docs[:, :-1]
+    return x, y.masked_fill(boundaries, -100), docs[:, :-1]
+
+
 def learning_rate(step: int, peak: float, warmup: int, horizon: int) -> float:
     if step <= warmup:
         return peak * step / max(1, warmup)
     progress = min(1.0, (step - warmup) / (horizon - warmup))
     return peak * (0.1 + 0.9 * (1 + math.cos(math.pi * progress)) / 2)
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _device_snapshot(device: torch.device) -> dict:
+    snapshot = {"device": str(device), "device_type": device.type}
+    if device.type == "cuda":
+        properties = torch.cuda.get_device_properties(device)
+        free_bytes, total_bytes = torch.cuda.mem_get_info(device)
+        snapshot.update({
+            "name": properties.name,
+            "compute_capability": [properties.major, properties.minor],
+            "free_memory_bytes": int(free_bytes),
+            "total_memory_bytes": int(total_bytes),
+            "bf16_supported": bool(torch.cuda.is_bf16_supported()),
+        })
+    return snapshot
+
+
+def _cuda_memory_snapshot(device: torch.device) -> dict | None:
+    if device.type != "cuda":
+        return None
+    torch.cuda.synchronize(device)
+    return {
+        "current_allocated_bytes": int(torch.cuda.memory_allocated(device)),
+        "current_reserved_bytes": int(torch.cuda.memory_reserved(device)),
+        "peak_allocated_bytes": int(torch.cuda.max_memory_allocated(device)),
+        "peak_reserved_bytes": int(torch.cuda.max_memory_reserved(device)),
+    }
 
 
 def train(args: argparse.Namespace) -> list[dict]:
@@ -78,6 +139,15 @@ def train(args: argparse.Namespace) -> list[dict]:
         args.export.exists() or args.export.resolve() == args.checkpoint.resolve()
     ):
         raise ValueError("Export must be a new path distinct from the training checkpoint.")
+    metrics_path = args.metrics_out
+    if metrics_path is not None:
+        metrics_path = Path(metrics_path)
+        reserved_paths = [args.checkpoint, args.resume, args.export]
+        if metrics_path.exists() or metrics_path.is_symlink():
+            raise ValueError("Metrics output must be a new file; existing telemetry is never overwritten.")
+        if any(path is not None and metrics_path.resolve() == Path(path).resolve() for path in reserved_paths):
+            raise ValueError("Metrics output must be distinct from checkpoints and model exports.")
+        metrics_path.parent.mkdir(parents=True, exist_ok=True)
     device = torch.device(args.device)
     if device.type not in {"cpu", "cuda"}:
         raise ValueError("Expected a CPU or CUDA device.")
@@ -111,6 +181,7 @@ def train(args: argparse.Namespace) -> list[dict]:
     model.gradient_checkpointing = not args.no_activation_checkpointing
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, fused=device.type == "cuda")
     settings = {
+        "document_isolation": True, "loss_normalization": "valid_tokens",
         "dataset_fingerprint": corpus_id, "sequence": args.sequence, "micro_batch": args.micro_batch,
         "accumulate": args.accumulate, "lr": args.lr, "warmup": args.warmup,
         "schedule_steps": args.schedule_steps, "bf16": args.bf16, "device_type": device.type,
@@ -120,6 +191,14 @@ def train(args: argparse.Namespace) -> list[dict]:
     if args.resume:
         state = torch.load(args.resume, map_location="cpu", weights_only=True, mmap=True)
         progress = state.get("training", {})
+        # Old checkpoints used cross-document attention. Reproduce their
+        # objective only on a matching legacy stream, never silently change it.
+        if datasets["train"].dtype == torch.int16 and "document_isolation" not in progress.get("settings", {}):
+            settings.pop("document_isolation")
+        # Previous isolated runs averaged microbatch means. Preserve their
+        # weighting and sampling order when continuing those exact checkpoints.
+        if "loss_normalization" not in progress.get("settings", {}):
+            settings.pop("loss_normalization")
         if (state.get("checkpoint_version") != CHECKPOINT_VERSION or state.get("config") != asdict(config)
                 or state.get("tokenizer") != tokenizer.state() or progress.get("version") != TRAINING_VERSION
                 or progress.get("settings") != settings):
@@ -138,61 +217,208 @@ def train(args: argparse.Namespace) -> list[dict]:
     def amp():
         return torch.autocast("cuda", dtype=torch.bfloat16) if args.bf16 else nullcontext()
 
+    # A legacy stream has no segment metadata. All of its windows are the
+    # same length, so every microbatch has exactly the same weight.
+    token_mean = settings.get("document_isolation") and settings.get("loss_normalization") == "valid_tokens"
+
+    def next_batch(split: str, rng: torch.Generator) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+        inputs = (datasets[split], args.sequence, args.micro_batch, rng, device)
+        if settings.get("document_isolation"):
+            return packed_batch(*inputs, tokenizer.bos_token_id)
+        x, y = batch(*inputs)
+        return x, y, None
+
     def validate() -> float:
         valid_rng = torch.Generator().manual_seed(args.seed + 2)
         model.eval()
-        losses = []
+        total_loss = 0.0
+        total_weight = 0
         with torch.no_grad(), amp():
             for _ in range(args.eval_batches):
-                x, y = batch(datasets["validation"], args.sequence, args.micro_batch, valid_rng, device)
-                _, loss = model(x, y)
-                losses.append(float(loss))
+                x, y, docs = next_batch("validation", valid_rng)
+                weight = int((docs[:, 1:] == docs[:, :-1]).sum()) if token_mean else 1
+                total_loss += float(model(x, y, document_ids=docs)[1]) * weight
+                total_weight += weight
         model.train()
-        return sum(losses) / len(losses)
+        return total_loss / total_weight
 
-    print(json.dumps({"parameters": sum(p.numel() for p in model.parameters()), "preset": args.preset,
+    metrics_stream = metrics_path.open("x", encoding="utf-8") if metrics_path is not None else None
+
+    def emit_metrics(event: dict) -> None:
+        if metrics_stream is None:
+            return
+        metrics_stream.write(json.dumps(event, ensure_ascii=False, allow_nan=False) + "\n")
+        metrics_stream.flush()
+
+    parameter_count = sum(p.numel() for p in model.parameters())
+    tokens_per_step = args.sequence * args.micro_batch * args.accumulate
+    run_started = time.perf_counter()
+    run_train_seconds = 0.0
+    last_completed_step = step
+    last_checkpoint_step = step
+    if device.type == "cuda":
+        torch.cuda.reset_peak_memory_stats(device)
+    run_metadata = {
+        "event": "run_started",
+        "timestamp_utc": _utc_now(),
+        "trainer_version": TRAINING_VERSION,
+        "torch_version": str(torch.__version__),
+        "cuda_version": torch.version.cuda,
+        "preset": args.preset,
+        "parameter_count": parameter_count,
+        "model_config": asdict(config),
+        "dataset_fingerprint": corpus_id,
+        "tokenizer_sha256": _sha256(args.data / "tokenizer.json"),
+        "train_tokens": int(datasets["train"].numel()),
+        "validation_tokens": int(datasets["validation"].numel()),
+        "train_sha256": json.loads((args.data / "manifest.json").read_text(encoding="utf-8"))["splits"]["train"]["sha256"],
+        "validation_sha256": json.loads((args.data / "manifest.json").read_text(encoding="utf-8"))["splits"]["validation"]["sha256"],
+        "settings": settings,
+        "starting_step": step,
+        "target_step": args.steps,
+        "device": _device_snapshot(device),
+        "metrics_scope": "This invocation only; resumed prior wall-clock timings are not inferred.",
+    }
+    emit_metrics(run_metadata)
+    print(json.dumps({"parameters": parameter_count, "preset": args.preset,
+                      "document_isolation": settings.get("document_isolation", False),
                       "device": str(device), "train_tokens": datasets["train"].numel(),
                       "validation_tokens": datasets["validation"].numel(), "starting_step": step}), flush=True)
     history = []
     model.train()
-    for current in range(step + 1, args.steps + 1):
-        optimizer.zero_grad(set_to_none=True)
-        rate = learning_rate(current, args.lr, args.warmup, args.schedule_steps)
-        for group in optimizer.param_groups:
-            group["lr"] = rate
-        for _ in range(args.accumulate):
-            x, y = batch(datasets["train"], args.sequence, args.micro_batch, train_rng, device)
-            with amp():
-                _, loss = model(x, y)
-            (loss / args.accumulate).backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
-        optimizer.step()
-        if current % args.save_every == 0 or current == args.steps:
-            validation_loss = validate()
-            if not math.isfinite(validation_loss):
-                raise ValueError("Validation loss is not finite; the last good checkpoint was not replaced.")
-            row = {"step": current, "tokens_seen": current * args.sequence * args.micro_batch * args.accumulate,
-                   "lr": rate, "validation_loss": validation_loss}
-            print(json.dumps(row), flush=True)
-            history.append(row)
-            save_checkpoint(args.checkpoint, model, tokenizer, training_state={
-                "version": TRAINING_VERSION, "step": current, "settings": settings,
-                "optimizer": optimizer.state_dict(), "sampling_rng": train_rng.get_state(),
-                "torch_rng": torch.get_rng_state(), "cuda_rng": torch.cuda.get_rng_state(device)
-                if device.type == "cuda" else None,
-            })
-    if args.export is not None:
-        save_checkpoint(args.export, model, tokenizer)
-    return history
+    try:
+        for current in range(step + 1, args.steps + 1):
+            step_started = time.perf_counter()
+            optimizer.zero_grad(set_to_none=True)
+            rate = learning_rate(current, args.lr, args.warmup, args.schedule_steps)
+            for group in optimizer.param_groups:
+                group["lr"] = rate
+            # Determine the denominator before the first backward without
+            # retaining activation graphs for the full optimizer step.
+            batch_started = time.perf_counter()
+            batches = [next_batch("train", train_rng) for _ in range(args.accumulate)]
+            if token_mean:
+                weights = torch.stack([(docs[:, 1:] == docs[:, :-1]).sum() for _, _, docs in batches])
+                weights = weights / weights.sum()
+            else:
+                weights = [1 / args.accumulate] * args.accumulate
+            batch_prepare_seconds = time.perf_counter() - batch_started
+            mean_loss = torch.zeros((), device=device)
+            for (x, y, docs), weight in zip(batches, weights):
+                with amp():
+                    _, loss = model(x, y, document_ids=docs)
+                weighted = loss * weight if token_mean else loss / args.accumulate
+                mean_loss += weighted.detach()
+                weighted.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+            optimizer.step()
+            if device.type == "cuda":
+                torch.cuda.synchronize(device)
+            step_seconds = max(time.perf_counter() - step_started, 1e-9)
+            run_train_seconds += step_seconds
+            train_loss = float(mean_loss)
+            last_completed_step = current
+
+            if current % args.save_every == 0 or current == args.steps:
+                validation_started = time.perf_counter()
+                validation_loss = validate()
+                validation_seconds = time.perf_counter() - validation_started
+                if not math.isfinite(validation_loss):
+                    raise ValueError("Validation loss is not finite; the last good checkpoint was not replaced.")
+
+                checkpoint_started = time.perf_counter()
+                save_checkpoint(args.checkpoint, model, tokenizer, training_state={
+                    "version": TRAINING_VERSION, "step": current, "settings": settings,
+                    "optimizer": optimizer.state_dict(), "sampling_rng": train_rng.get_state(),
+                    "torch_rng": torch.get_rng_state(), "cuda_rng": torch.cuda.get_rng_state(device)
+                    if device.type == "cuda" else None,
+                })
+                checkpoint_seconds = time.perf_counter() - checkpoint_started
+                checkpoint_bytes = args.checkpoint.stat().st_size
+                last_checkpoint_step = current
+                run_tokens_seen = (current - step) * tokens_per_step
+                row = {
+                    "step": current,
+                    "tokens_seen": current * tokens_per_step,
+                    "run_tokens_seen": run_tokens_seen,
+                    "train_loss": train_loss,
+                    "lr": rate,
+                    "validation_loss": validation_loss,
+                    "step_seconds": step_seconds,
+                    "tokens_per_second": tokens_per_step / step_seconds,
+                    "run_average_tokens_per_second": run_tokens_seen / max(run_train_seconds, 1e-9),
+                    "batch_prepare_seconds": batch_prepare_seconds,
+                    "validation_seconds": validation_seconds,
+                    "checkpoint_seconds": checkpoint_seconds,
+                    "checkpoint_bytes": checkpoint_bytes,
+                }
+                cuda_memory = _cuda_memory_snapshot(device)
+                if cuda_memory is not None:
+                    row["cuda_memory"] = cuda_memory
+                row["event"] = "checkpoint_metrics"
+                row["timestamp_utc"] = _utc_now()
+                row["checkpoint_name"] = args.checkpoint.name
+                print(json.dumps({key: value for key, value in row.items()
+                                   if key not in {"event", "timestamp_utc", "cuda_memory", "checkpoint_name"}}
+                                  | ({"cuda_memory": cuda_memory} if cuda_memory is not None else {}), allow_nan=False),
+                      flush=True)
+                history.append(row)
+                emit_metrics(row)
+                if device.type == "cuda":
+                    torch.cuda.reset_peak_memory_stats(device)
+
+        export_seconds = None
+        export_bytes = None
+        if args.export is not None:
+            export_started = time.perf_counter()
+            save_checkpoint(args.export, model, tokenizer)
+            export_seconds = time.perf_counter() - export_started
+            export_bytes = args.export.stat().st_size
+        completed = {
+            "event": "run_completed",
+            "timestamp_utc": _utc_now(),
+            "last_completed_step": last_completed_step,
+            "last_checkpoint_step": last_checkpoint_step,
+            "steps_completed_this_invocation": last_completed_step - step,
+            "run_tokens_seen": (last_completed_step - step) * tokens_per_step,
+            "training_seconds_this_invocation": run_train_seconds,
+            "run_average_tokens_per_second": (
+                (last_completed_step - step) * tokens_per_step / max(run_train_seconds, 1e-9)
+            ),
+            "checkpoint_name": args.checkpoint.name,
+            "checkpoint_bytes": args.checkpoint.stat().st_size,
+            "export_name": args.export.name if args.export is not None else None,
+            "export_seconds": export_seconds,
+            "export_bytes": export_bytes,
+            "elapsed_seconds_including_validation_and_saves": time.perf_counter() - run_started,
+        }
+        emit_metrics(completed)
+        return history
+    except BaseException as exc:
+        emit_metrics({
+            "event": "run_failed",
+            "timestamp_utc": _utc_now(),
+            "last_completed_step": last_completed_step,
+            "last_checkpoint_step": last_checkpoint_step,
+            "error_type": type(exc).__name__,
+        })
+        raise
+    finally:
+        if metrics_stream is not None:
+            metrics_stream.close()
 
 
-def parser() -> argparse.ArgumentParser:
+def parser(*, distributed: bool = False) -> argparse.ArgumentParser:
     out = argparse.ArgumentParser(description=__doc__)
     out.add_argument("--data", type=Path, required=True)
     out.add_argument("--checkpoint", type=Path, required=True)
     out.add_argument("--resume", type=Path)
-    out.add_argument("--export", type=Path, help="Optional model-only checkpoint for evaluation")
-    out.add_argument("--preset", choices=("research-1b", "tiny"), default="research-1b")
+    if distributed:
+        out.add_argument("--preset", choices=("tiny", "research-1b", "research-1t"), default="tiny")
+    else:
+        out.add_argument("--metrics-out", type=Path, help="New JSONL telemetry file; existing files are never overwritten")
+        out.add_argument("--export", type=Path, help="Optional model-only checkpoint for evaluation")
+        out.add_argument("--preset", choices=("research-1b", "tiny"), default="research-1b")
     out.add_argument("--device", default="cuda")
     out.add_argument("--bf16", action="store_true")
     out.add_argument("--no-activation-checkpointing", action="store_true")

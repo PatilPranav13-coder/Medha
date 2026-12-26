@@ -1,7 +1,37 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allowedActions, conversationModel, isRecordId, linkedRecord, taskPath, taskRequest, verificationSummary,
+import { chatSharing, contextBreakdown, allowedActions, conversationModel, conversationTitle, isMemoryCommand, isRecordId, linkedRecord, taskPath, taskRequest, verificationSummary,
   workflowLink } from "../src/lib/intelligence.ts";
+
+test("memory commands override public search and contribution and mask old conversation titles", () => {
+  for (const content of ["Remember our result", " Please, remember the trial", "REMEMBER: sample",
+    "Please remember", "Please,remember\nour value", "remember my password"]) {
+    assert.equal(isMemoryCommand(content), true);
+    assert.equal(conversationTitle(content), "Private conversation");
+    for (const search of ["always", "auto", "off"]) {
+      assert.deepEqual(chatSharing(content, search, true), { search_mode: "off", contribute_to_pool: false });
+    }
+  }
+});
+
+test("ordinary questions retain search and per-message sharing choices", () => {
+  for (const content of ["Do you remember our result?", "Remembering past experiments"]) {
+    assert.equal(isMemoryCommand(content), false);
+    assert.equal(conversationTitle(content), content);
+    assert.deepEqual(chatSharing(content, "always", true), { search_mode: "always", contribute_to_pool: true });
+    assert.deepEqual(chatSharing(content, "auto", false), { search_mode: "auto", contribute_to_pool: false });
+  }
+});
+
+test("context summaries distinguish available from selected records without exposing private IDs", () => {
+  const record = { kind: "episode", origin: "lab", record_id: "private", cost: 45, compressed: true };
+  assert.deepEqual(contextBreakdown({}), { title: "Available context", cost: 0, rows: [] });
+  const summary = contextBreakdown({ stage: "selected", items: [record, record,
+    { kind: "technical", origin: "document", record_id: "private", cost: 100, chunk: 4 }] });
+  assert.deepEqual(summary, { title: "Selected context", cost: 190,
+    rows: ["Past work · Lab · excerpt × 2", "Technical · project document · passage 4"] });
+  assert.doesNotMatch(JSON.stringify(summary), /private/);
+});
 
 const draft = { prompt: "Explain transformers.", project_id: null, search_mode: "off",
   platforms: ["web"], tool_id: null, inputs: {} };

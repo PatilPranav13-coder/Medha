@@ -53,7 +53,7 @@ MEDHA_NATIVE_DEVICE=cpu
 MEDHA_NATIVE_MAX_TOKENS=128
 ```
 
-Use a version-compatible checkpoint exported by the native training pipeline. The serving loader uses tensor/primitive-only checkpoint loading. Native generation is serialized and returns one completed chunk. `/models` can verify that the checkpoint loads, but does not certify its scientific or coding quality. No useful trained checkpoint is supplied in Git. Tiny CPU fixtures verify the mechanics, not a trained 1B capability.
+Use a version-compatible checkpoint exported by the native training pipeline. The serving loader uses tensor/primitive-only checkpoint loading. Native generation is serialized. Ordinary decoder chat emits text as complete UTF-8 characters become available. Grounded answers wait for citation checks. The unified model returns its checked answer in one chunk. `/models` can verify that the checkpoint loads, but does not certify its scientific or coding quality. No useful trained checkpoint is supplied in Git. Tiny CPU fixtures verify the mechanics, not a trained 1B capability.
 
 ### Temporary comparison providers
 

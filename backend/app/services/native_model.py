@@ -1,6 +1,7 @@
 """Optional native checkpoint inference; no provider, download, or training side effects."""
 from __future__ import annotations
 
+import codecs
 import hashlib
 from collections.abc import Callable
 import importlib.util
@@ -179,9 +180,31 @@ def native_prompt_budget() -> PromptBudget:
     return PromptBudget(window, output, lambda text: len(tokenizer.encode(text)), per_message=1, template=2)
 
 
+class _TextStream:
+    """Emit stable text while preserving decode(...).strip() across byte boundaries."""
+
+    def __init__(self, emit: Callable[[str], None]) -> None:
+        self.emit = emit
+        self.utf8 = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        self.pending = ""
+        self.started = False
+
+    def feed(self, data: bytes, *, final: bool = False) -> None:
+        fragment = self.pending + self.utf8.decode(data, final=final)
+        if not self.started:
+            fragment = fragment.lstrip()
+        # A later token may make trailing spaces internal to a code block.
+        stable = fragment.rstrip()
+        self.pending = fragment[len(stable):]
+        if stable:
+            self.started = True
+            self.emit(stable)
+
+
 def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *, max_tokens: int | None = None,
                     cancelled: Callable[[], bool] | None = None,
-                    max_new_tokens: int | None = None) -> tuple[str, int, int, str]:
+                    max_new_tokens: int | None = None,
+                    on_delta: Callable[[str], None] | None = None) -> tuple[str, int, int, str]:
     def check_for_disconnect(*_: object) -> None:
         if stop is not None and stop.is_set():
             raise InterruptedError("Native generation cancelled.")
@@ -231,12 +254,23 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
                 )
             # Use the verified decoder settings for the science planner.
             sampling = {"top_k": 1} if unified is not None and unified.science_planner else {"temperature": 0.7, "top_p": 0.9}
+            # A unified expert can revise the entire draft during checked_answer.
+            # Keep that path private until validation finishes.
+            stream = _TextStream(on_delta) if on_delta is not None and unified is None else None
+
+            def publish(token: int) -> None:
+                check_for_disconnect()
+                if stream is not None:
+                    stream.feed(tokenizer.token_bytes(token, skip_special_tokens=True))
+
             output = net.generate(
                 tokens, max_new_tokens=limit,
                 eos_token_id=tokenizer.eos_token_id, cache_dtype=cache_dtype,
                 prefix_key_values=prefix_cache, prefix_length=prefix_length,
-                cancelled=cancelled, **sampling,
+                cancelled=cancelled, on_token=publish if stream is not None else None, **sampling,
             )
+            if stream is not None:
+                stream.feed(b"", final=True)
         generated = output[0, len(ids):].tolist()
         answer = tokenizer.decode(generated, skip_special_tokens=True).strip()
         if unified is not None:

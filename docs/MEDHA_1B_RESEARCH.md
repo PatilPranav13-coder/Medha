@@ -1,5 +1,7 @@
 # Medha 1B: from-scratch research track
 
+See [native training and compatibility](NATIVE_TRAINING.md) for 32-bit token streams, tokenizer v2, document isolation, assistant-only supervision and CPU measurements.
+
 This continues the native Transformer and ByteBPE tokenizer already in `medha_local_llm` on `launch/2027-01`. It does not import another model's weights or change the production brain. The existing small chat demo and checkpoints remain supported.
 
 The native preset has **1,006,751,232 trainable parameters**: 38 layers, hidden width 1,536, 12 query heads, four key/value heads, tied 32,768-token embeddings, and a maximum context of 4,096 tokens. The sequence length in an actual run determines which lengths it has trained on. Count the real PyTorch parameters without allocating weights:
