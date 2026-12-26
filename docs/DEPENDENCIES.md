@@ -113,3 +113,7 @@ The owner approved Chromium for the isolated browser check. Dockerfile.node_web 
 ## Native tokenizer comparison
 
 `medha_local_llm/requirements-tokenizer-benchmark.txt` pins `tokenizers==0.22.1` for an optional offline comparison of Rust BPE execution against Python. Install its wheel in a separate environment with `--only-binary=:all: --no-deps`. The comparison uses the low-level BPE implementation with Medha's own in-memory vocabulary and merge list. It never invokes a Hub client, loads third-party tokenizer files or fetches weights. The native training, application and deployment environments do not import this library.
+
+## HTML parsing for chat mathematics
+
+The frontend lockfile pins the existing chain through `hast-util-from-html` 2.1.0, `parse5` 8.1.1 and `entities` 9.0.0. This brings the parser fix for [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84) into the Markdown math renderer. The parent release accepts the patched parser without an override. Node 20.19 or later is required by this release of `entities`. Keep the lockfile check for nested copies, the inline and display math rendering test, and the production npm audit.
