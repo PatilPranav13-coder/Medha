@@ -117,3 +117,33 @@ The fields run improved from 25 to 65 correct original answers compared with the
 **None of these candidates qualifies for live chat.** The fields run got both versions right for 14 of 120 pairs. That includes six direct readings and eight cases where a missing reading became available. Resolving a conflict also introduced a new label, so that category cannot isolate sensitivity to the evidence alone. Every run scored zero after all specimens were renamed. Unseen names can also change token count and relative positions. The current comparison does not separate those effects.
 
 The [aggregate report](evidence/native-binding.json) includes data, tokenizer and model fingerprints. All 175,104 parameters in each final checkpoint were finite and differed from initialization. The three scores come from a shared synthetic task family and a single initialization. They provide no estimate of production capability or scientific accuracy on real documents.
+
+## How much does the wording matter?
+
+A follow-up diagnostic on the previous **validation** questions rotated the eight familiar names and the fields model still scored 63/120. Substituting single letters kept all prompts at 105 tokens and reduced its score to 24/120. Adding a short request without changing the names increased the prompts to 122 tokens and reduced the score to zero. This motivated a separate matched experiment. Neither diagnostic establishes a cause on its own.
+
+### Reproduce the variation study
+
+```sh
+python -m evals.native_binding --out reports/variation133 prepare-variation
+python -m evals.native_binding --out reports/variation133 fixed
+python -m evals.native_binding --out reports/variation133 varied
+python -m evals.native_binding --out reports/variation133 test
+```
+
+The new comparison uses readings 31 through 46. All 120 unordered pairs are disjoint from both previous studies. The split again has 2,160 training records, 120 validation and 120 test records. Both decoders use the same new tokenizer fitted on the fixed training records, initial weights, 2,400 steps, field supervision and batch order. Each has 175,296 parameters. The changed vocabulary size accounts for the difference from the earlier comparison.
+
+The varied arm applies deterministic sampling to the training inputs. With probability 0.75, replace all sample names in a record consistently with one- to eight-letter labels. Independently, with probability 0.75, append an incidental identifier to the introduction. Neither transformation changes a reading, the expected answer or the ordering of the examples. The study fingerprints both the original partitions and the transformed prompts.
+
+The transfer checks isolate different sources of variation at evaluation time. They replace names with unfamiliar single letters, other words or names drawn from a set with shared endings. A fourth check changes only the request length and wording by appending a fixed sentence. Each column below is a different view of the same held-out panels. The counts cannot be combined as independent trials.
+
+| Training | Original | Changed evidence | Both | Single letters | New words | Shared endings | Longer request |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| fixed | 70 | 30 | 13 | 24 | 0 | 0 | 0 |
+| varied | 50 | 6 | 1 | 27 | 39 | 42 | 41 |
+
+All columns are out of 120. The [aggregate results](evidence/native-variation.json) include the breakdown by task, full input fingerprints, repeated text counts and an additional comparison using the earlier study's eight alternative names. The varied training data contained 2,568 distinct specimen names. Training prompt lengths ranged from 105 to 136 tokens, compared with 105 tokens throughout the fixed set.
+
+**Do not promote either model.** The varied model was less brittle on unfamiliar wording but lost 20 correct answers on the original format. On the new-word panel, 38 of its 39 correct answers were abstentions for missing or conflicting readings. It copied zero of the 48 direct readings correctly. The matched fixed model copied 22 readings on the original panel and the varied model copied two, despite getting all 48 units and all 48 source lists right in both cases. Only three fixed tables and zero varied tables passed all three same-table queries. Name and length variation were combined during training, so this experiment does not identify their separate effects.
+
+The first scoring attempt stopped when a numerical response to a missing-data question triggered an invalid field lookup. The correction limits the field breakdown to direct readings. A fabricated number still fails the complete answer check. Both frozen checkpoints and all partition fingerprints were unchanged for the completed comparison.

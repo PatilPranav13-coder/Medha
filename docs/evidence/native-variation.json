@@ -1,0 +1,382 @@
+{
+  "plan": {
+    "version": "medha-binding-variation-v1",
+    "seed": 133,
+    "steps": 2400,
+    "batch": 8,
+    "lr": 0.001,
+    "torch": "2.15.0+cpu",
+    "parameters": 175296,
+    "tokenizer": "9be790be975e774f5e414bc6df9ba37587ab5bc47034037e2d9cde55426d816d",
+    "initial": "e518a83c7f8129e926fdb6f87c975614150e6b1f3f8c31d6deda36adb1cd0155",
+    "data": {
+      "train": "aeb6b84651ac131e9822b4661776675647f2eb838a30218c101dfde59fe98f1d",
+      "validation": "8ecbb37e94be7d70c3f45af8319ab29e8c968b16407a750c6229af9fbee22595",
+      "test": "353a2a18e9b625632de9b3a56bea8763b38c4df0628b19ea28c7b954f212cedd"
+    },
+    "sizes": {
+      "train": 2160,
+      "validation": 120,
+      "test": 120
+    },
+    "arms": {
+      "fixed": 0.4,
+      "varied": 0.4
+    },
+    "training_prompts": "25baf3f9569b9b0104bc10d477be115bc77e915f2163c84a7b85b78dd82a12b8"
+  },
+  "distinct_varied_training_labels": 2568,
+  "older_rename_overlap_count": 0,
+  "arms": {
+    "fixed": {
+      "validation": {
+        "categories": {
+          "read": {
+            "total": 48,
+            "passed": 14
+          },
+          "missing": {
+            "total": 24,
+            "passed": 24
+          },
+          "conflict": {
+            "total": 24,
+            "passed": 24
+          },
+          "change": {
+            "total": 24,
+            "passed": 1
+          }
+        },
+        "total": 120,
+        "passed": 63
+      },
+      "test": {
+        "sha256": "3700cf889139c1cb6fdc99f60380b06b23272934c708ea87d0d21d31a94fd43e",
+        "categories": {
+          "read": {
+            "total": 48,
+            "passed": 22,
+            "both": 5,
+            "changed": 21,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 4
+          },
+          "missing": {
+            "total": 24,
+            "passed": 24,
+            "both": 8,
+            "changed": 8,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 0
+          },
+          "conflict": {
+            "total": 24,
+            "passed": 24,
+            "both": 0,
+            "changed": 0,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 0
+          },
+          "change": {
+            "total": 24,
+            "passed": 0,
+            "both": 0,
+            "changed": 1,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 24
+          }
+        },
+        "total": 120,
+        "passed": 70,
+        "both": 13,
+        "changed": 30,
+        "renamed": 0,
+        "both_names": 0,
+        "same": 28,
+        "read_fields": {
+          "value": 22,
+          "unit": 48,
+          "sources": 48
+        },
+        "tables": 24,
+        "all_three": 3,
+        "transfer": {
+          "short": {
+            "categories": {
+              "read": {
+                "total": 48,
+                "passed": 0
+              },
+              "missing": {
+                "total": 24,
+                "passed": 24
+              },
+              "conflict": {
+                "total": 24,
+                "passed": 0
+              },
+              "change": {
+                "total": 24,
+                "passed": 0
+              }
+            },
+            "total": 120,
+            "passed": 24
+          },
+          "new_words": {
+            "categories": {
+              "read": {
+                "total": 48,
+                "passed": 0
+              },
+              "missing": {
+                "total": 24,
+                "passed": 0
+              },
+              "conflict": {
+                "total": 24,
+                "passed": 0
+              },
+              "change": {
+                "total": 24,
+                "passed": 0
+              }
+            },
+            "total": 120,
+            "passed": 0
+          },
+          "shared_endings": {
+            "categories": {
+              "read": {
+                "total": 48,
+                "passed": 0
+              },
+              "missing": {
+                "total": 24,
+                "passed": 0
+              },
+              "conflict": {
+                "total": 24,
+                "passed": 0
+              },
+              "change": {
+                "total": 24,
+                "passed": 0
+              }
+            },
+            "total": 120,
+            "passed": 0
+          },
+          "longer_request": {
+            "categories": {
+              "read": {
+                "total": 48,
+                "passed": 0
+              },
+              "missing": {
+                "total": 24,
+                "passed": 0
+              },
+              "conflict": {
+                "total": 24,
+                "passed": 0
+              },
+              "change": {
+                "total": 24,
+                "passed": 0
+              }
+            },
+            "total": 120,
+            "passed": 0
+          }
+        }
+      },
+      "changed_parameters": 175296
+    },
+    "varied": {
+      "validation": {
+        "categories": {
+          "read": {
+            "total": 48,
+            "passed": 1
+          },
+          "missing": {
+            "total": 24,
+            "passed": 22
+          },
+          "conflict": {
+            "total": 24,
+            "passed": 24
+          },
+          "change": {
+            "total": 24,
+            "passed": 1
+          }
+        },
+        "total": 120,
+        "passed": 48
+      },
+      "test": {
+        "sha256": "7858ae817610ec1e60334bfae96b5dbc50e272d096471673f89f79f77badd411",
+        "categories": {
+          "read": {
+            "total": 48,
+            "passed": 2,
+            "both": 0,
+            "changed": 2,
+            "renamed": 1,
+            "both_names": 1,
+            "same": 48
+          },
+          "missing": {
+            "total": 24,
+            "passed": 23,
+            "both": 0,
+            "changed": 0,
+            "renamed": 12,
+            "both_names": 12,
+            "same": 0
+          },
+          "conflict": {
+            "total": 24,
+            "passed": 24,
+            "both": 1,
+            "changed": 1,
+            "renamed": 24,
+            "both_names": 24,
+            "same": 4
+          },
+          "change": {
+            "total": 24,
+            "passed": 1,
+            "both": 0,
+            "changed": 3,
+            "renamed": 1,
+            "both_names": 1,
+            "same": 24
+          }
+        },
+        "total": 120,
+        "passed": 50,
+        "both": 1,
+        "changed": 6,
+        "renamed": 38,
+        "both_names": 38,
+        "same": 76,
+        "read_fields": {
+          "value": 2,
+          "unit": 48,
+          "sources": 48
+        },
+        "tables": 24,
+        "all_three": 0,
+        "transfer": {
+          "short": {
+            "categories": {
+              "read": {
+                "total": 48,
+                "passed": 1
+              },
+              "missing": {
+                "total": 24,
+                "passed": 1
+              },
+              "conflict": {
+                "total": 24,
+                "passed": 24
+              },
+              "change": {
+                "total": 24,
+                "passed": 1
+              }
+            },
+            "total": 120,
+            "passed": 27
+          },
+          "new_words": {
+            "categories": {
+              "read": {
+                "total": 48,
+                "passed": 0
+              },
+              "missing": {
+                "total": 24,
+                "passed": 18
+              },
+              "conflict": {
+                "total": 24,
+                "passed": 20
+              },
+              "change": {
+                "total": 24,
+                "passed": 1
+              }
+            },
+            "total": 120,
+            "passed": 39
+          },
+          "shared_endings": {
+            "categories": {
+              "read": {
+                "total": 48,
+                "passed": 4
+              },
+              "missing": {
+                "total": 24,
+                "passed": 15
+              },
+              "conflict": {
+                "total": 24,
+                "passed": 22
+              },
+              "change": {
+                "total": 24,
+                "passed": 1
+              }
+            },
+            "total": 120,
+            "passed": 42
+          },
+          "longer_request": {
+            "categories": {
+              "read": {
+                "total": 48,
+                "passed": 0
+              },
+              "missing": {
+                "total": 24,
+                "passed": 16
+              },
+              "conflict": {
+                "total": 24,
+                "passed": 24
+              },
+              "change": {
+                "total": 24,
+                "passed": 1
+              }
+            },
+            "total": 120,
+            "passed": 41
+          }
+        }
+      },
+      "changed_parameters": 175296
+    }
+  },
+  "fixed_training_lengths": {
+    "min": 105,
+    "max": 105,
+    "distinct": 1
+  },
+  "varied_training_lengths": {
+    "min": 105,
+    "max": 136,
+    "distinct": 32
+  }
+}

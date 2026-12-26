@@ -10,6 +10,7 @@ from pathlib import Path
 
 import torch
 
+from evals import binding_variation as variation
 from evals.native_evidence import SYSTEM, counterfactual, texts
 from medha_local_llm.model import MedhaTransformer, ModelConfig, load_checkpoint
 from medha_local_llm.posttrain import extract, file_hash, update
@@ -19,7 +20,7 @@ from medha_local_llm.train import _publish, _unique_fields, chat_batch
 
 VERSION = "medha-source-binding-v1"
 UNITS = ("V", "A", "J", "Pa", "Hz", "W")
-LABELS = ("Aster", "Birch", "Cedar", "Dune", "Elder", "Fern", "Grove", "Hill")
+LABELS = variation.FAMILIAR
 UNSEEN = ("Quartz", "Topaz", "Mica", "Nickel", "Zinc", "Silver", "Tin", "Copper")
 PARTITIONS = ("train", "validation", "test")
 ARMS = ("control", "guided", "fields")
@@ -73,10 +74,10 @@ def panel(split: str, a: int, b: int, unit: str, rng: random.Random) -> list[dic
     return rows
 
 
-def dataset() -> dict[str, list[dict]]:
+def dataset(*, varied: bool = False) -> dict[str, list[dict]]:
     """All values exceed the earlier study's maximum. Even changing units cannot move a pair across splits."""
-    rng = random.Random(1703)
-    groups = list(itertools.combinations(range(13, 29), 2))
+    rng = random.Random(2305 if varied else 1703)
+    groups = list(itertools.combinations(range(31, 47) if varied else range(13, 29), 2))
     rng.shuffle(groups)
     result: dict[str, list[dict]] = {split: [] for split in PARTITIONS}
     for i, (x, y) in enumerate(groups):
@@ -86,10 +87,10 @@ def dataset() -> dict[str, list[dict]]:
     return result
 
 
-def prepare(out: Path) -> dict[str, list[Pair]]:
+def prepare(out: Path, *, varied: bool = False) -> dict[str, list[Pair]]:
     out.mkdir(parents=True, exist_ok=False)
     paths = {}
-    for split, rows in dataset().items():
+    for split, rows in dataset(varied=varied).items():
         path = out / (split + ".jsonl")
         with path.open("x", encoding="utf8", newline="\n") as stream:
             for row in rows:
@@ -98,8 +99,8 @@ def prepare(out: Path) -> dict[str, list[Pair]]:
     return load_splits(paths)
 
 
-def initialize(out: Path) -> None:
-    pairs = prepare(out)
+def initialize(out: Path, *, varied: bool = False) -> None:
+    pairs = prepare(out, varied=varied)
     torch.manual_seed(SEED)
     tok = ByteBPETokenizer.train(texts(pairs["train"]), vocab_size=512, version=2)
     model = MedhaTransformer(ModelConfig(vocab_size=tok.vocab_size, block_size=192, n_layers=3, n_embed=64,
@@ -110,6 +111,10 @@ def initialize(out: Path) -> None:
             "tokenizer": digest(tok.state()), "initial": file_hash(out / "initial.pt"),
             "data": {s: file_hash(out / (s + ".jsonl")) for s in PARTITIONS},
             "sizes": {s: len(pairs[s]) for s in PARTITIONS}, "arms": {"control": 0.0, "guided": 0.4}}
+    if varied:
+        augmented = variation.vary_training(pairs["train"], SEED)
+        plan.update(version=variation.VERSION, arms={"fixed": 0.4, "varied": 0.4},
+                    training_prompts=digest([pair.prompt for pair in augmented]))
     save(out / "plan.json", plan)
 
 
@@ -121,7 +126,7 @@ def save(path: Path, data: dict) -> None:
 
 def checked_plan(out: Path) -> dict:
     plan = json.loads((out / "plan.json").read_text("utf8"))
-    if (plan["version"] != VERSION or plan["initial"] != file_hash(out / "initial.pt")
+    if (plan["version"] not in (VERSION, variation.VERSION) or plan["initial"] != file_hash(out / "initial.pt")
             or any(plan["data"][s] != file_hash(out / (s + ".jsonl")) for s in PARTITIONS)):
         raise ValueError("The original study inputs changed.")
     return plan
@@ -131,20 +136,25 @@ def train_arm(out: Path, arm: str) -> None:
     from medha_local_llm.source_supervision import field_positions, source_loss, source_positions
 
     plan = checked_plan(out)
-    if arm not in ARMS or any((out / (arm + ext)).exists() for ext in (".pt", ".json")):
+    varied = plan["version"] == variation.VERSION
+    if arm not in (variation.ARMS if varied else ARMS) or any((out / (arm + ext)).exists() for ext in (".pt", ".json")):
         raise ValueError("Choose an untrained arm.")
     model, tok = load_checkpoint(out / "initial.pt", "cpu")
     if digest(tok.state()) != plan["tokenizer"]:
         raise ValueError("Unexpected tokenizer.")
     torch.manual_seed(plan["seed"])
     rows = load_splits({"train": out / "train.jsonl"})["train"]
-    # Tokenize once so both arms see exactly the same shuffled batches and padding.
+    if arm == "varied":
+        rows = variation.vary_training(rows, plan["seed"])
+        if digest([pair.prompt for pair in rows]) != plan["training_prompts"]:
+            raise ValueError("Training augmentation changed after preparation.")
+    # Pre-encode in original record order to replay the same mini-batch draws.
     inputs, labels, mask = chat_batch(tok, [r.transcript(r.chosen) for r in rows], model.config.block_size)
     anchors = source_positions(rows, tok, inputs)
     # Field supervision is a follow-up to the matched control and guided arms.
     # Leave the original comparison plan intact and reuse its guided weight.
-    fields = field_positions(rows, tok, inputs, labels) if arm == "fields" else None
-    strength = plan["arms"]["guided" if fields is not None else arm]
+    fields = field_positions(rows, tok, inputs, labels) if arm == "fields" or varied else None
+    strength = plan["arms"]["guided" if arm == "fields" else arm]
     model.train()
     optimizer = torch.optim.AdamW(model.parameters(), lr=plan["lr"], weight_decay=0.0)
     rng = random.Random(plan["seed"])
@@ -235,6 +245,7 @@ def score(model: MedhaTransformer, tok: ByteBPETokenizer, rows: list[Pair], *, p
             if evidence.operation == "read" and evidence.readings[0][0] != evidence.readings[1][0]:
                 key = (evidence.unit, evidence.readings)
                 tables.setdefault(key, []).append((evidence.target, ok))
+            if kind == "read":
                 # Per-field diagnostics cannot rescue a failed response. Compare canonical
                 # JSON to avoid Python's equality between true, 1 and 1.0.
                 try:
@@ -271,7 +282,8 @@ def evaluate_once(out: Path) -> dict:
         raise FileExistsError("Test report already exists.")
     plan = checked_plan(out)
     candidates = {}
-    for arm in ARMS:
+    varied = plan["version"] == variation.VERSION
+    for arm in variation.ARMS if varied else ARMS:
         report = json.loads((out / (arm + ".json")).read_text("utf8"))
         if (report["plan"] != digest(plan) or report["arm"] != arm
                 or file_hash(out / (arm + ".pt")) != report["sha256"]):
@@ -284,6 +296,11 @@ def evaluate_once(out: Path) -> dict:
         if digest(tok.state()) != plan["tokenizer"]:
             raise ValueError("Candidate tokenizer changed.")
         results[arm] = {"sha256": sha, **score(model, tok, rows, paired=True)}
+        if varied:
+            results[arm]["transfer"] = {
+                variant: score(model, tok, variation.transfer(rows, variant), paired=False)
+                for variant in ("short", "new_words", "shared_endings", "longer_request")
+            }
     if checked_plan(out) != plan or any(file_hash(out / (s + ".pt")) != sha for s, sha in candidates.items()):
         raise ValueError("Study inputs changed during evaluation.")
     save(dest, results)
@@ -293,11 +310,11 @@ def evaluate_once(out: Path) -> dict:
 def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--out", type=Path, required=True)
-    cli.add_argument("action", choices=("prepare", *ARMS, "test"))
+    cli.add_argument("action", choices=("prepare", "prepare-variation", *ARMS, *variation.ARMS, "test"))
     args = cli.parse_args()
     torch.set_num_threads(1)
-    if args.action == "prepare":
-        initialize(args.out)
+    if args.action in {"prepare", "prepare-variation"}:
+        initialize(args.out, varied=args.action == "prepare-variation")
     elif args.action == "test":
         print(json.dumps(evaluate_once(args.out)))
     else:

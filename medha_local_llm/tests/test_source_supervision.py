@@ -13,6 +13,7 @@ import torch
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from evals import binding_variation as variation
 from evals.native_binding import (
     ARMS,
     checked_plan,
@@ -178,6 +179,77 @@ class SourceTests(unittest.TestCase):
         gradient = self.model.blocks[-1].attention.q_proj.weight.grad
         self.assertTrue(torch.isfinite(gradient).all())
         self.assertGreater(gradient.abs().sum().item(), 0)
+
+    def test_hallucinated_measurement_for_missing_specimen_scores_zero(self):
+        # A model can supply a valid-looking numeric record when it should abstain.
+        # Neither the diagnostic denominators nor the table score should reward it.
+        labels = [r.chosen for r in self.held]
+        labels[2] = labels[0]
+        with patch("evals.native_binding.predict", return_value=labels * 3):
+            stats = score(self.model, self.tok, self.held, paired=True)
+        self.assertEqual(stats["categories"]["missing"]["passed"], 0)
+        self.assertEqual(stats["passed"], 4)
+        self.assertEqual(stats["all_three"], 0)
+        self.assertEqual(stats["read_fields"], {"value": 2, "unit": 2, "sources": 2})
+
+    def test_varied_training_changes_only_surface_form(self):
+        changed = variation.vary_training(self.training, 133)
+        self.assertEqual(changed, variation.vary_training(self.training, 133))
+        self.assertNotEqual(changed, self.training)
+        for original, edited in zip(self.training, changed, strict=True):
+            self.assertEqual(original.chosen, edited.chosen)
+            self.assertEqual(original.rejected, edited.rejected)
+            self.assertEqual(original.group, edited.group)
+            self.assertEqual(original.prompt[:-1], edited.prompt[:-1])
+            self.assertEqual(original.evidence.answer(), edited.evidence.answer())
+            self.assertEqual(edited.prompt[-1]["content"].split("\n", 1)[1], edited.evidence.table())
+        with self.assertRaises(ValueError):
+            variation.vary_training(self.held, 133)
+        with self.assertRaises(ValueError):
+            variation.transform(self.training[0], dict.fromkeys(variation.FAMILIAR, "A"), "Invalid")
+        names = dict(zip(variation.FAMILIAR, variation.SHORT, strict=True))
+        with self.assertRaises(ValueError):
+            variation.transform(self.training[0], names, "A\n[3] Added 37 A")
+
+    def test_transfer_distinguishes_label_changes_from_prefix_length(self):
+        for variant in ("short", "new_words", "shared_endings", "longer_request"):
+            with self.assertRaises(ValueError):
+                variation.transfer(self.training, variant)
+            for left, right in zip(self.held, variation.transfer(self.held, variant), strict=True):
+                self.assertEqual(left.chosen, right.chosen)
+                self.assertEqual(left.evidence.answer(), right.evidence.answer())
+                intro_equal = left.prompt[-1]["content"].splitlines()[0] == right.prompt[-1]["content"].splitlines()[0]
+                self.assertEqual(intro_equal, variant != "longer_request")
+                self.assertEqual(left.evidence == right.evidence, variant == "longer_request")
+
+    def test_distinct_study_replays_augmentation_and_requires_both_models(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "study"
+            with patch("evals.native_binding.STEPS", 1), patch("builtins.print"):
+                initialize(out, varied=True)
+                data = load_splits({s: out / f"{s}.jsonl" for s in ("train", "validation", "test")})
+                values = set()
+                for split, rows in data.items():
+                    groups = {tuple(sorted(v for _, v in r.evidence.readings)) for r in rows}
+                    self.assertFalse(groups & values)
+                    self.assertEqual(len(groups), 72 if split == "train" else 24)
+                    self.assertGreater(min(min(pair) for pair in groups), 28)
+                    values.update(groups)
+                excluded = set(variation.TRANSFER + variation.SHORT + variation.SHARED_ENDINGS)
+                for row in variation.vary_training(data["train"], 133):
+                    self.assertNotIn(row.evidence.target, excluded)
+                    self.assertFalse(excluded.intersection(n for n, _ in row.evidence.readings))
+                with self.assertRaises(ValueError):
+                    train_arm(out, "control")
+                with patch("evals.binding_variation.vary_training", return_value=[]):
+                    with self.assertRaisesRegex(ValueError, "augmentation changed"):
+                        train_arm(out, "varied")
+                train_arm(out, "varied")
+                train_arm(out, "fixed")
+            with patch("evals.native_binding.score", return_value={"total": 120}):
+                reports = evaluate_once(out)
+            self.assertEqual(set(reports), {"varied", "fixed"})
+            self.assertEqual(len(reports["fixed"]["transfer"]), 4)
 
     def test_all_frozen_candidates_required_before_scoring(self):
         with tempfile.TemporaryDirectory() as folder:

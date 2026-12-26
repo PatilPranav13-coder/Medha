@@ -295,3 +295,7 @@ Train and compare experiment candidates in fresh local directories. Keep weights
 ## Source supervision for measured answers
 
 Keep the study in the native training branch. Use extra attention and token losses only on reviewed training rows. The regular decoder receives just the question at evaluation time. A matching citation or a correct unit alone cannot pass a numerical answer. Record a change in observations separately from a change in specimen names. The latter exposed a transfer failure in every candidate. See the [matched comparison](NATIVE_POSTTRAINING.md#learning-which-row-supports-an-answer).
+
+## Training variation and transfer
+
+Use the same initial checkpoint, targets, tokenizer and sampled records for both arms. Vary the names and prompt lengths only in training for the second arm. Reserve separate transfer labels. Publish each test condition independently so improvements on unfamiliar wording cannot hide losses in numerical accuracy. See the [variation study](NATIVE_POSTTRAINING.md#how-much-does-the-wording-matter).
