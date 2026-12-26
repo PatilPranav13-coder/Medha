@@ -291,3 +291,7 @@ Use the effective sharing settings for the search indicator. A saved preference 
 Use the native decoder, its own tokenizer and a frozen copy of the same checkpoint for preference comparisons. Supervised training uses the existing role mask. Pairwise and online updates score only the final response. A verifier can compare observed values, units, source numbers and missing or conflicting evidence without executing a generated command. Unknown reward types fail closed.
 
 Train and compare experiment candidates in fresh local directories. Keep weights, input records and individual outputs outside Git. A validation or test run must never select a live chat model automatically. See [post-training](NATIVE_POSTTRAINING.md) and the [preference review guide](MEDHA_CONSTITUTION.md).
+
+## Source supervision for measured answers
+
+Keep the study in the native training branch. Use extra attention and token losses only on reviewed training rows. The regular decoder receives just the question at evaluation time. A matching citation or a correct unit alone cannot pass a numerical answer. Record a change in observations separately from a change in specimen names. The latter exposed a transfer failure in every candidate. See the [matched comparison](NATIVE_POSTTRAINING.md#learning-which-row-supports-an-answer).

@@ -1,0 +1,270 @@
+{
+  "original_plan": {
+    "version": "medha-source-binding-v1",
+    "seed": 133,
+    "steps": 2400,
+    "batch": 8,
+    "lr": 0.001,
+    "torch": "2.15.0+cpu",
+    "parameters": 175104,
+    "tokenizer": "e1f5bd005e5856f1fce70ecfac1cfe95af9256288ca0b3c5c799abd9b3496a18",
+    "initial": "87272459881ec122d4e8f522bf17f211bedeae1e0296fa9361b040b2513e650e",
+    "data": {
+      "train": "dfcc241e8dbab75a61c07191c32dee4aa3acd272a619fae4f287f8204dbfffd5",
+      "validation": "216520a369d247d97b88fab73d08c82f99b2d561fe558a44dae16dd3a5402c5d",
+      "test": "4eec1678ef4df4bee90d985654b01c43642623cd936ae13e3f0bc28dd38e19be"
+    },
+    "sizes": {
+      "train": 2160,
+      "validation": 120,
+      "test": 120
+    },
+    "arms": {
+      "control": 0,
+      "guided": 0.4
+    }
+  },
+  "extension": "fields uses guided attention plus direct field alignment (0.4) and a field token loss (0.2)",
+  "arms": {
+    "control": {
+      "validation": {
+        "categories": {
+          "read": {
+            "total": 48,
+            "passed": 0
+          },
+          "missing": {
+            "total": 24,
+            "passed": 0
+          },
+          "conflict": {
+            "total": 24,
+            "passed": 24
+          },
+          "change": {
+            "total": 24,
+            "passed": 0
+          }
+        },
+        "total": 120,
+        "passed": 24
+      },
+      "test": {
+        "sha256": "c9a38c8af14f26634ac99fcfaf194fb1f31f9466c26f0736e77cdbdc90f922ff",
+        "categories": {
+          "read": {
+            "total": 48,
+            "passed": 0,
+            "both": 0,
+            "changed": 0,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 48
+          },
+          "missing": {
+            "total": 24,
+            "passed": 0,
+            "both": 0,
+            "changed": 0,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 24
+          },
+          "conflict": {
+            "total": 24,
+            "passed": 24,
+            "both": 0,
+            "changed": 0,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 0
+          },
+          "change": {
+            "total": 24,
+            "passed": 1,
+            "both": 0,
+            "changed": 0,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 24
+          }
+        },
+        "total": 120,
+        "passed": 25,
+        "both": 0,
+        "changed": 0,
+        "renamed": 0,
+        "both_names": 0,
+        "same": 96,
+        "read_fields": {
+          "value": 0,
+          "unit": 0,
+          "sources": 0
+        },
+        "tables": 24,
+        "all_three": 0
+      },
+      "changed_parameters": 175104
+    },
+    "guided": {
+      "validation": {
+        "categories": {
+          "read": {
+            "total": 48,
+            "passed": 0
+          },
+          "missing": {
+            "total": 24,
+            "passed": 24
+          },
+          "conflict": {
+            "total": 24,
+            "passed": 24
+          },
+          "change": {
+            "total": 24,
+            "passed": 0
+          }
+        },
+        "total": 120,
+        "passed": 48
+      },
+      "test": {
+        "sha256": "c8ee551b32c63b893d5a638c4c64c5182e8a23c9ff3998ef362fe581b1776adf",
+        "categories": {
+          "read": {
+            "total": 48,
+            "passed": 1,
+            "both": 0,
+            "changed": 1,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 48
+          },
+          "missing": {
+            "total": 24,
+            "passed": 24,
+            "both": 0,
+            "changed": 0,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 0
+          },
+          "conflict": {
+            "total": 24,
+            "passed": 24,
+            "both": 0,
+            "changed": 0,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 0
+          },
+          "change": {
+            "total": 24,
+            "passed": 1,
+            "both": 0,
+            "changed": 0,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 24
+          }
+        },
+        "total": 120,
+        "passed": 50,
+        "both": 0,
+        "changed": 1,
+        "renamed": 0,
+        "both_names": 0,
+        "same": 72,
+        "read_fields": {
+          "value": 2,
+          "unit": 8,
+          "sources": 48
+        },
+        "tables": 24,
+        "all_three": 0
+      },
+      "changed_parameters": 175104
+    },
+    "fields": {
+      "validation": {
+        "categories": {
+          "read": {
+            "total": 48,
+            "passed": 15
+          },
+          "missing": {
+            "total": 24,
+            "passed": 24
+          },
+          "conflict": {
+            "total": 24,
+            "passed": 24
+          },
+          "change": {
+            "total": 24,
+            "passed": 0
+          }
+        },
+        "total": 120,
+        "passed": 63
+      },
+      "test": {
+        "sha256": "2c42e811da3c0f85a387bfff68309399fa729ffc1bd3832a42d4270fe9d78bce",
+        "categories": {
+          "read": {
+            "total": 48,
+            "passed": 16,
+            "both": 6,
+            "changed": 16,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 3
+          },
+          "missing": {
+            "total": 24,
+            "passed": 24,
+            "both": 8,
+            "changed": 8,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 0
+          },
+          "conflict": {
+            "total": 24,
+            "passed": 24,
+            "both": 0,
+            "changed": 0,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 0
+          },
+          "change": {
+            "total": 24,
+            "passed": 1,
+            "both": 0,
+            "changed": 1,
+            "renamed": 0,
+            "both_names": 0,
+            "same": 4
+          }
+        },
+        "total": 120,
+        "passed": 65,
+        "both": 14,
+        "changed": 25,
+        "renamed": 0,
+        "both_names": 0,
+        "same": 7,
+        "read_fields": {
+          "value": 16,
+          "unit": 48,
+          "sources": 48
+        },
+        "tables": 24,
+        "all_three": 3
+      },
+      "changed_parameters": 175104
+    }
+  }
+}

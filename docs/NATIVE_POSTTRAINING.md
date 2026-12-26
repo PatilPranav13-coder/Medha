@@ -74,3 +74,46 @@ Select `sft`, `dpo` or `grpo` and the corresponding training partition. Use the 
 Before using other data, follow the [review guide](MEDHA_CONSTITUTION.md). The loader accepts a restricted version 1.0.0 preference record with a record ID, source split, prompt messages ending in a user turn, distinct chosen and rejected strings, a preference reason and reviewed provenance. Include source dataset, revision and record ID, split, pipeline version, declared and underlying licences, an approved use decision, duplicate cluster and the hash from `preferences.content_digest`. An approval string alone cannot prove permission. Review the source manifest independently. Keep related content together across the whole corpus, including earlier pretraining.
 
 Training and validation are checked together for repeated record IDs, normalized prompts and cross-split clusters. For verified measurements, `source_metadata.evidence` must agree with the table in the prompt and the preference labels. GRPO requires that verifier. Text-only pairs support SFT and DPO ranking without an automatic correctness score. Training text never invokes tools or runs generated code. Keep input data, weights, individual responses and private review records out of Git.
+
+## Learning which row supports an answer
+
+The first study identified a problem that token matching alone cannot resolve. A numeral can identify a row, be its measured value, or occur in a different row. The model also needs to distinguish absence from conflicting evidence. This follow-up compares three training methods on a native decoder with three layers on a fresh set of examples. It leaves all earlier scores intact.
+
+### Matched training
+
+Run from the repository root. The study writes under a new local directory and will not replace an existing run or held-out result.
+
+```sh
+python -m unittest medha_local_llm.tests.test_source_supervision
+python -m evals.native_binding --out reports/binding133 prepare
+python -m evals.native_binding --out reports/binding133 control
+python -m evals.native_binding --out reports/binding133 guided
+python -m evals.native_binding --out reports/binding133 fields
+python -m evals.native_binding --out reports/binding133 test
+```
+
+All arms use one initial checkpoint, tokenizer, batch order, context window and learning rate. Each takes 2,400 AdamW steps with a batch of eight at 0.001. Each decoder has 175,104 parameters. The control predicts the assistant's response using the native loss mask. The guided arm also learns an attention target on two heads at the final specimen name in the question. The heads refer to separate observation rows. In the first block the target is the corresponding name. In the second it is the measured value. An unrelated row points to the user marker in either block, giving each head a way to indicate absence. Each block's cross-entropy loss has weight 0.4.
+
+The initial comparison plan contains the control and guided arms. A follow-up **fields** arm was added after examining their validation scores and before testing. On validation, the guided arm identified all 48 correct source rows but generated just three correct values and eight correct units. No direct reading had all three correct. The control abstained on all 48. To test whether a more specific training signal helps, the third arm starts again from the same initial weights. It adds a last-block attention target for each copyable measurement and unit (weight 0.4) and extra next-token loss for those fields (weight 0.2). The two-row training format requires single-token copied values and units. Numerical differences are excluded from copying because they require computation. Training records with no measurement provide no field targets.
+
+These targets exist only during training. The experimental loss expects the specific two-row transcript format. It relies on a final question ending in a specimen name. Ordinary inference uses the unchanged native decoder. No grading metadata, added parameters, forced JSON, output correction or verifier feedback enters generation. The scorer compares the completed response to the expected value, unit, source rows or abstention using the original verifier.
+
+### How to interpret the scores
+
+The data generator uses eight specimen names, six units and readings 13 through 28. Each of the 120 unordered number pairs stays in one split across all units. The 72 training pairs cover all six units and five question types for 2,160 records. The 24 validation and 24 test pairs each appear with a single unit and all five question types, giving 120 records per split. Every value in the new panels exceeds the previous study's maximum reading. The tokenizer learns only from the training records.
+
+The held-out comparison reports the original score, changed-evidence score and their intersection for each category. It uses the original study's perturbations, including a previously unseen alternate specimen name when resolving conflicts. A second check asks about each named specimen and an absent label while keeping both readings fixed. All three responses must pass for a table to count. Only complete identical strings count as repeats. A separate transfer check replaces all eight known specimen names with other names absent from training. It preserves the requested specimen, evidence and expected output. The arms in this comparison share the same data and initialization. Comparing these numbers directly with the earlier two- and four-layer runs would confound data, seed, optimizer settings and architecture.
+
+### Results on one CPU training seed
+
+| Training | Validation /120 | Original /120 | Changed /120 | Both /120 | All three /24 | Renamed /120 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| control | 24 | 25 | 0 | 0 | 0 | 0 |
+| guided | 48 | 50 | 1 | 0 | 0 | 0 |
+| fields | 63 | 65 | 25 | 14 | 3 | 0 |
+
+The fields run improved from 25 to 65 correct original answers compared with the matched control. It identified 24 missing specimens, 24 conflicts, 16 direct readings and one signed change. On 48 direct readings it supplied 48 correct units and 48 correct source lists, but only 16 correct values. Choosing the right source is insufficient if the answer transcribes its measurement incorrectly.
+
+**None of these candidates qualifies for live chat.** The fields run got both versions right for 14 of 120 pairs. That includes six direct readings and eight cases where a missing reading became available. Resolving a conflict also introduced a new label, so that category cannot isolate sensitivity to the evidence alone. Every run scored zero after all specimens were renamed. Unseen names can also change token count and relative positions. The current comparison does not separate those effects.
+
+The [aggregate report](evidence/native-binding.json) includes data, tokenizer and model fingerprints. All 175,104 parameters in each final checkpoint were finite and differed from initialization. The three scores come from a shared synthetic task family and a single initialization. They provide no estimate of production capability or scientific accuracy on real documents.
