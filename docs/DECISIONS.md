@@ -285,3 +285,9 @@ Wrap long lines per code block. Copy the original snippet independently of wrapp
 Keep private note contents collapsed until opened. Filter the personal and current project records locally before counting or searching them. Keep the edit form outside the responsive context drawer so a change of screen layout preserves the draft and its original scope. Show that scope when adding, editing or confirming deletion.
 
 Use the effective sharing settings for the search indicator. A saved preference for web search must stay off while the user enters a memory command.
+
+## Native post-training and checked research answers
+
+Use the native decoder, its own tokenizer and a frozen copy of the same checkpoint for preference comparisons. Supervised training uses the existing role mask. Pairwise and online updates score only the final response. A verifier can compare observed values, units, source numbers and missing or conflicting evidence without executing a generated command. Unknown reward types fail closed.
+
+Train and compare experiment candidates in fresh local directories. Keep weights, input records and individual outputs outside Git. A validation or test run must never select a live chat model automatically. See [post-training](NATIVE_POSTTRAINING.md) and the [preference review guide](MEDHA_CONSTITUTION.md).
