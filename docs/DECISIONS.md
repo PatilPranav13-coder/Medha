@@ -305,3 +305,7 @@ Use the same initial checkpoint, targets, tokenizer and sampled records for both
 Use the canonical native loader for `--brain medha` in the capability and timing commands. The previous experimental adapter could measure a different checkpoint under the requested model label. Bind the run to the loaded bytes, verify every completed turn and count checked replies separately from decoder work. Keep the served release gate distinct because local inference bypasses admission, storage, retrieval and transport. Exclude incomplete and mismatched runs from model comparisons. Keep review text in the private spreadsheet only.
 
 See the [native measurements](NATIVE_CHECKPOINT_EVAL.md) and [reproduction procedure](CAPACITY.md#check-a-local-medha-file).
+
+## Requested physical quantity
+
+A learned formula must pass the arithmetic verifier before the native planner can approve it. Require compatible physical dimensions when the user explicitly names a supported quantity. Keep operand scale checks independent. A mismatch causes abstention, with no substitution of an unverified formula. See the [signed-in regression](NATIVE_QUANTITY_CHECKS.md).

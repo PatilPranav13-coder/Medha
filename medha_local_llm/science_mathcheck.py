@@ -6,7 +6,7 @@ import ast
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from decimal import Decimal, DecimalException, ROUND_HALF_UP, localcontext
+from decimal import ROUND_HALF_UP, Decimal, DecimalException, localcontext
 from typing import Literal, TypedDict
 
 Status = Literal["unchecked", "arithmetic_verified", "arithmetic_corrected"]
@@ -53,6 +53,7 @@ UNITS = {
     "mm": _unit(length=1, decade=-3),
     "km": _unit(length=1, decade=3),
     "s": _unit(time=1),
+    "s2": _unit(time=2),
     "ms": _unit(time=1, decade=-3),
     "min": (0, 0, 1, 0, 0, 0, 2, 1, 1),
     "h": (0, 0, 1, 0, 0, 0, 4, 2, 2),
@@ -112,7 +113,8 @@ PURE_PROBLEM = re.compile(r"(?:what is|compute|calculate|evaluate|check)\s+(.+?)
 
 
 def _normalize_units(source: str) -> str:
-    return source.replace("cm³", "cm3").replace("m³", "m3").replace("cm^3", "cm3").replace("m^3", "m3")
+    volume = source.replace("cm³", "cm3").replace("m³", "m3").replace("cm^3", "cm3").replace("m^3", "m3")
+    return volume.replace("s²", "s2").replace("s^2", "s2")
 
 
 def _unit_value(source: str) -> Unit:
@@ -125,6 +127,53 @@ def _unit_value(source: str) -> Unit:
         raise ValueError("unknown result unit")
     first = UNITS[ALIASES.get(parts[0], parts[0])]
     return _combine(first, UNITS[ALIASES.get(parts[1], parts[1])], -1) if len(parts) == 2 else first
+
+
+# An expression can be dimensionally self-consistent yet solve a different
+# problem. Use the explicitly requested quantity as a second, independent check.
+# These are dimensions only. They cannot select a formula or supply an answer.
+_TARGET_UNITS = {
+    "force constant": "N/m", "spring constant": "N/m", "stiffness": "N/m",
+    "voltage gain": "", "power ratio": "", "voltage ratio": "", "current ratio": "",
+    "work": "J", "energy": "J", "power": "W", "force": "N", "speed": "m/s",
+    "resistance": "ohm", "voltage": "V", "current": "A",
+}
+# Prefer whole quantity names (voltage gain is dimensionless). "Current" can
+# also modify a quantity, as in "current speed".
+_TARGET = re.compile(
+    r"\b(?:calculate|compute|determine|estimate|find|report|give|evaluate|work out|how much|"
+    r"how many joules of|what(?: is|'s)?) "
+    r"(?:(?:the|its|a|amount of|value of|net|total|average|mean|mechanical|electrical|effective|"
+    r"current|positive|negative|elastic|spring|kinetic|potential|\w+'s) ){0,6}"
+    r"(?P<quantity>" + "|".join(sorted(_TARGET_UNITS, key=len, reverse=True)) + r")\b(?! out\b)"
+)
+
+
+# A named numerator alone does not determine the result for rates or slopes.
+_PER = re.compile(r" (?:change )?per (?:unit )?(?P<denominator>\w+)")
+_DENOMINATORS = {
+    "length": "m", "distance": "m", "extension": "m", "displacement": "m",
+    "time": "s", "mass": "kg", "volume": "m3", "current": "A", "voltage": "V",
+}
+
+
+def _normalized_request(question: str) -> str:
+    return " ".join(question.casefold().replace("’", "'").split())
+
+
+def _check_target(request: str, result: Unit) -> None:
+    for match in _TARGET.finditer(request):
+        name = match["quantity"]
+        # Only the first six exponents represent physical dimensions. The
+        # existing operand and requested-unit checks still verify exact scale.
+        expected = _unit_value(_TARGET_UNITS[name])
+        if ratio := _PER.match(request, match.end()):
+            denominator = _DENOMINATORS.get(ratio["denominator"])
+            if denominator is None:
+                raise ValueError("unknown denominator in the requested quantity")
+            expected = _combine(expected, UNITS[denominator], -1)
+        if result[:6] != expected[:6]:
+            raise ValueError("result dimensions incompatible with the requested quantity")
 
 
 @dataclass
@@ -250,7 +299,10 @@ def check_math(question: str, answer: str) -> MathCheck:
     }
     pure = PURE_PROBLEM.fullmatch(question.strip()) if len(question) <= 4096 else None
     explicit = bool(pure and SAFE_EXPRESSION.fullmatch(pure[1].translate(TRANSLATION)))
-    if len(answer) > 2048 or len(question) > 4096 or not (NUMERIC_REQUEST.search(question) or explicit):
+    if len(answer) > 2048 or len(question) > 4096:
+        return output
+    request = _normalized_request(question)
+    if not (NUMERIC_REQUEST.search(question) or _TARGET.search(request) or explicit):
         return output
     symbols = list(re.finditer(r"[=~≈]", answer))
     if len(symbols) != 1:
@@ -272,6 +324,7 @@ def check_math(question: str, answer: str) -> MathCheck:
             context.prec = 40
             term = _evaluate(question, expr)
             expected = _unit_value(rhs["unit"])
+            _check_target(request, expected)
             requested = re.search(r"\bin (?:units of )?([A-Za-zΩ%][\w/^³Ω%]*)\s*[.?!]?\s*$", question)
             if requested and _unit_value(requested[1]) != expected:
                 raise ValueError("reported unit differs from the explicitly requested unit")

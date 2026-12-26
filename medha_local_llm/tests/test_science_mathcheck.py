@@ -54,6 +54,92 @@ class ScientificMathCheckTests(unittest.TestCase):
         for bad in ("13 / 4 = 3.25 km/s.", "13 / 4 = 3.25 g/cm3.", "13 / 4 = 3.25 furlongs."):
             self.assertEqual(check_math(self.speed, bad)["status"], "unchecked")
 
+    def test_correct_arithmetic_for_the_wrong_quantity_is_never_verified_or_repaired(self):
+        inputs = "A constant force of 34 N acts along a displacement of 7 m. "
+        for request in ("Calculate work.", "Find the net work done.", "How much work is done?",
+                        "What is the mechanical energy?", "Compute the work in J.",
+                        "How much work was done?", "How much work did the force do?",
+                        "Calculate work (in J).", "Calculate the work performed.", "Calculate the amount of work.",
+                        "What’s the spring’s energy?", "How many joules of work are done?",
+                        "Calculate the value of the work.", "How much net positive work is done?"):
+            for proposed in ("34 / 7 ≈ 4.8571429 N/m.", "34 / 7 = 1 N/m."):
+                with self.subTest(request=request, proposed=proposed):
+                    result = check_math(inputs + request, proposed)
+                    self.assertEqual(result["status"], "unchecked")
+                    self.assertIn("incompatible", result["reason"])
+                    self.assertEqual(result["answer"], proposed)
+            self.assertEqual(check_math(inputs + request, "34 * 7 = 238 J.")["status"], "arithmetic_verified")
+        for request in ("Calculate stiffness.", "Find the spring constant.", "Work out the stiffness.",
+                        "Find its stiffness k.", "Calculate the spring’s stiffness.", "Find the force constant.",
+                        "Estimate stiffness given these values.", "Find the spring   constant."):
+            self.assertEqual(check_math(inputs + request, "34 / 7 ≈ 4.8571429 N/m.")["status"], "arithmetic_verified")
+            self.assertEqual(check_math(inputs + request, "34 * 7 = 238 J.")["status"], "unchecked")
+
+    def test_compound_targets_have_their_own_dimensions(self):
+        for question, good, bad in (
+            ("Input is 2 V and output is 6 V. Find the voltage gain.", "6 / 2 = 3.", "6 - 2 = 4 V."),
+            ("Power changed from 8 mW to 4 mW. Calculate the power ratio.", "4 / 8 = 0.5.", "8 - 4 = 4 mW."),
+            ("A cart covers 6 m in 2 s. What is its current speed?", "6 / 2 = 3 m/s.", "6 / 2 = 3 A."),
+        ):
+            self.assertEqual(check_math(question, good)["status"], "arithmetic_verified")
+            self.assertEqual(check_math(question, bad)["status"], "unchecked")
+
+    def test_acceleration_is_distinct_from_speed_and_the_exponent_is_not_an_operand(self):
+        for unit in ("m/s²", "m/s^2", "m/s2"):
+            question = f"A mass of 4 kg accelerates at 5 {unit}. Calculate net force."
+            self.assertEqual(check_math(question, "4 * 5 = 20 N.")["status"], "arithmetic_verified")
+            self.assertIsNone(complete_math(question, "4 * 2"))
+        for unit in ("m/s", "m/s^3", "m/s^20"):
+            question = f"The measurements are 4 kg and 5 {unit}. Calculate net force."
+            self.assertEqual(check_math(question, "4 * 5 = 20 N.")["status"], "unchecked")
+
+    def test_per_unit_targets_require_the_denominator_dimension(self):
+        for question, valid, invalid in (
+            ("The change is 12 N over 2 m. Give the force change per unit extension.",
+             "12 / 2 = 6 N/m.", "12 * 2 = 24 J."),
+            ("Energy is 12 J over 2 s. Calculate energy per unit time.",
+             "12 / 2 = 6 W.", "12 * 2 = 24 J."),
+            ("Work is 12 J over 2 m. Calculate work per unit distance.",
+             "12 / 2 = 6 N.", "12 * 2 = 24 J."),
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(check_math(question, valid)["status"], "arithmetic_verified")
+                self.assertEqual(check_math(question, invalid)["status"], "unchecked")
+        unknown = "The change is 12 N over 2 m. Give the force per widget."
+        self.assertEqual(check_math(unknown, "12 / 2 = 6 N/m.")["status"], "unchecked")
+
+    def test_native_planner_requires_a_positive_verification_status(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        import torch
+
+        from medha_local_llm import science_planner as planner
+
+        # Hold the selected formula constant to isolate the verifier's role.
+        selector = Mock()
+        selector.predict.return_value = ("product", 1.0)
+        roles = Mock(names=["left", "right"])
+        roles.scores.side_effect = lambda _: torch.zeros(2)
+        model = SimpleNamespace(
+            state={}, topic=selector, form={"product": selector}, role=roles,
+            patterns={"product": {"type": "formula", "operator": "*", "principle": "Product.", "unit": "J"}},
+        )
+        request = "A constant force of 34 N acts along a displacement of 7 m. Calculate work."
+        self.assertTrue(planner.SciencePlanner.propose(model, request)["accepted"])
+        for status in ("unchecked", "arithmetic_corrected"):
+            with patch.object(planner, "check_math", return_value={"status": status, "reason": "new wording"}):
+                self.assertFalse(planner.SciencePlanner.propose(model, request)["accepted"])
+
+    def test_requested_dimensions_are_separate_from_the_operands_and_unit_scale(self):
+        problem = "Voltage is 12 V and current is 2 A. "
+        self.assertEqual(check_math(problem + "Find electrical power.", "12 / 2 = 6 ohms.")["status"], "unchecked")
+        self.assertEqual(check_math(problem + "Calculate its resistance.", "12 * 2 = 24 W.")["status"], "unchecked")
+        self.assertEqual(check_math(problem + "Find power.", "12 * 2 = 24 W.")["status"], "arithmetic_verified")
+        scaled = "The source gives 5 V and 4 mA. Determine the power."
+        self.assertEqual(check_math(scaled, "5 * 4 = 20 mW.")["status"], "arithmetic_verified")
+        self.assertEqual(check_math(scaled, "5 * 4 = 20 W.")["status"], "unchecked")
+
     def test_rejects_unsafe_unsupported_and_malformed_calculations(self):
         for expression in (
             "13 ** 4",
