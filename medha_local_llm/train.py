@@ -1,41 +1,146 @@
-"""Train Nivo's experimental model from a local text corpus."""
+"""Train Nivo's experimental model from trusted, local chat examples."""
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
+import math
+import tempfile
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import torch
 
-from medha_local_llm.model import MedhaTransformer, ModelConfig, save_checkpoint
+from medha_local_llm.model import MedhaTransformer, ModelConfig, load_checkpoint, save_checkpoint
+from medha_local_llm.numeric_copy import aligned_loss, decimal_ids
 from medha_local_llm.tokenizer import ByteBPETokenizer
 
 ROOT = Path(__file__).parent
+Conversation = list[dict[str, str]]
 
 
-def parse_conversations(text: str) -> list[list[dict[str, str]]]:
-    """Read the simple User:/Nivo: starter format without assuming one pair per file."""
-    conversations: list[list[dict[str, str]]] = []
+def parse_conversations(text: str) -> list[Conversation]:
+    """Read complete, alternating User:/Nivo: pairs, one message per line."""
+    conversations: list[Conversation] = []
     pending_user: str | None = None
-    for line in text.splitlines():
-        if line.startswith("User: "):
-            pending_user = line[6:].strip()
-        elif line.startswith(("Nivo: ", "Medha: ")) and pending_user is not None:
+    for line_no, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        if pending_user is None:
+            prefix = "User: "
+        else:
+            prefix = "Medha: " if line.startswith("Medha: ") else "Nivo: "
+        content = line.removeprefix(prefix).strip()
+        if not line.startswith(prefix) or not content:
+            raise ValueError(f"Line {line_no} must contain a nonempty {prefix.strip()} message.")
+        if pending_user is None:
+            pending_user = content
+        else:
             conversations.append([
                 {"role": "user", "content": pending_user},
-                {"role": "assistant", "content": line.partition(":")[2].strip()},
+                {"role": "assistant", "content": content},
             ])
             pending_user = None
-    if pending_user is not None:
-        conversations.append([{"role": "user", "content": pending_user}])
+    if pending_user is not None or not conversations:
+        raise ValueError("The corpus must contain complete User:/Nivo: training pairs.")
     return conversations
 
 
-def main() -> None:
+def _validate_chat(messages: Conversation) -> None:
+    # Only an explicit role from the authored dataset can make a turn scorable.
+    # Never infer roles by inspecting text, which could contain quoted delimiters.
+    allowed = {"system", "user"}
+    for message in messages:
+        if not isinstance(message, Mapping) or set(message) != {"role", "content"}:
+            raise ValueError("Expected role and content fields in every message.")
+        role, content = message.get("role"), message.get("content")
+        if not isinstance(role, str) or role not in allowed or not isinstance(content, str) or not content.strip():
+            raise ValueError("Invalid chat turn order, unsupported role or empty message.")
+        if role == "system":
+            allowed = {"user"}
+        elif role == "tool_call":
+            allowed = {"tool", "tool_result"}
+        elif role == "assistant":
+            allowed = {"user", "tool_call"}
+        else:
+            allowed = {"assistant", "tool_call"}
+    if not messages or messages[-1]["role"] != "assistant":
+        raise ValueError("Each chat example must end in an assistant response.")
+
+
+def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    values = dict(pairs)
+    if len(values) != len(pairs):
+        raise ValueError("Duplicate JSON fields.")
+    return values
+
+
+def parse_jsonl(text: str) -> list[Conversation]:
+    """Load explicitly authored training transcripts. Tool calls are inert data."""
+    examples: list[Conversation] = []
+    for line_no, line in enumerate(text.split("\n"), 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line, object_pairs_hook=_unique_fields)
+            if not isinstance(row, dict) or set(row) != {"messages"} or not isinstance(row["messages"], list):
+                raise ValueError("Expected a messages list.")
+            _validate_chat(row["messages"])
+        except ValueError as exc:
+            raise ValueError(f"Invalid chat example on line {line_no}.") from exc
+        examples.append(row["messages"])
+    if not examples:
+        raise ValueError("Expected at least one chat example.")
+    return examples
+
+
+def chat_batch(
+    tokenizer: ByteBPETokenizer, conversations: Sequence[Conversation], block_size: int,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Build separate rows for each chat with supervision aligned to next-token targets."""
+    if not conversations:
+        raise ValueError("Expected at least one chat example.")
+    for messages in conversations:
+        _validate_chat(messages)
+    rows = []
+    for index, (ids, mask) in enumerate(tokenizer.encode_training_chats(conversations), 1):
+        if len(ids) - 1 > block_size:
+            raise ValueError(f"Chat example {index} needs --block-size >= {len(ids) - 1}.")
+        rows.append((ids, mask))
+
+    width = max(len(mask) for _, mask in rows)
+    inputs = torch.full((len(rows), width), tokenizer.pad_token_id, dtype=torch.long)
+    targets = torch.full_like(inputs, tokenizer.pad_token_id)
+    loss_mask = torch.zeros_like(inputs, dtype=torch.bool)
+    for row, (ids, mask) in enumerate(rows):
+        tokens = torch.tensor(ids, dtype=torch.long)
+        inputs[row, :len(mask)] = tokens[:-1]
+        targets[row, :len(mask)] = tokens[1:]
+        loss_mask[row, :len(mask)] = torch.tensor(mask, dtype=torch.bool)
+    return inputs, targets, loss_mask
+
+
+def _publish(
+    path: Path, model: MedhaTransformer, tokenizer: ByteBPETokenizer,
+    overwrite: bool, training: dict | None = None,
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Atomic no-clobber publication handles a competing writer that finishes
+    # after the preflight check. Keep the temporary file on the same volume.
+    with tempfile.TemporaryDirectory(dir=path.parent) as scratch:
+        staged = Path(scratch) / "weights.pt"
+        save_checkpoint(staged, model, tokenizer, training_state=training)
+        if overwrite:
+            staged.replace(path)
+        else:
+            path.hardlink_to(staged)
+
+
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Train the experimental Nivo research model.")
     parser.add_argument("--steps", type=int, default=2500)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
-    parser.add_argument("--tokenizer-version", type=int, choices=(1, 2), default=1)
     parser.add_argument("--vocab-size", type=int, default=512)
     parser.add_argument("--block-size", type=int, default=128)
     parser.add_argument("--n-embed", type=int, default=192)
@@ -44,57 +149,97 @@ def main() -> None:
     parser.add_argument("--n-layers", type=int, default=6)
     parser.add_argument("--checkpoint", type=Path, default=ROOT / "checkpoints" / "medha.pt")
     parser.add_argument("--corpus", type=Path, default=ROOT / "data" / "training.txt")
-    args = parser.parse_args()
+    parser.add_argument("--tokenizer-version", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--format", choices=("text", "jsonl"), default="text")
+    parser.add_argument("--warm-start", type=Path, help="Load the paired model and vocabulary with a fresh optimizer.")
+    parser.add_argument("--numeric-copy-weight", type=float, default=0.0,
+                        help="Optional numeric alignment on authored transcription tasks.")
+    parser.add_argument("--overwrite", action="store_true", help="Replace an existing output checkpoint.")
+    args = parser.parse_args(argv)
     if args.steps <= 0 or args.batch_size <= 0:
         parser.error("--steps and --batch-size must be positive.")
+    if args.learning_rate <= 0 or not math.isfinite(args.learning_rate):
+        parser.error("--learning-rate must be finite and positive.")
+    if not math.isfinite(args.numeric_copy_weight) or args.numeric_copy_weight < 0:
+        parser.error("--numeric-copy-weight must be finite and nonnegative.")
+    if args.numeric_copy_weight and args.tokenizer_version != 2:
+        parser.error("Numeric alignment requires tokenizer version 2.")
+    if args.warm_start and args.warm_start.resolve() == args.checkpoint.resolve():
+        parser.error("Use a separate output path to preserve the source checkpoint.")
+    if args.checkpoint.resolve() == args.corpus.resolve():
+        parser.error("The training corpus and checkpoint must have different paths.")
+    if args.checkpoint.is_symlink() or (args.checkpoint.exists() and (not args.checkpoint.is_file() or not args.overwrite)):
+        parser.error("Choose a new checkpoint path or pass --overwrite for an existing regular file.")
 
     torch.manual_seed(42)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    conversations = parse_conversations(args.corpus.read_text(encoding="utf-8"))
-    if not conversations:
-        raise ValueError("The corpus has no User:/Nivo: training pairs.")
-    tokenizer = ByteBPETokenizer.train(
-        (message["content"] for conversation in conversations for message in conversation),
-        vocab_size=args.vocab_size, version=args.tokenizer_version,
-    )
-    token_stream = [
-        token
-        for conversation in conversations
-        for token in tokenizer.encode_chat(conversation)
-    ]
-    config = ModelConfig(
-        vocab_size=tokenizer.vocab_size,
-        block_size=args.block_size,
-        n_embed=args.n_embed,
-        n_heads=args.n_heads,
-        n_kv_heads=args.n_kv_heads,
-        n_layers=args.n_layers,
-    )
-    if len(token_stream) <= config.block_size:
-        raise ValueError("Training data must exceed the model context window.")
-    data = torch.tensor(token_stream, dtype=torch.long)
-    model = MedhaTransformer(config).to(device)
+    parse = parse_jsonl if args.format == "jsonl" else parse_conversations
+    raw = args.corpus.read_bytes()
+    conversations = parse(raw.decode("utf-8"))
+    digest = hashlib.sha256(raw).hexdigest()
+    del raw
+    source_digest = None
+    if args.warm_start:
+        with args.warm_start.open("rb") as stream:
+            source_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        model, tokenizer = load_checkpoint(args.warm_start, device)
+        if tokenizer.version != args.tokenizer_version:
+            parser.error("The tokenizer version must match the source checkpoint.")
+        config = model.config
+    else:
+        tokenizer = ByteBPETokenizer.train(
+            (message["content"] for conversation in conversations for message in conversation),
+            vocab_size=args.vocab_size, version=args.tokenizer_version,
+        )
+        config = ModelConfig(
+            vocab_size=tokenizer.vocab_size,
+            block_size=args.block_size,
+            n_embed=args.n_embed,
+            n_heads=args.n_heads,
+            n_kv_heads=args.n_kv_heads,
+            n_layers=args.n_layers,
+        )
+        model = MedhaTransformer(config).to(device)
+    decimals = decimal_ids(tokenizer, device) if args.numeric_copy_weight else None
+    inputs, targets, masks = chat_batch(tokenizer, conversations, config.block_size)
+    # Cross-entropy ignores -100. Mask once before sampling, never on the GPU hot path.
+    targets.masked_fill_(~masks, -100)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=args.steps, eta_min=args.learning_rate * 0.1,
+    )
+    lengths = (inputs != tokenizer.pad_token_id).sum(dim=1)
+    counts = masks.sum(dim=1)
+    supervised = 0
     print(f"Training {sum(parameter.numel() for parameter in model.parameters()):,} parameters on {device}.")
-
-    def batch() -> tuple[torch.Tensor, torch.Tensor]:
-        starts = torch.randint(len(data) - config.block_size, (args.batch_size,))
-        x = torch.stack([data[index:index + config.block_size] for index in starts]).to(device)
-        y = torch.stack([data[index + 1:index + config.block_size + 1] for index in starts]).to(device)
-        return x, y
 
     model.train()
     for step in range(1, args.steps + 1):
-        x, y = batch()
-        _, loss = model(x, y)
+        rows = torch.randint(len(inputs), (args.batch_size,))
+        # Trim only right-padding. Every row ends in one supervised EOS.
+        width = int(lengths[rows].max())
+        supervised += int(counts[rows].sum())
+        x, y = inputs[rows, :width].to(device), targets[rows, :width].to(device)
+        if decimals is None:
+            _, loss = model(x, y)
+        else:
+            loss = aligned_loss(model, x, y, tokenizer, decimals, args.numeric_copy_weight)
         assert loss is not None
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
         optimizer.step()
-        if step == 1 or step % 100 == 0:
+        scheduler.step()
+        if step == 1 or step % 100 == 0 or step == args.steps:
             print(f"step {step:5d}/{args.steps} | loss {loss.item():.4f}")
-    save_checkpoint(args.checkpoint, model, tokenizer)
+    training = {
+        "corpus_sha256": digest, "examples": len(inputs), "tokenizer_version": tokenizer.version,
+        "seed": 42, "steps": args.steps, "batch_size": args.batch_size,
+        "initial_learning_rate": args.learning_rate, "schedule": "cosine to 10%",
+        "warm_start_sha256": source_digest, "numeric_copy_weight": args.numeric_copy_weight,
+        "supervised_targets_seen": supervised, "device": str(device), "torch": str(torch.__version__),
+    }
+    _publish(args.checkpoint, model, tokenizer, args.overwrite, training)
     print(f"Saved experimental Nivo weights to {args.checkpoint}")
 
 

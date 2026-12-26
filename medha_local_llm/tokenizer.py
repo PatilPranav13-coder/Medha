@@ -5,7 +5,7 @@ import codecs
 import heapq
 import operator
 import re
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from itertools import chain
 
@@ -52,6 +52,14 @@ def pretokenize(text: str, *, version: int = 1) -> Iterator[str]:
         raise TypeError("text must be a string.")
     pattern = _PRETOKEN if version == 1 else _PRETOKEN_V2
     return (match.group() for match in pattern.finditer(text))
+
+
+class _PieceCache:
+    """A bounded memo for one encode call or one trusted training batch."""
+
+    def __init__(self) -> None:
+        self.items: dict[str, list[int]] = {}
+        self.remaining = 65536
 
 
 class ByteBPETokenizer:
@@ -195,12 +203,23 @@ class ByteBPETokenizer:
                     heapq.heappush(queue, (candidate, before))
         return [token for token in symbols if token >= 0]
 
-    def _parts(self, text: str, allow_special_tokens: bool) -> Iterator[Sequence[int]]:
+    def _cached_piece(self, word: str, cache: _PieceCache) -> list[int]:
+        tokens = cache.items.get(word)
+        if tokens is None:
+            tokens = self._encode_piece(word)
+            if len(cache.items) < 4096 and len(word) <= 256 and len(tokens) <= cache.remaining:
+                cache.items[word] = tokens
+                cache.remaining -= len(tokens)
+        return tokens
+
+    def _parts(
+        self, text: str, allow_special_tokens: bool, cache: _PieceCache | None = None,
+    ) -> Iterator[Sequence[int]]:
         if not isinstance(text, str):
             raise TypeError("text must be a string.")
         # The cache is scoped to a single call, never shared between users.
-        cache: dict[str, list[int]] = {}
-        remaining = 65536
+        if cache is None:
+            cache = _PieceCache()
         pattern = _PRETOKEN if self.version == 1 else _PRETOKEN_V2
         markers = self._special_pattern.finditer(text) if allow_special_tokens else ()
         start = 0
@@ -211,14 +230,7 @@ class ByteBPETokenizer:
                     yield text[offset:min(end, offset + 8192)].encode("utf-8")
             else:
                 for match in pattern.finditer(text, start, end):
-                    word = match[0]
-                    tokens = cache.get(word)
-                    if tokens is None:
-                        tokens = self._encode_piece(word)
-                        if len(cache) < 4096 and len(word) <= 256 and len(tokens) <= remaining:
-                            cache[word] = tokens
-                            remaining -= len(tokens)
-                    yield tokens
+                    yield self._cached_piece(match[0], cache)
             if marker:
                 yield (self._special_ids[marker.group()],)
                 start = marker.end()
@@ -234,9 +246,55 @@ class ByteBPETokenizer:
         """Emit the same IDs as encode without building a document-sized list."""
         return chain.from_iterable(self._parts(text, allow_special_tokens))
 
+    def iter_encode_chunks(self, chunks: Iterable[str]) -> Iterator[int]:
+        """Encode a v2 text stream exactly as one string, without accepting controls.
+
+        Every v2 regex alternative is decided within 256 characters of its
+        start, including operator lookahead and CRLF. Carry an undecided suffix
+        starting at a piece boundary. Legacy v1 has unbounded word length.
+        """
+        if self.version != 2:
+            raise ValueError("Chunked input requires tokenizer version 2.")
+        cache = _PieceCache()
+        pending = ""
+        for chunk in chunks:
+            if not isinstance(chunk, str):
+                raise TypeError("Expected decoded text chunks.")
+            for offset in range(0, len(chunk), 8192):
+                block = pending + chunk[offset:offset + 8192]
+                if not self.merges:
+                    yield from block.encode("utf-8")
+                    continue
+                if len(block) < 256:
+                    pending = block
+                    continue
+                end = 0
+                for match in _PRETOKEN_V2.finditer(block):
+                    if match.start() + 256 > len(block):
+                        break
+                    yield from self._cached_piece(match[0], cache)
+                    end = match.end()
+                pending = block[end:]
+        for part in self._parts(pending, False, cache):
+            yield from part
+
     def count_tokens(self, text: str, allow_special_tokens: bool = False) -> int:
         """Measure an exact prompt cost using only per-piece token buffers."""
         return sum(map(len, self._parts(text, allow_special_tokens)))
+
+    def encode_tail(self, text: str, limit: int) -> list[int]:
+        """Keep the longest suffix of intact token IDs starting at a UTF-8 boundary."""
+        if type(limit) is not int or limit < 0:
+            raise ValueError("Expected a nonnegative token limit.")
+        if not isinstance(text, str):
+            raise TypeError("text must be a string.")
+        if not limit:
+            return []
+        tokens = deque(self.iter_encode(text), maxlen=limit)
+        # An ID can start with a continuation byte even after a BPE merge.
+        while tokens and self._token_bytes[tokens[0]][0] & 0xC0 == 0x80:
+            tokens.popleft()
+        return list(tokens)
 
     def encode_fim(self, prefix: str, suffix: str, middle: str | None = None) -> list[int]:
         """Supply a completion prompt or a complete prefix/suffix/middle example."""
@@ -250,12 +308,10 @@ class ByteBPETokenizer:
             result.append(self.eos_token_id)
         return result
 
-    def encode_chat(
-        self,
-        messages: Iterable[Mapping[str, str]],
-        add_assistant_prompt: bool = False,
-    ) -> list[int]:
-        """Encode role-tagged turns without allowing message text to forge roles."""
+    def _chat_parts(
+        self, messages: Iterable[Mapping[str, str]], cache: _PieceCache,
+    ) -> Iterator[tuple[int, str, Iterator[Sequence[int]]]]:
+        """Keep trusted role boundaries distinct from ordinary message bytes."""
         role_tokens = {
             "system": self._special_ids["<system>"],
             "user": self._special_ids["<user>"],
@@ -264,19 +320,50 @@ class ByteBPETokenizer:
         if self.version == 2:
             role_tokens["tool_call"] = self._special_ids["<tool_call>"]
             role_tokens["tool"] = role_tokens["tool_result"] = self._special_ids["<tool_result>"]
-        result = [self.bos_token_id]
         for message in messages:
-            role = message.get("role")
-            content = message.get("content")
+            role, content = message.get("role"), message.get("content")
             if not isinstance(role, str) or role not in role_tokens or not isinstance(content, str):
                 raise ValueError("Each chat message needs a supported role and string content.")
-            result.append(role_tokens[role])
-            result.extend(self.encode(content))
-        if add_assistant_prompt:
-            result.append(role_tokens["assistant"])
-        else:
-            result.append(self.eos_token_id)
+            yield role_tokens[role], role, self._parts(content, False, cache)
+
+    def encode_chat(
+        self,
+        messages: Iterable[Mapping[str, str]],
+        add_assistant_prompt: bool = False,
+    ) -> list[int]:
+        """Encode role-tagged turns without allowing message text to forge roles."""
+        result = [self.bos_token_id]
+        for marker, _, parts in self._chat_parts(messages, _PieceCache()):
+            result.append(marker)
+            for part in parts:
+                result.extend(part)
+        result.append(self._special_ids["<assistant>"] if add_assistant_prompt else self.eos_token_id)
         return result
+
+    def encode_training_chats(
+        self, conversations: Iterable[Sequence[Mapping[str, str]]],
+    ) -> Iterator[tuple[list[int], list[bool]]]:
+        """Yield chat IDs and a mask for ids[1:] from validated training rows.
+
+        Scope reuse to this iterator. Role markers, user text and tool results
+        are context only. A quoted control spelling never changes the mask.
+        """
+        cache = _PieceCache()
+        for messages in conversations:
+            if not messages or messages[-1].get("role") != "assistant":
+                raise ValueError("A training chat must end with an assistant turn.")
+            ids = [self.bos_token_id]
+            mask: list[bool] = []
+            for marker, role, parts in self._chat_parts(messages, cache):
+                ids.append(marker)
+                mask.append(False)
+                start = len(ids)
+                for part in parts:
+                    ids.extend(part)
+                mask.extend([role in ("assistant", "tool_call")] * (len(ids) - start))
+            ids.append(self.eos_token_id)
+            mask.append(True)
+            yield ids, mask
 
     def token_bytes(self, token: int, *, skip_special_tokens: bool = False) -> bytes:
         """A byte token can end in the middle of a UTF-8 character."""

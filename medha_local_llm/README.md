@@ -21,8 +21,10 @@ Train only when intentionally working on the research track:
 
 ```powershell
 cd ..
-python -m medha_local_llm.train --steps 2500
+python -m medha_local_llm.train --tokenizer-version 2 --steps 2500
 ```
+
+The supervised chat trainer accepts complete User/Nivo pairs, historical Medha replies and explicitly authored chat JSONL with `--format jsonl`. Never feed it unreviewed user conversations. It refuses to replace a checkpoint unless `--overwrite` is set. See the [v2 pilot](../docs/NIVO_CHAT_PILOT.md) for a controlled training run and held-out scoring.
 
 The development server loads a checkpoint from `checkpoints/medha.pt` (or `MEDHA_EXPERIMENTAL_CHECKPOINT`) and serves the small demo UI:
 
