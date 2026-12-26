@@ -6,6 +6,7 @@ import pickle
 from pathlib import Path
 
 import torch
+from torch.nn import functional as F
 
 try:
     from medha_local_llm.model import (
@@ -15,10 +16,11 @@ try:
         load_checkpoint,
         save_checkpoint,
         kv_cache_nbytes,
+        grouped_attention,
     )
     from medha_local_llm.tokenizer import ByteBPETokenizer
 except ModuleNotFoundError:  # The project's documented tests run from medha_local_llm/.
-    from model import CHECKPOINT_VERSION, MedhaTransformer, ModelConfig, load_checkpoint, save_checkpoint, kv_cache_nbytes
+    from model import CHECKPOINT_VERSION, MedhaTransformer, ModelConfig, load_checkpoint, save_checkpoint, kv_cache_nbytes, grouped_attention
     from tokenizer import ByteBPETokenizer
 
 
@@ -88,6 +90,34 @@ class ModelTests(unittest.TestCase):
         cached_logits, _, _ = self.model(tokens[:, -1:], past_key_values=cache, use_cache=True)
         all_logits, _ = self.model(tokens)
         torch.testing.assert_close(cached_logits[:, -1], all_logits[:, -1], atol=1e-5, rtol=1e-5)
+
+    def test_grouped_attention_matches_expanded_cached_reference(self):
+        torch.manual_seed(19)
+        query = torch.randn(2, 4, 2, 4)
+        key = torch.randn(2, 2, 5, 4)
+        value = torch.randn(2, 2, 5, 4)
+        actual = grouped_attention(query, key, value, past_len=3)
+        expanded_key = key.repeat_interleave(2, dim=1)
+        expanded_value = value.repeat_interleave(2, dim=1)
+        key_positions = torch.arange(key.shape[-2])
+        query_positions = 3 + torch.arange(query.shape[-2])
+        causal = key_positions[None, :] <= query_positions[:, None]
+        expected = F.scaled_dot_product_attention(
+            query, expanded_key, expanded_value, attn_mask=causal
+        )
+        torch.testing.assert_close(actual, expected, atol=1e-6, rtol=1e-6)
+
+    def test_grouped_attention_matches_expanded_causal_prefill(self):
+        torch.manual_seed(23)
+        query = torch.randn(1, 4, 5, 4)
+        key = torch.randn(1, 2, 5, 4)
+        value = torch.randn(1, 2, 5, 4)
+        actual = grouped_attention(query, key, value, past_len=0)
+        expected = F.scaled_dot_product_attention(
+            query, key.repeat_interleave(2, dim=1), value.repeat_interleave(2, dim=1),
+            is_causal=True,
+        )
+        torch.testing.assert_close(actual, expected, atol=1e-6, rtol=1e-6)
 
     def test_preallocated_kv_cache_matches_dynamic_cache_decode(self):
         tokens = torch.randint(0, self.config.vocab_size, (1, 6))
