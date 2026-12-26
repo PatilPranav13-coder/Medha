@@ -66,6 +66,12 @@ Ordinary chat streams deltas immediately. For evidence-backed answers, clients r
 
 `code`, `research`, `architecture`, and `engineering` each use different model instructions. Retrieval includes only the active project's files, plus matching user-level and active-project memories. A conversation without an active project does not pull documents from other projects.
 
+## Scientific catalogues
+
+Signed-in `POST /api/papers/search` accepts `query` (2–300 characters), optional `limit` (1–20, default 12) and optional strict boolean `pubmed` (default false). PubMed requires operator enablement. Inspect the `providers` map for `ok`, `disabled` or `unavailable` per catalogue. Results preserve `published`, `publication_type`, `publication_date_conflict`, `retrieved_at` and the zero-based `abstract_source_index` into `sources`. Saved snapshots and RIS downloads remain scoped to the owning project. A legacy entry whose links all fail current checks can have an empty source list on read. New saves require a valid source.
+
+In Research, “Find PubMed papers on …” with web search enabled requests PubMed alone. An empty catalogue produces an abstention. Web Off, disabled configuration, malformed topic length or a provider failure produces a local notice. A recognized private query is rejected with 422. See [scientific source discovery](SCIENTIFIC_SEARCH.md).
+
 ## Unified research and computational additions
 
 Every endpoint below requires the authenticated owner's project. The OpenAPI schema at `/docs` describes request bodies.
@@ -83,3 +89,11 @@ Every endpoint below requires the authenticated owner's project. The OpenAPI sch
 - `PATCH .../apps/{id}/files`, `POST .../apps/{id}/restore`, `GET .../apps/{id}/export` and `/preview`: optimistic file revisions, restore, source ZIP and restricted static preview.
 
 Semantic indexing requires `use_semantic=true` in an upload's multipart form. Default uploads never send extracted text to an embedding provider. API route paths retain compatibility with the existing workspace; the application and tool/report schema versions are separately recorded.
+
+## Signed-in conversation context
+
+`GET /api/conversations/{id}/context` returns `enabled`, `summary` and `attachments`. The summary is null or an object with `version`, `turns`, `lines` and `updated_at`. Each verified attachment includes `message_id`, `document_id`, `filename`, one-based `chunk`, optional `page`, `source_number` and the full passage's `sha256`. Readers must still pass current project authorization. The result covers at most the latest 100 linked citations.
+
+`PATCH /api/conversations/{id}/context` accepts exactly `{"enabled":false}` or `{"enabled":true}` and returns the same view. Disabling erases the derived selection. Enabling starts a fresh window. Both calls require an authenticated owner. Another account receives 404. A competing change can return 409. A turn that loses its claim or its document during streaming has an error event and no completed reply.
+
+Chat completion events and stored messages include `summary_used` and `memory_count`. They indicate whether the accepted model reply's prompt included an older-turn extract and how many saved memory records fit. Extractive fallback and explicit save acknowledgements report false and zero. The private NDJSON export contains these fields and each conversation's context view. See [conversation context](CONVERSATION_CONTEXT.md).

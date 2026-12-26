@@ -1,4 +1,6 @@
-# INT-01 • Request routing and evidence
+# Nivo Intelligence
+
+[INT-02 project continuity](#int-02-project-continuity) extends the INT-01 dispatch and evidence flow below.
 
 ## Architecture audit and implementation plan
 
@@ -103,3 +105,58 @@ The acceptance tests exercise routing and persistence. They provide no evidence 
 ### Local browser checks
 
 A fresh headless Chrome profile used the built frontend and a disposable SQLite database on loopback. A private capacitor note returned a cited answer and the same citation survived reload. At 390 × 844 the unavailable robotics environment showed no start action and no horizontal overflow. A separate DC resistor task stopped for Lab approval. With 4.7 kΩ and 2 mA, the approved Lab tool returned 9.4 V and 0.0188 W. Reopening the task displayed the verified result. The shared Chrome test in `scripts/browser_signup.py` exercises the research handoff on CI.
+
+## INT-02 project continuity
+
+### Try it
+
+1. Open a project in the workspace. Under **Memory**, save a decision labelled **Backend framework** with the value **FastAPI**. Give it a priority and optionally set an expiry in local time.
+2. Save a second decision with the same label and a new value. Open **Intelligence**, select that project and ask which backend framework to use. Expand **Requirements and context**. Check the conflict count. A preview describes candidates and does not contact an inference service.
+3. Start the task with a configured chat model. The receipt shows the categories selected after budgeting. Edit or delete the saved decision in the workspace and start another task. History and previously generated answers remain separate from live memory.
+4. Upload a short technical note in the same project and request research on its contents. With synthesis disabled, the extractive receipt lists the cited passage only. Opening the conversation lets you inspect the source.
+5. For project history, run and approve a calculation in Lab. Ask about that experiment in a new Intelligence chat under the same project. A matching result must pass its saved integrity checks to contribute metrics. The receipt labels it as past work. A new experiment still requires approval.
+
+### Retrieval path
+
+```mermaid
+flowchart TD
+    Request[Signed-in task] --> Safety[Safety and intent]
+    Safety -->|eligible| Preview[Local project and memory lookup]
+    Preview --> Review[Candidate references]
+    Review -->|owner confirms| Route[Recheck model and workflow]
+    Route --> Chat[Chat, code or research]
+    Route --> Worker[App Developer first plan]
+    Chat --> Rank[Current owner scope, expiry and conflict resolution]
+    Worker -->|reviewed project references only| Rank
+    Docs[BM25 passages and optional document vectors] --> Rank
+    Past[Verified Lab metrics, build outcomes and code excerpts] --> Rank
+    Rank --> Fit[Compress and fit untrusted records]
+    Fit --> Answer[Existing answer or planner]
+    Answer --> Receipt[Selected references and estimated sizes]
+```
+
+* `intelligence/context.py` performs local preview. `intelligence/records.py` represents candidate text only in memory. The existing JSON column stores category, origin, record ID, optional passage number, estimated size and compression status. Older receipts remain readable. The account preference marker contains no user ID.
+* `intelligence/episodes.py` considers up to 16 recent task outcomes, 12 Lab results and six App Developer runs for the same project and user. It returns at most four matching records. Explicit requests about recent work can retrieve outcomes without shared keywords. Ordinary task summaries echo only matching topics from the current question. Lab metrics require a passing check and a matching result hash. Failed runs contribute status and recognized failure categories. Verified builds can supply short declared stack names from the associated plan. A planned framework is not proof of an installed dependency. Raw logs, previous answers and CSV payloads are excluded.
+* Code retrieval checks at most two completed builds against their platform checks and source ZIP digest. It scans up to 96,000 characters per build across sorted files and at most 16,000 per file. A matching excerpt contains at most seven lines and 400 source characters. A valid digest establishes the source version. It cannot establish that the code solves a new problem.
+* `api/conversations.py` uses current records at dispatch. Ordinary workspace chat shares memory ranking and compression. The Intelligence handoff additionally retrieves project history. Numbered evidence stays separate from unnumbered memory. The prompt fitter tracks exactly which blocks fit. Extractive fallback reports only saved project citations. Lab inputs and search queries never incorporate recalled text.
+* `intelligence/factory_context.py` rechecks previewed project references when the existing planner prepares the first revision. Project decisions, matching documentation and previous work can inform the plan. Account preferences and global memories stay out. The worker checks the gateway estimate, optional schema, response reservation and daily allowance. It drops optional context when necessary. A stored selection describes preparation, not proof of a provider call or successful build.
+* The UI groups references by category and origin. Prompt sizes are estimates, separate from usage charges. Retrieved material is untrusted. The planner and chat model can still make mistakes or repeat private information. Review generated deliverables before sharing them.
+
+### Private memory commands
+
+In the workspace, set **Web sources** to **Always** and type “Please, remember that I prefer Rust for backend examples.” The composer disables search and sharing for this message. Sending it works without a chat model. The acknowledgement identifies the account or project scope, and the Memory panel refreshes. The next ordinary question keeps your previous search setting.
+
+In Intelligence, preview “Remember to build a website named Inkwell.” Confirming this plan saves a note. It cannot queue a website, schedule a tool, or request a model classification. Preview stores the prompt hash and a generic task description. Confirming requires the same text. Safety handling takes precedence.
+
+* The private route covers commands starting with **remember** or **please remember**, including **please, remember**. Sensitive patterns, detected credentials, empty values and facts above 4,000 characters are rejected before transcript creation or editing. This filter cannot detect every sensitive string. Keep credentials out of chat.
+* The saved memory and the assistant's acknowledgement commit together after scope and cancellation checks. Regenerating an acknowledgement leaves saved facts unchanged. Editing and resending an instruction is an explicit new save.
+* An accepted instruction remains visible in the owner's chat transcript. Deleting the memory removes its live retrieval entry. Delete the conversation separately to remove its transcript. Command exchanges stay out of chat replay and contribution review. Replies previously generated from saved facts can still contain those facts.
+* With semantic indexing enabled, the configured embedding service can receive the saved label and value after commit. A timeout leaves keyword lookup available. Superseded or deleted records cannot acquire a late vector. Future model calls may include relevant saved facts as untrusted context.
+
+### Verification
+
+Run `python -m pytest backend/tests/test_intelligence_context.py backend/tests/test_private_memory_commands.py` from the repository root and `npm test` in `frontend/`. The test suite uses temporary databases and controlled providers. The Chrome signup test also exercises a saved technical reference, a preview and the selected citation after reload. These checks cover behavior and privacy boundaries. They do not measure real-model reasoning or production latency.
+
+### Conversation context and cited files
+
+Use [Conversation context](CONVERSATION_CONTEXT.md) in the workspace to inspect or disable the older-turn summary and reopen the exact project passages cited by saved replies. The model's context budget applies after retrieval. A saved answer reports whether older extracts and how many saved memories entered its prompt. Intelligence previews are separate from completed reply receipts. The public catalogue routes never receive the rolling summary.

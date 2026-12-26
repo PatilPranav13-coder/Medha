@@ -10,7 +10,8 @@ from xml.etree import ElementTree
 import httpx
 
 from app.core.config import settings
-from app.services.papers import discover
+from app.services import pubmed
+from app.services.papers import Paper, ProviderStatus, discover, publication_date
 
 
 _ARXIV_LOCK = threading.Lock()
@@ -31,9 +32,9 @@ def _parse_preprints(raw: bytes) -> list[dict[str, str]]:
         title = " ".join(entry.findtext(_ATOM + "title", "").split())
         if not title:
             continue
-        date = entry.findtext(_ATOM + "published", "")[:10]
+        date = publication_date(entry.findtext(_ATOM + "published", "")[:10])
         authors = [a.findtext(_ATOM + "name", "")[:120] for a in entry.findall(_ATOM + "author")[:8]]
-        sources.append({"kind": "preprint", "title": title[:500], "url": "https://arxiv.org" + link.path,
+        sources.append({"kind": "preprint", "publication_type": "preprint", "provider": "arxiv", "title": title[:500], "url": "https://arxiv.org" + link.path,
                         "snippet": " ".join(entry.findtext(_ATOM + "summary", "").split())[:1200],
                         "authors": ", ".join(authors), "year": date[:4], "published": date, "venue": "arXiv"})
     return sources
@@ -69,13 +70,37 @@ async def search_preprints(topic: str) -> list[dict[str, str]]:
         _ARXIV_LOCK.release()
 
 
-async def search_academic(query: str, limit: int = 6) -> list[dict[str, str]]:
+def _academic_sources(papers: list[Paper]) -> list[dict[str, str | bool]]:
+    sources = []
+    for paper in papers:
+        if paper.publication_type in {"withdrawn", "conflicting"}:
+            continue
+        # The longest abstract can come from a different catalogue than
+        # the first DOI match. Link the exact source of the quoted text.
+        ref = paper.sources[paper.abstract_source_index]
+        sources.append({
+            "title": paper.title, "url": ref.url, "provider": ref.provider, "authors": ", ".join(paper.authors),
+            "year": str(paper.year or ""), "venue": paper.venue, "snippet": paper.abstract[:1200],
+            "kind": "academic", "published": paper.published or str(paper.year or ""),
+            "publication_type": paper.publication_type, "publication_date_conflict": paper.publication_date_conflict,
+        })
+    return sources
+
+
+async def search_pubmed(topic: str) -> tuple[ProviderStatus, list[dict[str, str | bool]]]:
+    """A named catalogue request must never fall back to unrelated services."""
+    if not settings.pubmed_enabled:
+        return "disabled", []
+    async with httpx.AsyncClient(timeout=6.5, follow_redirects=False, trust_env=False) as client:
+        status, papers = await pubmed.lookup(client, topic, 6, settings.pubmed_email)
+    return status, _academic_sources(papers)
+
+
+async def search_academic(query: str, limit: int = 6) -> list[dict[str, str | bool]]:
     if not query.strip():
         return []
     async with httpx.AsyncClient(timeout=7.0, follow_redirects=False, trust_env=False,
                                  headers={"User-Agent": "NivoResearch/2.0 (scholarly metadata lookup)"}) as client:
         result = await discover(client, query[:300], limit, openalex=settings.openalex_enabled,
                                 openalex_key=settings.openalex_api_key, semantic_key=settings.semantic_scholar_api_key)
-    return [{"title": paper.title, "url": paper.sources[0].url, "authors": ", ".join(paper.authors),
-             "year": str(paper.year or ""), "venue": paper.venue, "snippet": paper.abstract[:1200],
-             "kind": "academic", "published": paper.published or str(paper.year or "")} for paper in result.papers]
+    return _academic_sources(result.papers)

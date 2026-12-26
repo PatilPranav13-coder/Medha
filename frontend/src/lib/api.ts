@@ -1,3 +1,5 @@
+import type { Provider, Publication } from "./source-provenance";
+
 export type Mode = "code" | "research" | "architecture" | "engineering";
 export type BuildTarget = "auto" | "apple" | "android" | "windows" | "cross_platform";
 
@@ -29,11 +31,10 @@ export interface Conversation {
   updated_at: string;
 }
 
-export interface Source {
+export interface Source extends Publication {
   n?: number;
-  retrieved_at?: string;
+  provider?: Provider;
   reader_path?: string;
-  published?: string;
   title: string;
   url: string;
   snippet?: string;
@@ -45,6 +46,8 @@ export interface Source {
 }
 
 export interface Message {
+  summary_used?: boolean;
+  memory_count?: number;
   model_provider?: string;
   id: string;
   role: "user" | "assistant" | "system";
@@ -71,6 +74,9 @@ export interface DocumentFile {
 }
 
 export interface Memory {
+  kind: "preference" | "semantic" | "project_fact" | "decision" | "episodic" | "technical";
+  importance: number;
+  valid_until: string | null;
   id: string;
   project_id: string | null;
   label: string;
@@ -137,27 +143,53 @@ export async function streamPost(
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let terminal = false;
   const consume = (frame: string) => {
-    const line = frame.split(/\r?\n/).find((item) => item.startsWith("data:"));
-    if (!line) return;
+    if (terminal) return;
+    const data = frame
+      .split(/\r?\n/)
+      .filter((item) => item.startsWith("data:"))
+      .map((item) => item.slice(5).trimStart())
+      .join("\n");
+    if (!data) return;
     try {
-      const event = JSON.parse(line.slice(5).trim()) as Record<string, unknown>;
+      const event = JSON.parse(data) as Record<string, unknown>;
+      if (typeof event.error === "string") {
+        terminal = true;
+        handlers.onError(event.error);
+        return;
+      }
       if (typeof event.delta === "string") handlers.onDelta(event.delta);
-      if (event.done) handlers.onDone(event);
-      if (typeof event.error === "string") handlers.onError(event.error);
+      if (event.done === true) {
+        terminal = true;
+        handlers.onDone(event);
+      }
     } catch {
+      terminal = true;
       handlers.onError("Nivo received an invalid stream event.");
     }
   };
-  while (true) {
-    const { done, value } = await reader.read();
-    buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
-    const frames = buffer.split(/\r?\n\r?\n/);
-    buffer = frames.pop() || "";
-    frames.forEach(consume);
-    if (done) break;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+      const frames = buffer.split(/\r?\n\r?\n/);
+      buffer = frames.pop() || "";
+      frames.forEach(consume);
+      if (terminal) {
+        // Some proxies hold the stream open after the durable completion event.
+        if (!done) void reader.cancel().catch(() => {});
+        return;
+      }
+      if (done) break;
+    }
+    if (buffer.trim()) consume(buffer);
+    if (!terminal) {
+      throw new Error("The response stream ended before Nivo confirmed completion. Reopen the conversation to check saved messages.");
+    }
+  } finally {
+    reader.releaseLock();
   }
-  if (buffer.trim()) consume(buffer);
 }
 
 export const apiBase = API_BASE;

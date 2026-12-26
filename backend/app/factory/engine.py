@@ -131,11 +131,14 @@ def _prepare(factory, run_id, fence):
                     FactoryAttempt.run_id == run.id, FactoryAttempt.task_key == "__plan",
                     FactoryAttempt.revision == run.revision, feedback_field.is_not(None))
                     .order_by(FactoryAttempt.started_at.desc(), FactoryAttempt.id.desc()).limit(1))
-                dispatches.append(_dispatch(db, run, "plan", "__plan", "main", amount, {
+                from app.intelligence.factory_context import attach
+                dispatch = _dispatch(db, run, "plan", "__plan", "main", amount, {
                     "feedback": feedback,
                     "previous_plan": run.plan, "previous_verification": run.prior_verification or run.verification,
                     "previous_tasks": [{"id": t.key, "status": t.status, "summary": t.result.get("summary", "")}
-                                       for t in tasks]}))
+                                       for t in tasks]})
+                attach(db, run, dispatch.payload)
+                dispatches.append(dispatch)
         elif run.status == "verifying":
             dispatches.append(_dispatch(db, run, "verify", "__verify", "verification", 0, {
                 "files": run.files, "plan": run.plan, "source_hash": digest(run.files),
