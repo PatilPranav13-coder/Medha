@@ -309,3 +309,7 @@ See the [native measurements](NATIVE_CHECKPOINT_EVAL.md) and [reproduction proce
 ## Requested physical quantity
 
 A learned formula must pass the arithmetic verifier before the native planner can approve it. Require compatible physical dimensions when the user explicitly names a supported quantity. Keep operand scale checks independent. A mismatch causes abstention, with no substitution of an unverified formula. See the [signed-in regression](NATIVE_QUANTITY_CHECKS.md).
+
+## Evidence for permitting a calculation
+
+Keep the [paired scientific classifier](PAIRED_SCIENCE_EVALUATION.md) offline. Count a matched pair as successful only when the complete question is solved and the incomplete twin is declined. The candidate passed more pairs but gave more unsupported answers than the installed system. Do not replace the installed checkpoint or change the default planner.
