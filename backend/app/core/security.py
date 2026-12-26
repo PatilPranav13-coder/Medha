@@ -23,7 +23,7 @@ def verify_password(password: str, encoded: str) -> bool:
 
 def create_session_token(user_id: str) -> str:
     if not settings.auth_secret:
-        raise RuntimeError("Set MEDHA_AUTH_SECRET before starting Medha.")
+        raise RuntimeError("Set MEDHA_AUTH_SECRET before starting Nivo.")
     now = datetime.now(timezone.utc)
     return jwt.encode({"sub": user_id, "iat": now, "exp": now + TOKEN_TTL, "jti": secrets.token_urlsafe(24)}, settings.auth_secret, algorithm="HS256")
 

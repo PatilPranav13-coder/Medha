@@ -12,7 +12,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-USER_AGENT = "MedhaAI/0.1 (+https://github.com/PatilPranav13-coder/Medha)"
+USER_AGENT = "NivoAI/0.1 (+https://github.com/PatilPranav13-coder/Medha)"
 MAX_PROVIDER_RESPONSE = 2 * 1024 * 1024
 
 

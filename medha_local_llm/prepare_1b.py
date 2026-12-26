@@ -1,21 +1,20 @@
-"""Prepare Medha-native pretraining data from local, approved starter-pack records."""
+"""Prepare Nivo-native pretraining data from local, approved starter-pack records."""
 from __future__ import annotations
 
 import argparse
 import hashlib
-import heapq
 import json
 import sqlite3
 import sys
 import tempfile
 import unicodedata
 from array import array
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Iterator, Sequence
 from contextlib import closing
 from pathlib import Path
 
-from medha_local_llm.tokenizer import BYTE_VOCAB_SIZE, SPECIAL_TOKENS, ByteBPETokenizer, _PRETOKEN
+from medha_local_llm.tokenizer import BYTE_VOCAB_SIZE, learn_bpe, pretokenize, special_tokens
 
 SPLITS = ("train", "validation")
 
@@ -54,78 +53,13 @@ def records(path: Path) -> Iterator[tuple[str, str, str, str, str | None]]:
                 raise ValueError(f"{path.name}:{line_no}: {exc}") from exc
 
 
-def learn_bpe(pieces: Counter[str], size: int, min_frequency: int = 2) -> ByteBPETokenizer:
-    """Use weighted unique pieces and update only words touched by each merge."""
-    minimum = BYTE_VOCAB_SIZE + len(SPECIAL_TOKENS)
-    if not minimum <= size <= 32768 or min_frequency < 1:
-        raise ValueError("Invalid tokenizer size or merge frequency.")
-    words = [list(piece.encode("utf-8")) for piece in pieces]
-    frequencies = list(pieces.values())
-    weights: Counter[tuple[int, int]] = Counter()
-    users: dict[tuple[int, int], set[int]] = defaultdict(set)
-    token_bytes = [bytes((value,)) for value in range(BYTE_VOCAB_SIZE)]
-    for index, word in enumerate(words):
-        for pair, count in Counter(zip(word, word[1:])).items():
-            weights[pair] += frequencies[index] * count
-            users[pair].add(index)
-
-    def key(pair: tuple[int, int]) -> tuple[int, bytes, tuple[int, int]]:
-        return -weights[pair], token_bytes[pair[0]] + token_bytes[pair[1]], pair
-
-    heap = [key(pair) for pair in weights]
-    heapq.heapify(heap)
-    merges = []
-    for _ in range(size - minimum):
-        while heap:
-            frequency, _, pair = heapq.heappop(heap)
-            if frequency == -weights[pair]:
-                break
-        else:
-            break
-        if -frequency < min_frequency:
-            break
-        token_id = len(token_bytes)
-        token_bytes.append(token_bytes[pair[0]] + token_bytes[pair[1]])
-        merges.append(pair)
-        touched = set()
-        for index in tuple(users[pair]):
-            word = words[index]
-            old = Counter(zip(word, word[1:]))
-            output: list[int] = []
-            offset = 0
-            while offset < len(word):
-                if offset + 1 < len(word) and (word[offset], word[offset + 1]) == pair:
-                    output.append(token_id)
-                    offset += 2
-                else:
-                    output.append(word[offset])
-                    offset += 1
-            words[index] = output
-            new = Counter(zip(output, output[1:]))
-            for changed in old.keys() | new.keys():
-                difference = new[changed] - old[changed]
-                if not difference:
-                    continue
-                weights[changed] += frequencies[index] * difference
-                if new[changed]:
-                    users[changed].add(index)
-                else:
-                    users[changed].discard(index)
-                    if not users[changed]:
-                        del users[changed]
-                if not weights[changed]:
-                    del weights[changed]
-                touched.add(changed)
-        for changed in touched:
-            if weights[changed]:
-                heapq.heappush(heap, key(changed))
-        if len(heap) > 4 * len(weights) + 1000:
-            heap = [key(pair) for pair in weights]
-            heapq.heapify(heap)
-    return ByteBPETokenizer(merges)
-
-
-def prepare(source: Path | Sequence[Path], out: Path, vocab_size: int, sample_bytes: int) -> dict:
+def prepare(
+    source: Path | Sequence[Path], out: Path, vocab_size: int, sample_bytes: int, *, tokenizer_version: int = 1,
+) -> dict:
+    # This preparer writes signed int16 streams. Never truncate a wider ID.
+    minimum = BYTE_VOCAB_SIZE + len(special_tokens(tokenizer_version))
+    if type(vocab_size) is not int or not minimum <= vocab_size <= 32768:
+        raise ValueError(f"Signed int16 preparation requires {minimum} to 32768 tokens.")
     sources = [source] if isinstance(source, Path) else source
     if not sources:
         raise ValueError("Provide at least one input shard.")
@@ -162,11 +96,11 @@ def prepare(source: Path | Sequence[Path], out: Path, vocab_size: int, sample_by
                     spool.write(json.dumps([record_id, split, normal, dataset, cluster], ensure_ascii=False) + "\n")
                     if split == "train" and remaining:
                         sample = normal.encode("utf-8")[:remaining]
-                        pieces.update(_PRETOKEN.findall(sample.decode("utf-8", errors="ignore")))
+                        pieces.update(pretokenize(sample.decode("utf-8", errors="ignore"), version=tokenizer_version))
                         remaining -= len(sample)
                 if index % 10000 == 0:
                     seen.commit()
-        tokenizer = learn_bpe(pieces, vocab_size)
+        tokenizer = learn_bpe(pieces, vocab_size, version=tokenizer_version)
         if tokenizer.vocab_size != vocab_size:
             raise ValueError(f"Only {tokenizer.vocab_size} of {vocab_size} tokens learned; increase or diversify the training sample.")
         built = scratch / "data"
@@ -186,7 +120,7 @@ def prepare(source: Path | Sequence[Path], out: Path, vocab_size: int, sample_by
             for line in spool:
                 _, split, normal, dataset, _ = json.loads(line)
                 ids = array("h", [tokenizer.bos_token_id])
-                ids.extend(tokenizer.encode(normal))
+                ids.extend(tokenizer.iter_encode(normal))
                 ids.append(tokenizer.eos_token_id)
                 if sys.byteorder != "little":
                     ids.byteswap()
@@ -219,10 +153,12 @@ def main() -> None:
     parser.add_argument("--input", type=Path, action="append", required=True,
                         help="Approved pretraining JSONL shard with explicit splits; repeat for more shards")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--tokenizer-version", type=int, choices=(1, 2), default=1)
     parser.add_argument("--vocab-size", type=int, default=32768)
     parser.add_argument("--sample-bytes", type=int, default=8 * 1024 * 1024)
     args = parser.parse_args()
-    print(json.dumps(prepare(args.input, args.out, args.vocab_size, args.sample_bytes), indent=2))
+    report = prepare(args.input, args.out, args.vocab_size, args.sample_bytes, tokenizer_version=args.tokenizer_version)
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":

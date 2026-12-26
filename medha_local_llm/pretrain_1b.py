@@ -1,4 +1,4 @@
-"""Randomly initialize and pretrain Medha on locally prepared token streams."""
+"""Randomly initialize and pretrain Nivo on locally prepared token streams."""
 from __future__ import annotations
 
 import argparse
@@ -30,7 +30,7 @@ def load_dataset(root: Path, sequence: int) -> tuple[ByteBPETokenizer, dict[str,
     metadata = (root / "manifest.json").read_bytes()
     manifest = json.loads(metadata)
     if manifest.get("format") != "medha-token-stream-i16le-v1":
-        raise ValueError("Expected a prepared Medha pretraining corpus.")
+        raise ValueError("Expected a prepared Nivo pretraining corpus.")
     tokenizer_path = root / "tokenizer.json"
     if _sha256(tokenizer_path) != manifest["tokenizer_sha256"]:
         raise ValueError("Tokenizer digest differs from manifest.")
@@ -96,7 +96,7 @@ def train(args: argparse.Namespace) -> list[dict]:
         n_embed=32, n_heads=4, n_kv_heads=2, n_layers=2, dropout=0.0,
     )
     if config.vocab_size != tokenizer.vocab_size:
-        raise ValueError("The 1B preset requires a 32,768-token Medha-trained tokenizer.")
+        raise ValueError("The 1B preset requires a 32,768-token Nivo-trained tokenizer.")
 
     # Fresh runs initialize every weight here; resuming accepts only this trainer's native checkpoint.
     torch.manual_seed(args.seed)

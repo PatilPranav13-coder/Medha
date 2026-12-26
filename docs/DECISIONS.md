@@ -245,3 +245,11 @@ Keep the existing file picker for an active project. When no project is selected
 Use the existing conversation API for renaming and deletion. Both the title and the history menu open the same dialog. Require a separate confirmation for deletion and keep unsent drafts in the editor. Search the open transcript locally so a lookup never sends message text to another service. Match rendered text across syntax highlighting, with an outline around the matching message for browsers without custom highlights.
 
 Wrap long lines per code block. Copy the original snippet independently of wrapping, Markdown fences and tool labels. If clipboard access fails, show selected text in a dialog for manual copying.
+
+## Nivo product name
+
+Use Nivo on the product, in assistant prompts and in new sample conversations. Accept both assistant prefixes on import. Issue a new signup notice version for the display-name change and leave recorded acceptances intact. Keep the repository URL, Python imports, storage keys, deployment variables, model identifiers, checkpoint formats and historical evidence compatible. Do not rewrite user content or replace text in generated answers.
+
+## Native tokenization
+
+Reuse the versioned tokenizer and stable merge order from the native training work. Keep v1 as the default. Opt in to v2 at training time, save the version with the vocabulary, and read it from the checkpoint at inference. Bound per-request caching by both entry and ID count. Count tokens directly for prompt admission and iterate IDs into the corpus writer. The main branch's signed 16-bit writer rejects sizes above 32,768 before preparing any data.

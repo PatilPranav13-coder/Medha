@@ -160,7 +160,7 @@ def test_small_native_profile_uses_only_private_dialogue_and_falls_back_for_sour
     monkeypatch.setattr(conversations, "stream_chat", capture)
     path = chat_path(signed_in)
     assert '"done": true' in signed_in.post(path, json={"content": "Hello"}).text
-    assert prompts[0][0]["content"].startswith("Medha. UTC ") and prompts[0][-1]["content"] == "Hello"
+    assert prompts[0][0]["content"].startswith("Nivo. UTC ") and prompts[0][-1]["content"] == "Hello"
     assert signed_in.post(path, json={"content": "x" * 120}).status_code == 422
     monkeypatch.setattr(conversations, "retrieve_context", documents)
     assert '"done": true' in signed_in.post(path, json={"content": "What was the optical power?"}).text

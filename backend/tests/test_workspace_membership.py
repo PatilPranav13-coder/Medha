@@ -34,7 +34,7 @@ def make_workspace(kind):
 
 def test_code_free_signup_and_consent_gate(client):
     notice = client.get("/api/auth/consent-notice").json()
-    assert notice["notice"] and notice["version"]
+    assert notice["notice"].startswith("Nivo stores") and notice["version"] == "workspace-nivo-v2"
     personal = {"email": "student@example.org", "password": "long-fixture-password"}
     for body in (personal, {**personal, "consent": True, "consent_version": "obsolete"}):
         assert client.post("/api/auth/register", json=body).status_code == 400

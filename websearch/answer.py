@@ -53,7 +53,7 @@ def extractive_answer(query: str, passages: Sequence[Passage], limit: int = 5) -
         for sentence in sentence_candidates(passage):
             # Plain-text sources can carry their own numbered references too.
             # Choose an intact sentence so a copied marker cannot become a
-            # spurious link to an unrelated item in Medha's source list.
+            # spurious link to an unrelated item in Nivo's source list.
             if _CITATION.search(sentence):
                 continue
             candidates.append((score, passage.source_number, sentence))

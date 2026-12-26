@@ -27,8 +27,8 @@ def capabilities(user: User = Depends(get_current_user)):
             {"name": "Research reports", "status": "implemented", "detail": "Extractive reports with stored source passages and original-file hashes; no automated scientific validation."},
             {"name": "Computational notebook", "status": "implemented", "detail": "Human-approved, bounded deterministic tools with input/result provenance and replay."},
             {"name": "Native model inference", "status": "configured" if settings.ai_provider == "native" and model_catalog()["configured"] else "requires_checkpoint", "detail": "A compatible native checkpoint and PyTorch runtime are required; loading does not prove model quality."},
-            {"name": "Medha 1B", "status": "training_pipeline", "detail": "Native architecture, tokenizer, reproducible preparation and checkpoint resume. Meaningful training and held-out evaluation remain."},
-            {"name": "Medha 1T", "status": "architecture_specification", "detail": "Parameter and resource estimates; no distributed training run or trained checkpoint."},
+            {"name": "Nivo 1B", "status": "training_pipeline", "detail": "Native architecture, tokenizer, reproducible preparation and checkpoint resume. Meaningful training and held-out evaluation remain."},
+            {"name": "Nivo 1T", "status": "architecture_specification", "detail": "Parameter and resource estimates; no distributed training run or trained checkpoint."},
             {"name": "Scientific solvers and laboratories", "status": "planned", "detail": "CFD, EDA, robotics, physical instruments and certified designs require separate integrations and validation."},
         ],
     }
@@ -44,7 +44,7 @@ async def verify_model(user: User = Depends(get_current_user), db: Session = Dep
         return {**profile_view(profile), "check": "local_configuration", "capability_evaluated": False,
                 "notice": "Local configuration only. Run the owner smoke command for a live provider check."}
     if settings.ai_provider != "native":
-        raise HTTPException(409, "This check loads native Medha checkpoints. Select the native provider first.")
+        raise HTTPException(409, "This check loads native Nivo checkpoints. Select the native provider first.")
     from app.services.native_model import verify_native
     try:
         return await run_in_threadpool(verify_native)

@@ -54,7 +54,7 @@ def audit_catalogue(commit: str) -> dict:
     raw = subprocess.check_output(["git", "show", f"{commit}:{CATALOGUE}"], cwd=root)
     catalogue = json.loads(raw)
     if catalogue.get("pool_id") != "medha-coding":
-        raise ValueError("Expected Medha's coding pool registry.")
+        raise ValueError("Expected Nivo's coding pool registry.")
     return {
         "commit": commit,
         "path": CATALOGUE,

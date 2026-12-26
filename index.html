@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0c0e14">
-  <title>Medha — AI Assistant</title>
+  <title>Nivo — AI Assistant</title>
   <style>
     :root{font-family:Inter,"Segoe UI",system-ui,sans-serif;color-scheme:dark;--bg:#0c0e14;--bg2:#13161f;--bg3:#1c2030;--bg4:#232840;--border:#ffffff12;--border2:#ffffff20;--text:#eef0f8;--muted:#9299b4;--quiet:#626a88;--accent:#7895ff;--accent2:#3a5ad6;--green:#4ec994;--red:#e86d6d;--panel-shadow:0 20px 60px #0008;--sidebar:268px}
     [data-theme="light"]{color-scheme:light;--bg:#f5f4f0;--bg2:#fff;--bg3:#eeeceb;--bg4:#e4e2df;--border:#00000012;--border2:#00000020;--text:#1a1a2e;--muted:#5a5f7a;--quiet:#858aa1;--accent:#3a5ad6;--accent2:#2244b8;--green:#2a9e6a;--red:#c44444;--panel-shadow:0 20px 60px #0002}
@@ -25,7 +25,7 @@
 <body>
   <div class="app">
     <aside id="sidebar" aria-label="Main navigation">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">M</span><span class="brand-name">Medha</span><span class="brand-tag">BETA</span><button class="icon-btn mobile-close" id="close-menu" aria-label="Close navigation">×</button></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">N</span><span class="brand-name">Nivo</span><span class="brand-tag">BETA</span><button class="icon-btn mobile-close" id="close-menu" aria-label="Close navigation">×</button></div>
       <button class="primary-btn" id="new-chat">＋&nbsp; New chat</button>
       <div class="history"><div class="section-label">Recent chats</div><div class="history-list" id="history-list"><div class="empty-history">Sign in to see conversations</div></div></div>
       <nav class="nav" aria-label="Features">
@@ -33,7 +33,7 @@
         <button class="nav-item" id="web-search-button" type="button" aria-label="Set web search to always">⌕ <span>Web search</span><span class="soon">Available</span></button>
         <button class="nav-item" id="memory-files-button" type="button">▧ <span>Memory &amp; files</span></button>
       </nav>
-      <div class="account"><span class="status-dot" aria-hidden="true"></span><span id="brain-label">Connecting to Medha…</span></div>
+      <div class="account"><span class="status-dot" aria-hidden="true"></span><span id="brain-label">Connecting to Nivo…</span></div>
       <div class="account-actions">
         <button id="delete-conversations" type="button" hidden>Delete all my conversations</button>
         <button id="delete-account" type="button" hidden>Delete my account</button>
@@ -43,7 +43,7 @@
     <main>
       <header class="topbar">
         <button class="icon-btn" id="menu-button" aria-label="Open navigation">☰</button>
-        <div class="top-title">Medha <span style="color:var(--muted);font-weight:400">· Research &amp; coding</span></div>
+        <div class="top-title">Nivo <span style="color:var(--muted);font-weight:400">· Research &amp; coding</span></div>
         <div class="top-actions">
           <span class="user-chip" id="user-email"></span>
           <button class="icon-btn" id="export-button" aria-label="Export my data" title="Export my data">⇩</button>
@@ -54,9 +54,9 @@
       <section class="chat-area" id="chat-area" aria-label="Conversation">
         <div class="chat-inner" id="chat-inner">
           <section class="welcome" id="welcome">
-            <div class="welcome-mark" aria-hidden="true">M</div>
+            <div class="welcome-mark" aria-hidden="true">N</div>
             <h1>Good to see you.</h1>
-            <p>I'm Medha — a research and coding assistant for students and engineers. Ask a question, explore an idea, or work through code together.</p>
+            <p>I'm Nivo — a research and coding assistant for students and engineers. Ask a question, explore an idea, or work through code together.</p>
             <div class="suggestions" id="suggestions">
               <button class="suggestion" type="button" data-prompt="Explain how grouped-query attention works"><strong>Understand an AI concept</strong><small>Build intuition with a clear example</small></button>
               <button class="suggestion" type="button" data-prompt="Help me debug this Python error"><strong>Debug some code</strong><small>Share the error and what you tried</small></button>
@@ -70,7 +70,7 @@
       <div class="composer-wrap">
         <div class="composer-inner">
           <form class="composer" id="composer">
-            <textarea id="message-input" rows="1" aria-label="Message Medha" placeholder="Message Medha…" required></textarea>
+            <textarea id="message-input" rows="1" aria-label="Message Nivo" placeholder="Message Nivo…" required></textarea>
             <select class="search-mode" id="search-mode" aria-label="Web search mode"><option value="auto">Search: Auto</option><option value="always">Search web</option><option value="off">No search</option></select>
             <button class="stop-btn" id="stop-button" type="button" hidden>Stop</button>
             <button class="send-btn" id="send-button" type="submit" aria-label="Send message">↑</button>
@@ -83,14 +83,14 @@
   </div>
   <dialog id="auth-dialog" aria-labelledby="auth-title">
     <div class="auth-box">
-      <h2 id="auth-title">Welcome to Medha</h2>
+      <h2 id="auth-title">Welcome to Nivo</h2>
       <p id="auth-description">Sign in to continue. Beta accounts require an invitation code.</p>
       <form id="auth-form">
         <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
         <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128"></div>
         <div class="field" id="invite-field" hidden><label for="invite-code">Invite code</label><input id="invite-code" name="invite_code" autocomplete="off" maxlength="256"></div>
         <fieldset class="consent-panel" id="consent-panel" hidden>
-          <legend>Consent for the Medha beta</legend>
+          <legend>Consent for the Nivo beta</legend>
           <p>Review this notice before creating an account.</p>
           <ul id="consent-notice-list"></ul>
           <label class="consent-accept"><input id="consent-checkbox" type="checkbox"><span>I have read this notice and agree to this processing for the beta.</span></label>
@@ -103,7 +103,7 @@
   </dialog>
   <dialog id="memory-dialog" aria-labelledby="memory-title">
     <section class="data-manager">
-      <header class="data-manager-head"><div><h2 id="memory-title">Memory &amp; files</h2><p>Choose what Medha remembers and which files a chat may use.</p></div><button class="icon-btn" id="memory-close" type="button" aria-label="Close memory and files">×</button></header>
+      <header class="data-manager-head"><div><h2 id="memory-title">Memory &amp; files</h2><p>Choose what Nivo remembers and which files a chat may use.</p></div><button class="icon-btn" id="memory-close" type="button" aria-label="Close memory and files">×</button></header>
       <form id="memory-form" class="memory-form"><label for="memory-input">Remember a fact</label><div class="memory-entry"><input id="memory-input" maxlength="1000" required placeholder="For example: I prefer Python examples"><button class="primary-btn" type="submit">Save memory</button></div></form>
       <div class="section-label">Saved memories</div><div id="memory-list" class="data-list" aria-live="polite"></div>
       <div class="section-label">Uploaded files</div><p class="manager-note">TXT, Markdown, CSV, or text-based PDF. Up to 5 MB per file; files are private to your account.</p>
@@ -141,7 +141,7 @@
         }).catch(error => { $("auth-error").textContent = error.message; });
       }
       $("password").autocomplete = signup ? "new-password" : "current-password";
-      $("auth-title").textContent = signup ? "Create your beta account" : "Welcome to Medha";
+      $("auth-title").textContent = signup ? "Create your beta account" : "Welcome to Nivo";
       $("auth-description").textContent = signup ? "Enter your email, choose a strong password, and use your invitation code." : "Sign in to continue. Beta accounts require an invitation code.";
       $("auth-submit").textContent = signup ? "Create account" : "Sign in";
       $("auth-switch").textContent = signup ? "Already have an account? Sign in" : "Need an invite? Create an account";
@@ -245,7 +245,7 @@
       const article = makeElement("article", `message ${role}`);
       const avatar = makeElement("div", "avatar", role === "user" ? "Y" : "M"); avatar.setAttribute("aria-hidden", "true");
       const main = makeElement("div", "message-main");
-      const label = makeElement("div", "message-label", role === "user" ? "You" : "Medha");
+      const label = makeElement("div", "message-label", role === "user" ? "You" : "Nivo");
       if (role === "assistant") label.append(makeElement("span", "ai-badge", "AI-generated"));
       const body = makeElement("div", "message-content");
       if (role === "assistant") renderMarkdown(body, content); else body.textContent = content;
@@ -363,7 +363,7 @@
       if (!state.user || state.controller) return;
       const clean = text.trim(); if (action !== "regenerate" && !clean) return;
       const input = $("message-input"); input.value = ""; state.controller = new AbortController();
-      $("send-button").disabled = true; $("stop-button").hidden = false; setStatus(action === "regenerate" ? "Regenerating…" : "Medha is thinking…");
+      $("send-button").disabled = true; $("stop-button").hidden = false; setStatus(action === "regenerate" ? "Regenerating…" : "Nivo is thinking…");
       if (action === "send") { appendMessage("user", clean); state.lastUserText = clean; }
       if (action === "edit") {
         state.lastUserText = clean;
@@ -378,7 +378,7 @@
           headers: { "Content-Type": "application/json", "X-CSRF-Token": state.csrf },
           body: JSON.stringify({ message: action === "regenerate" ? null : clean, conversation_id: state.conversationId, action, search_mode: $("search-mode").value, upload_ids: state.selectedUploadIds })
         });
-        if (!response.ok) { let detail = "Medha could not start this response."; try { detail = (await response.json()).detail || detail; } catch {} throw new Error(detail); }
+        if (!response.ok) { let detail = "Nivo could not start this response."; try { detail = (await response.json()).detail || detail; } catch {} throw new Error(detail); }
         const result = await consumeStream(response, view.body, view);
         view.article.removeAttribute("aria-busy"); addAssistantActions(view, result.messageId); state.editing = false;
         await refreshConversations(); setStatus("");
@@ -487,14 +487,14 @@
     $("menu-button").addEventListener("click", () => { sidebar.classList.add("mobile-open"); overlay.classList.add("visible"); });
     $("close-menu").addEventListener("click", closeMenu); overlay.addEventListener("click", closeMenu);
     $("suggestions").addEventListener("click", event => { const button = event.target.closest("button[data-prompt]"); if (button) { $("message-input").value = button.dataset.prompt; sendMessage(button.dataset.prompt); } });
-    $("export-button").addEventListener("click", async () => { try { const response = await fetch("/api/export", { credentials: "same-origin" }); if (!response.ok) throw new Error("Could not export data."); const blob = await response.blob(), url = URL.createObjectURL(blob), link = makeElement("a", ""); link.href = url; link.download = "medha-export.json"; link.click(); URL.revokeObjectURL(url); } catch (error) { setStatus(error.message, true); } });
+    $("export-button").addEventListener("click", async () => { try { const response = await fetch("/api/export", { credentials: "same-origin" }); if (!response.ok) throw new Error("Could not export data."); const blob = await response.blob(), url = URL.createObjectURL(blob), link = makeElement("a", ""); link.href = url; link.download = "nivo-export.json"; link.click(); URL.revokeObjectURL(url); } catch (error) { setStatus(error.message, true); } });
     $("delete-conversations").addEventListener("click", async () => {
       if (!confirm("Delete all of your conversations? This cannot be undone.")) return;
       try { await request("/api/conversations", { method: "DELETE", body: "{}" }); newChat(); await refreshConversations(); setStatus("All conversations deleted."); }
       catch (error) { setStatus(error.message, true); }
     });
     $("delete-account").addEventListener("click", async () => {
-      if (!confirm("Delete your Medha account and stored data? This cannot be undone.")) return;
+      if (!confirm("Delete your Nivo account and stored data? This cannot be undone.")) return;
       try { await request("/api/account", { method: "DELETE", body: "{}" }); signOut(); setStatus("Your account was deleted."); }
       catch (error) { setStatus(error.message, true); }
     });

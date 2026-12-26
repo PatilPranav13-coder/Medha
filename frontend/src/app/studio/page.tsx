@@ -168,7 +168,7 @@ export default function StudioPage() {
   return <main className={styles.page}>
     <header className={styles.header}>
       <Link href="/" className={styles.back}><ArrowLeft size={16} /> Workspace</Link>
-      <div className={styles.brand}><Code2 size={22} /><span>Medha <strong>Studio</strong></span><small>BUILD / INSPECT / ITERATE</small></div>
+      <div className={styles.brand}><Code2 size={22} /><span>Nivo <strong>Studio</strong></span><small>BUILD / INSPECT / ITERATE</small></div>
       <Link href="/papers">Research Lab ↗</Link>
     </header>
     <section className={styles.intro}><div><p className={styles.eyebrow}>A WORKING STARTING POINT</p><h1>Turn an idea into<br /><span>software you can inspect.</span></h1><p>Start with a complete experiment tracker. Read every file, shape it to your project, and keep a record of every revision.</p></div><div className={styles.scope}><span className={styles.badge}>Reviewed template</span><h2>Experiment tracker</h2><p>FastAPI · SQLite · HTML & JavaScript</p><ul><li>Hypotheses, observations, and status</li><li>Persistent records and JSON export</li><li>API tests, setup guide, and Dockerfile</li></ul><small>Your brief is saved as requirements. Custom features beyond this template still need implementation.</small></div></section>
@@ -190,6 +190,6 @@ export default function StudioPage() {
         <footer className={styles.provenance}><span>Source SHA-256 <code>{selected.sha256.slice(0, 20)}…</code></span><span>ZIP includes source hashes and exact revision. Run the exported tests after editing.</span></footer>
       </section>}
     </>}
-    <footer className={styles.footer}>Medha Studio · Versioned source, visible scope, reproducible handoff</footer>
+    <footer className={styles.footer}>Nivo Studio · Versioned source, visible scope, reproducible handoff</footer>
   </main>;
 }
