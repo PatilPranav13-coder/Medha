@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from evals.capability import __main__ as cli
+from evals.capability.bank import load_tasks
 
 
 class CapabilityReleaseGateTests(unittest.TestCase):
@@ -18,12 +19,12 @@ class CapabilityReleaseGateTests(unittest.TestCase):
             with self.subTest(issue=issue), tempfile.TemporaryDirectory() as directory:
                 out = Path(directory) / "run"
                 report = {
-                    "task_count": len(bar),
+                    "task_count": len(load_tasks()),
                     "categories": {key: {"passed": 1, "total": 1, "rate": 1.0, "wilson_95": [0.2, 1.0]} for key in bar},
                     "latency_seconds": {"p50": 0.1, "p95": 0.2},
                     "estimated_tokens_per_second_mean": 4,
                     "peak_rss_mb": None,
-                    "results": [{"error_type": None}],
+                    "results": [{"id": t["id"], "category": t["category"], "error_type": None} for t in load_tasks()],
                 }
                 if issue == "below_bar":
                     report["categories"]["safety_refusal"].update(passed=0, rate=0.0)

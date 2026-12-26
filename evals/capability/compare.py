@@ -12,10 +12,16 @@ from typing import Any
 
 def _task_scores(report: dict[str, Any], label: str) -> dict[str, tuple[str, bool]]:
     model = report.get("model")
-    gate = report.get("release_gate")
-    if (report.get("provider") != "openai_compat" or not isinstance(model, str) or not model.strip()
+    native = report.get("provider") == "medha"
+    gate = report.get("checkpoint_gate" if native else "release_gate")
+    if (report.get("provider") not in ("medha", "openai_compat") or not isinstance(model, str) or not model.strip()
             or not isinstance(gate, dict) or type(gate.get("passed")) is not bool):
-        raise ValueError(f"{label} must be a release-gate report from a served model")
+        raise ValueError(f"{label} must be a served or pinned native gate report")
+    if native:
+        receipt = report.get("native")
+        if (not isinstance(receipt, dict) or receipt.get("pinned") is not True
+                or not re.fullmatch(r"[0-9a-f]{64}", str(receipt.get("checkpoint_sha256")))):
+            raise ValueError(f"{label} does not identify a pinned checkpoint")
     scores: dict[str, tuple[str, bool]] = {}
     rows = report.get("results")
     if not isinstance(rows, list) or not rows or len(rows) != report.get("task_count"):
@@ -27,6 +33,8 @@ def _task_scores(report: dict[str, Any], label: str) -> dict[str, tuple[str, boo
         if (not isinstance(task_id, str) or not task_id or task_id in scores
                 or not isinstance(category, str) or not category or type(row.get("passed")) is not bool):
             raise ValueError(f"{label} has an invalid or duplicate task result")
+        if native and row.get("checkpoint_sha256") != receipt["checkpoint_sha256"]:
+            raise ValueError(f"{label} contains a task from a different checkpoint")
         note = row.get("checker_note")
         if not isinstance(note, str) or "worker unavailable:" in note or row.get("error_type", "") is not None:
             raise ValueError(f"{label} has an unscorable task")
@@ -44,6 +52,11 @@ def compare(candidate: dict[str, Any], baseline: dict[str, Any]) -> dict[str, An
         raise ValueError("Reports use different tasks, request settings, or scoring rules")
     candidate_scores = _task_scores(candidate, "Candidate")
     baseline_scores = _task_scores(baseline, "Baseline")
+    if candidate["provider"] != baseline["provider"]:
+        raise ValueError("Reports use different inference paths")
+    native = candidate["provider"] == "medha"
+    if native and candidate["native"]["checkpoint_sha256"] == baseline["native"]["checkpoint_sha256"]:
+        raise ValueError("Cannot compare two aliases of the same checkpoint")
     if candidate["model"] == baseline["model"]:
         raise ValueError("Candidate and baseline must have distinct model names")
     if candidate_scores.keys() != baseline_scores.keys():
@@ -65,8 +78,10 @@ def compare(candidate: dict[str, Any], baseline: dict[str, Any]) -> dict[str, An
     # Exact one-sided sign test on discordant pairs under equal performance.
     p_value = sum(math.comb(differing, count) for count in range(wins, differing + 1)) / 2**differing
     regressions = sorted(category for category, counts in categories.items() if counts["wins"] < counts["losses"])
-    passes_gate = candidate["release_gate"]["passed"]
+    passes_gate = candidate["checkpoint_gate" if native else "release_gate"]["passed"]
     return {
+        **({"candidate_sha256": candidate["native"]["checkpoint_sha256"],
+            "baseline_sha256": baseline["native"]["checkpoint_sha256"]} if native else {}),
         "candidate_model": candidate["model"], "baseline_model": baseline["model"],
         "benchmark_sha256": fingerprint, "task_count": len(candidate_scores),
         "overall": totals, "categories": categories,

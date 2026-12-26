@@ -299,3 +299,9 @@ Keep the study in the native training branch. Use extra attention and token loss
 ## Training variation and transfer
 
 Use the same initial checkpoint, targets, tokenizer and sampled records for both arms. Vary the names and prompt lengths only in training for the second arm. Reserve separate transfer labels. Publish each test condition independently so improvements on unfamiliar wording cannot hide losses in numerical accuracy. See the [variation study](NATIVE_POSTTRAINING.md#how-much-does-the-wording-matter).
+
+## Measure the native checkpoint behind chat
+
+Use the canonical native loader for `--brain medha` in the capability and timing commands. The previous experimental adapter could measure a different checkpoint under the requested model label. Bind the run to the loaded bytes, verify every completed turn and count checked replies separately from decoder work. Keep the served release gate distinct because local inference bypasses admission, storage, retrieval and transport. Exclude incomplete and mismatched runs from model comparisons. Keep review text in the private spreadsheet only.
+
+See the [native measurements](NATIVE_CHECKPOINT_EVAL.md) and [reproduction procedure](CAPACITY.md#check-a-local-medha-file).
