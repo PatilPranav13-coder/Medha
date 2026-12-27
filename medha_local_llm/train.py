@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import tempfile
+import unicodedata
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -121,6 +122,55 @@ def chat_batch(
     return inputs, targets, loss_mask
 
 
+def prompt_key(row: Conversation) -> tuple:
+    """Match the complete normalized context, independently of its final reply."""
+    return tuple((m["role"], " ".join(unicodedata.normalize("NFC", m["content"]).split()))
+                 for m in row[:-1])
+
+
+def distinct_chats(rows: list[Conversation]) -> list[Conversation]:
+    unique = {}
+    for row in rows:
+        key = prompt_key(row)
+        if key in unique and unique[key][-1] != row[-1]:
+            raise ValueError("Conflicting answers for a duplicated training context.")
+        unique.setdefault(key, row)
+    return list(unique.values())
+
+
+def check_splits(training: list[Conversation], validation: list[Conversation]) -> None:
+    train_keys = {prompt_key(row[:i]) for row in training for i in range(2, len(row) + 1, 2)}
+    if any(prompt_key(row[:i]) in train_keys for row in validation for i in range(2, len(row) + 1, 2)):
+        raise ValueError("Training and validation share a supervised prompt.")
+    if len({prompt_key(row) for row in validation}) != len(validation):
+        raise ValueError("Repeated validation prompt.")
+
+
+@torch.inference_mode()
+def validation_loss(model: MedhaTransformer, batch: tuple[torch.Tensor, torch.Tensor, torch.Tensor],
+                    device: torch.device, batch_size: int) -> float:
+    """Token-weighted cross entropy without training-only alignment or dropout."""
+    training = model.training
+    model.eval()
+    total = count = 0
+    inputs, targets, masks = batch
+    try:
+        for start in range(0, len(inputs), batch_size):
+            part = slice(start, start + batch_size)
+            mask = masks[part]
+            scored = int(mask.sum())
+            y = targets[part].masked_fill(~mask, -100).to(device)
+            _, loss = model(inputs[part].to(device), y, supervised_only=True)
+            total += float(loss) * scored
+            count += scored
+    finally:
+        model.train(training)
+    result = total / count
+    if not math.isfinite(result):
+        raise ValueError("Non-finite validation loss.")
+    return result
+
+
 def _publish(
     path: Path, model: MedhaTransformer, tokenizer: ByteBPETokenizer,
     overwrite: bool, training: dict | None = None,
@@ -139,11 +189,11 @@ def _publish(
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Train the experimental Nivo research model.")
-    parser.add_argument("--steps", type=int, default=2500)
-    parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--steps", type=int, default=25)
+    parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument("--vocab-size", type=int, default=512)
-    parser.add_argument("--block-size", type=int, default=128)
+    parser.add_argument("--block-size", type=int, default=512)
     parser.add_argument("--n-embed", type=int, default=192)
     parser.add_argument("--n-heads", type=int, default=6)
     parser.add_argument("--n-kv-heads", type=int, default=2)
@@ -155,6 +205,13 @@ def main(argv: list[str] | None = None) -> None:
     add_balance_argument(parser)
     parser.add_argument("--tokenizer-corpus", type=Path,
                         help="Optional weighted local UTF-8 manifest for BPE only. --corpus supplies chat examples.")
+    parser.add_argument("--digit-bytes", action="store_true",
+                        help="Opt in to individual ASCII digit IDs on a v3 warm start.")
+    parser.add_argument("--replay-data", type=Path,
+                        help="Mix in one general-text window per update from the paired pretraining streams.")
+    parser.add_argument("--validation-corpus", type=Path, help="Separate held-out chats in the training format.")
+    parser.add_argument("--validation-every", type=int, default=100)
+    parser.add_argument("--deduplicate", action="store_true", help="Drop repeated training contexts before fitting.")
     parser.add_argument("--format", choices=("text", "jsonl"), default="text")
     parser.add_argument("--warm-start", type=Path, help="Load the paired model and vocabulary with a fresh optimizer.")
     parser.add_argument("--numeric-copy-weight", type=float, default=0.0,
@@ -163,6 +220,16 @@ def main(argv: list[str] | None = None) -> None:
                         help="Compute vocabulary logits only at scored next-token positions.")
     parser.add_argument("--overwrite", action="store_true", help="Replace an existing output checkpoint.")
     args = parser.parse_args(argv)
+    if args.digit_bytes and (not args.warm_start or args.replay_data):
+        parser.error("--digit-bytes needs a warm start without pretokenized replay.")
+    if args.replay_data and not args.warm_start:
+        parser.error("--replay-data needs a pretraining checkpoint via --warm-start.")
+    if args.replay_data and args.checkpoint.resolve().is_relative_to(args.replay_data.resolve()):
+        parser.error("Keep checkpoints outside the replay corpus directory.")
+    if args.validation_every < 1:
+        parser.error("--validation-every must be positive.")
+    if args.validation_corpus and args.checkpoint.resolve() == args.validation_corpus.resolve():
+        parser.error("The validation corpus and checkpoint must have different paths.")
     if args.steps <= 0 or args.batch_size <= 0:
         parser.error("--steps and --batch-size must be positive.")
     if args.learning_rate <= 0 or not math.isfinite(args.learning_rate):
@@ -191,6 +258,17 @@ def main(argv: list[str] | None = None) -> None:
     conversations = parse(raw.decode("utf-8"))
     digest = hashlib.sha256(raw).hexdigest()
     del raw
+    if args.deduplicate:
+        conversations = distinct_chats(conversations)
+    held_out = None
+    validation_digest = None
+    if args.validation_corpus:
+        data = args.validation_corpus.read_bytes()
+        held_out = parse(data.decode("utf-8"))
+        validation_digest = hashlib.sha256(data).hexdigest()
+        check_splits(conversations, held_out)
+    if args.corpus.resolve() == (ROOT / "data/training.txt").resolve():
+        print("Demo corpus only. Use a larger curated set and --validation-corpus for experiments.")
     source_digest = None
     vocabulary_digest = None
     if args.warm_start:
@@ -201,6 +279,8 @@ def main(argv: list[str] | None = None) -> None:
             parser.error("The tokenizer version must match the source checkpoint.")
         if args.numeric_copy_weight and tokenizer.version == 1:
             parser.error("Numeric alignment requires tokenizer version 2 or 3.")
+        if args.digit_bytes:
+            tokenizer = ByteBPETokenizer.from_state({**tokenizer.state(), "digit_bytes": True})
         config = model.config
     else:
         if args.tokenizer_corpus:
@@ -225,6 +305,16 @@ def main(argv: list[str] | None = None) -> None:
             n_layers=args.n_layers,
         )
         model = MedhaTransformer(config).to(device)
+    replay = None
+    replay_id = None
+    if args.replay_data:
+        from medha_local_llm.pretrain_1b import batch, load_dataset
+        replay_length = min(128, config.block_size)
+        paired, replay, replay_id = load_dataset(args.replay_data, replay_length)
+        if paired.state() != tokenizer.state():
+            raise ValueError("Replay and warm-start tokenizers differ.")
+        # A separate generator keeps the sequence of chat minibatches comparable.
+        replay_rng = torch.Generator().manual_seed(43)
     decimals = decimal_ids(tokenizer, device) if args.numeric_copy_weight else None
     inputs, targets, masks = chat_batch(tokenizer, conversations, config.block_size)
     # Cross-entropy ignores -100. Mask once before sampling, never on the GPU hot path.
@@ -238,7 +328,17 @@ def main(argv: list[str] | None = None) -> None:
     supervised = 0
     print(f"Training {sum(parameter.numel() for parameter in model.parameters()):,} parameters on {device}.")
 
+    evaluations = []
+    validation = chat_batch(tokenizer, held_out, config.block_size) if held_out else None
+
+    def measure(step: int) -> None:
+        if validation is not None:
+            value = validation_loss(model, validation, device, args.batch_size)
+            evaluations.append({"step": step, "loss": value})
+            print(f"step {step:5d}/{args.steps} | validation loss {value:.5f}")
+
     model.train()
+    measure(0)
     for step in range(1, args.steps + 1):
         rows = torch.randint(len(inputs), (args.batch_size,))
         # Trim only right-padding. Every row ends in one supervised EOS.
@@ -253,12 +353,23 @@ def main(argv: list[str] | None = None) -> None:
         assert loss is not None
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
+        if replay is not None:
+            # Only the train stream contributes gradients. Separate backward
+            # calls bound peak memory and preserve the full chat loss.
+            rx, ry = batch(replay["train"], replay_length, 1, replay_rng, device)
+            _, general_loss = model(rx, ry)
+            assert general_loss is not None
+            (general_loss * 0.5).backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
         optimizer.step()
         scheduler.step()
         if step == 1 or step % 100 == 0 or step == args.steps:
             print(f"step {step:5d}/{args.steps} | loss {loss.item():.4f}")
+        if step % args.validation_every == 0 or step == args.steps:
+            measure(step)
     training = {
+        "replay_fingerprint": replay_id, "replay_weight": 0.5 if replay is not None else 0.0,
+        "validation_sha256": validation_digest, "validation": evaluations, "deduplicated": args.deduplicate,
         "corpus_sha256": digest, "examples": len(inputs), "tokenizer_version": tokenizer.version,
         "seed": 42, "steps": args.steps, "batch_size": args.batch_size,
         "initial_learning_rate": args.learning_rate, "schedule": "cosine to 10%",
