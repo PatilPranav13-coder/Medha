@@ -1,4 +1,4 @@
-"""Assistant supervision and publication checks for Medha's local starter trainer."""
+"""Assistant supervision and publication checks for Nivo's local starter trainer."""
 from __future__ import annotations
 
 import io
@@ -22,8 +22,8 @@ from medha_local_llm.train import ROOT, _publish, chat_batch, main, parse_conver
 
 class ChatSupervisionTests(unittest.TestCase):
     def test_shifted_targets_include_answer_and_eos_but_never_padding_or_roles(self) -> None:
-        chats = parse_conversations("User: a\nMedha: xyz\n\nUser: b\nMedha: q")
-        for version in (1, 2):
+        chats = parse_conversations("User: a\nMedha: xyz\n\nUser: b\nNivo: q")
+        for version in (1, 2, 3):
             tokenizer = ByteBPETokenizer(version=version)
             x, y, mask = chat_batch(tokenizer, chats, 128)
             self.assertEqual(mask.dtype, torch.bool)
@@ -97,7 +97,7 @@ class ChatSupervisionTests(unittest.TestCase):
                     "--n-layers", "1", "--checkpoint", str(output)]
             main(args)
             model, tokenizer = load_checkpoint(output, "cpu")
-            self.assertEqual(tokenizer.version, 2)
+            self.assertEqual(tokenizer.version, 3)
             self.assertEqual(chat_batch(tokenizer, chats, model.config.block_size)[0].shape[0], 9)
             original = output.read_bytes()
             with self.assertRaises(SystemExit):
@@ -106,9 +106,40 @@ class ChatSupervisionTests(unittest.TestCase):
             corpus = Path(tmp) / "authored.jsonl"
             corpus.write_text(json.dumps({"messages": chats[0]}), encoding="utf-8")
             main([*args, "--overwrite", "--format", "jsonl", "--corpus", str(corpus), "--tokenizer-version", "1"])
-            self.assertEqual(load_checkpoint(output, "cpu")[1].version, 1)
+            legacy = load_checkpoint(output, "cpu")[1]
+            self.assertEqual(legacy.version, 1)
+            next_path = Path(tmp) / "continue.pt"
+            warm = [*args, "--format", "jsonl", "--corpus", str(corpus), "--warm-start", str(output), "--checkpoint", str(next_path)]
+            with self.assertRaises(SystemExit):
+                main([*warm, "--tokenizer-version", "3"])
+            main(warm)
+            self.assertEqual(load_checkpoint(next_path, "cpu")[1].state(), legacy.state())
             with self.assertRaises(SystemExit):
                 main([*args, "--overwrite", "--corpus", str(output)])
+
+    @patch("torch.cuda.is_available", return_value=False)
+    def test_batch_order_is_independent_of_prompt_length_and_dropout(self, _cuda) -> None:
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            corpus = root / "rows.jsonl"
+            parent = root / "parent.pt"
+            vocab = ByteBPETokenizer(version=3)
+            model = MedhaTransformer(ModelConfig(vocab.vocab_size, n_embed=16, n_heads=4, n_layers=1))
+            _publish(parent, model, vocab, overwrite=False)
+            runs = []
+            for index, (length, seed) in enumerate(((1, 42), (30, 42), (30, 43))):
+                rows = [{"messages": [{"role": "user", "content": "a" * length},
+                                      {"role": "assistant", "content": "b" * n}]} for n in range(1, 7)]
+                corpus.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+                output = root / f"child-{index}.pt"
+                main(["--steps", "4", "--batch-size", "3", "--batch-seed", str(seed),
+                      "--warm-start", str(parent), "--format", "jsonl", "--corpus", str(corpus),
+                      "--checkpoint", str(output)])
+                runs.append(torch.load(output, weights_only=True, map_location="cpu")["training"])
+            self.assertNotEqual(runs[0]["corpus_sha256"], runs[1]["corpus_sha256"])
+            self.assertEqual(runs[0]["batch_order_sha256"], runs[1]["batch_order_sha256"])
+            self.assertEqual(runs[0]["supervised_targets_seen"], runs[1]["supervised_targets_seen"])
+            self.assertNotEqual(runs[1]["batch_order_sha256"], runs[2]["batch_order_sha256"])
 
     def test_preexisting_file_wins_if_created_during_training(self) -> None:
         tokenizer = ByteBPETokenizer(version=2)
@@ -119,3 +150,38 @@ class ChatSupervisionTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 _publish(output, model, tokenizer, overwrite=False)
             self.assertEqual(output.read_bytes(), b"already here")
+
+    def test_training_piece_cache_is_bounded_to_a_single_iterator(self):
+        rows = parse_conversations("User: abc\nNivo: abc\n" * 6)
+        vocab = ByteBPETokenizer.train("abc abc abc", version=2)
+        with patch.object(vocab, "_encode_piece", wraps=vocab._encode_piece) as encode:
+            encoded = list(vocab.encode_training_chats(rows))
+            self.assertEqual(encode.call_count, 1)
+            self.assertEqual(list(vocab.encode_training_chats(rows)), encoded)
+            self.assertEqual(encode.call_count, 2)
+        self.assertEqual([ids for ids, _ in encoded], [vocab.encode_chat(row) for row in rows])
+        with self.assertRaises(ValueError):
+            list(vocab.encode_training_chats([rows[0][:1]]))
+
+    def test_trainer_refuses_nonfinite_rates(self) -> None:
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main(["--steps", "1", "--learning-rate", "nan"])
+
+    def test_trainer_refuses_output_symlinks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()):
+            path = Path(tmp) / "alias.pt"
+            try:
+                path.symlink_to(Path(tmp) / "target.pt")
+            except OSError as exc:
+                if getattr(exc, "winerror", None) != 1314:
+                    raise
+                # On Windows without the symlink privilege, still exercise
+                # the guard. CI exercises the actual dangling filesystem link.
+                with patch.object(Path, "is_symlink", return_value=True), self.assertRaises(SystemExit):
+                    main(["--steps", "1", "--overwrite", "--checkpoint", str(path)])
+                self.assertFalse(path.exists())
+                return
+            with self.assertRaises(SystemExit):
+                main(["--steps", "1", "--overwrite", "--checkpoint", str(path)])
+            self.assertTrue(path.is_symlink())
+            self.assertFalse(path.exists())

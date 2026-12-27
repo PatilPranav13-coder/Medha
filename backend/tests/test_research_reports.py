@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import replace
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi.testclient import TestClient
 from . import signup_details
@@ -55,6 +56,31 @@ def test_report_keeps_verifiable_snapshots_and_abstains(signed_in: TestClient):
         assert other.post(path + "/research/reports", json={"query": "battery"}).status_code == 404
         assert other.get(path + "/research/reports").status_code == 404
         assert other.post(path + "/research/search", json={"query": "battery"}).status_code == 404
+
+
+def test_report_reader_identifies_passage_beyond_preview(signed_in: TestClient):
+    project = signed_in.post("/api/projects", json={"name": "Long document"}).json()["id"]
+    path = f"/api/projects/{project}"
+    finding = "Battery capacity was 42 Ah."
+    doc = source(signed_in, path, "measurement.txt", "Context. " * 4550 + finding)
+    preview = signed_in.get(f"{path}/documents/{doc['id']}/preview").json()
+    assert preview["truncated"] and finding not in preview["text"]
+
+    response = signed_in.post(path + "/research/reports", json={"query": "battery capacity"})
+    assert response.status_code == 201
+    item, = response.json()["evidence"]
+    cited = signed_in.get(item["citation_path"]).json()
+    assert cited["chunk"] > 1 and finding in cited["passage"]
+    assert cited["passage"] == item["passage"]
+    reader = urlsplit(item["reader_path"])
+    assert reader.path == "/papers/reader"
+    assert parse_qs(reader.query) == {
+        "project": [project],
+        "document": [doc["id"]],
+        "page": ["1"],
+        "chunk": [str(cited["chunk"])],
+        "sha256": [hashlib.sha256(cited["passage"].encode()).hexdigest()],
+    }
 
 
 def test_hybrid_fuses_both_signals_and_never_searches_other_projects(signed_in: TestClient, monkeypatch):

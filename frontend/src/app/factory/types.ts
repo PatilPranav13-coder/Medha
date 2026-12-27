@@ -85,7 +85,7 @@ export const webRuntimes = {
 export type WebRuntime = keyof typeof webRuntimes;
 
 export function runtimeHelp(runtime: WebRuntime, workers?: Workers) {
-  if (runtime === "auto") return "Medha will plan a Python app and can include a TypeScript client.";
+  if (runtime === "auto") return "Nivo will plan a Python app and can include a TypeScript client.";
   const available = workers?.builder.runtimes;
   const requirements = runtime === "node_server"
     ? "The worker compiles the server, runs the tests and checks a browser interaction in Chromium."

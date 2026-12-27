@@ -1,7 +1,4 @@
 import json
-import os
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +8,7 @@ import torch.distributed as dist
 from torch.distributed.checkpoint.format_utils import dcp_to_torch_save
 
 from medha_local_llm.prepare_1b import prepare
+from medha_local_llm.tests.local_ranks import run_ranks
 from medha_local_llm.tests.test_pretrain_1b import row
 from medha_local_llm.token_stream import V1, V2
 from medha_local_llm.tokenizer import BYTE_VOCAB_SIZE, special_tokens
@@ -57,8 +55,7 @@ class DistributedTrainingTests(unittest.TestCase):
             root = Path(directory)
             corpus = restart_corpus(root, 2 if model_parallel else 1)
             command = [
-                sys.executable, "-m", "torch.distributed.run", "--standalone", f"--nproc-per-node={world_size}",
-                "--module", "medha_local_llm.pretrain_distributed", "--device", "cpu", "--data", str(corpus),
+                "medha_local_llm.pretrain_distributed", "--device", "cpu", "--data", str(corpus),
                 "--warmup", "1", "--schedule-steps", "4", "--sequence", "8", "--micro-batch", "1",
                 "--accumulate", "2", "--eval-batches", "1", "--save-every", "2",
             ]
@@ -66,10 +63,9 @@ class DistributedTrainingTests(unittest.TestCase):
                 command += ["--tensor-parallel", "2", "--pipeline-parallel", "2"]
 
             def launch(checkpoints: Path, steps: int, *extra: str) -> list[dict]:
-                result = subprocess.run(
-                    [*command, "--checkpoint", str(checkpoints), "--steps", str(steps), *extra],
-                    cwd=Path(__file__).resolve().parents[2],
-                    env={**os.environ, "OMP_NUM_THREADS": "1"}, capture_output=True, text=True, timeout=180,
+                result = run_ranks(
+                    world_size, [*command, "--checkpoint", str(checkpoints), "--steps", str(steps), *extra],
+                    timeout=180,
                 )
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 return [json.loads(line) for line in result.stdout.splitlines()]

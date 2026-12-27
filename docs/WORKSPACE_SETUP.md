@@ -1,4 +1,4 @@
-# Run the unified Medha workspace
+# Run the unified Nivo workspace
 
 The supported application is `backend/app/main.py` plus `frontend/src/`. Root HTML files, `backend/main.py`, and the character-level demo are retained historical implementations and are not the default deployment. Native model code and the data factory remain independent, testable packages.
 
@@ -41,7 +41,7 @@ No LLM is needed for source organization, extractive reports, calculations or te
 
 ## Enable chat
 
-### Your native Medha model
+### Your native Nivo model
 
 Install the optional `medha_local_llm/requirements.txt` into your environment, then set:
 
@@ -83,7 +83,7 @@ docker compose up --build -d
 
 The Compose stack binds API and frontend to loopback, applies Alembic migrations, and retains PostgreSQL, original documents and optional Ollama model files in named volumes. It does not download model weights. If using Ollama, separately install your chosen model in that service. `MEDHA_INSTALL_NATIVE=true` includes CPU PyTorch in the API image; mount a private checkpoint read-only through a local Compose override. GPU serving needs an operator-managed CUDA runtime and hardware.
 
-Do not reuse a launch-branch SQLite database: that schema is different. The canonical schema is the `backend/alembic` lineage. The frozen initial PostgreSQL vector column is 768 dimensions: changing `MEDHA_EMBEDDING_DIMENSION` requires an explicit column/data migration and re-indexing, not just a configuration edit. Existing Medha 2.0 databases upgrade in place; existing users sign in again because sessions now have server-side revocation. The older launch database must be backed up/exported and migrated deliberately; no destructive automatic conversion is attempted.
+Do not reuse a launch-branch SQLite database: that schema is different. The canonical schema is the `backend/alembic` lineage. The frozen initial PostgreSQL vector column is 768 dimensions: changing `MEDHA_EMBEDDING_DIMENSION` requires an explicit column/data migration and re-indexing, not just a configuration edit. Existing Nivo 2.0 databases upgrade in place; existing users sign in again because sessions now have server-side revocation. The older launch database must be backed up/exported and migrated deliberately; no destructive automatic conversion is attempted.
 
 ## Verification
 

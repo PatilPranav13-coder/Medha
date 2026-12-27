@@ -116,4 +116,4 @@ def word_text(extension: str, data: bytes) -> str:
                 fragments.append(node.text or "")
         return "".join(fragments).strip()
     except (BadZipFile, KeyError, RuntimeError, ValueError, NotImplementedError, ElementTree.ParseError) as exc:
-        raise HTTPException(422, "Medha could not read this Word document.") from exc
+        raise HTTPException(422, "Nivo could not read this Word document.") from exc

@@ -65,7 +65,7 @@ def require_model(model_name: str | None = None) -> str:
         raise AIConfigurationError("MEDHA_AI_PROVIDER must be native, ollama or openai-compatible.")
     selected = model_name or catalog[0]
     if selected not in catalog:
-        raise AIConfigurationError("Select a model listed by Medha's configured model registry.")
+        raise AIConfigurationError("Select a model listed by Nivo's configured model registry.")
     return selected
 
 
@@ -188,12 +188,19 @@ async def stream_chat(
         except ValueError as exc:
             raise AIProviderError(str(exc)) from exc
         finally:
-            # Closing an async generator during a yield must also stop work
-            # inside the thread. Cancelling its asyncio task alone cannot.
+            # Cancelling to_thread only detaches its waiter. Keep the generation
+            # slot until the decoder releases its lock, even if a disconnect
+            # races the response deadline while cleanup is already in progress.
             stop.set()
-            if not worker.done():
-                worker.cancel()
-            await asyncio.gather(worker, return_exceptions=True)
+            drained = asyncio.gather(worker, return_exceptions=True)
+            interrupted = False
+            while not drained.done():
+                try:
+                    await asyncio.shield(drained)
+                except asyncio.CancelledError:
+                    interrupted = True
+            if interrupted:
+                raise asyncio.CancelledError
         if on_usage:
             on_usage(input_tokens, output_tokens, version)
         if not emitted and answer:
@@ -257,7 +264,7 @@ async def stream_chat(
                         if isinstance(token, str) and token:
                             yield token
     except (httpx.TimeoutException, httpx.ConnectError) as exc:
-        raise AIProviderError("Medha could not reach the configured model provider. Check its URL and service status.") from exc
+        raise AIProviderError("Nivo could not reach the configured model provider. Check its URL and service status.") from exc
     except httpx.HTTPError as exc:
         raise AIProviderError("The model provider request failed. Check the provider configuration and logs.") from exc
 

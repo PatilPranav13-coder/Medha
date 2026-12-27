@@ -33,7 +33,7 @@ class PretrainingTelemetryTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.data = self.root / "tokens"
-        prepare(source, self.data, vocab_size=270, sample_bytes=4096)
+        prepare(source, self.data, vocab_size=270, sample_bytes=4096, tokenizer_version=1)
 
     def run_tiny(self, checkpoint, metrics, steps, *, resume=None):
         args = [

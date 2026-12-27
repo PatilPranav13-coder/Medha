@@ -115,7 +115,7 @@ def export_zip(state: dict[str, Any], app_id: str, name: str, revision: int | No
     manifest = {"schema_version": 1, "app_id": app_id, "name": name, "template": state["template"],
                 "revision": selected["revision"], "saved_at": selected["created_at"],
                 "source_sha256": selected["sha256"], "generation_method": state["generation_method"],
-                "validation": "Source export; this edited revision has not been executed by the Medha API.",
+                "validation": "Source export; this edited revision has not been executed by the Nivo API.",
                 "files": {path: {"sha256": file_hash(content), "bytes": len(content.encode("utf-8"))}
                           for path, content in sorted(files.items())}}
     output = io.BytesIO()

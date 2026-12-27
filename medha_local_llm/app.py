@@ -1,4 +1,4 @@
-"""Optional development server for Medha's experimental from-scratch model."""
+"""Optional development server for Nivo's experimental from-scratch model."""
 from __future__ import annotations
 
 import os
@@ -15,7 +15,7 @@ from medha_local_llm.tokenizer import ByteBPETokenizer
 ROOT = Path(__file__).parent
 CHECKPOINT = Path(os.getenv("MEDHA_EXPERIMENTAL_CHECKPOINT", ROOT / "checkpoints" / "medha.pt"))
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-app = FastAPI(title="Medha Experimental Model")
+app = FastAPI(title="Nivo Experimental Model")
 model: MedhaTransformer | None = None
 tokenizer: ByteBPETokenizer | None = None
 
@@ -50,7 +50,7 @@ def chat(request: ChatRequest) -> dict[str, str]:
     content_limit = max(0, net.config.block_size - reserve - 3)
     # Keep the chat markers and reserve context for a reply, even for long inputs.
     prompt = [vocab.bos_token_id, vocab.special_token_ids["<user>"]]
-    prompt.extend(vocab.encode(request.message)[-content_limit:] if content_limit else [])
+    prompt.extend(vocab.encode_tail(request.message, content_limit))
     prompt.append(vocab.special_token_ids["<assistant>"])
     input_ids = torch.tensor([prompt], dtype=torch.long, device=DEVICE)
     generated = net.generate(

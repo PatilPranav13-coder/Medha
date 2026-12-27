@@ -54,7 +54,7 @@ def audit_catalogue(commit: str) -> dict:
     raw = subprocess.check_output(["git", "show", f"{commit}:{CATALOGUE}"], cwd=root)
     catalogue = json.loads(raw)
     if catalogue.get("pool_id") != "medha-coding":
-        raise ValueError("Expected Medha's coding pool registry.")
+        raise ValueError("Expected Nivo's coding pool registry.")
     return {
         "commit": commit,
         "path": CATALOGUE,
@@ -86,26 +86,31 @@ def evaluate_expression(node: ast.expr, x: int) -> int:
     raise ValueError("Unsupported expression")
 
 
-def passes(task: Task, code: str) -> bool:
+def program_values(code: str) -> tuple[int, ...] | None:
+    """Interpret an allowlisted solve(x) expression on fixed probe inputs."""
     # Generated answers are inspected as a restricted AST and are never executed.
     if len(code) > 240:
-        return False
+        return None
     try:
         module = ast.parse(code)
         if len(module.body) != 1 or not isinstance(module.body[0], ast.FunctionDef):
-            return False
+            return None
         function = module.body[0]
         args = function.args
-        if (function.name != "solve" or function.decorator_list or function.returns is not None
-                or args.posonlyargs or args.kwonlyargs or args.defaults or args.vararg or args.kwarg
+        if (function.name != "solve" or getattr(function, "type_params", ()) or function.decorator_list
+                or function.returns is not None or args.posonlyargs or args.kwonlyargs or args.defaults or args.vararg or args.kwarg
                 or len(args.args) != 1 or args.args[0].arg != "x" or args.args[0].annotation is not None
                 or len(function.body) != 1 or not isinstance(function.body[0], ast.Return)
                 or function.body[0].value is None):
-            return False
-        expected = OPERATIONS[task.operation][1]
-        return all(evaluate_expression(function.body[0].value, x) == expected(x, task.value) for x in PROBES)
+            return None
+        return tuple(evaluate_expression(function.body[0].value, x) for x in PROBES)
     except (SyntaxError, ValueError, RecursionError):
-        return False
+        return None
+
+
+def passes(task: Task, code: str) -> bool:
+    expected = OPERATIONS[task.operation][1]
+    return program_values(code) == tuple(expected(x, task.value) for x in PROBES)
 
 
 class SupervisedPair(Protocol):
@@ -174,7 +179,7 @@ def run_pilot(output: Path, catalogue: dict, steps: int, diverse_prompts: bool =
     (output / "original-fixtures.json").write_bytes(encoded_fixture)
     torch.set_num_threads(1)
     torch.manual_seed(128)
-    tokenizer = ByteBPETokenizer.train([text for task in train for text in (task.prompt, task.answer)], vocab_size=320)
+    tokenizer = ByteBPETokenizer.train([text for task in train for text in (task.prompt, task.answer)], vocab_size=320, version=1)
     config = ModelConfig(vocab_size=tokenizer.vocab_size, block_size=96, n_embed=48, n_heads=4,
                          n_kv_heads=2, n_layers=2, dropout=0.0)
     model = MedhaTransformer(config)

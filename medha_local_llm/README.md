@@ -1,10 +1,12 @@
-# Medha's from-scratch research model
+# Nivo's from-scratch research model
 
-See [native training and compatibility](../docs/NATIVE_TRAINING.md) for 32-bit token streams, tokenizer v2, document isolation, assistant-only supervision and CPU measurements.
+See [native training and compatibility](../docs/NATIVE_TRAINING.md) for 32-bit token streams, tokenizer compatibility, document isolation, assistant-only supervision and CPU measurements.
 
 The [unified native model](../docs/UNIFIED_NATIVE_MODEL.md) combines three native decoder checkpoints and a learned router into one artifact served through the main workspace. Its research design supports 100M-, 1B- and 1T-class decoders.
 
 This folder contains an experimental decoder-only Transformer trained from random initialization. Its byte-level BPE tokenizer, RoPE, RMSNorm, SwiGLU, grouped-query attention, KV cache, and versioned checkpoint format are learning and research code. The native CPU experiments use temporary research models and leave the deployed assistant unchanged.
+
+The [native tokenizer guide](../docs/NIVO_TOKENIZER.md) covers version selection, checkpoint compatibility, protected roles and CPU measurements.
 
 ## Development
 
@@ -15,27 +17,31 @@ Use Python 3.11+ and install requirements.txt from the repository root. To run t
 
 Train only when intentionally working on the research track:
 
-    cd ..
-    python -m medha_local_llm.train --steps 2500
+```powershell
+cd ..
+python -m medha_local_llm.train --tokenizer-version 3 --steps 2500 --checkpoint reports/nivo-chat.pt
+```
+
+The supervised chat trainer accepts complete User/Nivo pairs, historical Medha replies and explicitly authored chat JSONL with `--format jsonl`. Never feed it unreviewed user conversations. It refuses to replace a checkpoint unless `--overwrite` is set. New training uses tokenizer v3. The [coding and equations experiment](../docs/NIVO_TRANSFER.md) describes how to continue the [v3 pilot](../docs/NIVO_TOKENIZER_V3.md) without replacing it. The [v2 experiment](../docs/NIVO_CHAT_PILOT.md) documents the older checkpoint.
 
 The development server loads a checkpoint from checkpoints/medha.pt (or MEDHA_EXPERIMENTAL_CHECKPOINT) and serves the small demo UI:
 
     cd ..
     python -m medha_local_llm.app
 
-The launch backend uses medha_local_llm as a library, but production chat should use the operator-selected local open-weights instruct model through the configured brain adapter.
+The workspace backend imports this library directly for native chat. The research commands do not switch the workspace to a new checkpoint.
 
 Only train on text you own, text with a compatible licence, or material you have permission to use. Never commit .pt weights.
 
 ## Native one-billion-parameter track
 
-The [Medha 1B research runbook](../docs/MEDHA_1B_RESEARCH.md) prepares approved starter-pack records, builds a native tokenizer, and trains the existing architecture from random initialization with resumable checkpoints. It is separate from the toy chat trainer above and does not supply trained weights.
+The [Nivo 1B research runbook](../docs/MEDHA_1B_RESEARCH.md) prepares approved starter-pack records, builds a native tokenizer, and trains the existing architecture from random initialization with resumable checkpoints. It is separate from the toy chat trainer above and does not supply trained weights.
 
 Before attempting a 1B run, use the [Phase 4 pretraining preflight](../docs/PHASE4_PRETRAINING_PREFLIGHT.md) to verify the token artifact and inspect the target CUDA device's static memory floor. Use [Phase 5 run telemetry](../docs/PHASE5_PRETRAINING_TELEMETRY.md) to record pilot loss, throughput, CUDA memory and checkpoint measurements. A passing preflight still requires a short monitored pilot.
 
 ## Native one-trillion-parameter design
 
-The separate [Medha 1T design](../docs/MEDHA_1T_RESEARCH.md) verifies about one trillion unique dense parameters without allocating weights and estimates a sharded state floor. No 1T checkpoint or distributed training runtime is included.
+The separate [Nivo 1T design](../docs/MEDHA_1T_RESEARCH.md) verifies about one trillion unique dense parameters without allocating weights and estimates a sharded state floor. The [distributed training harness](../docs/MEDHA_DISTRIBUTED_TRAINING.md) is for small verification runs. Full 1T training remains unverified.
 
 ### Coding pilot
 

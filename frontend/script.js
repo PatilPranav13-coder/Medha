@@ -22,7 +22,7 @@ function addMessage(text, role, isTyping = false) {
   bubble.textContent = text;
   const label = document.createElement("div");
   label.className = "label";
-  label.textContent = role === "user" ? "You" : "Medha";
+  label.textContent = role === "user" ? "You" : "Nivo";
   content.append(bubble, label);
   article.append(avatar, content);
   messages.append(article);
@@ -63,7 +63,7 @@ async function sendMessage(text) {
   addMessage(message, "user");
   input.value = "";
   sendButton.disabled = true;
-  const pending = addMessage("Medha is thinking…", "assistant", true);
+  const pending = addMessage("Nivo is thinking…", "assistant", true);
 
   try {
     const response = await fetch("/chat", {
@@ -83,7 +83,7 @@ async function sendMessage(text) {
     addSources(pending, data.sources);
   } catch (error) {
     pending.classList.remove("typing");
-    pending.textContent = error.message || "Unable to contact Medha. Check Ollama and the FastAPI server.";
+    pending.textContent = error.message || "Unable to contact Nivo. Check Ollama and the FastAPI server.";
   } finally {
     sendButton.disabled = false;
     input.focus();

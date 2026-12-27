@@ -42,7 +42,7 @@ class PretrainingPreflightTests(unittest.TestCase):
             + json.dumps(row("valid-1", "validation", "mathematics validation tokens " * 50)) + "\n",
             encoding="utf-8",
         )
-        prepare(self.source, self.data, vocab_size=270, sample_bytes=4096)
+        prepare(self.source, self.data, vocab_size=270, sample_bytes=4096, tokenizer_version=1)
         self.config = ModelConfig(
             vocab_size=270, block_size=64, n_embed=32, n_heads=4,
             n_kv_heads=2, n_layers=2, dropout=0.0,

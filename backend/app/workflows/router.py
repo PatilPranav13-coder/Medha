@@ -245,7 +245,7 @@ def replay_run(project_id: str, run_id: str, db: Db, user: CurrentUser) -> Resea
 
 def _report(row: ResearchRun) -> str:
     payload = RunView.model_validate(row).model_dump(mode="json")
-    lines = ["# Medha computational research record", "", f"Run: {row.id}",
+    lines = ["# Nivo computational research record", "", f"Run: {row.id}",
              f"Status: {row.status}", f"Evidence level: {row.evidence_level}", "", "## Objective", "", row.objective,
              "", "## Hypothesis", "", row.hypothesis or "Not supplied.", "", "## Protocol", "",
              row.protocol or "Use the registered tool on the reviewed frozen inputs.", "", "## Boundaries", "",

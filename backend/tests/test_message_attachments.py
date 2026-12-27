@@ -175,6 +175,12 @@ def test_chat_context_tracks_only_current_reply(signed_in, monkeypatch):
     other.post("/api/auth/register", json=signup_details("other@example.org", "long-private-password"))
     assert other.get(path + "/context").status_code == 404
 
+    # Keep the marker and file intact. A changed answer can no longer
+    # supply the original verified attachment to a later turn.
+    with SessionLocal.begin() as db:
+        db.get(Message, reply["id"]).content = "Unrelated statement [1]."
+    assert signed_in.get(path + "/context").raise_for_status().json()["attachments"] == []
+
 
 def test_deletion_during_generation_aborts_cited_save(signed_in, monkeypatch):
     offline(monkeypatch)

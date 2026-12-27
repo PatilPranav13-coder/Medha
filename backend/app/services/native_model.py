@@ -43,7 +43,7 @@ def native_status() -> dict:
         "capability_evaluated": False,
         "kv_cache_storage_dtype": settings.native_kv_cache_dtype,
         "evidence_level": "experimental_checkpoint",
-        "notice": ("Medha automatically selects an internal decoder for each question. The installed bundle is experimental."
+        "notice": ("Nivo automatically selects an internal decoder for each question. The installed bundle is experimental."
                    if settings.native_format == "unified" else
                    "Checkpoint inference is experimental. A loaded model is not evidence of research capability."),
         **(_metadata if status == "loaded" else {}),
@@ -52,7 +52,8 @@ def native_status() -> dict:
 
 def _file_identity(path: Path) -> tuple:
     stat = path.stat()
-    return str(path.resolve()), stat.st_size, stat.st_mtime_ns
+    # An atomic replacement may preserve the old size and modification time.
+    return str(path.resolve()), stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
 
 
 def _load() -> tuple:
@@ -95,18 +96,24 @@ def _load() -> tuple:
             raise ValueError("This checkpoint predates the native chat tokenizer.")
         with path.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        # The loader and the digest open this path separately. A rotation
+        # must never label an answer with the replacement model's hash.
+        if _file_identity(path) != identity:
+            raise ValueError("The checkpoint changed during loading.")
     except Exception as exc:
         # Pickle errors can include arbitrary checkpoint strings: expose no raw exception.
         raise ValueError("The native checkpoint is corrupt or incompatible with this model runtime.") from exc
-    _loaded = (net, tokenizer, device)
-    _identity = identity
-    _metadata = {
+    metadata = {
         "checkpoint_sha256": digest,
         "parameters": sum(p.numel() for p in net.parameters()) + extra.get("planner_parameters", 0),
         "context_tokens": window,
         "device": str(device),
         **extra,
     }
+    # Lock-free readiness checks may see the new identity as soon as it is set.
+    _loaded = (net, tokenizer, device)
+    _metadata = metadata
+    _identity = identity
     return _loaded
 
 
@@ -173,11 +180,11 @@ def native_prompt_budget() -> PromptBudget:
         window, output = _native_limits(max(expert.config.block_size for expert in net.experts.values()))
         # The prompt must fit at least the longest-context expert, even when each
         # branch learned a different BPE vocabulary.
-        return PromptBudget(window, output, lambda text: max(len(v.encode(text)) for v in tokenizer.values()),
+        return PromptBudget(window, output, lambda text: max(v.count_tokens(text) for v in tokenizer.values()),
                             per_message=1, template=2)
     window, output = _native_limits(net.config.block_size)
     # encode_chat uses one role marker per turn, a BOS and an assistant prefix.
-    return PromptBudget(window, output, lambda text: len(tokenizer.encode(text)), per_message=1, template=2)
+    return PromptBudget(window, output, tokenizer.count_tokens, per_message=1, template=2)
 
 
 class _TextStream:

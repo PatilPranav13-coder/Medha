@@ -40,6 +40,22 @@ class TrainingMaskTests(unittest.TestCase):
         torch.testing.assert_close(loss, alternative)
         self.assertEqual(targets[0, 1].item(), -7)
 
+    def test_project_only_effective_targets_across_document_boundaries(self) -> None:
+        documents = torch.tensor([[1, 1, 2, 2, 1, 1, 3], [8, 8, 8, 8, 9, 9, 9]])
+        targets = self.targets.clone()
+        targets[1, 1] = -7
+        mask = torch.ones_like(targets, dtype=torch.bool)
+        mask[0, 0] = False
+        selected = mask & targets.ne(-7) & documents[:, 1:].eq(documents[:, :-1])
+        args = dict(loss_mask=mask, document_ids=documents, ignore_index=-7)
+        full, loss = self.model(self.tokens, targets, **args)
+        compact, compact_loss = self.model(self.tokens, targets, supervised_only=True, **args)
+        torch.testing.assert_close(compact, full[selected])
+        torch.testing.assert_close(compact_loss, loss)
+        params = tuple(self.model.parameters())
+        for left, right in zip(torch.autograd.grad(loss, params), torch.autograd.grad(compact_loss, params)):
+            torch.testing.assert_close(left, right)
+
     def test_packed_attention_matches_separate_sequences_including_repeated_labels(self) -> None:
         ids = torch.tensor([[1, 1, 2, 2, 1, 1, 3], [8, 8, 8, 8, 9, 9, 9]])
         logits, loss = self.model(self.tokens, self.targets, document_ids=ids)

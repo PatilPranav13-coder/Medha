@@ -1,14 +1,20 @@
 from __future__ import annotations
 
-import re
+import asyncio
+import heapq
 import math
-from hashlib import sha256
+import re
 import unicodedata
 from collections import Counter
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from hashlib import sha256
+from typing import TypeVar
 from urllib.parse import urlencode
 
-from sqlalchemy import or_, select, tuple_
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import ColumnElement, Row, Select, func, or_, select, tuple_
+from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.models import Document, DocumentChunk, Memory, Project, utc_now
 from app.core.config import settings
@@ -100,46 +106,109 @@ async def index_document(
     return len(chunks)
 
 
-def _project_chunks(
-    db: Session, user_id: str, project_id: str, document_id: str | None = None,
-) -> list[DocumentChunk]:
+class EvidenceMismatch(ValueError):
+    """A project passage and its parent disagree about ownership."""
+
+
+_T = TypeVar("_T")
+
+
+@dataclass(frozen=True)
+class _Corpus:
+    size: int
+    eligible: int
+    average: float
+    idf: dict[str, float]
+
+
+def _scope(user_id: str, project_id: str, document_id: str | None = None) -> Select:
+    # Never fetch document bodies or page vectors just to compute term frequencies.
     statement = (
-        select(DocumentChunk)
-        .where(DocumentChunk.user_id == user_id, DocumentChunk.project_id == project_id)
-        .options(selectinload(DocumentChunk.document))
-        .order_by(DocumentChunk.document_id, DocumentChunk.chunk_index)
-        .limit(5001)
+        select(DocumentChunk.content)
+        .join(Document, Document.id == DocumentChunk.document_id)
+        .join(Project, Project.id == DocumentChunk.project_id)
+        .where(Project.user_id == user_id, DocumentChunk.user_id == user_id,
+               DocumentChunk.project_id == project_id)
+        .execution_options(yield_per=128)
     )
     if document_id is not None:
         statement = statement.where(DocumentChunk.document_id == document_id)
-    chunks = list(db.scalars(statement))
-    if len(chunks) > 5000:
-        raise ValueError("The project exceeds the current evidence search limit of 5,000 passages.")
-    return chunks
+    return statement
 
 
-def _rank_lexical(chunks: list[DocumentChunk], query: str) -> list[tuple[float, DocumentChunk]]:
+def _has_vector(db: Session) -> ColumnElement[bool]:
+    # SQLite JSON null is distinct from SQL NULL. Count actual vectors on both
+    # backends without transferring them during ordinary keyword searches.
+    return (func.json_type(DocumentChunk.embedding) == "array"
+               if db.get_bind().dialect.name == "sqlite" else DocumentChunk.embedding.is_not(None))
+
+
+def _statistics(db: Session, scope: Select, user_id: str, project_id: str, query: str) -> _Corpus:
+    # BM25's length and document frequencies belong to the entire authorized
+    # collection. Computing them independently per page changes the ranking.
     terms = _terms(query)
     for stop in _EVIDENCE_STOP:
         terms.pop(stop, None)
-    if not terms or not chunks:
+    frequency: Counter[str] = Counter()
+    size = eligible = total_length = 0
+    statement = scope.add_columns(Document.user_id, Document.project_id, DocumentChunk.embedding_model, _has_vector(db))
+    with db.execute(statement) as rows:
+        for content, owner, project, model, embedded in rows:
+            if owner != user_id or project != project_id:
+                raise EvidenceMismatch("evidence_integrity_error")
+            size += 1
+            if embedded and model and model == settings.embedding_model:
+                eligible += 1
+            if terms:
+                words = _terms(content)
+                total_length += sum(words.values())
+                frequency.update(words.keys() & terms.keys())
+    weights = {word: math.log(1 + (size - frequency[word] + 0.5) / (frequency[word] + 0.5))
+               for word in terms if frequency[word]}
+    return _Corpus(size, eligible, total_length / max(1, size) or 1.0, weights)
+
+
+def _rank(
+    db: Session, scope: Select, corpus: _Corpus, limit: int, vector: list[float] | None = None,
+) -> list[tuple[float, Row]]:
+    if limit < 1 or (vector is None and not corpus.idf):
         return []
-    counters = [_terms(item.content) for item in chunks]
-    lengths = [sum(counter.values()) for counter in counters]
-    average = sum(lengths) / max(1, len(lengths)) or 1
-    frequencies = {term: sum(term in counter for counter in counters) for term in terms}
-    ranked = []
-    # BM25 rewards distinctive terms and avoids favouring large repeated passages.
-    for item, counter, length in zip(chunks, counters, lengths):
-        score = 0.0
-        for term in terms:
-            count = counter[term]
-            if count:
-                idf = math.log(1 + (len(chunks) - frequencies[term] + 0.5) / (frequencies[term] + 0.5))
-                score += idf * count * 2.2 / (count + 1.2 * (0.25 + 0.75 * length / average))
-        if score > 0:
-            ranked.append((score, item))
-    return sorted(ranked, key=lambda row: (-row[0], row[1].document_id, row[1].chunk_index))
+    # Repeat ownership checks because READ COMMITTED can see edits between
+    # the frequency pass and the ranking pass.
+    statement = scope.add_columns(
+        DocumentChunk.id, DocumentChunk.document_id, DocumentChunk.chunk_index,
+        DocumentChunk.page_number, Document.filename,
+    ).where(Document.user_id == DocumentChunk.user_id, Document.project_id == DocumentChunk.project_id)
+    if vector is not None:
+        statement = statement.add_columns(DocumentChunk.embedding).where(
+            DocumentChunk.embedding_model == settings.embedding_model,
+            DocumentChunk.embedding.is_not(None),
+        )
+
+    def candidates() -> Iterator[tuple[float, Row]]:
+        with db.execute(statement) as rows:
+            for row in rows:
+                if vector is not None:
+                    similarity = _cosine(vector, list(row.embedding)) if row.embedding is not None else None
+                    if similarity is not None and similarity >= 0.2:
+                        yield similarity, row
+                    continue
+                words = _terms(row.content)
+                adjustment = 1.2 * (0.25 + 0.75 * sum(words.values()) / corpus.average)
+                score = sum(weight * words[word] * 2.2 / (words[word] + adjustment)
+                            for word, weight in corpus.idf.items() if words[word])
+                if score > 0:
+                    yield score, row
+
+    # Keep only the requested hits. A stable final key resolves equal scores
+    # independently of driver fetch order, including ties across batches.
+    return heapq.nsmallest(limit, candidates(),
+                           key=lambda hit: (-hit[0], hit[1].document_id, hit[1].chunk_index, hit[1].id))
+
+
+def _passage(row: Row) -> dict:
+    return {"document_id": row.document_id, "filename": row.filename, "page": row.page_number,
+            "chunk": row.chunk_index + 1, "passage": row.content}
 
 
 def _cosine(left: list[float], right: list[float]) -> float | None:
@@ -155,47 +224,86 @@ def _cosine(left: list[float], right: list[float]) -> float | None:
         return None
 
 
+async def _in_worker(operation: Callable[..., _T], *args: object) -> _T:
+    # Do not give the request session back to FastAPI while a worker is
+    # still using it. No other operation can use this session in parallel.
+    job = asyncio.create_task(run_in_threadpool(operation, *args))
+    try:
+        return await asyncio.shield(job)
+    except asyncio.CancelledError:
+        await job
+        raise
+
+
+def _vector_snapshot(db: Session, scope: Select, user_id: str, project_id: str) -> bytes | None:
+    # A text edit during the provider call can leave a vector pointing to a
+    # different sentence. Retain one digest, never a copy of the collection.
+    statement = scope.add_columns(DocumentChunk.id).where(
+        Document.user_id == user_id, Document.project_id == project_id,
+        DocumentChunk.embedding_model == settings.embedding_model, _has_vector(db),
+    ).order_by(DocumentChunk.id)
+    digest = sha256()
+    found = False
+    with db.execute(statement) as rows:
+        for content, row_id in rows:
+            found = True
+            digest.update(sha256(row_id.encode("utf-8")).digest())
+            digest.update(sha256(content.encode("utf-8")).digest())
+    return digest.digest() if found else None
+
+
 async def search_evidence(
     db: Session, user_id: str, project_id: str, query: str, *, use_semantic: bool = False, limit: int = 8,
 ) -> dict:
-    chunks = _project_chunks(db, user_id, project_id)
-    lexical = _rank_lexical(chunks, query)
-    semantic: list[tuple[float, DocumentChunk]] = []
-    fallback = None
-    eligible = [item for item in chunks if item.embedding is not None and
-                item.embedding_model == settings.embedding_model and settings.embedding_model]
-    if use_semantic:
-        if not eligible:
-            fallback = "No passages have embeddings for the configured model; using local keyword search."
-        else:
-            # This read-only search has loaded each chunk and its document. A
-            # slow embedding provider should never occupy a database connection.
+    scope = _scope(user_id, project_id)
+    vector = snapshot = None
+    # Only an authorized, usable vector permits sending a query for embedding.
+    # Do not carry passages or term frequencies across an external await.
+    if use_semantic and settings.embedding_model:
+        snapshot = await _in_worker(_vector_snapshot, db, scope, user_id, project_id)
+        if snapshot is not None:
             db.close()
-            vectors = await embed_texts([query])
-            if len(vectors) != 1:
-                fallback = "The embedding provider is unavailable; using local keyword search."
-            else:
-                for item in eligible:
-                    similarity = _cosine(vectors[0], list(item.embedding))
-                    # This is a retrieval threshold, never a confidence in a scientific claim.
-                    if similarity is not None and similarity >= 0.2:
-                        semantic.append((similarity, item))
-                semantic.sort(key=lambda row: (-row[0], row[1].document_id, row[1].chunk_index))
-    if use_semantic and eligible and fallback is None:
+            try:
+                async with asyncio.timeout(1.5):
+                    vectors = await embed_texts([query])
+                if len(vectors) == 1 and vectors[0]:
+                    vector = vectors[0]
+            except TimeoutError:
+                pass
+    return await _in_worker(
+        _search_project, db, scope, user_id, project_id, query, use_semantic, limit, vector, snapshot,
+    )
+
+
+def _search_project(db: Session, scope: Select, user_id: str, project_id: str, query: str,
+                    use_semantic: bool, limit: int, vector: list[float] | None, snapshot: bytes | None) -> dict:
+    corpus = _statistics(db, scope, user_id, project_id, query)
+    fallback = None
+    if use_semantic and not corpus.eligible:
+        fallback = "No passages have embeddings for the configured model; using local keyword search."
+        vector = None
+    elif use_semantic and vector is None:
+        fallback = "The embedding provider is unavailable; using local keyword search."
+    elif vector is not None and snapshot != _vector_snapshot(db, scope, user_id, project_id):
+        fallback = "The indexed passages changed during retrieval. Using current keyword matches."
+        vector = None
+    lexical = _rank(db, scope, corpus, 64 if vector is not None else limit)
+    if vector is not None:
+        semantic = _rank(db, scope, corpus, 64, vector)
         scores: dict[str, float] = {}
-        by_id: dict[str, DocumentChunk] = {}
+        by_id: dict[str, Row] = {}
         for ranking in (lexical, semantic):
             for rank, (_, item) in enumerate(ranking[:64], 1):
                 scores[item.id] = scores.get(item.id, 0) + 1 / (60 + rank)
                 by_id[item.id] = item
         ranked = sorted(scores, key=lambda item_id: (-scores[item_id], item_id))[:limit]
-        passages = [dict(evidence_payload(by_id[item_id]), score=round(scores[item_id], 8)) for item_id in ranked]
+        passages = [dict(_passage(by_id[item_id]), score=round(scores[item_id], 8)) for item_id in ranked]
         method = "hybrid_bm25_cosine_rrf"
     else:
-        passages = [dict(evidence_payload(item), score=round(score, 8)) for score, item in lexical[:limit]]
+        passages = [dict(_passage(item), score=round(score, 8)) for score, item in lexical[:limit]]
         method = "local_bm25"
     return {"query": query, "method": method, "fallback_reason": fallback, "passages": passages,
-            "indexed_passages": len(chunks), "semantic_passages": len(eligible),
+            "indexed_passages": corpus.size, "semantic_passages": corpus.eligible,
             "embedding_model": settings.embedding_model if method.startswith("hybrid") else None}
 
 
@@ -203,7 +311,10 @@ async def retrieve_context(db: Session, user_id: str, project_id: str | None, qu
                            *, use_semantic: bool = True) -> list[dict[str, str]]:
     if not project_id:
         return []
-    results = await search_evidence(db, user_id, project_id, query, use_semantic=use_semantic, limit=limit)
+    try:
+        results = await search_evidence(db, user_id, project_id, query, use_semantic=use_semantic, limit=limit)
+    except EvidenceMismatch:
+        return []
     hits = results["passages"]
     if not hits:
         return []
@@ -217,7 +328,8 @@ async def retrieve_context(db: Session, user_id: str, project_id: str | None, qu
         .where(Project.user_id == user_id, Document.user_id == user_id, Document.project_id == project_id,
                DocumentChunk.user_id == user_id, DocumentChunk.project_id == project_id,
                tuple_(DocumentChunk.document_id, DocumentChunk.chunk_index).in_(positions)))
-    current = {(doc, index, content, page, name) for doc, index, content, page, name in rows}
+    current = list(rows)
+    counts = Counter((row.document_id, row.chunk_index) for row in current)
     return [
         {"title": item["filename"] + (f" · page {item['page']}" if item["page"] else ""),
          "url": f"/api/projects/{project_id}/research/citations/{item['document_id']}/{item['chunk']}",
@@ -227,7 +339,8 @@ async def retrieve_context(db: Session, user_id: str, project_id: str | None, qu
          "passage_sha256": sha256(item["passage"].encode("utf-8")).hexdigest(),
          "snippet": item["passage"]}
         for item in hits
-        if (item["document_id"], item["chunk"] - 1, item["passage"], item["page"], item["filename"]) in current
+        if counts[item["document_id"], item["chunk"] - 1] == 1
+        and (item["document_id"], item["chunk"] - 1, item["passage"], item["page"], item["filename"]) in current
     ]
 
 
@@ -353,5 +466,6 @@ def find_evidence(
     *, document_id: str | None = None,
 ) -> list[dict]:
     """Return only matching stored excerpts; do not generate answers or call a provider."""
-    chunks = _project_chunks(db, user_id, project_id, document_id)
-    return [evidence_payload(item) for _, item in _rank_lexical(chunks, query)[:limit]]
+    scope = _scope(user_id, project_id, document_id)
+    corpus = _statistics(db, scope, user_id, project_id, query)
+    return [_passage(row) for _, row in _rank(db, scope, corpus, limit)]

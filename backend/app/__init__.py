@@ -1,1 +1,1 @@
-"""Medha application package."""
+"""Nivo application package."""

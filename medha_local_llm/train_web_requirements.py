@@ -1,4 +1,4 @@
-"""Fine-tune a Medha coding pilot on original web requirements, entirely offline."""
+"""Fine-tune a Nivo coding pilot on original web requirements, entirely offline."""
 
 from __future__ import annotations
 
@@ -149,7 +149,7 @@ def train(out: Path, base: Path | None = None) -> dict:
         base = out / "base" / "coding-pilot.pt"
     model, tokenizer = load_checkpoint(base, "cpu")
     if model.config != pilot_config():
-        raise ValueError("Use the Medha native coding pilot.")
+        raise ValueError("Use the Nivo native coding pilot.")
     torch.manual_seed(SEED)
     rows, panel = corpus()
     trained_inputs = {tuple(tokens) for tokens, _ in rows}

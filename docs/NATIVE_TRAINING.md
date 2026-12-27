@@ -6,7 +6,7 @@ These tools start from random Medha weights. The Python tokenizer learns every m
 
 | Component | Existing artifacts | New runs |
 | --- | --- | --- |
-| Byte BPE | Version 1 retains the six chat controls, lexical boundaries, merge ranks and serialized IDs. | The preparation and chat CLIs default to tokenizer version 2. The Python constructors and `prepare()` keep version 1 as their default for existing callers. |
+| Byte BPE | Version 1 retains the six chat controls, lexical boundaries, merge ranks and serialized IDs. | New runs default to [tokenizer v3](NIVO_TOKENIZER_V3.md). Pass the legacy version explicitly to recreate old data. Existing checkpoints retain their own vocabulary and version. |
 | Corpus | The trainer reads signed little-endian 16-bit streams. | New preparation writes signed little-endian 32-bit streams. Each ID occupies four bytes. The supported vocabulary limit is 131,072. |
 | Model | Unchanged checkpoint version, parameter names and embedding dimensions. | A new model needs the tokenizer it trained with. The 1B and 1T research presets still use 32,768 entries. |
 | Training | A matching original 16-bit checkpoint without an isolation field resumes with its original attention objective. | New runs isolate adjacent documents by default. The raw manifest fingerprint and training settings must match on resume. |

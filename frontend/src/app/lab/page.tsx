@@ -296,13 +296,13 @@ export default function ComputationalLab() {
     catch (issue) { setError(failure(issue)); } finally { setCreating(false); }
   }
   return <main className={styles.shell}>
-    <header className={styles.nav}><Link href="/">← Medha workspace</Link><nav><Link href="/papers">Research Lab</Link><span>COMPUTATIONAL LAB</span></nav></header>
-    <section className={styles.intro}><p className={styles.eyebrow}>Medha / Research you can reproduce</p><h1>From question<br />to calculation.</h1><p>Plan a bounded experiment, inspect every input, and keep the result with its evidence, limitations and computational history.</p>
+    <header className={styles.nav}><Link href="/">← Nivo workspace</Link><nav><Link href="/papers">Research Lab</Link><span>COMPUTATIONAL LAB</span></nav></header>
+    <section className={styles.intro}><p className={styles.eyebrow}>Nivo / Research you can reproduce</p><h1>From question<br />to calculation.</h1><p>Plan a bounded experiment, inspect every input, and keep the result with its evidence, limitations and computational history.</p>
       <div className={styles.capabilities}><span>4 registered tools</span><span>Explicit human approval</span><span>Versioned input snapshots</span></div>
     </section>
     <div className={styles.boundary}>These tools perform reviewed deterministic calculations. They do not execute arbitrary code, run physical experiments, or certify engineering designs.</div>
     {status === "loading" && <p role="status">Opening your notebook…</p>}
-    {status === "signed-out" && <section className={styles.empty}><h2>Sign in to keep your research private.</h2><p>Use your Medha workspace account to create projects and save reproducible experiments.</p><Link href="/">Open workspace to sign in →</Link></section>}
+    {status === "signed-out" && <section className={styles.empty}><h2>Sign in to keep your research private.</h2><p>Use your Nivo workspace account to create projects and save reproducible experiments.</p><Link href="/">Open workspace to sign in →</Link></section>}
     {status === "error" && <p role="alert" className={styles.error}>{error}</p>}
     {status === "ready" && <>
       <div className={styles.projectBar}>{projects.length ? <label>Research project<select value={projectId} onChange={(e) => setProjectId(e.target.value)}>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label> : <form onSubmit={createProject}><label>Create your first project<input maxLength={120} required value={name} onChange={(e) => setName(e.target.value)} /></label><button className={styles.primary} disabled={creating}>Create project</button></form>}

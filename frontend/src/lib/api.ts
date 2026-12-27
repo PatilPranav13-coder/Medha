@@ -32,6 +32,15 @@ export interface Conversation {
 }
 
 export interface Source extends Publication {
+  passage_sha256?: string;
+  evidence_spans?: {
+    field: "snippet" | "title";
+    kind: "title" | "excerpt" | "measurement";
+    start: number;
+    end: number;
+    citation: number;
+    sha256: string;
+  }[];
   n?: number;
   provider?: Provider;
   reader_path?: string;
@@ -166,7 +175,7 @@ export async function streamPost(
       }
     } catch {
       terminal = true;
-      handlers.onError("Medha received an invalid stream event.");
+      handlers.onError("Nivo received an invalid stream event.");
     }
   };
   try {
@@ -185,7 +194,7 @@ export async function streamPost(
     }
     if (buffer.trim()) consume(buffer);
     if (!terminal) {
-      throw new Error("The response stream ended before Medha confirmed completion. Reopen the conversation to check saved messages.");
+      throw new Error("The response stream ended before Nivo confirmed completion. Reopen the conversation to check saved messages.");
     }
   } finally {
     reader.releaseLock();

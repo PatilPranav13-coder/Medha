@@ -215,6 +215,10 @@ a { color: var(--accent); }
 .source-card p { display: -webkit-box; overflow: hidden; margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .source-card small { color: var(--faint); font-size: 12px; }
 .source-card.compact { padding: 8px; }
+.source-excerpts { min-width: 0; display: grid; gap: 6px; }
+.source-excerpts blockquote { border-inline-start: 2px solid var(--accent); margin: 0; padding-inline-start: 9px; font-size: 13px; line-height: 1.5; color: var(--text-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+.source-card .source-context summary { color: var(--accent); font-size: 12px; cursor: pointer; }
+.source-card .source-context p { display: block; margin-top: 6px; font-size: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .source-card.compact p { -webkit-line-clamp: 2; }
 .scientific-source { overflow-wrap: anywhere; line-height: 1.45; }
 .scientific-source .source-kind { font-size: 10px; letter-spacing: .05em; text-transform: none; }

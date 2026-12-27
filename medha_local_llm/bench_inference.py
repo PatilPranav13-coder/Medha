@@ -31,7 +31,7 @@ def _cache_bytes(config, batch: int, sequence: int, dtype: torch.dtype) -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Benchmark Medha native KV-cache storage modes.")
+    parser = argparse.ArgumentParser(description="Benchmark Nivo native KV-cache storage modes.")
     parser.add_argument("--checkpoint", required=True, type=Path)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--prompt", default="Explain how a transformer uses grouped-query attention.")

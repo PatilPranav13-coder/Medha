@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#090b16">
-  <title>Medha AI</title>
+  <title>Nivo AI</title>
   <style>
     :root{color-scheme:dark;--bg:#090b16;--panel:#111526;--panel-2:#171c31;--line:#28304b;--text:#f4f6ff;--muted:#9faac7;--accent:#7c6cff;--accent-2:#a597ff;--user:#6656dc}
     *{box-sizing:border-box} body{margin:0;min-height:100vh;background:radial-gradient(circle at 72% -18%,#252050 0,transparent 32rem),var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -22,24 +22,24 @@
 <body>
   <div class="app">
     <aside>
-      <div class="brand"><span class="logo">✦</span> Medha AI</div>
+      <div class="brand"><span class="logo">✦</span> Nivo AI</div>
       <button class="new-chat" id="new-chat">＋ New chat</button>
       <div><div class="history-label">Recent</div><div class="history"><button class="conversation active">A new conversation</button><button class="conversation">Learn about transformers</button></div></div>
       <div class="account"><span class="pulse"></span><span>Local model ready</span></div>
     </aside>
     <main>
-      <header class="topbar"><button class="menu" aria-label="Open menu">☰</button><h1>Medha <span>· Local AI</span></h1><div class="status"><i class="status-dot"></i><span>Private · no external APIs</span></div></header>
+      <header class="topbar"><button class="menu" aria-label="Open menu">☰</button><h1>Nivo <span>· Local AI</span></h1><div class="status"><i class="status-dot"></i><span>Private · no external APIs</span></div></header>
       <section class="chat" id="chat">
-        <div class="welcome" id="welcome"><div class="mark">✦</div><h2>How can I help today?</h2><p>Medha is a local language model with independently trained parameters.</p><div class="suggestions"><button class="suggestion">Explain transformers<small>Learn how language models work</small></button><button class="suggestion">Help me learn Python<small>Start with a practical roadmap</small></button><button class="suggestion">Give me a coding tip<small>Improve one step at a time</small></button><button class="suggestion">What can Medha do?<small>Explore its current capabilities</small></button></div></div>
+        <div class="welcome" id="welcome"><div class="mark">✦</div><h2>How can I help today?</h2><p>Nivo is a local language model with independently trained parameters.</p><div class="suggestions"><button class="suggestion">Explain transformers<small>Learn how language models work</small></button><button class="suggestion">Help me learn Python<small>Start with a practical roadmap</small></button><button class="suggestion">Give me a coding tip<small>Improve one step at a time</small></button><button class="suggestion">What can Nivo do?<small>Explore its current capabilities</small></button></div></div>
         <div class="messages" id="messages"></div>
       </section>
-      <div class="composer-wrap"><form class="composer" id="form"><input id="message" aria-label="Message Medha" placeholder="Message Medha…" autocomplete="off"><button class="send" id="send" aria-label="Send message">↑</button></form><p class="hint">Medha can make mistakes. Check important information.</p></div>
+      <div class="composer-wrap"><form class="composer" id="form"><input id="message" aria-label="Message Nivo" placeholder="Message Nivo…" autocomplete="off"><button class="send" id="send" aria-label="Send message">↑</button></form><p class="hint">Nivo can make mistakes. Check important information.</p></div>
     </main>
   </div>
   <script>
     const chat=document.querySelector('#chat'), form=document.querySelector('#form'), input=document.querySelector('#message'), messages=document.querySelector('#messages'), welcome=document.querySelector('#welcome'), send=document.querySelector('#send');
-    function message(text,who,thinking=false){welcome.hidden=true;messages.classList.add('visible');const wrap=document.createElement('article');wrap.className=`message ${who}`;wrap.innerHTML=`<div class="avatar">${who==='user'?'You':'✦'}</div><div><div class="bubble ${thinking?'thinking':''}"></div><div class="meta">${who==='user'?'You':'Medha'}</div></div>`;wrap.querySelector('.bubble').textContent=text;messages.append(wrap);chat.scrollTop=chat.scrollHeight;return wrap.querySelector('.bubble')}
-    async function ask(text){if(!text)return;message(text,'user');input.value='';send.disabled=true;const pending=message('Medha is thinking…','bot',true);try{const response=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});const body=await response.json();pending.classList.remove('thinking');pending.textContent=body.reply||body.detail||'I could not generate a response.'}catch{pending.classList.remove('thinking');pending.textContent='I cannot reach the local Medha server. Please try again in a moment.'}finally{send.disabled=false;input.focus()}}
+    function message(text,who,thinking=false){welcome.hidden=true;messages.classList.add('visible');const wrap=document.createElement('article');wrap.className=`message ${who}`;wrap.innerHTML=`<div class="avatar">${who==='user'?'You':'✦'}</div><div><div class="bubble ${thinking?'thinking':''}"></div><div class="meta">${who==='user'?'You':'Nivo'}</div></div>`;wrap.querySelector('.bubble').textContent=text;messages.append(wrap);chat.scrollTop=chat.scrollHeight;return wrap.querySelector('.bubble')}
+    async function ask(text){if(!text)return;message(text,'user');input.value='';send.disabled=true;const pending=message('Nivo is thinking…','bot',true);try{const response=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});const body=await response.json();pending.classList.remove('thinking');pending.textContent=body.reply||body.detail||'I could not generate a response.'}catch{pending.classList.remove('thinking');pending.textContent='I cannot reach the local Nivo server. Please try again in a moment.'}finally{send.disabled=false;input.focus()}}
     form.addEventListener('submit',event=>{event.preventDefault();ask(input.value.trim())});document.querySelectorAll('.suggestion').forEach(button=>button.addEventListener('click',()=>ask(button.childNodes[0].textContent.trim())));document.querySelector('#new-chat').addEventListener('click',()=>{messages.innerHTML='';messages.classList.remove('visible');welcome.hidden=false;input.focus()});
   </script>
 </body>

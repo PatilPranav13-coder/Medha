@@ -1,1 +1,1 @@
-"""Experimental Medha model package."""
+"""Experimental Nivo model package."""

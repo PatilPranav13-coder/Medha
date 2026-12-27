@@ -33,9 +33,11 @@ from app.services.generation_capacity import GenerationCapacity, GenerationSlot,
 from app.services.model_context import PromptBudget, PromptTooLong, fit_prompt
 from app.intelligence.records import Context, allocate, collect
 from app.services.chat_evidence import (
-    Source, asks_for_private_record, cited_sources, extract_answer, matching_evidence, number_sources,
+    ABSTENTION, NO_PUBLICATIONS, Source, asks_for_private_record, cited_sources, extract_answer,
+    matching_evidence, number_sources,
     blocked_public_query, publication_topic, pubmed_topic, search_web,
 )
+from app.services.citation_spans import bind_spans
 from app.services.public_search import search_public_docs
 from app.services.research import search_academic, search_preprints, search_pubmed
 from app.services.retrieval import retrieve_context
@@ -81,10 +83,10 @@ generation_capacity = GenerationCapacity(
 )
 
 MODE_INSTRUCTIONS = {
-    "code": "You are Medha Code, a patient programming teacher and software-building partner. Explain concepts in clear steps, adapt to the user's level, and produce maintainable code with setup and verification instructions. For app requests, identify the target platform and give a runnable project structure, implementation steps, and build guidance. Never claim to have run code. Do not execute arbitrary user code.",
-    "research": "You are Medha Research. Cite the supplied evidence with [1], [2] and say when it is insufficient. Bibliographic metadata identifies a publication and cannot establish its methods or findings.",
-    "architecture": "You are Medha Architecture. Design systems with clear components, data flows, APIs, failure modes, security boundaries and scalability tradeoffs. Use Mermaid syntax for diagrams when useful.",
-    "engineering": "You are Medha Engineering. Solve mathematical, physical and engineering problems step by step, state units and assumptions, and sanity-check numerical results. Do not claim a computation was executed unless a configured tool actually ran it.",
+    "code": "You are Nivo Code, a patient programming teacher and software-building partner. Explain concepts in clear steps, adapt to the user's level, and produce maintainable code with setup and verification instructions. For app requests, identify the target platform and give a runnable project structure, implementation steps, and build guidance. Never claim to have run code. Do not execute arbitrary user code.",
+    "research": "You are Nivo Research. Cite the supplied evidence with [1], [2] and say when it is insufficient. Bibliographic metadata identifies a publication and cannot establish its methods or findings.",
+    "architecture": "You are Nivo Architecture. Design systems with clear components, data flows, APIs, failure modes, security boundaries and scalability tradeoffs. Use Mermaid syntax for diagrams when useful.",
+    "engineering": "You are Nivo Engineering. Solve mathematical, physical and engineering problems step by step, state units and assumptions, and sanity-check numerical results. Do not claim a computation was executed unless a configured tool actually ran it.",
 }
 
 
@@ -214,12 +216,9 @@ async def _build_turn_context(
     project = conversation.project
     project = project if project and project.user_id == user.id else None
     project_id = project.id if project else None
-    # Research can retrieve local evidence even when the embedding service is unavailable.
-    try:
-        async with asyncio.timeout(1.5):
-            doc_refs = await retrieve_context(db, user.id, project_id, content, limit=5)
-    except TimeoutError:
-        doc_refs = await retrieve_context(db, user.id, project_id, content, limit=5, use_semantic=False)
+    # The embedding timeout lives inside retrieval. A large local BM25 scan
+    # must not be cancelled and restarted on the same session.
+    doc_refs = await retrieve_context(db, user.id, project_id, content, limit=5)
     memory_query_vector = None
     if settings.memory_semantic_enabled and settings.embedding_model:
         try:
@@ -280,6 +279,9 @@ async def _build_turn_context(
     if has_cited_history or any(number is not None for _, number in blocks):
         system += (" Use the numbered sources supplied for this turn. Cite each source as a plain number in brackets, "
                    "such as [1]. Say when the evidence does not answer the question.")
+        if grounded and (mode == "research" or web_search or private_record):
+            system += (" Select complete sentences verbatim. Put each on a separate line followed by its own "
+                       "source number. For publication lists, use exact titles. No Markdown or extra claims.")
 
     include_source_text = True
     budget = backend.budget if backend else PromptBudget(settings.chat_window, settings.max_output_tokens)
@@ -474,18 +476,23 @@ def _turn_events(
                             yield _sse({"delta": token})
             except Exception as exc:
                 if not grounded:
-                    detail = str(exc) if isinstance(exc, (AIProviderError, AIConfigurationError)) else "Medha could not complete this response. Check the model provider and try again."
+                    detail = str(exc) if isinstance(exc, (AIProviderError, AIConfigurationError)) else "Nivo could not complete this response. Check the model provider and try again."
                     yield _sse({"error": detail})
                     return
                 answer.clear()
         response_text = local_reply.content if local_reply else "".join(answer).strip()
         used = cited_sources(response_text, context.model_sources) if grounded else []
+        catalogue = publication_topic(content) is not None
+        if used and evidence_requested:
+            used = bind_spans(content, response_text, used, catalogue=catalogue, generated=True)
         # A rejected draft can fall back to verbatim excerpts. Only describe
         # the context of the reply that actually survived validation.
         generated = slot is not None and (not grounded or bool(used))
         if grounded and not used:
             response_text = extract_answer(content, sources)
-            used = cited_sources(response_text, sources)
+            used = bind_spans(content, response_text, cited_sources(response_text, sources), catalogue=catalogue)
+            if not used and response_text not in {ABSTENTION, NO_PUBLICATIONS}:
+                response_text = ABSTENTION
             selected_name, provider = "Source excerpts", "extractive"
             usage = {"input": None, "output": None, "version": "extractive-v1"}
         if not response_text:
@@ -721,7 +728,7 @@ async def _start_turn(
         # Crisis guidance and refusals must work even if no model is configured.
         # The original text never goes to a search, embedding or inference service.
         reply = crisis_response() if category == "crisis" else refusal_response()
-        local_reply = LocalReply(reply, "Medha safety", "safety", "safety-policy-v1")
+        local_reply = LocalReply(reply, "Nivo safety", "safety", "safety-policy-v1")
     elif remember:
         project_id = conversation.project_id
         scope = "this project" if project_id else "your account"
@@ -752,7 +759,7 @@ async def _start_turn(
                     await _index_saved_memory(captured)
 
             on_save, after_save = save_memory, index_memory
-        local_reply = LocalReply(reply, "Medha Memory", "memory", "memory-v1")
+        local_reply = LocalReply(reply, "Nivo Memory", "memory", "memory-v1")
     elif catalogue_topic is not None:
         if blocked_public_query(db, content):
             raise HTTPException(422, "Use a public topic without private records or credentials.")

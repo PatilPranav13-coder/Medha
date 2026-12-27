@@ -58,7 +58,7 @@ function ContextView({ conversation, onShowCitation }: Pick<Props, "conversation
   return <>
     <h3>Older messages</h3>
     <p role="status">{saving ? "Saving…" : enabled
-      ? "Medha may use excerpts from your older messages to help answer follow-up questions."
+      ? "Nivo may use excerpts from your older messages to help answer follow-up questions."
       : "Summaries are off for this conversation."}</p>
     {enabled && (summary
       ? <>

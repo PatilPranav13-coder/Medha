@@ -64,7 +64,7 @@ class NativePipelineTests(unittest.TestCase):
         report = json.loads(output.getvalue())
         self.assertEqual(report["format"], V2)
         tokenizer, splits, digest = pretrain_1b.load_dataset(self.data, 32)
-        self.assertEqual(tokenizer.version, 2)
+        self.assertEqual(tokenizer.version, 3)
         ids = splits["train"].tolist()
         self.assertEqual(ids.count(tokenizer.bos_token_id), 9)
         self.assertEqual(ids.count(tokenizer.eos_token_id), 9)
@@ -83,7 +83,7 @@ class NativePipelineTests(unittest.TestCase):
         self.assertEqual(restored.state(), tokenizer.state())
 
     def test_old_objective_is_retained_only_for_the_original_legacy_stream(self) -> None:
-        prepare_1b.prepare(self.source, self.data, 280, 4096, stream_format=V1)
+        prepare_1b.prepare(self.source, self.data, 280, 4096, tokenizer_version=1, stream_format=V1)
         state = self._run("old", 1)
         # A legacy trainer did not store an isolation flag. Reproduce its
         # checkpoint shape and ensure resuming selects the original objective.

@@ -50,7 +50,7 @@ export default function Workspaces() {
   }
 
   return <main className="auth-screen"><section className="auth-card workspace-settings">
-    <Link href="/">← Back to Medha</Link><h1>Workspaces</h1>
+    <Link href="/">← Back to Nivo</Link><h1>Workspaces</h1>
     {data && <>
       {data.workspaces.length ? <ul>{data.workspaces.map(w => <li key={w.id}>{w.name} · {w.kind} · {w.role}</li>)}</ul> :
         <p>You haven’t joined a lab or enterprise workspace yet.</p>}

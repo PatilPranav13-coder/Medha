@@ -1,4 +1,4 @@
-"""Provision purchased or operator-approved seats in the canonical Medha database."""
+"""Provision purchased or operator-approved seats in the canonical Nivo database."""
 from __future__ import annotations
 
 import argparse

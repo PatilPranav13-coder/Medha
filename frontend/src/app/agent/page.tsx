@@ -270,7 +270,7 @@ export default function AgentPage() {
   }
   const active = runs.find((run) => run.id === selected);
   return <main className={styles.shell}>
-    <header className={styles.nav}><Link href="/">← Medha workspace</Link><span>MEDHA / AGENT RUNS</span></header>
+    <header className={styles.nav}><Link href="/">← Nivo workspace</Link><span>NIVO / AGENT RUNS</span></header>
     <section className={styles.intro}><p className={styles.eyebrow}>Research and engineering</p><h1>A task. A plan. A record.</h1><p>Set a goal, review the plan, and follow the work with its budgets, approvals, and verification evidence.</p></section>
     {status === "loading" && <p role="status">Loading your private runs…</p>}
     {status === "signed-out" && <section className={styles.empty}><h2>Sign in to see your agent runs.</h2><p>Your runs and project context are private to your account.</p><Link href="/">Open workspace to sign in →</Link></section>}
@@ -282,7 +282,7 @@ export default function AgentPage() {
           <label>Goal<textarea required maxLength={12000} rows={5} placeholder="Describe the result you need and the evidence that would make it useful." value={goal} onChange={(event) => setGoal(event.target.value)} /></label>
           <label>Project<select value={projectId} onChange={(event) => setProjectId(event.target.value)}><option value="">No project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
           <label>Task type<select value={taskType} onChange={(event) => setTaskType(event.target.value)}><option value="research">Research</option><option value="code">Coding</option></select></label>
-          <details className={styles.disclosure}><summary>Acceptance criteria</summary><label>Criteria and verifiers (JSON)<textarea rows={8} maxLength={350000} value={criteria} onChange={(event) => setCriteria(event.target.value)} className={styles.codeInput} aria-describedby="new-criteria-help" spellCheck={false} /></label><p id="new-criteria-help" className={styles.hint}>Leave [] for Medha to propose criteria. You will review them before the run continues. {criteriaHelp}</p></details>
+          <details className={styles.disclosure}><summary>Acceptance criteria</summary><label>Criteria and verifiers (JSON)<textarea rows={8} maxLength={350000} value={criteria} onChange={(event) => setCriteria(event.target.value)} className={styles.codeInput} aria-describedby="new-criteria-help" spellCheck={false} /></label><p id="new-criteria-help" className={styles.hint}>Leave [] for Nivo to propose criteria. You will review them before the run continues. {criteriaHelp}</p></details>
           <ToolSelection catalog={tools} permissions={permissions} busy={busy} onChange={setPermissions} />
           <details className={styles.disclosure}><summary>Run limits</summary><div className={styles.limits}><label>Maximum tokens<input required type="number" min={1} max={1000000} step={1} value={maxTokens} onChange={(event) => setMaxTokens(event.target.value)} /></label><label>Maximum estimated cost (USD)<input required type="number" min={0} max={1000} step="0.001" value={maxCost} onChange={(event) => setMaxCost(event.target.value)} /></label><label>Maximum steps<input required type="number" min={2} max={200} step={1} value={maxSteps} onChange={(event) => setMaxSteps(event.target.value)} /></label></div><p className={styles.hint}>Your account and workspace allowances can impose lower limits.</p></details>
           {error && <p role="alert" className={styles.error}>{error}</p>}
@@ -294,7 +294,7 @@ export default function AgentPage() {
           {runs.length >= 50 && <p className={styles.hint}>Showing your 50 most recent runs.</p>}
         </section>
       </aside>
-      <div className={styles.mainColumn}>{active ? <RunConsole key={active.id} initialRun={active} onUpdate={updateRun} /> : <section className={styles.empty}><p className={styles.eyebrow}>Ready when you are</p><h2>Make the outcome concrete.</h2><p>Create a run with a clear goal. Medha will propose a plan and checks for your review. Each step and its result will be recorded here.</p></section>}</div>
+      <div className={styles.mainColumn}>{active ? <RunConsole key={active.id} initialRun={active} onUpdate={updateRun} /> : <section className={styles.empty}><p className={styles.eyebrow}>Ready when you are</p><h2>Make the outcome concrete.</h2><p>Create a run with a clear goal. Nivo will propose a plan and checks for your review. Each step and its result will be recorded here.</p></section>}</div>
     </div>}
   </main>;
 }

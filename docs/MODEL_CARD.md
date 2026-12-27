@@ -1,30 +1,25 @@
-# Medha model card
+# Nivo model card
 
-## Independent model objective
+## Native model family
 
-Medha's intended core model is developed from its own architecture and training process. The native track uses:
-- A decoder-only Transformer implemented in this repository.
-- Medha's own byte-level BPE tokenizer.
-- Random initialization for pretraining; no external model weights are imported or used as a training base.
-- A rights-aware corpus preparation pipeline with train/validation/test separation, provenance and content-integrity checks.
-- Native inference and evaluation code tied to explicit checkpoint versions.
+Nivo uses a decoder-only Transformer and byte-level BPE developed in this repository. Pretraining starts from random weights. Each checkpoint keeps its own tokenizer, control IDs and configuration. Optional external adapters are separate from this native training and inference path.
 
-## Current status
+## Evidence and limits
 
-- **Small native prototypes:** training and inference mechanics have been tested on small, randomly initialized models.
-- **1B architecture:** defined in `medha_local_llm.research_1b`; the complete 1B training run has not been demonstrated.
-- **1T architecture:** parameter count and topology are design-time checks; there are no trained 1T weights.
-- **Distributed pretraining:** CPU/Gloo parity and resume tests are the current software validation target. CUDA/NCCL cluster validation, sustained throughput and full-scale training remain pending.
-- **Production readiness:** no native foundation model is currently qualified as Medha's production assistant.
+| Track | Evidence | Limit |
+| --- | --- | --- |
+| [Supervised chat pilot](NIVO_CHAT_PILOT.md) | The 366,240-parameter v2 candidate matched 145 of 225 development answers, then 57 of 142 separate wording probes. | A single training seed and authored prompts. The candidate missed all six Python and all 34 Hindi transfer prompts. |
+| [Workspace prompt comparison](NIVO_CHAT_PILOT.md#training-on-the-workspace-prompt) | A separate Windows v2 pair improved from 0/12 to 7/12 signed-in replies and 11/142 to 69/142 separate wording matches. | Direct responses slipped from 7/12 to 6/12. The workspace-trained model matched 1/6 separate Python prompts and 0/34 Hindi prompts. |
+| [V3 coding and equations](NIVO_TRANSFER.md) | The earlier refined checkpoint matched 733/748 authored examples without the workspace prompt. | Reused templates and a 0/68 two-digit check limit interpretation. No signed-in score for this checkpoint. |
+| [1B preset](MEDHA_1B_RESEARCH.md) | The preset defines 1,006,751,232 parameters. Tiny CPU fixtures exercise training and resume. | Full pretraining and downstream evaluation remain unverified. |
+| [1T design](MEDHA_1T_RESEARCH.md) | The metadata-only calculation reports 1,001,103,584,256 unique dense parameters. | No trained trillion-parameter checkpoint or full-scale training run is available. |
+| [Distributed training](MEDHA_DISTRIBUTED_TRAINING.md) | The test harness checks small-model loss, partitioning and resume. | CUDA and NCCL validation, sustained throughput and production capacity remain unmeasured. |
 
-## Training constraints
+The first row comes from the original [v2 experiment](https://github.com/PatilPranav13-coder/Medha/blob/de1974657c3ecda3e31bc3a61fb2474cec6fe758/docs/NIVO_CHAT_PILOT.md). A successful integration test cannot establish that another checkpoint will reproduce those scores.
 
-- Training data must be owned, appropriately licensed, or explicitly permissioned. Keep provenance and attribution records with the corpus.
-- Keep evaluation questions and near-duplicate families out of training and checkpoint selection.
-- Store corpora, checkpoints and optimizer states outside Git.
-- Do not describe a parameter-count test, falling training loss, synthetic task success or a CPU distributed test as proof of general intelligence or research competence.
-- Do not use a checkpoint for safety-critical engineering sign-off.
+## Training and release boundaries
 
-## External model boundary
-
-Third-party pretrained weights and hosted model APIs are not part of Medha's native-model training recipe and must not be presented as Medha's own intelligence. Optional external adapters elsewhere in the platform are separate infrastructure and do not establish native-model capability.
+- Use owned, licensed or explicitly permitted data. Keep provenance and attribution with the corpus. Protect evaluation examples and their near duplicates from training and model selection.
+- Keep corpora, checkpoints and optimizer state outside Git. Save new experiments separately from the assistant configuration. Load versioned weights with their original tokenizer.
+- Treat output as experimental. Review calculations and citations independently. Never use a checkpoint for safety-critical engineering sign-off.
+- No native checkpoint is qualified for public production use. Qualification requires independent capability, reliability, safety and load measurements on the exact candidate and serving hardware.

@@ -1,8 +1,5 @@
-import os
-import subprocess
 import sys
 import unittest
-from pathlib import Path
 
 import torch
 import torch.distributed as dist
@@ -16,6 +13,7 @@ from medha_local_llm.model_parallel import (
 from medha_local_llm.pretrain_1b import scored_batch
 from medha_local_llm.pretrain_distributed import step_scale
 from medha_local_llm.research_1t import trillion_config, verify_size
+from medha_local_llm.tests.local_ranks import run_ranks
 
 
 def full(tensor: torch.Tensor) -> torch.Tensor:
@@ -161,11 +159,9 @@ class ModelParallelTests(unittest.TestCase):
         self.check_dense_training(2)
 
     def check_dense_training(self, replicas: int):
-        completed = subprocess.run([
-            sys.executable, "-m", "torch.distributed.run", "--standalone", f"--nproc-per-node={replicas * 4}",
-            "--module", "medha_local_llm.tests.test_model_parallel", str(replicas),
-        ], cwd=Path(__file__).resolve().parents[2], env={**os.environ, "OMP_NUM_THREADS": "1"},
-            text=True, capture_output=True, timeout=110)
+        completed = run_ranks(
+            replicas * 4, ["medha_local_llm.tests.test_model_parallel", str(replicas)], timeout=110,
+        )
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
 
 
