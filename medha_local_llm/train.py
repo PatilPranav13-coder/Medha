@@ -159,6 +159,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--warm-start", type=Path, help="Load the paired model and vocabulary with a fresh optimizer.")
     parser.add_argument("--numeric-copy-weight", type=float, default=0.0,
                         help="Optional numeric alignment on authored transcription tasks.")
+    parser.add_argument("--supervised-only", action="store_true",
+                        help="Compute vocabulary logits only at scored next-token positions.")
     parser.add_argument("--overwrite", action="store_true", help="Replace an existing output checkpoint.")
     args = parser.parse_args(argv)
     if args.steps <= 0 or args.batch_size <= 0:
@@ -244,9 +246,10 @@ def main(argv: list[str] | None = None) -> None:
         supervised += int(counts[rows].sum())
         x, y = inputs[rows, :width].to(device), targets[rows, :width].to(device)
         if decimals is None:
-            _, loss = model(x, y)
+            _, loss = model(x, y, supervised_only=args.supervised_only)
         else:
-            loss = aligned_loss(model, x, y, tokenizer, decimals, args.numeric_copy_weight)
+            loss = aligned_loss(model, x, y, tokenizer, decimals, args.numeric_copy_weight,
+                                supervised_only=args.supervised_only)
         assert loss is not None
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
@@ -262,6 +265,7 @@ def main(argv: list[str] | None = None) -> None:
         "tokenizer_corpus_sha256": vocabulary_digest,
         "tokenizer_profile": args.tokenizer_balance if args.tokenizer_corpus else None,
         "warm_start_sha256": source_digest, "numeric_copy_weight": args.numeric_copy_weight,
+        "supervised_only": args.supervised_only,
         "supervised_targets_seen": supervised, "device": str(device), "torch": str(torch.__version__),
     }
     _publish(args.checkpoint, model, tokenizer, args.overwrite, training)

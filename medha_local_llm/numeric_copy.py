@@ -35,7 +35,7 @@ def links(x: Tensor, y: Tensor, decimals: Tensor, tokenizer: ByteBPETokenizer) -
 
 def aligned_loss(
     model: MedhaTransformer, inputs: Tensor, targets: Tensor, tokenizer: ByteBPETokenizer,
-    decimals: Tensor, weight: float,
+    decimals: Tensor, weight: float, *, supervised_only: bool = False,
 ) -> Tensor:
     """Train one final-layer head to attend to matching input numbers.
 
@@ -49,7 +49,7 @@ def aligned_loss(
     hidden: list[Tensor] = []
     handle = block.attention_norm.register_forward_hook(lambda module, args, output: hidden.append(output))
     try:
-        _, loss = model(inputs, targets)
+        _, loss = model(inputs, targets, supervised_only=supervised_only)
     finally:
         handle.remove()
     assert loss is not None
