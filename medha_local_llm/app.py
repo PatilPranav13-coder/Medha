@@ -50,7 +50,7 @@ def chat(request: ChatRequest) -> dict[str, str]:
     content_limit = max(0, net.config.block_size - reserve - 3)
     # Keep the chat markers and reserve context for a reply, even for long inputs.
     prompt = [vocab.bos_token_id, vocab.special_token_ids["<user>"]]
-    prompt.extend(vocab.encode(request.message)[-content_limit:] if content_limit else [])
+    prompt.extend(vocab.encode_tail(request.message, content_limit))
     prompt.append(vocab.special_token_ids["<assistant>"])
     input_ids = torch.tensor([prompt], dtype=torch.long, device=DEVICE)
     generated = net.generate(

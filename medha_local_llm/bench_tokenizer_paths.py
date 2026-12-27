@@ -63,4 +63,4 @@ def measure(version: int) -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps({version: measure(version) for version in (1, 2)}, indent=2))
+    print(json.dumps({version: measure(version) for version in (1, 2, 3)}, indent=2))

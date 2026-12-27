@@ -252,4 +252,34 @@ Use Nivo on the product, in assistant prompts and in new sample conversations. A
 
 ## Native tokenization
 
-Reuse the versioned tokenizer and stable merge order from the native training work. Keep v1 as the default. Opt in to v2 at training time, save the version with the vocabulary, and read it from the checkpoint at inference. Bound per-request caching by both entry and ID count. Count tokens directly for prompt admission and iterate IDs into the corpus writer. The main branch's signed 16-bit writer rejects sizes above 32,768 before preparing any data.
+Reuse the versioned tokenizer and stable merge order from the native training work. Retain v1 as the pretraining stream writer default for reproducibility. Save the version with the vocabulary and read it from the checkpoint at inference. Bound per-request caching by both entry and ID count. Count tokens directly for prompt admission and iterate IDs into the corpus writer. The main branch's signed 16-bit writer rejects sizes above 32,768 before preparing any data.
+
+## Supervised chat and tokenizer v2
+
+Default new supervised chat runs to v2 while keeping v1 selectable. Reuse the native draft's strict input checks and atomic publication. Derive targets directly from role boundaries, keep one conversation per row, and mask prompts, tool output, roles and padding with the existing cross-entropy ignore index. Never retokenize a trained checkpoint with a different vocabulary. Use the same seed, training conversations and optimizer schedule for both pilot runs. Keep research weights outside Git and separate from the launch model.
+
+Use an optional training-only alignment loss for copying decimal tokens in authored numeric tasks. Compare it with an equal-length continuation of the same checkpoint without alignment. Evaluate by exact generation, include separate wording probes, and retain the earlier scores as development evidence. Do not promote the pilot to production.
+
+## Unicode BPE and local training corpora
+
+Default the low-level API to v2. Version 2 already shipped with another splitting pattern, so tag new states with `splitter: unicode`. Preserve both v1 and untagged v2 states as written. Keep historical coding pilot recipes on v1. Update all readers before using newly fitted models.
+
+Track live occurrences of adjacent pairs to avoid rescanning even the unaffected parts of a changed word. The index trades higher peak memory for faster fitting. Use explicit local files, integer frequency weights and separate held-out files. Record a digest of the ordered training inputs and weights independently of evaluation data. See the [tokenizer measurements](NIVO_TOKENIZER_EVAL.md).
+
+## Compact pair indexes and corpus balance
+
+Keep merge ranking, checkpoints and inference unchanged. Use packed arrays for links and occurrence positions. Validate obsolete edges when selecting a pair. Once a merge changes an edge, the new token ID exceeds all previous IDs, so the old pair cannot return at that position. Only pairs with identical components require overlap ordering. Keep frequency counts as Python integers.
+
+Apply the optional `ja-zh-code` preset to labeled training files only. Explicit weights take priority. The default remains uniform because better Japanese and Chinese compression can cost tokens in other scripts. Separate evaluation-only groups allow comparisons on the same held-out data even if training domains differ. See the [measurements and trade-offs](NIVO_TOKENIZER_DOMAINS.md).
+
+## Multilingual v2 encoding
+
+Keep existing v1 and v2 behavior on load. Introduce `multilingual-v2` as an opt-in profile for new fits. It combines training weights with a minimum-token path through each bounded piece. Its `unicode-shortest` state tag makes incompatible readers reject the vocabulary. The BPE trainer still produces identical merges for identical piece counts. Index ordinary tokens by their byte strings and candidate lengths by four-byte prefix, keeping role IDs outside the index.
+
+Use the [comparison gate](NIVO_MULTILINGUAL_V2.md) to check each target language independently. A lower total can conceal regressions. Keep the new profile optional because it costs some extra tokens on other groups at 32k and 64k.
+
+## Tokenizer v3 and checkpoint replay
+
+Use a dedicated version for Unicode word boundaries, grouped code punctuation and minimum-token encoding. New fits default to v3 after the [paired comparison](NIVO_TOKENIZER_V3.md) reduced pooled counts and mean per-language cost at all three sizes. The old version numbers keep the original untagged splits. Tagged v2 models keep their saved encoder. An unspecified version on a supervised warm start inherits the source state. Never reuse embedding rows under different token IDs.
+
+Keep the equal-character training recipe separate from two higher Japanese and Chinese weighting options. The latter protect Han-script coverage at a cost in other domains. Use a fresh, bounded CPU chat pilot to verify the measured vocabulary end to end. Keep the original models and production settings untouched.

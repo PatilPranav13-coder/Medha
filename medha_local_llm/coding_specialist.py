@@ -198,7 +198,7 @@ def train(output: Path, steps: int = 1800) -> dict:
         torch.manual_seed(SEED)
         # Fit the vocabulary to training texts only. Deduplicate repeated files.
         texts = sorted({text for t in training for text in (t.prompt, t.answer)})
-        tokenizer = ByteBPETokenizer.train(texts, vocab_size=512)
+        tokenizer = ByteBPETokenizer.train(texts, vocab_size=512, version=1)
         config = ModelConfig(vocab_size=tokenizer.vocab_size, block_size=160, n_embed=64, n_heads=4,
                              n_kv_heads=2, n_layers=3, dropout=0.0)
         model = MedhaTransformer(config)
