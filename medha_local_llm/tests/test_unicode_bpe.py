@@ -84,14 +84,14 @@ class UnicodeBPETests(unittest.TestCase):
         self.assertEqual(list(old.iter_encode_chunks([" a"] * 250)), [32, 97] * 250)
         fresh = ByteBPETokenizer([(32, 97)])
         self.assertEqual(TOKENIZER_VERSION, fresh.version)
-        self.assertEqual(fresh.version, 2)
+        self.assertEqual(fresh.version, 3)
         self.assertEqual(ByteBPETokenizer.from_state(json.loads(json.dumps(fresh.state()))).encode(" a"), [256])
         for version, marker in ((1, "unicode"), (2, None), (2, "future")):
             with self.assertRaisesRegex(ValueError, "splitter"):
                 ByteBPETokenizer.from_state({"version": version, "splitter": marker, "merges": []})
 
     def test_minimum_vocabulary_and_validation(self):
-        for version, minimum in ((1, 262), (2, 271)):
+        for version, minimum in ((1, 262), (2, 271), (3, 271)):
             for size in (True, 0, minimum - 1, minimum + 0.5, "512", 131073):
                 with self.assertRaisesRegex(ValueError, f"vocab_size.*{minimum}"):
                     ByteBPETokenizer.train("aa", size, version=version)
@@ -122,7 +122,7 @@ class UnicodeBPETests(unittest.TestCase):
         for _ in range(24):
             fixtures.append(Counter({"".join(rng.choices("aabéक🙂", k=rng.randrange(1, 14))):
                                      rng.randint(1, 4) for _ in range(6)}))
-        for version in (1, 2):
+        for version in (1, 2, 3):
             for pieces in fixtures:
                 threshold = rng.randrange(1, 5)
                 expected = recount(pieces, 315, version, threshold)

@@ -9,7 +9,7 @@ import time
 import unicodedata
 from pathlib import Path
 
-from .tokenizer import TOKENIZER_VERSION
+from .tokenizer import TOKENIZER_VERSION, TOKENIZER_VERSIONS
 from .tokenizer_corpus import Corpus, add_balance_argument, load_corpus
 
 SIZES = (4096, 8192, 16384, 32768)
@@ -59,7 +59,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--sizes", nargs="+", type=int, default=SIZES)
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--min-frequency", type=int, default=2)
-    parser.add_argument("--tokenizer-version", type=int, choices=(1, 2), default=TOKENIZER_VERSION)
+    parser.add_argument("--tokenizer-version", type=int, choices=TOKENIZER_VERSIONS, default=TOKENIZER_VERSION)
     add_balance_argument(parser)
     args = parser.parse_args(argv)
     corpus = load_corpus(args.manifest, require_heldout=True, balance=args.tokenizer_balance)
@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> None:
                      min_frequency=args.min_frequency) for size in args.sizes]
     print(json.dumps({
         "version": args.tokenizer_version, "unicode": unicodedata.unidata_version,
-        "profile": args.tokenizer_balance, "encoding": "shortest" if corpus.shortest else "ranked",
+        "profile": args.tokenizer_balance, "encoding": "shortest" if args.tokenizer_version == 3 or corpus.shortest else "ranked",
         "training_sha256": corpus.training_sha256, "min_frequency": args.min_frequency,
         "heldout_sha256": corpus.heldout_sha256,
         "training_weights": {doc.language: doc.weight for doc in corpus.training},

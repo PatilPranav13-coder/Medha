@@ -13,7 +13,7 @@ import torch
 
 from medha_local_llm.model import MedhaTransformer, ModelConfig, load_checkpoint, save_checkpoint
 from medha_local_llm.numeric_copy import aligned_loss, decimal_ids
-from medha_local_llm.tokenizer import ByteBPETokenizer, TOKENIZER_VERSION
+from medha_local_llm.tokenizer import ByteBPETokenizer, TOKENIZER_VERSION, TOKENIZER_VERSIONS
 from medha_local_llm.tokenizer_corpus import add_balance_argument, load_corpus
 
 ROOT = Path(__file__).parent
@@ -150,7 +150,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--n-layers", type=int, default=6)
     parser.add_argument("--checkpoint", type=Path, default=ROOT / "checkpoints" / "medha.pt")
     parser.add_argument("--corpus", type=Path, default=ROOT / "data" / "training.txt")
-    parser.add_argument("--tokenizer-version", type=int, choices=(1, 2), default=TOKENIZER_VERSION)
+    parser.add_argument("--tokenizer-version", type=int, choices=TOKENIZER_VERSIONS,
+                        help=f"Fresh runs default to v{TOKENIZER_VERSION}. Warm starts inherit the checkpoint version.")
     add_balance_argument(parser)
     parser.add_argument("--tokenizer-corpus", type=Path,
                         help="Optional weighted local UTF-8 manifest for BPE only. --corpus supplies chat examples.")
@@ -166,8 +167,10 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--learning-rate must be finite and positive.")
     if not math.isfinite(args.numeric_copy_weight) or args.numeric_copy_weight < 0:
         parser.error("--numeric-copy-weight must be finite and nonnegative.")
-    if args.numeric_copy_weight and args.tokenizer_version != 2:
-        parser.error("Numeric alignment requires tokenizer version 2.")
+    if args.tokenizer_version is None and not args.warm_start:
+        args.tokenizer_version = TOKENIZER_VERSION
+    if args.numeric_copy_weight and args.tokenizer_version == 1:
+        parser.error("Numeric alignment requires tokenizer version 2 or 3.")
     if args.tokenizer_balance != "uniform" and not args.tokenizer_corpus:
         parser.error("--tokenizer-balance needs a labeled --tokenizer-corpus manifest.")
     if args.warm_start and args.tokenizer_corpus:
@@ -192,8 +195,10 @@ def main(argv: list[str] | None = None) -> None:
         with args.warm_start.open("rb") as stream:
             source_digest = hashlib.file_digest(stream, "sha256").hexdigest()
         model, tokenizer = load_checkpoint(args.warm_start, device)
-        if tokenizer.version != args.tokenizer_version:
+        if args.tokenizer_version is not None and tokenizer.version != args.tokenizer_version:
             parser.error("The tokenizer version must match the source checkpoint.")
+        if args.numeric_copy_weight and tokenizer.version == 1:
+            parser.error("Numeric alignment requires tokenizer version 2 or 3.")
         config = model.config
     else:
         if args.tokenizer_corpus:

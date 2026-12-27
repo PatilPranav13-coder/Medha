@@ -31,11 +31,23 @@ class TokenizerV2Tests(unittest.TestCase):
         text = "    Δx_1 = -12345.६७e+08 * m² / s⁻²\r\n\tif x_12 <= 3.14: नमस्ते"
         parts = list(pretokenize(text, version=2))
         self.assertEqual(parts, [
+            "    ", "Δx", "_", "1", " ", "=", " ", "-", "123", "45", ".", "६७", "e", "+", "08",
+            " ", "*", " ", "m", "²", " ", "/", " ", "s", "⁻", "²", "\r\n", "\t", "if", " ", "x",
+            "_", "12", " ", "<=", " ", "3", ".", "14", ":", " ", "नमस्ते",
+        ])
+        tokenizer = ByteBPETokenizer.train(text * 4, version=2)
+        # Even with abundant merge capacity, no learned merge may cross a boundary.
+        self.assertEqual(tokenizer.encode(text), [i for part in parts for i in tokenizer.encode(part)])
+
+    def test_tagged_unicode_code_math_and_numerical_boundaries(self):
+        text = "    Δx_1 = -12345.६७e+08 * m² / s⁻²\r\n\tif x_12 <= 3.14: नमस्ते"
+        parts = list(pretokenize(text, version=2, unicode_v2=True))
+        self.assertEqual(parts, [
             "   ", " Δx", "_", "1", " ", "=", " ", "-", "123", "45", ".", "६७", "e", "+", "08",
             " ", "*", " m", "²", " ", "/", " s", "⁻", "²", "\r\n", "\t", "if", " x",
             "_", "12", " ", "<=", " ", "3", ".", "14", ":", " नमस्ते",
         ])
-        tokenizer = ByteBPETokenizer.train(text * 4, version=2)
+        tokenizer = ByteBPETokenizer.train(text * 4, version=2, unicode_v2=True)
         # Even with abundant merge capacity, no learned merge may cross a boundary.
         self.assertEqual(tokenizer.encode(text), [i for part in parts for i in tokenizer.encode(part)])
 
@@ -100,7 +112,7 @@ class TokenizerV2Tests(unittest.TestCase):
                 ByteBPETokenizer.train("abc", vocab_size=size, version=2)
 
     def test_rejects_unsupported_versions_and_corrupt_merges(self):
-        for version in (None, "2", True, 2.0, 0, 3):
+        for version in (None, "2", True, 2.0, 0, 4):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 ByteBPETokenizer.from_state({"version": version, "merges": []})
         for merges in (None, ["ab"], [[1]], [[2, 3, 4]], [[0, 1], [0, 1]], [[-1, 1]], [[True, 2]],

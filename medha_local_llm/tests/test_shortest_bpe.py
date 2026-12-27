@@ -25,8 +25,8 @@ def minimum_length(piece, tokenizer):
 class ShortestTests(unittest.TestCase):
     def test_locally_preferred_pair_can_block_two_better_pairs(self):
         merges = [(98, 99), (97, 98), (99, 100)]
-        ranked = ByteBPETokenizer(merges)
-        shortest = ByteBPETokenizer(merges, shortest=True)
+        ranked = ByteBPETokenizer(merges, version=2, unicode_v2=True)
+        shortest = ByteBPETokenizer(merges, version=2, shortest=True)
         self.assertEqual(ranked.encode("abcd"), [97, 256, 100])
         self.assertEqual(shortest.encode("abcd"), [257, 258])
         self.assertEqual(shortest.encode("abc"), [257, 99])  # Longest first on a tie.
@@ -47,13 +47,13 @@ class ShortestTests(unittest.TestCase):
         words = ["aabb", "aaaabbb", "aaaaabb", "aaab", "aaaa", "aa", "aabaa", "abb", "bab",
                  "മലയാളം", "தமிழ்", "العَرَبِيَّة", "日本語", "汉语", "abc", "a\u200cb"]
         words.extend("".join(rng.choices("ab日مള", k=6)) for _ in range(18))
-        ranked = ByteBPETokenizer.train(words * 2, 430)
-        tok = ByteBPETokenizer.train(words * 2, 430, shortest=True)
+        ranked = ByteBPETokenizer.train(words * 2, 430, version=2, unicode_v2=True)
+        tok = ByteBPETokenizer.train(words * 2, 430, version=2, shortest=True)
         self.assertEqual(ranked.merges, tok.merges)
         words.extend("".join(t) for t in itertools.product("ab", repeat=7))
         words.extend("".join(rng.choices("ab日مള", k=7)) for _ in range(20))
         for word in words:
-            expected = sum(minimum_length(p, tok) for p in pretokenize(word))
+            expected = sum(minimum_length(p, tok) for p in pretokenize(word, version=2, unicode_v2=True))
             self.assertEqual(tok.count_tokens(word), expected)
             self.assertLessEqual(expected, ranked.count_tokens(word))
             self.assertEqual(tok.decode(tok.encode(word)), word)

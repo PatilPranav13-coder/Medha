@@ -161,10 +161,14 @@ class CorpusTests(unittest.TestCase):
             corpus.fit(300, version=1)
         target = self.root / "vocab.json"
         with redirect_stdout(io.StringIO()):
-            tokenizer_corpus.main([str(self.path), "--tokenizer-balance", "multilingual-v2",
+            tokenizer_corpus.main([str(self.path), "--tokenizer-balance", "multilingual-v2", "--tokenizer-version", "2",
                                    "--output", str(target), "--vocab-size", "300"])
         state = json.loads(target.read_bytes())
-        self.assertEqual(state, corpus.fit(300).state())
+        self.assertEqual(state, corpus.fit(300, version=2).state())
         self.assertEqual(state["splitter"], "unicode-shortest")
-        self.assertEqual(corpus.fit(271).state()["splitter"], "unicode-shortest")
-        self.assertEqual(tokenizer_corpus.load_corpus(self.path).fit(300).state()["splitter"], "unicode")
+        self.assertEqual(corpus.fit(271, version=2).state()["splitter"], "unicode-shortest")
+        self.assertEqual(corpus.fit(300).version, 3)
+        ranked = tokenizer_corpus.load_corpus(self.path)
+        self.assertNotIn("splitter", ranked.fit(300, version=2).state())
+        ranked.unicode_v2 = True
+        self.assertEqual(ranked.fit(300, version=2).state()["splitter"], "unicode")

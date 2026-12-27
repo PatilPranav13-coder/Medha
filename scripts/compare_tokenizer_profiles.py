@@ -43,6 +43,7 @@ def main() -> None:
     parser.add_argument("--sizes", type=int, nargs="+", default=SIZES)
     args = parser.parse_args()
     before = load_corpus(args.manifest, require_heldout=True, balance="ja-zh-code")
+    before.unicode_v2 = True  # Reproduce the tagged, ranked v2 baseline.
     after = load_corpus(args.manifest, require_heldout=True, balance=MULTILINGUAL)
     if before.heldout_sha256 != after.heldout_sha256 or (
         [(d.language, d.text) for d in before.training] != [(d.language, d.text) for d in after.training]
@@ -53,8 +54,8 @@ def main() -> None:
                      "before_per_1000", "after_per_1000", "change_percent"])
     failures = []
     for size in args.sizes:
-        a = evaluate(before, size, repeats=1)
-        b = evaluate(after, size, repeats=1)
+        a = evaluate(before, size, version=2, repeats=1)
+        b = evaluate(after, size, version=2, repeats=1)
         writer.writerows(compare(size, a, b))
         for label, row in a["languages"].items():
             if label in TARGETS or label.startswith("transfer_"):

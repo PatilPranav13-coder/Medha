@@ -50,27 +50,31 @@ class NativeTrainingTests(unittest.TestCase):
 
     def test_test_split_never_affects_tokenizer_or_training_files(self):
         self.write(self.train_row, self.validation_row, self.test_row)
-        report = prepare(self.source, self.out, 270, 4096)
+        report = prepare(self.source, self.out, 279, 4096)
         self.write(self.train_row, self.validation_row)
-        report_without_test = prepare(self.source, self.root / "tokens2", 270, 4096)
+        report_without_test = prepare(self.source, self.root / "tokens2", 279, 4096)
         self.assertEqual(report, report_without_test)
+        self.assertEqual(load_dataset(self.out, 8)[0].version, 3)
+        legacy = self.root / "v1"
+        prepare(self.source, legacy, 270, 4096, tokenizer_version=1)
+        self.assertEqual(load_dataset(legacy, 8)[0].version, 1)
         self.assertEqual(report["splits"]["train"]["documents"], 1)
 
     def test_rejects_unapproved_and_cross_split_duplicates(self):
         bad = row("b", "validation", "unreviewed", status="hold")
         self.write(self.train_row, bad)
         with self.assertRaisesRegex(ValueError, "not approved"):
-            prepare(self.source, self.out, 270, 4096)
+            prepare(self.source, self.out, 279, 4096)
         self.write(self.train_row, row("b", "validation", self.train_row["text"].strip()))
         with self.assertRaisesRegex(ValueError, "Duplicate"):
-            prepare(self.source, self.out, 270, 4096)
+            prepare(self.source, self.out, 279, 4096)
         self.assertFalse(self.out.exists())
 
     def test_rejects_known_near_duplicate_across_splits(self):
         self.write(row("a", "train", self.train_row["text"], cluster="together"),
                    row("b", "validation", self.validation_row["text"], cluster="together"))
         with self.assertRaisesRegex(ValueError, "near-duplicate cluster"):
-            prepare(self.source, self.out, 270, 4096)
+            prepare(self.source, self.out, 279, 4096)
 
     def test_held_out_duplicates_are_rejected_before_tokenizer_training(self):
         for split in ("train", "validation"):
@@ -83,7 +87,7 @@ class NativeTrainingTests(unittest.TestCase):
                     self.write(*entries)
                     with patch("medha_local_llm.prepare_1b.learn_bpe") as learn:
                         with self.assertRaisesRegex(ValueError, "held-out test"):
-                            prepare(self.source, self.out, 270, 4096)
+                            prepare(self.source, self.out, 279, 4096)
                         learn.assert_not_called()
                     self.assertFalse(self.out.exists())
 
@@ -96,14 +100,14 @@ class NativeTrainingTests(unittest.TestCase):
         for sources in ([self.source, holdouts], [holdouts, self.source]):
             with self.subTest(sources=sources):
                 with self.assertRaisesRegex(ValueError, "near-duplicate cluster"):
-                    prepare(sources, self.out, 270, 4096)
+                    prepare(sources, self.out, 279, 4096)
                 self.assertFalse(self.out.exists())
 
     def test_held_out_id_cannot_be_reused_for_training(self):
         self.write(self.train_row, self.validation_row,
                    row(self.train_row["record_id"], "test", self.test_row["text"]))
         with self.assertRaisesRegex(ValueError, "Duplicate record ID"):
-            prepare(self.source, self.out, 270, 4096)
+            prepare(self.source, self.out, 279, 4096)
 
     def test_held_out_text_never_reaches_the_tokenizer(self):
         self.write(self.train_row, self.validation_row, self.test_row)
@@ -114,7 +118,7 @@ class NativeTrainingTests(unittest.TestCase):
             return original(tokenizer, text, *args, **kwargs)
 
         with patch.object(ByteBPETokenizer, "iter_encode", tracked_encode):
-            prepare(self.source, self.out, 270, 4096)
+            prepare(self.source, self.out, 279, 4096)
 
     def test_v2_streams_match_serialized_tokenizer_and_reject_wide_ids(self):
         self.write(self.train_row, self.validation_row, self.test_row)
@@ -132,11 +136,11 @@ class NativeTrainingTests(unittest.TestCase):
         self.write(row("a", "train", "cafe\u0301 engineering " * 20), self.validation_row,
                    row("c", "test", "café engineering " * 20))
         with self.assertRaisesRegex(ValueError, "held-out test"):
-            prepare(self.source, self.out, 270, 4096)
+            prepare(self.source, self.out, 279, 4096)
 
     def test_rejects_token_file_corruption(self):
         self.write(self.train_row, self.validation_row)
-        prepare(self.source, self.out, 270, 4096)
+        prepare(self.source, self.out, 279, 4096)
         path = self.out / "train.bin"
         data = path.read_bytes()
         path.write_bytes(bytes([data[0] ^ 1]) + data[1:])
@@ -145,7 +149,7 @@ class NativeTrainingTests(unittest.TestCase):
 
     def test_seeded_native_pretrain_and_resume_match_one_run(self):
         self.write(self.train_row, self.validation_row)
-        prepare(self.source, self.out, 270, 4096)
+        prepare(self.source, self.out, 279, 4096)
         common = [
             "--data", str(self.out), "--preset", "tiny", "--device", "cpu", "--sequence", "8",
             "--micro-batch", "1", "--accumulate", "2", "--warmup", "1",

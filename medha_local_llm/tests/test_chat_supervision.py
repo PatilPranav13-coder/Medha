@@ -23,7 +23,7 @@ from medha_local_llm.train import ROOT, _publish, chat_batch, main, parse_conver
 class ChatSupervisionTests(unittest.TestCase):
     def test_shifted_targets_include_answer_and_eos_but_never_padding_or_roles(self) -> None:
         chats = parse_conversations("User: a\nMedha: xyz\n\nUser: b\nNivo: q")
-        for version in (1, 2):
+        for version in (1, 2, 3):
             tokenizer = ByteBPETokenizer(version=version)
             x, y, mask = chat_batch(tokenizer, chats, 128)
             self.assertEqual(mask.dtype, torch.bool)
@@ -97,7 +97,7 @@ class ChatSupervisionTests(unittest.TestCase):
                     "--n-layers", "1", "--checkpoint", str(output)]
             main(args)
             model, tokenizer = load_checkpoint(output, "cpu")
-            self.assertEqual(tokenizer.version, 2)
+            self.assertEqual(tokenizer.version, 3)
             self.assertEqual(chat_batch(tokenizer, chats, model.config.block_size)[0].shape[0], 9)
             original = output.read_bytes()
             with self.assertRaises(SystemExit):
@@ -106,7 +106,14 @@ class ChatSupervisionTests(unittest.TestCase):
             corpus = Path(tmp) / "authored.jsonl"
             corpus.write_text(json.dumps({"messages": chats[0]}), encoding="utf-8")
             main([*args, "--overwrite", "--format", "jsonl", "--corpus", str(corpus), "--tokenizer-version", "1"])
-            self.assertEqual(load_checkpoint(output, "cpu")[1].version, 1)
+            legacy = load_checkpoint(output, "cpu")[1]
+            self.assertEqual(legacy.version, 1)
+            next_path = Path(tmp) / "continue.pt"
+            warm = [*args, "--format", "jsonl", "--corpus", str(corpus), "--warm-start", str(output), "--checkpoint", str(next_path)]
+            with self.assertRaises(SystemExit):
+                main([*warm, "--tokenizer-version", "3"])
+            main(warm)
+            self.assertEqual(load_checkpoint(next_path, "cpu")[1].state(), legacy.state())
             with self.assertRaises(SystemExit):
                 main([*args, "--overwrite", "--corpus", str(output)])
 

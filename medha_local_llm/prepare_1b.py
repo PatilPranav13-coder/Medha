@@ -14,7 +14,9 @@ from collections.abc import Iterator, Sequence
 from contextlib import closing
 from pathlib import Path
 
-from medha_local_llm.tokenizer import BYTE_VOCAB_SIZE, learn_bpe, pretokenize, special_tokens
+from medha_local_llm.tokenizer import (
+    BYTE_VOCAB_SIZE, TOKENIZER_VERSION, TOKENIZER_VERSIONS, learn_bpe, pretokenize, special_tokens,
+)
 
 SPLITS = ("train", "validation")
 
@@ -54,7 +56,8 @@ def records(path: Path) -> Iterator[tuple[str, str, str, str, str | None]]:
 
 
 def prepare(
-    source: Path | Sequence[Path], out: Path, vocab_size: int, sample_bytes: int, *, tokenizer_version: int = 1,
+    source: Path | Sequence[Path], out: Path, vocab_size: int, sample_bytes: int,
+    *, tokenizer_version: int = TOKENIZER_VERSION,
 ) -> dict:
     # This preparer writes signed int16 streams. Never truncate a wider ID.
     minimum = BYTE_VOCAB_SIZE + len(special_tokens(tokenizer_version))
@@ -153,7 +156,7 @@ def main() -> None:
     parser.add_argument("--input", type=Path, action="append", required=True,
                         help="Approved pretraining JSONL shard with explicit splits; repeat for more shards")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--tokenizer-version", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--tokenizer-version", type=int, choices=TOKENIZER_VERSIONS, default=TOKENIZER_VERSION)
     parser.add_argument("--vocab-size", type=int, default=32768)
     parser.add_argument("--sample-bytes", type=int, default=8 * 1024 * 1024)
     args = parser.parse_args()

@@ -13,7 +13,8 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from functools import lru_cache
 from itertools import chain
 
-TOKENIZER_VERSION = 2
+TOKENIZER_VERSION = 3
+TOKENIZER_VERSIONS = (1, 2, 3)
 MAX_VOCAB_SIZE = 131_072
 BYTE_VOCAB_SIZE = 256
 
@@ -37,14 +38,14 @@ _PRETOKEN_V2 = re.compile(
     r"|\*\*=|//=|<<=|>>=|\*\*|//|<<|>>|::|:=|->|=>|==|!=|<=|>=|&&|\|\||[+\-*/%&|^]="
     r"|."
 )
-# A v2 lexical piece has at most 256 Unicode scalars, each up to four UTF-8
+# A v2/v3 lexical piece has at most 256 Unicode scalars, each up to four UTF-8
 # bytes. A malformed merge table can double the byte length at each step.
 _MAX_V2_TOKEN_BYTES = 256 * 4
 _MAX_LEGACY_EXPANDED_BYTES = 64 * 1024 * 1024
 
 
 def special_tokens(version: int = TOKENIZER_VERSION) -> tuple[str, ...]:
-    if type(version) is not int or version not in (1, 2):
+    if type(version) is not int or version not in TOKENIZER_VERSIONS:
         raise ValueError("Unsupported tokenizer version.")
     return SPECIAL_TOKENS_V1 if version == 1 else SPECIAL_TOKENS_V2
 
@@ -58,8 +59,8 @@ _SHORTEST_SPLITTER = "unicode-shortest"
 _PIECE_LIMIT = 256
 
 
-@lru_cache(maxsize=1)
-def _unicode_pattern() -> re.Pattern[str]:
+@lru_cache(maxsize=2)
+def _unicode_pattern(v3: bool) -> re.Pattern[str]:
     # Python re has no \p{M}. Build the class once, including spacing and
     # enclosing marks (Mc and Me), even when their combining class is zero.
     marks = "".join(chr(i) for i in range(sys.maxunicode + 1)
@@ -74,25 +75,40 @@ def _unicode_pattern() -> re.Pattern[str]:
     # between a letter and its marks or immediately after a joining control.
     boundary = rf"(?!{extender})(?!(?<=[\u200c\u200d]){letter})"
     emoji = r"[\U0001f000-\U0001faff\u2600-\u27bf][\ufe0e\ufe0f\U0001f3fb-\U0001f3ff]{0,2}"
+    # Preserve the exact operator list of the tagged v2 checkpoints. V3
+    # can learn runs like "):", " =>" and "://" without crossing digits,
+    # underscores, line breaks, or an adjacent identifier.
+    punctuation = r"|\*\*=|//=|<<=|>>=|\*\*|//|<<|>>|::|:=|->|=>|==|!=|<=|>=|&&|\|\||[+\-*/%&|^]="
+    follower = letter
+    if v3:
+        symbol = r"[\x21-\x2f\x3a-\x40\x5b-\x5e\x60\x7b-\x7e]"
+        punctuation = rf"| {symbol}{{1,255}}|{symbol}{{1,256}}"
+        follower = rf"(?:{letter}|{symbol})"
     return re.compile(
         rf" {letter}{rest}{{0,254}}{boundary}|{letter}{rest}{{0,255}}{boundary}"
         # The final ordinary space belongs to the following word. Tabs,
         # newlines and any additional indentation retain separate boundaries.
-        rf"|\r\n|[\r\n]| {{1,256}}(?!{letter})|\t{{1,256}}|[^\S \t\r\n]{{1,256}}"
+        rf"|\r\n|[\r\n]| {{1,256}}(?!{follower})|\t{{1,256}}|[^\S \t\r\n]{{1,256}}"
         rf"|\d{{1,3}}|[{superscripts}]{{1,3}}|[{subscripts}]{{1,3}}|_{{1,256}}"
-        r"|\*\*=|//=|<<=|>>=|\*\*|//|<<|>>|::|:=|->|=>|==|!=|<=|>=|&&|\|\||[+\-*/%&|^]="
+        rf"{punctuation}"
         r"|[\U0001f1e6-\U0001f1ff]{2}"
         rf"|{emoji}(?:\u200d{emoji}){{0,62}}|."
     )
 
 
-def _pattern(version: int) -> re.Pattern[str]:
-    return _PRETOKEN if version == 1 else _unicode_pattern()
+def _pattern(version: int, unicode_v2: bool) -> re.Pattern[str]:
+    if type(unicode_v2) is not bool or (unicode_v2 and version != 2):
+        raise ValueError("The unicode_v2 option requires tokenizer version 2.")
+    if version == 1:
+        return _PRETOKEN
+    if version == 2 and not unicode_v2:
+        return _PRETOKEN_V2
+    return _unicode_pattern(version == 3)
 
 
 def _check_encoding(version: int, shortest: bool) -> None:
-    if type(shortest) is not bool or (shortest and version != 2):
-        raise ValueError("Shortest encoding requires tokenizer version 2 and a Boolean option.")
+    if type(shortest) is not bool or (shortest and version == 1):
+        raise ValueError("Shortest encoding requires tokenizer version 2 or 3 and a Boolean option.")
 
 
 def validate_training_options(size: int, version: int, min_frequency: int, *, shortest: bool = False) -> int:
@@ -107,12 +123,12 @@ def validate_training_options(size: int, version: int, min_frequency: int, *, sh
     return minimum
 
 
-def pretokenize(text: str, *, version: int = TOKENIZER_VERSION) -> Iterator[str]:
+def pretokenize(text: str, *, version: int = TOKENIZER_VERSION, unicode_v2: bool = False) -> Iterator[str]:
     """Use the same lossless partition for merge training and encoding."""
     special_tokens(version)
     if not isinstance(text, str):
         raise TypeError("text must be a string.")
-    pattern = _pattern(version)
+    pattern = _pattern(version, unicode_v2)
     return (match.group() for match in pattern.finditer(text))
 
 
@@ -174,12 +190,12 @@ class ByteBPETokenizer:
 
     def __init__(
         self, merges: Iterable[tuple[int, int]] = (), *, version: int = TOKENIZER_VERSION,
-        shortest: bool = False,
+        shortest: bool = False, unicode_v2: bool = False,
     ) -> None:
         specials = special_tokens(version)
         _check_encoding(version, shortest)
         self.version = version
-        self._pattern = _pattern(version)
+        self._pattern = _pattern(version, unicode_v2 or (version == 2 and shortest))
         self.merges: list[tuple[int, int]] = []
         self._merge_ranks: dict[tuple[int, int], int] = {}
         self._token_bytes = [bytes((value,)) for value in range(BYTE_VOCAB_SIZE)]
@@ -196,7 +212,7 @@ class ByteBPETokenizer:
                 raise ValueError("Duplicate BPE merge.")
             size = len(self._token_bytes[left]) + len(self._token_bytes[right])
             expanded_bytes += size
-            if ((version == 2 and size > _MAX_V2_TOKEN_BYTES)
+            if ((version >= 2 and size > _MAX_V2_TOKEN_BYTES)
                     or (version == 1 and expanded_bytes > _MAX_LEGACY_EXPANDED_BYTES)):
                 raise ValueError("BPE merge expansion exceeds the supported byte limit.")
             self._merge_ranks[left, right] = len(self.merges)
@@ -204,7 +220,7 @@ class ByteBPETokenizer:
             self._token_bytes.append(self._token_bytes[left] + self._token_bytes[right])
         # The index contains ordinary bytes and merges only. Control IDs
         # are deliberately outside this table.
-        self._shortest = _ShortestPieces(self._token_bytes) if shortest else None
+        self._shortest = _ShortestPieces(self._token_bytes) if version == 3 or shortest else None
         self._special_ids = {
             token: len(self._token_bytes) + index for index, token in enumerate(specials)
         }
@@ -220,18 +236,18 @@ class ByteBPETokenizer:
         min_frequency: int = 2,
         *,
         version: int = TOKENIZER_VERSION,
-        shortest: bool = False,
+        shortest: bool = False, unicode_v2: bool = False,
     ) -> "ByteBPETokenizer":
         """Count lexical pieces once. Later merges update only the affected pieces."""
         minimum = validate_training_options(vocab_size, version, min_frequency, shortest=shortest)
         if vocab_size == minimum:
-            return cls(version=version, shortest=shortest)
+            return cls(version=version, shortest=shortest, unicode_v2=unicode_v2)
         corpus = (texts,) if isinstance(texts, str) else texts
         pieces: Counter[str] = Counter()
         for text in corpus:
             if isinstance(text, str):
-                pieces.update(pretokenize(text, version=version))
-        return learn_bpe(pieces, vocab_size, min_frequency, version=version, shortest=shortest)
+                pieces.update(pretokenize(text, version=version, unicode_v2=unicode_v2 or (version == 2 and shortest)))
+        return learn_bpe(pieces, vocab_size, min_frequency, version=version, shortest=shortest, unicode_v2=unicode_v2)
 
     @property
     def vocab_size(self) -> int:
@@ -374,15 +390,15 @@ class ByteBPETokenizer:
         return chain.from_iterable(self._parts(text, allow_special_tokens))
 
     def iter_encode_chunks(self, chunks: Iterable[str]) -> Iterator[int]:
-        """Encode a v2 text stream exactly as one string, without accepting controls.
+        """Encode a v2/v3 text stream exactly as one string, without accepting controls.
 
-        A v2 piece is at most 256 characters. One more character decides
+        A v2/v3 piece is at most 256 characters. One more character decides
         whether a trailing space or mark belongs to the next piece. Carry
         an undecided suffix starting at a piece boundary. Legacy v1 has
         unbounded word length.
         """
-        if self.version != 2:
-            raise ValueError("Chunked input requires tokenizer version 2.")
+        if self.version == 1:
+            raise ValueError("Chunked input requires tokenizer version 2 or 3.")
         cache = _PieceCache()
         pending = ""
         for chunk in chunks:
@@ -426,8 +442,8 @@ class ByteBPETokenizer:
 
     def encode_fim(self, prefix: str, suffix: str, middle: str | None = None) -> list[int]:
         """Supply a completion prompt or a complete prefix/suffix/middle example."""
-        if self.version != 2:
-            raise ValueError("Fill-in-the-middle requires tokenizer version 2.")
+        if self.version == 1:
+            raise ValueError("Fill-in-the-middle requires tokenizer version 2 or 3.")
         ids = self._special_ids
         result = [self.bos_token_id, ids["<pre>"], *self.encode(prefix),
                   ids["<suf>"], *self.encode(suffix), ids["<mid>"]]
@@ -445,7 +461,7 @@ class ByteBPETokenizer:
             "user": self._special_ids["<user>"],
             "assistant": self._special_ids["<assistant>"],
         }
-        if self.version == 2:
+        if self.version >= 2:
             role_tokens["tool_call"] = self._special_ids["<tool_call>"]
             role_tokens["tool"] = role_tokens["tool_result"] = self._special_ids["<tool_result>"]
         for message in messages:
@@ -538,21 +554,19 @@ class ByteBPETokenizer:
         tag = state.get("splitter")
         if "splitter" in state and (state["version"] != 2 or tag not in (_UNICODE_SPLITTER, _SHORTEST_SPLITTER)):
             raise ValueError("Unsupported tokenizer splitter.")
-        tokenizer = cls(raw_merges, version=state["version"], shortest=tag == _SHORTEST_SPLITTER)
-        if tokenizer.version == 2 and "splitter" not in state:
-            tokenizer._pattern = _PRETOKEN_V2
-        return tokenizer
+        return cls(raw_merges, version=state["version"], shortest=tag == _SHORTEST_SPLITTER,
+                   unicode_v2=tag == _UNICODE_SPLITTER)
 
 
 def learn_bpe(
     pieces: Counter[str], size: int, min_frequency: int = 2, *, version: int = TOKENIZER_VERSION,
-    shortest: bool = False,
+    shortest: bool = False, unicode_v2: bool = False,
 ) -> ByteBPETokenizer:
     """Fit exactly the same merges regardless of the encoder used at inference."""
     minimum = validate_training_options(size, version, min_frequency, shortest=shortest)
     # Release the training index before building the inference lookup.
     merges = _learn_merges(pieces, size - minimum, min_frequency) if size > minimum else []
-    return ByteBPETokenizer(merges, version=version, shortest=shortest)
+    return ByteBPETokenizer(merges, version=version, shortest=shortest, unicode_v2=unicode_v2)
 
 
 def _learn_merges(pieces: Counter[str], budget: int, min_frequency: int) -> list[tuple[int, int]]:

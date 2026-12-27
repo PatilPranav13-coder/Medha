@@ -4,7 +4,7 @@ Use the tokenizer stored with the checkpoint. A model trained with version 1 mus
 
 ## Choosing a version for a new run
 
-New Python API calls and supervised chat runs default to version 2. Use `version=1` or `--tokenizer-version 1` for legacy training. The pretraining stream writer (`python -m medha_local_llm.prepare_1b`) keeps its v1 default. Select `--tokenizer-version 2` explicitly for new v2 streams. The writer's signed 16-bit format caps the vocabulary at 32,768 IDs.
+New Python API calls, supervised chat, tokenizer evaluation and pretraining preparation default to **v3**. [Read the decision, per-language measurements and pilot results](NIVO_TOKENIZER_V3.md). A warm start uses the checkpoint vocabulary and rejects an explicitly conflicting version. Use `version=1` or `version=2` (CLI `--tokenizer-version`) to reproduce the original untagged formats. The pretraining stream writer uses signed 16-bit IDs, with a maximum of 32,768 entries.
 
 | Stored state | Boundaries | Minimum vocabulary |
 | --- | --- | ---: |
@@ -12,6 +12,9 @@ New Python API calls and supervised chat runs default to version 2. Use `version
 | v2 without a splitter field | Original v2 code and Devanagari pattern | 271 |
 | v2 with `"splitter": "unicode"` | Space-prefixed words and Unicode marks, ranked merges | 271 |
 | v2 with `"splitter": "unicode-shortest"` | Same boundaries, fewest ordinary tokens per piece | 271 |
+| v3 | Unicode words, grouped code punctuation, shortest encoding | 271 |
+
+The v3 encoder uses the minimum number of ordinary IDs per piece and groups adjacent ASCII punctuation except underscores. A single preceding space can join a punctuation run. Decimal groups and line breaks stay separate. The v2 Unicode variants remain available via `version=2, unicode_v2=True` and `version=2, shortest=True` respectively.
 
 The loader preserves the original state on re-save. Update readers before deploying newly tagged vocabularies. Earlier readers can ignore the extra field and split text incorrectly. Never add the tag by hand to an existing model.
 
@@ -25,7 +28,7 @@ The tokenizer preserves original UTF-8 without normalization. The separate pretr
 from medha_local_llm.tokenizer import ByteBPETokenizer
 
 text = "ΔT = 12.5  # तापमान\r\n"
-tok = ByteBPETokenizer.train([text] * 4, version=2)
+tok = ByteBPETokenizer.train([text] * 4, version=3)
 assert tok.count_tokens(text) == len(tok.encode(text))
 assert "".join(tok.iter_decode(tok.iter_encode(text))) == text
 assert ByteBPETokenizer.from_state(tok.state()).encode(text) == tok.encode(text)
@@ -37,7 +40,7 @@ Use `iter_encode` to write a document's IDs without constructing a full list. It
 
 ## Streaming and supervised chat
 
-Use `iter_encode_chunks(chunks)` with decoded text from **one document**. Version 2 buffers up to 256 undecided characters between chunks. It waits for enough context to distinguish a complete word, digit group, operator or CRLF. Tokens for trusted roles must come from chat formatting. Delimiter spellings in the stream are ordinary text.
+Use `iter_encode_chunks(chunks)` with decoded text from **one document**. Versions 2 and 3 buffer up to 256 undecided characters between chunks. It waits for enough context to distinguish a complete word, digit group, operator or CRLF. Tokens for trusted roles must come from chat formatting. Delimiter spellings in the stream are ordinary text.
 
 ```python
 with open("notes.txt", encoding="utf-8", newline="") as source:
@@ -71,16 +74,16 @@ To score a domain that has no training data, give its entry only a `heldout` lis
 
 ### Multilingual v2
 
-Select `--tokenizer-balance multilingual-v2` for a **new v2 vocabulary**. It weights the labeled Malayalam (`ml`), Tamil (`ta`), Arabic (`ar`) and Python groups by 3, Japanese (`ja`) by 4 and Chinese (`zh`) by 5. Other labels keep weight 1. Explicit manifest weights override these defaults. Start with an unweighted manifest such as `uniform.json` from the benchmark builder.
+Select `--tokenizer-version 2 --tokenizer-balance multilingual-v2` for a **new v2 vocabulary**. It weights the labeled Malayalam (`ml`), Tamil (`ta`), Arabic (`ar`) and Python groups by 3, Japanese (`ja`) by 4 and Chinese (`zh`) by 5. Other labels keep weight 1. Explicit manifest weights override these defaults. Start with an unweighted manifest such as `uniform.json` from the benchmark builder.
 
 ```bash
-python -m medha_local_llm.eval_tokenizer mix.json --tokenizer-balance multilingual-v2 --sizes 32768 65536 131072
-python -m medha_local_llm.tokenizer_corpus mix.json --tokenizer-balance multilingual-v2 --vocab-size 65536 --output vocab64.json
+python -m medha_local_llm.eval_tokenizer mix.json --tokenizer-version 2 --tokenizer-balance multilingual-v2 --sizes 32768 65536 131072
+python -m medha_local_llm.tokenizer_corpus mix.json --tokenizer-version 2 --tokenizer-balance multilingual-v2 --vocab-size 65536 --output vocab64.json
 ```
 
 The profile changes encoding as well as training weights. Within each lexical piece it chooses the shortest sequence of byte and learned IDs spelling the input exactly. If two paths are equally short, it prefers the longer first token, then the earlier ID for equal bytes. It cannot select a role ID. With the same vocabulary, this takes at most as many tokens as ranked merging. Separately, changing the training weights can increase another language's token count.
 
-Use `ByteBPETokenizer.train(texts, 65536, shortest=True)` to select this encoding without language weighting. Existing checkpoint IDs are preserved by loading their saved state. Upgrade the reader before loading the new `unicode-shortest` tag. The previous reader rejects this tag. Never retag a trained model.
+Use `ByteBPETokenizer.train(texts, 65536, version=2, shortest=True)` to select this encoding without language weighting. Existing checkpoint IDs are preserved by loading their saved state. Upgrade the reader before loading the new `unicode-shortest` tag. The previous reader rejects this tag. Never retag a trained model.
 
 Use Python integer IDs or `torch.long` for the large vocabularies. The separate signed 16-bit pretraining stream format and 32k research presets keep their original limits.
 

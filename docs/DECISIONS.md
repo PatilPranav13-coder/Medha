@@ -277,3 +277,9 @@ Apply the optional `ja-zh-code` preset to labeled training files only. Explicit 
 Keep existing v1 and v2 behavior on load. Introduce `multilingual-v2` as an opt-in profile for new fits. It combines training weights with a minimum-token path through each bounded piece. Its `unicode-shortest` state tag makes incompatible readers reject the vocabulary. The BPE trainer still produces identical merges for identical piece counts. Index ordinary tokens by their byte strings and candidate lengths by four-byte prefix, keeping role IDs outside the index.
 
 Use the [comparison gate](NIVO_MULTILINGUAL_V2.md) to check each target language independently. A lower total can conceal regressions. Keep the new profile optional because it costs some extra tokens on other groups at 32k and 64k.
+
+## Tokenizer v3 and checkpoint replay
+
+Use a dedicated version for Unicode word boundaries, grouped code punctuation and minimum-token encoding. New fits default to v3 after the [paired comparison](NIVO_TOKENIZER_V3.md) reduced pooled counts and mean per-language cost at all three sizes. The old version numbers keep the original untagged splits. Tagged v2 models keep their saved encoder. An unspecified version on a supervised warm start inherits the source state. Never reuse embedding rows under different token IDs.
+
+Keep the equal-character training recipe separate from two higher Japanese and Chinese weighting options. The latter protect Han-script coverage at a cost in other domains. Use a fresh, bounded CPU chat pilot to verify the measured vocabulary end to end. Keep the original models and production settings untouched.

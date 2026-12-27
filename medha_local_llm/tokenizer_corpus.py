@@ -9,7 +9,9 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from .tokenizer import TOKENIZER_VERSION, ByteBPETokenizer, learn_bpe, pretokenize, validate_training_options
+from .tokenizer import (
+    TOKENIZER_VERSION, TOKENIZER_VERSIONS, ByteBPETokenizer, learn_bpe, pretokenize, validate_training_options,
+)
 
 
 # Explicit manifest weights always override a preset. Count changes happen
@@ -42,20 +44,22 @@ class Corpus:
     training_sha256: str
     heldout_sha256: str = ""
     shortest: bool = False
+    unicode_v2: bool = False
 
     def fit(self, size: int, *, version: int = TOKENIZER_VERSION, min_frequency: int = 2) -> ByteBPETokenizer:
         """Integer weights reproduce whole-file repetition without copying the text."""
+        tagged = self.unicode_v2 or (version == 2 and self.shortest)
         if size == validate_training_options(size, version, min_frequency, shortest=self.shortest):
-            return ByteBPETokenizer(version=version, shortest=self.shortest)
+            return ByteBPETokenizer(version=version, shortest=self.shortest, unicode_v2=self.unicode_v2)
         pieces: Counter[str] = Counter()
         for doc in self.training:
-            words = pretokenize(doc.text, version=version)
+            words = pretokenize(doc.text, version=version, unicode_v2=tagged)
             if doc.weight == 1:
                 pieces.update(words)
             else:
                 for word, count in Counter(words).items():
                     pieces[word] += count * doc.weight
-        return learn_bpe(pieces, size, min_frequency, version=version, shortest=self.shortest)
+        return learn_bpe(pieces, size, min_frequency, version=version, shortest=self.shortest, unicode_v2=self.unicode_v2)
 
 
 def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -127,7 +131,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--vocab-size", type=int, default=4096)
     parser.add_argument("--min-frequency", type=int, default=2)
-    parser.add_argument("--tokenizer-version", type=int, choices=(1, 2), default=TOKENIZER_VERSION)
+    parser.add_argument("--tokenizer-version", type=int, choices=TOKENIZER_VERSIONS, default=TOKENIZER_VERSION)
     add_balance_argument(parser)
     args = parser.parse_args(argv)
     corpus = load_corpus(args.manifest, balance=args.tokenizer_balance)

@@ -12,7 +12,7 @@ import torch
 
 from medha_local_llm import coding_pilot, train
 from medha_local_llm.model import MedhaTransformer, load_checkpoint
-from medha_local_llm.tokenizer import ByteBPETokenizer
+from medha_local_llm.tokenizer import ByteBPETokenizer, TOKENIZER_VERSION, TOKENIZER_VERSIONS
 from medha_local_llm.train import Conversation
 
 # First two variants augment a known response. Last variant is a prompt-only test.
@@ -166,15 +166,22 @@ def replay(checkpoint: Path, transfer: bool = False) -> dict:
             "total": sum(group["total"] for group in groups.values())}
 
 
-def run(out: Path, version: int, steps: int, source: Path | None = None, weight: float = 0.0) -> dict:
+def run(
+    out: Path, version: int, steps: int, source: Path | None = None, weight: float = 0.0,
+    *, tokenizer_corpus: Path | None = None, vocab_size: int = 640,
+) -> dict:
+    if source and tokenizer_corpus:
+        raise ValueError("A warm start must reuse the checkpoint vocabulary.")
     rows, tests = fixtures()
     out.mkdir(parents=True, exist_ok=False)
     dataset = out / "train.jsonl"
     dataset.write_bytes(serialize(rows))
     checkpoint = out / f"nivo-v{version}.pt"
     warm = ["--warm-start", str(source)] if source else []
-    train.main([*warm, "--numeric-copy-weight", str(weight), "--corpus", str(dataset), "--format", "jsonl", "--checkpoint", str(checkpoint),
-                "--tokenizer-version", str(version), "--vocab-size", "640", "--block-size", "192",
+    files = ["--tokenizer-corpus", str(tokenizer_corpus)] if tokenizer_corpus else []
+    train.main([*warm, *files, "--numeric-copy-weight", str(weight), "--corpus", str(dataset),
+                "--format", "jsonl", "--checkpoint", str(checkpoint),
+                "--tokenizer-version", str(version), "--vocab-size", str(vocab_size), "--block-size", "192",
                 "--steps", str(steps), "--n-embed", "96", "--n-layers", "3", "--n-heads", "4",
                 "--batch-size", "16", "--learning-rate", "0.0008" if source else "0.0015"])
     net, vocab = load_checkpoint(checkpoint, "cpu")
@@ -205,7 +212,9 @@ if __name__ == "__main__":
     mode.add_argument("--out", type=Path, help="New directory for a training run.")
     mode.add_argument("--replay", type=Path, help="Generate all held-out answers from an existing checkpoint.")
     parser.add_argument("--transfer", action="store_true", help="Replay only the separate wording probes.")
-    parser.add_argument("--tokenizer-version", choices=(1, 2), type=int, default=2)
+    parser.add_argument("--tokenizer-version", choices=TOKENIZER_VERSIONS, type=int)
+    parser.add_argument("--tokenizer-corpus", type=Path)
+    parser.add_argument("--vocab-size", type=int, default=640)
     parser.add_argument("--steps", type=int, default=1600)
     parser.add_argument("--warm-start", type=Path)
     parser.add_argument("--numeric-copy-weight", type=float, default=0.0)
@@ -213,7 +222,11 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.transfer and not args.replay:
         parser.error("--transfer requires --replay.")
+    if not args.replay and args.tokenizer_version is None:
+        args.tokenizer_version = (load_checkpoint(args.warm_start, "cpu")[1].version
+                                  if args.warm_start else TOKENIZER_VERSION)
     result = replay(args.replay, args.transfer) if args.replay else run(
         args.out, args.tokenizer_version, args.steps, args.warm_start, args.numeric_copy_weight,
+        tokenizer_corpus=args.tokenizer_corpus, vocab_size=args.vocab_size,
     )
     print(json.dumps(result, indent=2))
