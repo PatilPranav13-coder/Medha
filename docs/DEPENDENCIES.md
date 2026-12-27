@@ -112,7 +112,7 @@ The owner approved Chromium for the isolated browser check. Dockerfile.node_web 
 
 ## Native tokenizer comparison
 
-`medha_local_llm/requirements-tokenizer-benchmark.txt` pins `tokenizers==0.22.1` for an optional offline comparison of Rust BPE execution against Python. Install its wheel in a separate environment with `--only-binary=:all: --no-deps`. The comparison uses the low-level BPE implementation with Medha's own in-memory vocabulary and merge list. It never invokes a Hub client, loads third-party tokenizer files or fetches weights. The native training, application and deployment environments do not import this library.
+`medha_local_llm/requirements-tokenizer-benchmark.txt` pins `tokenizers==0.22.1` for an optional offline comparison of Rust BPE execution against Python. Install its wheel in a separate environment with `--only-binary=:all: --no-deps`. The comparison uses the low-level BPE implementation with Nivo's own in-memory vocabulary and merge list. It never invokes a Hub client, loads third-party tokenizer files or fetches weights. The native training, application and deployment environments do not import this library.
 
 ## HTML parsing for chat mathematics
 

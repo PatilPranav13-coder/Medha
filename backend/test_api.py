@@ -169,7 +169,7 @@ class ChatApiTests(unittest.TestCase):
                 "password": "a sufficiently long password",
                 "invite_code": "invite-one",
                 "consent": True,
-                "consent_version": "2026-11-27-v1",
+                "consent_version": "nivo-v2",
             },
             {"X-CSRF-Token": self.csrf},
         )
@@ -191,7 +191,7 @@ class ChatApiTests(unittest.TestCase):
 
     def test_signup_requires_explicit_current_consent_and_records_it(self):
         notice = self.client.sync_request("GET", "/api/auth/consent-notice")["json"]
-        self.assertEqual(notice["version"], "2026-11-27-v1")
+        self.assertEqual(notice["version"], "nivo-v2")
         self.assertTrue(notice["notice"])
         self.database.create_invite_code("invite-consent")
         applicant = ASGIClient(self.app)
@@ -271,7 +271,7 @@ class ChatApiTests(unittest.TestCase):
                 "password": "another sufficiently long password",
                 "invite_code": "invite-at-cap",
                 "consent": True,
-                "consent_version": "2026-11-27-v1",
+                "consent_version": "nivo-v2",
             },
             {"X-CSRF-Token": csrf},
         )
@@ -410,7 +410,7 @@ class ChatApiTests(unittest.TestCase):
                 "password": "another sufficiently long password",
                 "invite_code": "invite-two",
                 "consent": True,
-                "consent_version": "2026-11-27-v1",
+                "consent_version": "nivo-v2",
             },
             {"X-CSRF-Token": csrf},
         )
@@ -767,7 +767,7 @@ class ChatApiTests(unittest.TestCase):
         signup = other.sync_request("POST", "/api/auth/signup", {
             "email": "other@example.edu", "password": "a sufficiently long password",
             "invite_code": "invite-other-account", "consent": True,
-            "consent_version": "2026-11-27-v1",
+            "consent_version": "nivo-v2",
         }, {"X-CSRF-Token": csrf})
         self.assertEqual(signup["status"], 200)
         csrf = signup["json"]["csrf_token"]

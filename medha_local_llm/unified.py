@@ -1,4 +1,4 @@
-"""One native Medha model with three independently sized decoder experts and a prompt router."""
+"""One native Nivo model with three independently sized decoder experts and a prompt router."""
 from __future__ import annotations
 
 import argparse
@@ -93,7 +93,7 @@ class UnifiedMedha(nn.Module):
             return plan["answer"] + "\n\nMedha checked the arithmetic and units."
         if (plan["accepted"] and plan["source"] == "learned_explanation" and len(question.split()) >= 8
                 and min(plan["topic_score"], plan["form_score"]) >= .65):
-            return plan["answer"] + "\n\nExperimental explanation from Medha’s trained science planner."
+            return plan["answer"] + "\n\nExperimental explanation from Nivo’s trained science planner."
         return "I don’t know how to answer that reliably. My local training covers a limited set of measurement and experiment questions."
 
     def route(self, question: str) -> str:

@@ -123,7 +123,7 @@ def validate_plan(value: dict, platforms: list[str], web_runtime: str = "auto") 
 
 def planning_messages(payload: dict) -> list[dict]:
     system = (
-        "Act as Medha CTO. Produce a feasible working application from the owner's requirements. Identify missing "
+        "Act as Nivo CTO. Produce a feasible working application from the owner's requirements. Identify missing "
         "requirements in questions. Document reasonable assumptions, interfaces, module ownership and acceptance tests. "
         "Return one JSON object with prd:string, features:[strings], architecture:string, stack:[strings], "
         "questions:[strings], specialists:[{id:'custom-<slug>',specialization:string}], tasks:[{id:lowercase_slug,"

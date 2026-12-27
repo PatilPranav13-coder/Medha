@@ -12,12 +12,14 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.agent.service import clean
+from app.services.citation_spans import identifiers, intact_bindings
 from websearch.answer import citations_are_valid
 from websearch.providers import public_source_host
-from websearch.ranking import Passage, rank_passages, sentence_candidates
+from websearch.ranking import SENTENCE_RE, Passage, rank_passages, sentence_candidates
 from websearch.service import SearchService
 
 Source = dict[str, Any]
+NO_PUBLICATIONS = "I couldn't verify matching publications in the available catalogues."
 ABSTENTION = "I don't know from the available sources. Try a more specific question or add a relevant project document."
 _REFERENCE = re.compile(r"\[\s*[SD]?\s*\d+(?:[\s,;–-]+[SD]?\s*\d+)*\s*\]", re.I)
 _NUMBER = re.compile(r"\[([1-9][0-9]{0,3})\]")
@@ -82,6 +84,8 @@ def number_sources(documents: list[Source], public: list[Source]) -> list[Source
         elif not public_source_host(url):
             continue
         seen.add(url)
+        # Evidence offsets are issued only after the final answer has been checked.
+        row = {k: v for k, v in row.items() if k not in {"evidence_spans", "evidence_digest"}}
         sources.append({**row, "kind": row.get("kind") or "web", "snippet": str(row.get("snippet", ""))[:1200], "n": len(sources) + 1,
                         "retrieved_at": now})
     return sources
@@ -96,10 +100,10 @@ def cited_sources(answer: str, sources: list[Source]) -> list[Source]:
            for match in markers):
         return []
     used = {match.group() for match in markers}
-    return [source for source in sources if f"[{source['n']}]" in used]
+    selected = [source for source in sources if f"[{source['n']}]" in used]
+    return selected if intact_bindings(answer, selected) else []
 
 
-_IDENTIFIER = re.compile(r"\b([a-zA-Z][a-zA-Z0-9]{1,30})[-‐‑–](\d[\w-]{0,24})\b")
 _PRIVATE_RECORD = re.compile(
     r"\b(?:my|our)\s+(?:unpublished|unshared|private|uploaded|attached)\b|"
     r"\b(?:my|our|the attached|the uploaded)\s+(?:lab(?:oratory)?\s+)?"
@@ -144,16 +148,22 @@ def asks_for_private_record(query: str) -> bool:
 def matching_evidence(question: str, sources: list[Source]) -> list[Source]:
     """Respect requested identities before an extract or synthesized draft uses the records."""
     exact_title = re.search(r'\b(?:exact title|titled|entitled)\s+["“]([^"”]{2,300})["”]', question, re.I)
-    if exact_title and publication_topic(question) is not None:
+    topic = publication_topic(question)
+    if exact_title and topic is not None:
         title = " ".join(exact_title[1].casefold().split())
         sources = [s for s in sources if " ".join(s["title"].casefold().split()) == title]
-    identifiers = set(_IDENTIFIER.findall(question))
-    if not identifiers:
+    elif topic:
+        # Ranking alone will score a shared word such as "cells" even when
+        # the rest of the title describes an unrelated field. Keep exact
+        # single-term searches and ask for more overlap on longer topics.
+        terms = set(re.findall(r"\w+", topic.casefold())) - _STOP
+        if len(terms) >= 3:
+            sources = [s for s in sources if len(terms.intersection(re.findall(r"\w+", s["title"].casefold()))) >= 2]
+    requested = identifiers(question)
+    if not requested:
         return sources
     matched: set[int] = set()
-    for prefix, suffix in identifiers:
-        # Publishers use different hyphens or a space for the same identifier.
-        pattern = re.compile(r"(?<!\w)" + re.escape(prefix) + r"[-‐‑– ]?" + re.escape(suffix) + r"(?!\w)", re.I)
+    for pattern in requested:
         found = {source["n"] for source in sources if pattern.search(source["title"] + " " + source["snippet"])}
         if not found:
             return []
@@ -162,7 +172,7 @@ def matching_evidence(question: str, sources: list[Source]) -> list[Source]:
 
 
 def extract_answer(query: str, sources: list[Source]) -> str:
-    # Rank individual sentences. A publisher's own reference numbers cannot become Medha citations.
+    # Rank individual sentences. A publisher's own reference numbers cannot become Nivo citations.
     passages = []
     topic = publication_topic(query)
     if topic is not None:
@@ -170,14 +180,18 @@ def extract_answer(query: str, sources: list[Source]) -> str:
         titles = [Passage(s["n"], s["title"], s["url"], s["title"]) for s in sources
                   if s["kind"] in {"academic", "preprint"} and not _REFERENCE.search(s["title"])]
         results = [f"{p.title} [{p.source_number}]" for score, p in rank_passages(terms, titles, limit=5) if score > 0]
-        return "\n\n".join(results) or "I couldn't verify matching publications in the available catalogues."
+        return "\n\n".join(results) or NO_PUBLICATIONS
     query_terms = " ".join(term for term in re.findall(r"\w+", query.casefold()) if term not in _STOP)
+    requested = identifiers(query)
     introductions: list[Passage] = []
     subjects: set[int] = set()
     for source in sources:
         passage = Passage(source["n"], source["title"], source["url"], source["snippet"])
-        sentences = sentence_candidates(passage) or [passage.text.strip()]
-        if source.get("matched_topic") and source["kind"] == "encyclopedia" and sentences:
+        sentences = sentence_candidates(passage)
+        if not sentences:
+            # Never merge a short, unrelated reading with the requested identifier.
+            sentences = [s.strip() for s in SENTENCE_RE.split(passage.text) if s.strip()]
+        if not requested and source.get("matched_topic") and source["kind"] == "encyclopedia" and sentences:
             # An opening definition often names the subject before explaining
             # the mechanism. Preserve consecutive complete sentences as one quote.
             lead = ""
@@ -193,6 +207,8 @@ def extract_answer(query: str, sources: list[Source]) -> str:
                              + topic_pattern + r"(?!\w)", query.casefold().replace("’", "'")):
                     subjects.add(passage.source_number)
         for sentence in sentences:
+            if requested and not any(pattern.search(sentence) for pattern in requested):
+                continue
             if not _REFERENCE.search(sentence):
                 passages.append(Passage(passage.source_number, passage.title, passage.url, sentence))
     chosen: list[str] = []

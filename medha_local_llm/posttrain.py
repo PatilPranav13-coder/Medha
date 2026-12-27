@@ -14,10 +14,10 @@ from torch import Tensor
 from torch.nn import functional as F
 
 from medha_local_llm.copy_supervision import aligned_loss, lexical_ids
-from medha_local_llm.model import MedhaTransformer, load_checkpoint
+from medha_local_llm.model import MedhaTransformer
 from medha_local_llm.preferences import Pair, load_splits
 from medha_local_llm.tokenizer import ByteBPETokenizer
-from medha_local_llm.train import _publish, chat_batch
+from medha_local_llm.train import _load_parent, _publish, chat_batch
 
 
 @dataclass(frozen=True)
@@ -249,7 +249,11 @@ def main() -> None:
     sources = {"train": args.train, "validation": args.validation, "base": args.base}
     fingerprints = {name: file_hash(path) for name, path in sources.items()}
     splits = load_splits({"train": args.train, "validation": args.validation})
-    model, tokenizer = load_checkpoint(args.base, args.device)
+    # The split checks may take time. Do not evaluate a checkpoint swapped
+    # after preflight, even if the original file is restored before export.
+    model, tokenizer, loaded_digest = _load_parent(args.base, torch.device(args.device))
+    if loaded_digest != fingerprints["base"]:
+        raise SystemExit("Parent checkpoint changed. Nothing published.")
     args.out.mkdir(parents=True, exist_ok=False)
     before = evaluate(model, tokenizer, splits["validation"], args.max_tokens)
     stats = optimize(model, tokenizer, splits["train"], args.method, steps=args.steps, lr=args.lr,
@@ -260,7 +264,10 @@ def main() -> None:
     if {name: file_hash(path) for name, path in sources.items()} != fingerprints:
         raise SystemExit("Training inputs changed. Nothing published.")
     target = args.out / "candidate.pt"
-    _publish(target, model, tokenizer, False)
+    _publish(target, model, tokenizer, False, training={
+        "inputs": fingerprints, "method": args.method, "seed": args.seed,
+        "updates": stats["updates"], "tokenizer_version": tokenizer.version,
+    })
     report = {"inputs": fingerprints, "device": args.device, "torch": str(torch.__version__), "training": stats,
               "before": before, "after": after, "candidate_sha256": file_hash(target)}
     with (args.out / "metrics.json").open("x", encoding="utf-8") as out:

@@ -1,4 +1,4 @@
-# Medha architecture
+# Nivo architecture
 
 ```mermaid
 flowchart LR

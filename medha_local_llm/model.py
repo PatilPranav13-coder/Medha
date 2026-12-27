@@ -1,4 +1,4 @@
-"""Small decoder-only Transformer used for Medha's from-scratch research track.
+"""Small decoder-only Transformer used for Nivo's from-scratch research track.
 
 The model stays deliberately separate from the launch brain. Its architecture is
 useful for learning and experiments, while the production adapter can point at a
@@ -10,7 +10,7 @@ import os
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import TypeAlias
+from typing import BinaryIO, TypeAlias
 
 import torch
 from torch import Tensor, nn
@@ -310,6 +310,7 @@ class MedhaTransformer(nn.Module):
         use_cache: bool = False,
         cache_position: int | None = None,
         *,
+        supervised_only: bool = False,
         loss_mask: Tensor | None = None,
         ignore_index: int = -100,
         document_ids: Tensor | None = None,
@@ -320,7 +321,13 @@ class MedhaTransformer(nn.Module):
         target ID or a document transition excludes that position from loss.
         For packed training pass document_ids for the full [batch, time+1]
         window before shifting. Without targets pass one ID per input token.
+        With supervised_only, return [scored positions, vocab] logits in row order.
         """
+        if supervised_only:
+            if use_cache or past_key_values is not None or cache_position is not None:
+                raise ValueError("Supervised projection cannot be used with cached generation.")
+            if targets is None or targets.shape != tokens.shape:
+                raise ValueError("Supervised projection needs targets matching the input shape.")
         if type(ignore_index) is not int or not -(2**63) <= ignore_index < 2**63:
             raise ValueError("ignore_index must be a signed 64-bit integer.")
         if loss_mask is not None and targets is None:
@@ -354,6 +361,13 @@ class MedhaTransformer(nn.Module):
                 hidden, present = block(hidden, past, use_cache, cache_position, attention_mask)
             if present is not None:
                 presents.append(present)
+        if supervised_only:
+            # Prompt tokens still condition every transformer block. Only skip
+            # the final independent vocabulary projection at ignored positions.
+            assert targets is not None
+            scored = targets.ne(ignore_index)
+            targets = targets[scored]
+            hidden = hidden[scored]
         logits = self.lm_head(self.norm(hidden))
         loss = None
         if targets is not None:
@@ -550,9 +564,9 @@ def save_checkpoint(
             temporary.unlink()
 
 
-def load_checkpoint(path: Path, device: torch.device | str) -> tuple[MedhaTransformer, ByteBPETokenizer]:
+def load_checkpoint(path: Path | BinaryIO, device: torch.device | str) -> tuple[MedhaTransformer, ByteBPETokenizer]:
     """Load only safe checkpoint primitives and tensors; reject unknown versions."""
-    state = torch.load(Path(path), map_location=device, weights_only=True)
+    state = torch.load(path, map_location=device, weights_only=True)
     if not isinstance(state, dict) or state.get("checkpoint_version") != CHECKPOINT_VERSION:
         raise ValueError(f"Expected checkpoint version {CHECKPOINT_VERSION}.")
     if not isinstance(state.get("config"), dict) or not isinstance(state.get("model"), dict):

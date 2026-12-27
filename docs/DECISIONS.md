@@ -228,6 +228,7 @@ Use migration 0021 for paused-run recovery and recent worker capabilities. Build
 Use versioned tokenizer state independently of dataset width. Widen new training streams to signed little-endian int32 while keeping int16 input and the legacy checkpoint vocabulary readable. Preserve the original training objective only on an explicitly resumed legacy run. Record document isolation in every new pretraining checkpoint. The starter chat trainer isolates transcripts and learns assistant output with target-aligned masks. Existing 1B and 1T configurations retain their original vocabulary and context pending controlled data and GPU measurements. See [native training](NATIVE_TRAINING.md) for exact commands, an SI-symbol experiment and limitations.
 
 Use the same packed document boundaries across tensor, pipeline and data parallel training. Average summed losses over valid targets in each global update so a short document does not receive extra weight. Record the objective in the checkpoint. Reject incompatible distributed resumes and keep the older single-process resume behavior. See [distributed training](MEDHA_DISTRIBUTED_TRAINING.md) for the normalization and verification procedure.
+
 ## Native response streaming
 
 Forward sampled token IDs to an incremental UTF-8 decoder for single-request chat. Preserve trimming, internal code indentation and the checkpoint hash in usage records. On cancellation, stop the producer even when the consumer closes between chunks. Hold back responses that require a full-answer check, including research citations and unified expert corrections. Generation still uses a single-model lock.
@@ -280,11 +281,79 @@ Use the existing conversation API for renaming and deletion. Both the title and 
 
 Wrap long lines per code block. Copy the original snippet independently of wrapping, Markdown fences and tool labels. If clipboard access fails, show selected text in a dialog for manual copying.
 
+## Nivo product name
+
+Use Nivo on the product, in assistant prompts and in new sample conversations. Accept both assistant prefixes on import. Issue a new signup notice version for the display-name change and leave recorded acceptances intact. Keep the repository URL, Python imports, storage keys, deployment variables, model identifiers, checkpoint formats and historical evidence compatible. Do not rewrite user content or replace text in generated answers.
+
+## Native tokenization
+
+Use v3 for fresh training and preserve the IDs and version stored in each checkpoint. Stream width is independent of tokenization. New corpora use 32-bit IDs, while legacy 16-bit input remains readable.
+
+## Native draft integration
+
+Combine the INT-02 evidence checks, the versioned trainer and the native training pipeline in a review checkout. Preserve role-based masks and the optional numeric copy loss. The alignment objective rotates the same positions with the decoder's shared cache. Bound the auxiliary matrix to 512 positions. Use an independent output file and fresh optimizer for a warm start. Hash and deserialize one open parent file and reject changes during loading. Keep experiments separate from the selected assistant.
+
+Drain the native decode worker on cancellation before handing the generation slot back. Check the model file identity around loading and hashing so a replaced checkpoint cannot silently inherit a cached model's identity. Continue buffering grounded drafts until validation finishes.
+
 ## Saved memory controls
 
 Keep private note contents collapsed until opened. Filter the personal and current project records locally before counting or searching them. Keep the edit form outside the responsive context drawer so a change of screen layout preserves the draft and its original scope. Show that scope when adding, editing or confirming deletion.
 
 Use the effective sharing settings for the search indicator. A saved preference for web search must stay off while the user enters a memory command.
+
+## INT-02 build evidence
+
+Show a completed build as verified only when its recorded checks and platform builds passed and its source archive still matches the recorded SHA-256 digest. Apply the same test before using code in project history. A missing or changed archive leaves the original run intact and makes the task receipt report missing build evidence. No rebuild runs automatically.
+
+## INT-02 research evidence
+
+A project could exceed 5,000 passages through ordinary uploads. Rank the full authorized collection in batches of 128, keeping only query-term counts and the leading results. Compute BM25 statistics over the whole collection so the rank is independent of batch boundaries. Hybrid search retains up to 64 candidates from each ranking. The extra scans trade latency for predictable application memory. Search time still grows with project size. No new index, embedding provider or background upload is required.
+
+Only request a query vector with semantic search enabled and a matching stored vector. Release the connection while waiting. If the eligible text changes, discard the semantic result and use current keyword matches. Run the scan off the event loop and finish using the session before returning it on cancellation. Recheck authorization and passage identity on lookup. Ambiguous, stale and missing positions cannot silently select a replacement.
+
+New research answers carry quote offsets and digests. Check a generated draft before saving or streaming it. Prefer complete source sentences when a proposed paraphrase cannot be verified. A short reading requires the same subject, quantity, value and unit in a single affirmative measurement. Reject a paper title that shares only one word with a topic of three or more significant terms. This can miss relevant paraphrases. Catalogue results identify publications and cannot substantiate claims about their findings.
+
+Recheck the saved answer, quote coordinates and source snapshot together for task and attachment receipts. Earlier number-only citations remain readable with their original checks. Digests detect changes and provide no authentication against a writer who can change both data and digests. Ordinary coding answers using a project file outside research or web search retain their original citation behavior.
+
+## Numeric supervision
+
+Use an optional training-only alignment loss for copying decimal tokens in authored numeric tasks. Compare it with an equal-length continuation of the same checkpoint without alignment. Evaluate by exact generation, include separate wording probes, and retain the earlier scores as development evidence. Do not promote the pilot to production.
+
+## Unicode BPE and local training corpora
+
+The initial v2 pilot used v2 as its default. Version 2 already shipped with another splitting pattern, so tag new states with `splitter: unicode`. Preserve both v1 and untagged v2 states as written. Keep historical coding pilot recipes on v1. Update all readers before using newly fitted models.
+
+Track live occurrences of adjacent pairs to avoid rescanning even the unaffected parts of a changed word. The index trades higher peak memory for faster fitting. Use explicit local files, integer frequency weights and separate held-out files. Record a digest of the ordered training inputs and weights independently of evaluation data. See the [tokenizer measurements](NIVO_TOKENIZER_EVAL.md).
+
+## Compact pair indexes and corpus balance
+
+Keep merge ranking, checkpoints and inference unchanged. Use packed arrays for links and occurrence positions. Validate obsolete edges when selecting a pair. Once a merge changes an edge, the new token ID exceeds all previous IDs, so the old pair cannot return at that position. Only pairs with identical components require overlap ordering. Keep frequency counts as Python integers.
+
+Apply the optional `ja-zh-code` preset to labeled training files only. Explicit weights take priority. The default remains uniform because better Japanese and Chinese compression can cost tokens in other scripts. Separate evaluation-only groups allow comparisons on the same held-out data even if training domains differ. See the [measurements and trade-offs](NIVO_TOKENIZER_DOMAINS.md).
+
+## Multilingual v2 encoding
+
+Keep existing v1 and v2 behavior on load. Introduce `multilingual-v2` as an opt-in profile for new fits. It combines training weights with a minimum-token path through each bounded piece. Its `unicode-shortest` state tag makes incompatible readers reject the vocabulary. The BPE trainer still produces identical merges for identical piece counts. Index ordinary tokens by their byte strings and candidate lengths by four-byte prefix, keeping role IDs outside the index.
+
+Use the [comparison gate](NIVO_MULTILINGUAL_V2.md) to check each target language independently. A lower total can conceal regressions. Keep the new profile optional because it costs some extra tokens on other groups at 32k and 64k.
+
+## Tokenizer v3 and checkpoint replay
+
+Use a dedicated version for Unicode word boundaries, grouped code punctuation and minimum-token encoding. New fits default to v3 after the [paired comparison](NIVO_TOKENIZER_V3.md) reduced pooled counts and mean per-language cost at all three sizes. The old version numbers keep the original untagged splits. Tagged v2 models keep their saved encoder. An unspecified version on a supervised warm start inherits the source state. Never reuse embedding rows under different token IDs.
+
+Keep the equal-character training recipe separate from two higher Japanese and Chinese weighting options. The latter protect Han-script coverage at a cost in other domains. Use a fresh, bounded CPU chat pilot to verify the measured vocabulary end to end. Keep the original models and production settings untouched.
+
+## V3 coding and engineering continuation
+
+Keep the existing pilot vocabulary and all previous training/test partitions. Hold out complete operations with constants and ordered equation values before writing variants. Check Python answers against a small arithmetic interpreter without executing generated programs. Separate exact code, equation substitution, unseen wording and handwritten scenarios in the [training report](NIVO_TRANSFER.md). Treat the scores as development diagnostics because they informed the second pass.
+
+Use the optional supervised projection in the small chat trainer. Keep all tokens in attention, then select only scored positions before final normalization and the vocabulary layer. Compare both gradients and loss with the original full projection. Ordinary inference, cache use and the checkpoint layout stay unchanged.
+
+## Workspace prompt in the native pilot
+
+The decoder saw a dated system instruction in signed-in chat that the original pilot never saw during training. Keep that application instruction and the original control recipe. Permit a matched comparison with the same questions and a rotated date in the training prefix. Reserve the evaluation date and keep the entire prefix out of the supervised targets. Check both generated replies and saved messages before drawing conclusions about the workspace.
+
+Give paired runs an independent, opt-in batch seed. Dropout previously changed which rows a run saw when prompt lengths changed. Preserve old experiments by default and store an ordered row-index digest for paired runs. Apply this protocol to the v3 transfer harness as well as the v2 pilot.
 
 ## Native post-training and checked research answers
 
@@ -313,3 +382,7 @@ A learned formula must pass the arithmetic verifier before the native planner ca
 ## Evidence for permitting a calculation
 
 Keep the [paired scientific classifier](PAIRED_SCIENCE_EVALUATION.md) offline. Count a matched pair as successful only when the complete question is solved and the incomplete twin is declined. The candidate passed more pairs but gave more unsupported answers than the installed system. Do not replace the installed checkpoint or change the default planner.
+
+## Checkpoint identity during post-training
+
+Retain the same sampler for the signed-in decoder and capability receipts. Reuse the native trainer's single-file hash and load check before evaluating a parent or creating a candidate directory. Compare the loaded digest with the inputs read at preflight and recheck all three inputs before publishing. A change invalidates the run. Include the verified digests, method, seed, tokenizer version and update count in the candidate so that its lineage is still available if the metrics file is separated.

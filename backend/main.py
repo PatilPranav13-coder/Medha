@@ -1,4 +1,4 @@
-"""Production FastAPI application: same-origin Medha OS, accounts, and streamed chat."""
+"""Production FastAPI application: same-origin Nivo OS, accounts, and streamed chat."""
 from __future__ import annotations
 
 import asyncio
@@ -112,9 +112,9 @@ def _require_writable(settings: Settings, database: Database) -> None:
     maintenance = database.get_runtime_flag("maintenance", False)
     read_only = database.get_runtime_flag("read_only", False)
     if settings.maintenance or maintenance:
-        raise HTTPException(status_code=503, detail="Medha is temporarily in maintenance mode.")
+        raise HTTPException(status_code=503, detail="Nivo is temporarily in maintenance mode.")
     if settings.read_only or read_only:
-        raise HTTPException(status_code=503, detail="Medha is temporarily read-only.")
+        raise HTTPException(status_code=503, detail="Nivo is temporarily read-only.")
 
 
 def sanitize_sentry_event(event: dict, hint: dict) -> dict:
@@ -329,7 +329,7 @@ def create_app(
         selected_brain.warmup()
         yield
 
-    app = FastAPI(title="Medha API", lifespan=lifespan)
+    app = FastAPI(title="Nivo API", lifespan=lifespan)
     app.add_middleware(
         RequestSizeLimitMiddleware,
         limit=configured.max_request_bytes,
@@ -583,7 +583,7 @@ def create_app(
             except GenerationCapacityError as exc:
                 raise HTTPException(
                     status_code=503,
-                    detail="Medha is busy. Please retry shortly.",
+                    detail="Nivo is busy. Please retry shortly.",
                     headers={"Retry-After": "5"},
                 ) from exc
 
@@ -695,7 +695,7 @@ def create_app(
                     yield _sse("done", {"conversation_id": conversation_id, "message_id": persisted_id})
             except Exception:
                 if not disconnected:
-                    yield _sse("error", {"message": "Medha could not complete this response. Please try again."})
+                    yield _sse("error", {"message": "Nivo could not complete this response. Please try again."})
             finally:
                 # Keep a partial answer in history when the client stops generation.
                 if generated and persisted_id is None:
@@ -750,7 +750,7 @@ def create_app(
                 ).decode("ascii")
             except OSError as exc:
                 raise HTTPException(status_code=500, detail="An uploaded file could not be included in the export.") from exc
-        return JSONResponse(export, headers={"Content-Disposition": "attachment; filename=medha-export.json"})
+        return JSONResponse(export, headers={"Content-Disposition": "attachment; filename=nivo-export.json"})
 
     @app.delete("/api/account")
     def delete_account(request: Request, response: Response) -> Response:

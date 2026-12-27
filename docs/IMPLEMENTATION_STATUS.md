@@ -1,4 +1,4 @@
-# Medha implementation and remaining work
+# Nivo implementation and remaining work
 
 This matrix reconciles the README and the supplied master development checklist with the unified implementation. “Implemented” means software exists with tests for its stated boundary. It never means trained intelligence, domain certification, physical execution or production operations have been demonstrated.
 

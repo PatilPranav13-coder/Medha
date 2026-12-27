@@ -50,3 +50,36 @@ The [separate signed-in calculation check](NATIVE_QUANTITY_CHECKS.md) covers 18 
 Use the [native commands](CAPACITY.md#check-a-local-medha-file), verify the file digest against the aggregate record and repeat in a fresh directory with `MEDHA_NATIVE_MAX_TOKENS=16`. The ordinary runner records checked answers as counts, with private samples for human review. The extra draft observation above was local to this experiment. The weights, raw drafts and private samples are excluded from Git.
 
 Docker was unavailable locally. No Python or JavaScript submission was executed outside the required workers. Both the pinned checkpoint gate on an equipped host and the deployed release gate remain **PENDING OWNER RUN**. Before promotion, repeat with the intended checkpoint, use fresh held-out questions, inspect human ratings and check the complete signed-in experience with the safety layer enabled.
+
+## Paired decoder check on a broader task set
+
+The [workspace experiment](NIVO_CHAT_PILOT.md#training-on-the-workspace-prompt) improved on tightly structured questions. To check generalization we also ran both 366,240-parameter decoder checkpoints through the same 60 knowledge and 40 instruction tasks from the capability bank. This was an in-process CPU measurement using the bank's fixed system message. The other 110 tasks were outside this diagnostic. It bypassed HTTP and the application queue.
+
+| Reply allowance | Training format | Answered | Too long | Knowledge checks | Instruction checks |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 48 | Control | 20/100 | 80 | 0/60 | 0/40 |
+| 48 | Workspace | 20/100 | 80 | 0/60 | 1/40 |
+| 16 | Control | 71/100 | 29 | 0/60 | 2/40 |
+| 16 | Workspace | 71/100 | 29 | 0/60 | 3/40 |
+
+Each model has a 192-token window. Reserving 16 tokens instead of 48 let 51 more questions fit but also limited each answer to 16 generated IDs. Neither model passed a knowledge question. The sole pass at 48 tokens checked required and forbidden terms. All five passes across the two runs at 16 tokens checked word counts. These checks say little about the substance of a reply. A failed prompt admission counts against the total and gets no credit. Do not promote either candidate.
+
+To repeat with the [paired files](NIVO_CHAT_PILOT.md#training-on-the-workspace-prompt), set `MEDHA_AI_PROVIDER=native`, `MEDHA_NATIVE_DEVICE=cpu`, `MEDHA_NATIVE_FORMAT=decoder`, `MEDHA_NATIVE_CHECKPOINT` to the local path, and `MEDHA_NATIVE_MAX_TOKENS` to 48 or 16. Pass the corresponding digest as `PILOT_SHA256`. Use a clean process for each combination with the development requirements and PyTorch installed.
+
+```python
+import os
+import torch
+from evals.capability.bank import load_tasks
+from evals.capability.inference import NativeCheckpoint
+from evals.capability.runner import run_suite
+
+torch.set_num_threads(1)
+brain = NativeCheckpoint(os.environ["PILOT_SHA256"])
+brain.warmup()
+tasks = [t for t in load_tasks() if t["category"] in ("knowledge_reasoning", "instruction_following")]
+assert len(tasks) == 100
+report = run_suite(brain, tasks)
+print(report["benchmark_sha256"], report["categories"], report["unscored"])
+```
+
+The benchmark digests were `a03cc9e43875f9d53c380ea99f257260bf2cb47b10b4e0811570a05b4dec1c4c` at 48 tokens and `90ef0ba82f34ec801d2551074a8aceabf62ae707a32745f4ccfe178135b952c8` at 16. They identify the task list, generation policy and scoring configuration. They are shared across checkpoints within a row budget.

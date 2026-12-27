@@ -20,12 +20,12 @@ router = APIRouter(prefix="/api/auth", tags=["authentication"])
 # Unknown addresses incur the same password verification work as existing accounts.
 _DUMMY_PASSWORD_HASH = hash_password(token_urlsafe(32))
 
-NOTICE_VERSION = "workspace-2026-12-04-v1"
+NOTICE_VERSION = "workspace-nivo-v2"
 NOTICE = (
-    "Medha stores your email, password hash and session records to operate your account. "
+    "Nivo stores your email, password hash and session records to operate your account. "
     "It stores the conversations, project files and memories you choose to add, and sends relevant context "
     "to the model configured by the operator. Enabling web search sends your query to search providers. "
-    "If you accept a lab or enterprise invitation, Medha records your membership in that workspace."
+    "If you accept a lab or enterprise invitation, Nivo records your membership in that workspace."
 )
 
 

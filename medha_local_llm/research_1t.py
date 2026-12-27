@@ -1,4 +1,4 @@
-"""Verify Medha's dense 1T architecture and estimate sharded state without allocating weights."""
+"""Verify Nivo's dense 1T architecture and estimate sharded state without allocating weights."""
 from __future__ import annotations
 
 import argparse
@@ -49,7 +49,7 @@ def verify_size() -> ModelSize:
         ffn_width=model.blocks[0].feed_forward.gate_proj.out_features,
     )
     if size.unique_parameters != sum(p.numel() for p in model.parameters()):
-        raise RuntimeError("The component counts do not match Medha's actual parameters.")
+        raise RuntimeError("The component counts do not match Nivo's actual parameters.")
     return size
 
 

@@ -4,13 +4,14 @@ import Link from "next/link";
 import { supportedFiles } from "../library/types";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, apiBase, DocumentFile } from "@/lib/api";
+import { linkPassages, type PassageSnapshot } from "@/lib/passage-reader.mjs";
 import styles from "./papers.module.css";
 
 type StoredDocument = DocumentFile & { sha256?: string; original_available?: boolean; source_url?: string; license_label?: string };
-type Passage = { document_id: string; filename: string; page: number | null; chunk: number; passage: string; score: number };
+type Passage = PassageSnapshot & { filename: string; score: number; reader_path?: string | null };
 type SearchResult = { method: string; fallback_reason: string | null; passages: Passage[]; indexed_passages: number; semantic_passages: number };
 type ReportSummary = { id: string; name: string; created_at: string };
-type Evidence = Passage & { citation: string; reader_path: string; source_sha256: string | null; passage_sha256: string };
+type Evidence = Passage & { citation: string; source_sha256: string | null; passage_sha256: string };
 type Report = {
   id: string; query: string; created_at: string; summary: string; status: string; report_sha256: string;
   evidence: Evidence[]; limitations: string[]; next_steps: string[]; retrieval: SearchResult;
@@ -80,9 +81,10 @@ export function ResearchWorkbench({ projectId, onDocumentsChanged }: {
     if (busy || query.trim().length < 2) return;
     setBusy("search"); setResearchError(""); setResult(null);
     try {
-      setResult(await api<SearchResult>(path + "/research/search", {
+      const value = await api<SearchResult>(path + "/research/search", {
         method: "POST", body: JSON.stringify({ query: query.trim(), use_semantic: semantic }),
-      }));
+      });
+      setResult({ ...value, passages: await linkPassages(projectId, value.passages) });
     } catch (error) { setResearchError(messageFor(error)); }
     finally { setBusy(""); }
   }
@@ -94,16 +96,20 @@ export function ResearchWorkbench({ projectId, onDocumentsChanged }: {
       const value = await api<Report>(path + "/research/reports", {
         method: "POST", body: JSON.stringify({ query: query.trim(), use_semantic: semantic }),
       });
-      setReport(value);
+      await showReport(value);
       setReports((items) => [{ id: value.id, name: value.query, created_at: value.created_at }, ...items]);
     } catch (error) { setResearchError(messageFor(error)); }
     finally { setBusy(""); }
   }
 
+  async function showReport(value: Report) {
+    setReport({ ...value, evidence: await linkPassages(projectId, value.evidence) });
+  }
+
   async function openReport(id: string) {
     if (!id) { setReport(null); return; }
     setBusy("open"); setResearchError("");
-    try { setReport(await api<Report>(`${path}/research/reports/${encodeURIComponent(id)}`)); }
+    try { await showReport(await api<Report>(`${path}/research/reports/${encodeURIComponent(id)}`)); }
     catch (error) { setResearchError(messageFor(error)); }
     finally { setBusy(""); }
   }
@@ -169,8 +175,10 @@ export function ResearchWorkbench({ projectId, onDocumentsChanged }: {
           {result.fallback_reason && <p className={styles.notice}>{result.fallback_reason}</p>}
           {!result.passages.length && <p className={styles.empty}>No matching evidence. Add relevant sources or use different terms before drawing a conclusion.</p>}
           {result.passages.map((passage) => <article className={styles.card} key={`${passage.document_id}:${passage.chunk}`}>
-            <Link href={readerLink(projectId, passage.document_id, passage.page || 1)}>{passage.filename} · {passage.page ? `page ${passage.page}` : `passage ${passage.chunk}`} ↗</Link>
-            <blockquote className={styles.abstract}>{passage.passage}</blockquote>
+            {passage.reader_path ? <Link href={passage.reader_path}>{passage.filename}
+              {passage.page ? ` · page ${passage.page}` : ""} · passage {passage.chunk} ↗</Link>
+              : <span>{passage.filename} · Passage link unavailable</span>}
+            <blockquote className={styles.abstract} style={{ whiteSpace: "pre-wrap" }}>{passage.passage}</blockquote>
           </article>)}
         </div>}
       </section>
@@ -191,8 +199,10 @@ export function ResearchWorkbench({ projectId, onDocumentsChanged }: {
         <p>{report.summary}</p>
         <p className={styles.meta}>Saved {new Date(report.created_at).toLocaleString()} · Extractive report v1</p>
         {report.evidence.map((item) => <div className={styles.reportEvidence} key={item.citation}>
-          <Link href={item.reader_path}>[{item.citation}] {item.filename}{item.page ? ` · page ${item.page}` : ""}</Link>
-          <blockquote className={styles.abstract}>{item.passage}</blockquote>
+          {item.reader_path ? <Link href={item.reader_path}>[{item.citation}] {item.filename}
+            {item.page ? ` · page ${item.page}` : ""} · passage {item.chunk}</Link>
+            : <span>[{item.citation}] {item.filename} · Passage link unavailable</span>}
+          <blockquote className={styles.abstract} style={{ whiteSpace: "pre-wrap" }}>{item.passage}</blockquote>
           <details><summary>Source integrity</summary><p className={styles.hash}>Original: {item.source_sha256 || "Unavailable for legacy upload"}</p><p className={styles.hash}>Passage: {item.passage_sha256}</p></details>
         </div>)}
         <details><summary>Method, limitations and next steps</summary>

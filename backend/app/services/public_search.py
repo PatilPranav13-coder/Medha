@@ -98,7 +98,7 @@ async def search_public_docs(query: str) -> list[dict[str, str]]:
     query = re.sub(r"\s+", " ", query).strip()[:320]
     if not query:
         return []
-    headers = {"User-Agent": "Medha-Technical-Workspace/1.0"}
+    headers = {"User-Agent": "Nivo-Technical-Workspace/1.0"}
     async with httpx.AsyncClient(timeout=8.0, follow_redirects=False, headers=headers) as client:
         groups = await asyncio.gather(_mdn(client, query), _learn(client, query), _stackoverflow(client, query), return_exceptions=True)
     sources: list[dict[str, str]] = []

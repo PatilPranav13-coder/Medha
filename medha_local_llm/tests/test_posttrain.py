@@ -167,6 +167,28 @@ class PreferenceTests(unittest.TestCase):
         self.assertTrue(Evidence("A", "V", change.readings, "read").accepts('{"status":"conflict"}'))
         self.assertTrue(Evidence("B", "V", change.readings, "read").accepts('{"status":"missing"}'))
 
+    def test_swapped_parent_is_rejected_before_validation(self):
+        train = self.write([self.row])
+        val = self.write(self.data["validation"][:1], "validation")
+        model, tok = small_policy()
+        base, out = self.folder / "base.pt", self.folder / "trial"
+        save_checkpoint(base, model, tok)
+
+        def swap(sources):
+            splits = load_splits(sources)
+            with torch.no_grad():
+                model.token_embedding.weight.add_(1)
+            save_checkpoint(base, model, tok)
+            return splits
+
+        args = ["posttrain", "--base", str(base), "--out", str(out), "--method", "sft", "--steps", "1",
+                "--train", str(train), "--validation", str(val), "--lr", "0.001"]
+        with patch.object(sys, "argv", args), patch("medha_local_llm.posttrain.load_splits", side_effect=swap), \
+                patch("medha_local_llm.posttrain.evaluate", side_effect=AssertionError("wrong parent evaluated")), \
+                self.assertRaisesRegex(SystemExit, "Parent checkpoint changed"):
+            main()
+        self.assertFalse(out.exists())
+
     def test_cli_holds_base_immutable_and_reports_validation(self):
         train = self.write([self.row])
         val = self.write(self.data["validation"][:1], "validation")
@@ -184,6 +206,11 @@ class PreferenceTests(unittest.TestCase):
         results = json.loads((out / "metrics.json").read_text(encoding="utf-8"))
         self.assertEqual(results["training"]["updates"], 1)
         self.assertEqual(results["after"]["graded"], 1)
+        receipt = torch.load(out / "candidate.pt", weights_only=True, map_location="cpu")["training"]
+        self.assertEqual(receipt["inputs"], results["inputs"])
+        self.assertEqual(receipt["inputs"]["base"], file_hash(base))
+        self.assertEqual(receipt["method"], "dpo")
+        self.assertEqual(receipt["tokenizer_version"], tok.version)
         updated, _ = load_checkpoint(out / "candidate.pt", "cpu")
         self.assertFalse(torch.equal(model.token_embedding.weight, updated.token_embedding.weight))
 

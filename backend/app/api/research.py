@@ -8,13 +8,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, contains_eager, load_only
 
 from app.api.dependencies import get_current_user
 from app.api.projects import EvidencePassage, EvidenceRequest, get_owned_project
 from app.db import get_db
-from app.models import Document, DocumentChunk, SavedSearch, User
-from app.services.retrieval import evidence_payload, find_evidence
+from app.models import Document, DocumentChunk, Project, SavedSearch, User
+from app.services.retrieval import EvidenceMismatch, evidence_payload, find_evidence
 
 router = APIRouter(prefix="/api/projects/{project_id}/research", tags=["research"])
 Db = Annotated[Session, Depends(get_db)]
@@ -115,8 +115,8 @@ def compare(project_id: str, body: CompareRequest, db: Db, user: CurrentUser) ->
                 )],
             ) for doc_id in body.document_ids],
         )
-    except ValueError as exc:
-        raise HTTPException(413, str(exc)) from exc
+    except EvidenceMismatch as exc:
+        raise HTTPException(409, "The project evidence changed. Reload the project and retry.") from exc
 
 
 @router.get("/citations/{document_id}/{chunk_number}", response_model=EvidencePassage)
@@ -124,10 +124,23 @@ def citation(project_id: str, document_id: str, chunk_number: int, db: Db, user:
     get_owned_project(db, project_id, user.id)
     if not 1 <= chunk_number <= 1_000_000:
         raise HTTPException(404, "Passage not found.")
-    row = db.scalar(select(DocumentChunk).where(
-        DocumentChunk.document_id == document_id, DocumentChunk.project_id == project_id,
-        DocumentChunk.user_id == user.id, DocumentChunk.chunk_index == chunk_number - 1,
-    ).options(selectinload(DocumentChunk.document)))
-    if row is None:
+    # A citation identifies a position, which is not unique in the database.
+    # Read the filename under the same ownership checks as the passage itself.
+    rows = db.scalars(
+        select(DocumentChunk)
+        .join(DocumentChunk.document)
+        .join(Document.project)
+        .where(
+            Project.user_id == user.id, Document.project_id == project_id, Document.user_id == user.id,
+            DocumentChunk.project_id == project_id, DocumentChunk.user_id == user.id,
+            DocumentChunk.document_id == document_id, DocumentChunk.chunk_index == chunk_number - 1,
+        )
+        .options(
+            contains_eager(DocumentChunk.document).load_only(Document.filename),
+            load_only(DocumentChunk.document_id, DocumentChunk.chunk_index, DocumentChunk.page_number, DocumentChunk.content),
+        )
+        .limit(2)
+    ).all()
+    if len(rows) != 1:
         raise HTTPException(404, "Passage not found.")
-    return evidence_payload(row)
+    return evidence_payload(rows[0])

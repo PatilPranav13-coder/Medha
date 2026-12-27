@@ -1,4 +1,4 @@
-"""Streaming adapters for Medha's replaceable assistant brain."""
+"""Streaming adapters for Nivo's replaceable assistant brain."""
 from __future__ import annotations
 
 import json
@@ -83,7 +83,7 @@ def system_prompt(*, compact_native: bool = False) -> str:
 
 
 def prepare_messages(messages: Sequence[Message], token_budget: int) -> list[dict[str, str]]:
-    """Prevent client-supplied system messages from replacing Medha's instructions."""
+    """Prevent client-supplied system messages from replacing Nivo's instructions."""
     conversation = [dict(message) for message in messages if message.get("role") in {"user", "assistant"}]
     return trim_history([{"role": "system", "content": system_prompt()}, *conversation], token_budget)
 
@@ -91,7 +91,7 @@ def prepare_messages(messages: Sequence[Message], token_budget: int) -> list[dic
 class StubBrain:
     """A deterministic backend used for tests and local UI development."""
 
-    def __init__(self, reply: str = "This is a deterministic Medha test response.") -> None:
+    def __init__(self, reply: str = "This is a deterministic Nivo test response.") -> None:
         self.reply = reply
 
     def generate_stream(self, messages: Sequence[Message], params: GenerationParams) -> Iterator[str]:

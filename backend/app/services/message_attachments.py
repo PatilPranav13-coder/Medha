@@ -10,6 +10,7 @@ from sqlalchemy import RowMapping, Select, and_, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.models import Conversation, Document, DocumentChunk, Message, MessageAttachment, Project
+from app.services.citation_spans import intact_bindings
 
 
 class AttachmentMismatch(ValueError):
@@ -48,6 +49,8 @@ def _verified_digest(row: RowMapping, number: int) -> str | None:
     if len(matches) != 1 or type(matches[0]["n"]) is not int:
         return None
     source = matches[0]
+    if not intact_bindings(row["answer"], [source]):
+        return None
     project, document = row["project_id"], row["document_id"]
     page, chunk = row["page_number"], row["chunk_index"] + 1
     digest = hashlib.sha256(row["passage"].encode("utf-8")).hexdigest()

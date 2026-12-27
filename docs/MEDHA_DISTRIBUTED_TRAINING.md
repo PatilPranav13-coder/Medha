@@ -1,10 +1,10 @@
-# Medha distributed pretraining
+# Nivo distributed pretraining
 
 `medha_local_llm.pretrain_distributed` trains the native Medha decoder with PyTorch FSDP2. It constructs the model on the meta device and initializes only the rank-local shards. With `--tensor-parallel` and `--pipeline-parallel`, FSDP gathers only the tensor slice of a block assigned to its stage and shards gradients and optimizer state across the data axis. CUDA can use BF16 for compute with FP32 gradient reduction and AdamW state.
 
 ## Verify locally
 
-Use Python 3.11, PyTorch 2.15.0 and NumPy 2.3.5. PyTorch distributed uses NumPy for internal serialization. The local proof uses CPU and Gloo.
+Use Python 3.11, PyTorch 2.15.0 and NumPy 2.3.5. PyTorch distributed uses NumPy for internal serialization. The local tests use CPU and Gloo. On Windows, the test launcher uses a temporary rendezvous file and disables the shared TCP store because the CPU wheel lacks libuv. Each invocation has a separate file. Linux CI continues to use standalone torchrun. This setting applies only to the local tests. It does not configure cluster networking.
 
 ```sh
 python -m unittest medha_local_llm.tests.test_pretrain_distributed

@@ -1,4 +1,4 @@
-"""Prepare Medha-native pretraining data from local, approved starter-pack records."""
+"""Prepare Nivo-native pretraining data from local, approved starter-pack records."""
 from __future__ import annotations
 
 import argparse
@@ -10,11 +10,13 @@ import unicodedata
 from collections import Counter
 from collections.abc import Iterator, Sequence
 from contextlib import closing
+from itertools import chain
 from pathlib import Path
 
-from medha_local_llm.token_stream import V1, V2, encode_ids
+from medha_local_llm.token_stream import V1, V2, WIDTHS, encode_ids
 from medha_local_llm.tokenizer import (
-    BYTE_VOCAB_SIZE, MAX_VOCAB_SIZE, learn_bpe, pretokenize, special_tokens,
+    BYTE_VOCAB_SIZE, MAX_VOCAB_SIZE, TOKENIZER_VERSION, TOKENIZER_VERSIONS,
+    learn_bpe, pretokenize, special_tokens,
 )
 
 SPLITS = ("train", "validation")
@@ -61,18 +63,16 @@ def records(path: Path) -> Iterator[tuple[str, str, str, str, str | None]]:
 
 def prepare(
     source: Path | Sequence[Path], out: Path, vocab_size: int, sample_bytes: int, *,
-    tokenizer_version: int = 1, stream_format: str = V2,
+    tokenizer_version: int = TOKENIZER_VERSION, stream_format: str = V2,
 ) -> dict:
-    """Preserve the original Python tokenizer default for existing callers.
-
-    The CLI opts new datasets into structural tokens. Stream format is independent
-    so existing tokenizers can be widened without changing any token IDs.
-    """
+    """Choose the stream width independently of the tokenizer and its token IDs."""
     if stream_format not in (V1, V2):
         raise ValueError("Unknown token stream format.")
+    minimum = BYTE_VOCAB_SIZE + len(special_tokens(tokenizer_version))
     limit = 32768 if stream_format == V1 else MAX_VOCAB_SIZE
-    if type(vocab_size) is not int or not BYTE_VOCAB_SIZE + len(special_tokens(tokenizer_version)) <= vocab_size <= limit:
-        raise ValueError("Vocabulary does not fit the selected tokenizer and stream format.")
+    if type(vocab_size) is not int or not minimum <= vocab_size <= limit:
+        width = WIDTHS[stream_format] * 8
+        raise ValueError(f"Signed int{width} preparation requires {minimum} to {limit} tokens.")
     sources = [source] if isinstance(source, Path) else source
     if not sources:
         raise ValueError("Provide at least one input shard.")
@@ -134,13 +134,14 @@ def prepare(
                 _, split, normal, dataset, _ = json.loads(line)
                 # Only the packer can frame a document. A literal control marker
                 # inside source code or prose must stay ordinary content.
-                ids = [tokenizer.bos_token_id, *tokenizer.encode(normal), tokenizer.eos_token_id]
+                ids = chain((tokenizer.bos_token_id,), tokenizer.iter_encode(normal), (tokenizer.eos_token_id,))
                 raw = encode_ids(ids, vocab_size, format_name=stream_format)
                 streams[split].write(raw)
                 hashes[split].update(raw)
                 document_counts[split] += 1
                 source_counts[split][dataset] += 1
-                token_counts[split] += len(ids)
+                # Count the serialized IDs without materializing a second copy of the document.
+                token_counts[split] += len(raw) // WIDTHS[stream_format]
         if any(not token_counts[split] for split in SPLITS):
             raise ValueError("Both train and validation must contain approved documents.")
         manifest = {
@@ -164,10 +165,9 @@ def main() -> None:
     parser.add_argument("--input", type=Path, action="append", required=True,
                         help="Approved pretraining JSONL shard with explicit splits; repeat for more shards")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--tokenizer-version", type=int, choices=TOKENIZER_VERSIONS, default=TOKENIZER_VERSION)
     parser.add_argument("--vocab-size", type=int, default=32768)
     parser.add_argument("--sample-bytes", type=int, default=8 * 1024 * 1024)
-    parser.add_argument("--tokenizer-version", type=int, choices=(1, 2), default=2,
-                        help="Learn code, math and tool-aware BPE (2) or legacy BPE (1)")
     args = parser.parse_args()
     manifest = prepare(args.input, args.out, args.vocab_size, args.sample_bytes,
                        tokenizer_version=args.tokenizer_version)

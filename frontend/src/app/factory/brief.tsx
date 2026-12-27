@@ -23,7 +23,7 @@ export function BriefForm({ catalog, submit, busy }: {
 
   return <form className={`${styles.panel} ${styles.brief}`} onSubmit={start}>
     <h2>New app brief</h2>
-    <label className={styles.field}>What should Medha build?
+    <label className={styles.field}>What should Nivo build?
       <textarea required minLength={10} maxLength={12000} rows={5} value={description} onChange={e => setDescription(e.target.value)}
         placeholder="Describe the users, features and what a working application should do." />
     </label>

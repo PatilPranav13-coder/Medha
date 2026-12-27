@@ -100,8 +100,8 @@ class TokenStreamTests(unittest.TestCase):
         ]
         source.write_bytes(b"".join(json.dumps(row).encode() + b"\n" for row in records))
         old, current = self.root / "legacy", self.root / "current"
-        self.assertEqual(prepare(source, old, 270, 4096, stream_format=streams.V1)["format"], streams.V1)
-        self.assertEqual(prepare(source, current, 270, 4096)["format"], streams.V2)
+        self.assertEqual(prepare(source, old, 270, 4096, tokenizer_version=1, stream_format=streams.V1)["format"], streams.V1)
+        self.assertEqual(prepare(source, current, 270, 4096, tokenizer_version=1)["format"], streams.V2)
         with patch.object(sys, "argv", ["token_stream", "--input", str(old), "--out", str(self.out)]), \
                 redirect_stdout(io.StringIO()) as report:
             streams.main()
@@ -129,7 +129,7 @@ class TokenStreamTests(unittest.TestCase):
         from medha_local_llm.pretrain_1b import load_dataset
         # A simple acyclic synthetic merge table reaches the 128K boundary.
         merges = [divmod(i, 256) for i in range(131_072 - 262)]
-        tok = ByteBPETokenizer(merges)
+        tok = ByteBPETokenizer(merges, version=1)
         self.tokenizer_file.write_bytes(json.dumps(tok.state()).encode())
         self.manifest.update(format=streams.V2, vocab_size=tok.vocab_size,
                              tokenizer_sha256=hashlib.sha256(self.tokenizer_file.read_bytes()).hexdigest())

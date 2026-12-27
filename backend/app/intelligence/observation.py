@@ -8,10 +8,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.projects import get_owned_project
-from app.factory.graph import verification_passed
 from app.factory.models import FactoryRun
 from app.gateway.models import UsageEntry
 from app.intelligence.contracts import Context, Evidence, Options, Plan, Receipt, Usage
+from app.intelligence.episodes import verified_build
 from app.intelligence.models import IntelligenceTask
 from app.intelligence.understanding import Task
 from app.models import Conversation, Message
@@ -78,7 +78,7 @@ def observe(db: Session, row: IntelligenceTask) -> Receipt:
         usage.charged_tokens = (usage.charged_tokens or 0) + run.tokens_used
         if run.verification:
             evidence.checks = len(run.verification.get("checks") or [])
-            evidence.passed = verification_passed(run.verification, run.platforms)
+            evidence.passed = verified_build(run)
             usage.tools.append("build_verification")
         if run.status == "completed" and evidence.passed is not True:
             result.status, result.reason = "failed", "missing_build_evidence"

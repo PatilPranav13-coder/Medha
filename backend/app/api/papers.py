@@ -52,7 +52,7 @@ async def search_papers(body: SearchRequest, _user: CurrentUser, db: Db) -> Sear
     db.close()
     async with httpx.AsyncClient(
         timeout=httpx.Timeout(7.0, connect=3.0), follow_redirects=False, trust_env=False,
-        headers={"User-Agent": "MedhaResearch/2.0 (scholarly metadata lookup)"},
+        headers={"User-Agent": "NivoResearch/2.0 (scholarly metadata lookup)"},
     ) as client:
         return await discover(
             client, body.query, body.limit, openalex=settings.openalex_enabled,

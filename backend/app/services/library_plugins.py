@@ -102,7 +102,7 @@ async def draft_file(body: DraftInput) -> GeneratedFile:
     except TimeoutError as exc:
         raise HTTPException(504, "The text model exceeded the document time limit.") from exc
     except AIConfigurationError as exc:
-        raise HTTPException(503, "Configure a Medha text model to draft documents.") from exc
+        raise HTTPException(503, "Configure a Nivo text model to draft documents.") from exc
     except AIProviderError as exc:
         raise HTTPException(502, "The configured text model could not finish the document.") from exc
     text = "".join(pieces).strip()

@@ -18,7 +18,7 @@ function failure(issue: unknown) {
     if (issue.status === 409) return "The task changed. Refresh its status before continuing.";
     if (issue.status === 429) return "Request limit reached. Try again later.";
   }
-  return "Medha could not complete this request. Check your connection and try again.";
+  return "Nivo could not complete this request. Check your connection and try again.";
 }
 
 export default function IntelligencePage() {
@@ -103,11 +103,11 @@ export default function IntelligencePage() {
   return <main className={styles.page}>
     <header>
       <Link className={styles.back} href="/"><ArrowLeft size={16} aria-hidden />Workspace</Link>
-      <h1>Medha Intelligence</h1>
+      <h1>Nivo Intelligence</h1>
       <p>{receipt ? "Follow your task and review the evidence from its workflow." : "Describe a task and review the proposed workflow before you start."}</p>
     </header>
     {loading && <p role="status">Opening your workspace…</p>}
-    {signedOut && <p role="alert"><Link href="/">Sign in to Medha</Link> to plan and follow your tasks.</p>}
+    {signedOut && <p role="alert"><Link href="/">Sign in to Nivo</Link> to plan and follow your tasks.</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     {!loading && !signedOut && <div className={styles.layout}>
       {!receipt ? <>
