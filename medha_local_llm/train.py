@@ -255,6 +255,7 @@ def main(argv: list[str] | None = None) -> None:
         "seed": 42, "steps": args.steps, "batch_size": args.batch_size,
         "initial_learning_rate": args.learning_rate, "schedule": "cosine to 10%",
         "tokenizer_corpus_sha256": vocabulary_digest,
+        "tokenizer_profile": args.tokenizer_balance if args.tokenizer_corpus else None,
         "warm_start_sha256": source_digest, "numeric_copy_weight": args.numeric_copy_weight,
         "supervised_targets_seen": supervised, "device": str(device), "torch": str(torch.__version__),
     }

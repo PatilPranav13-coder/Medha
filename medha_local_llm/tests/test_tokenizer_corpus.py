@@ -148,3 +148,23 @@ class CorpusTests(unittest.TestCase):
                 train.main(args + ["--warm-start", str(output), "--checkpoint", str(self.root / "other")])
             with self.assertRaises(SystemExit):
                 train.main(args + ["--overwrite", "--checkpoint", str(self.root / "d")])
+
+    def test_multilingual_profile_is_explicit_versioned_and_overridable(self):
+        self.manifest = {
+            "ml-IN": {"train": ["a"]}, "ta": {"train": ["b"]}, "ar_EG": {"train": ["c"]},
+            "ja": {"train": ["d"]}, "zh-Hans": {"train": ["e"]}, "python": {"train": ["f"], "weight": 1},
+        }
+        self.write()
+        corpus = tokenizer_corpus.load_corpus(self.path, balance="multilingual-v2")
+        self.assertEqual([d.weight for d in corpus.training], [3, 3, 3, 4, 5, 1])
+        with self.assertRaisesRegex(ValueError, "version 2"):
+            corpus.fit(300, version=1)
+        target = self.root / "vocab.json"
+        with redirect_stdout(io.StringIO()):
+            tokenizer_corpus.main([str(self.path), "--tokenizer-balance", "multilingual-v2",
+                                   "--output", str(target), "--vocab-size", "300"])
+        state = json.loads(target.read_bytes())
+        self.assertEqual(state, corpus.fit(300).state())
+        self.assertEqual(state["splitter"], "unicode-shortest")
+        self.assertEqual(corpus.fit(271).state()["splitter"], "unicode-shortest")
+        self.assertEqual(tokenizer_corpus.load_corpus(self.path).fit(300).state()["splitter"], "unicode")

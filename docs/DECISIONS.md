@@ -271,3 +271,9 @@ Track live occurrences of adjacent pairs to avoid rescanning even the unaffected
 Keep merge ranking, checkpoints and inference unchanged. Use packed arrays for links and occurrence positions. Validate obsolete edges when selecting a pair. Once a merge changes an edge, the new token ID exceeds all previous IDs, so the old pair cannot return at that position. Only pairs with identical components require overlap ordering. Keep frequency counts as Python integers.
 
 Apply the optional `ja-zh-code` preset to labeled training files only. Explicit weights take priority. The default remains uniform because better Japanese and Chinese compression can cost tokens in other scripts. Separate evaluation-only groups allow comparisons on the same held-out data even if training domains differ. See the [measurements and trade-offs](NIVO_TOKENIZER_DOMAINS.md).
+
+## Multilingual v2 encoding
+
+Keep existing v1 and v2 behavior on load. Introduce `multilingual-v2` as an opt-in profile for new fits. It combines training weights with a minimum-token path through each bounded piece. Its `unicode-shortest` state tag makes incompatible readers reject the vocabulary. The BPE trainer still produces identical merges for identical piece counts. Index ordinary tokens by their byte strings and candidate lengths by four-byte prefix, keeping role IDs outside the index.
+
+Use the [comparison gate](NIVO_MULTILINGUAL_V2.md) to check each target language independently. A lower total can conceal regressions. Keep the new profile optional because it costs some extra tokens on other groups at 32k and 64k.

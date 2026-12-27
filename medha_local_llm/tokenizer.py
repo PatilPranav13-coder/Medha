@@ -52,6 +52,9 @@ def special_tokens(version: int = TOKENIZER_VERSION) -> tuple[str, ...]:
 # The original v2 format shipped without a splitter field. Keep that exact
 # pattern above for existing models, including the first Nivo pilot.
 _UNICODE_SPLITTER = "unicode"
+# Readers predating this encoding must reject the new tag instead of silently
+# replaying a shortest-path checkpoint with the rank-ordered encoder.
+_SHORTEST_SPLITTER = "unicode-shortest"
 _PIECE_LIMIT = 256
 
 
@@ -87,9 +90,15 @@ def _pattern(version: int) -> re.Pattern[str]:
     return _PRETOKEN if version == 1 else _unicode_pattern()
 
 
-def validate_training_options(size: int, version: int, min_frequency: int) -> int:
+def _check_encoding(version: int, shortest: bool) -> None:
+    if type(shortest) is not bool or (shortest and version != 2):
+        raise ValueError("Shortest encoding requires tokenizer version 2 and a Boolean option.")
+
+
+def validate_training_options(size: int, version: int, min_frequency: int, *, shortest: bool = False) -> int:
     """Return the number of reserved IDs, rejecting invalid requests before scanning text."""
     minimum = BYTE_VOCAB_SIZE + len(special_tokens(version))
+    _check_encoding(version, shortest)
     if type(size) is not int or not minimum <= size <= MAX_VOCAB_SIZE:
         raise ValueError(f"vocab_size must be an integer from {minimum} to {MAX_VOCAB_SIZE} "
                          f"for tokenizer v{version} (256 bytes + {minimum - 256} special tokens minimum).")
@@ -115,11 +124,60 @@ class _PieceCache:
         self.remaining = 65536
 
 
+class _ShortestPieces:
+    """Minimum number of learned tokens for each bounded Unicode piece."""
+
+    def __init__(self, token_bytes: list[bytes]) -> None:
+        self.token_bytes = token_bytes
+        self.ids: dict[bytes, int] = {}
+        widths: dict[bytes, set[int]] = defaultdict(set)
+        for token, word in enumerate(token_bytes):
+            # Byte-equivalent derivations use the earlier token ID.
+            self.ids.setdefault(word, token)
+            if len(word) >= 4:
+                widths[word[:4]].add(len(word))
+        # Two- and three-byte entries can end inside the four-byte prefix.
+        # Store only widths, never vocabulary-sized candidate lists per step.
+        self.widths = {key: (2, 3, *sorted(values)) for key, values in widths.items()}
+
+    def encode(self, piece: str) -> list[int]:
+        raw = piece.encode("utf-8")
+        if raw in self.ids:
+            return [self.ids[raw]]
+        n = len(raw)
+        costs = [0] * (n + 1)
+        first = list(raw)  # Every byte is a valid fallback.
+        for start in range(n - 1, -1, -1):
+            best = 1 + costs[start + 1]
+            for width in self.widths.get(raw[start:start + 4], (2, 3)):
+                end = start + width
+                if end > n:
+                    break
+                # Ascending widths and <= prefer the longest first token on ties.
+                if 1 + costs[end] <= best:
+                    token = self.ids.get(raw[start:end])
+                    if token is not None:
+                        best = 1 + costs[end]
+                        first[start] = token
+            costs[start] = best
+        result = []
+        pos = 0
+        while pos < n:
+            token = first[pos]
+            result.append(token)
+            pos += len(self.token_bytes[token])
+        return result
+
+
 class ByteBPETokenizer:
     """Train and apply Nivo's byte-pair encoding vocabulary."""
 
-    def __init__(self, merges: Iterable[tuple[int, int]] = (), *, version: int = TOKENIZER_VERSION) -> None:
+    def __init__(
+        self, merges: Iterable[tuple[int, int]] = (), *, version: int = TOKENIZER_VERSION,
+        shortest: bool = False,
+    ) -> None:
         specials = special_tokens(version)
+        _check_encoding(version, shortest)
         self.version = version
         self._pattern = _pattern(version)
         self.merges: list[tuple[int, int]] = []
@@ -144,6 +202,9 @@ class ByteBPETokenizer:
             self._merge_ranks[left, right] = len(self.merges)
             self.merges.append((left, right))
             self._token_bytes.append(self._token_bytes[left] + self._token_bytes[right])
+        # The index contains ordinary bytes and merges only. Control IDs
+        # are deliberately outside this table.
+        self._shortest = _ShortestPieces(self._token_bytes) if shortest else None
         self._special_ids = {
             token: len(self._token_bytes) + index for index, token in enumerate(specials)
         }
@@ -159,17 +220,18 @@ class ByteBPETokenizer:
         min_frequency: int = 2,
         *,
         version: int = TOKENIZER_VERSION,
+        shortest: bool = False,
     ) -> "ByteBPETokenizer":
         """Count lexical pieces once. Later merges update only the affected pieces."""
-        minimum = validate_training_options(vocab_size, version, min_frequency)
+        minimum = validate_training_options(vocab_size, version, min_frequency, shortest=shortest)
         if vocab_size == minimum:
-            return cls(version=version)
+            return cls(version=version, shortest=shortest)
         corpus = (texts,) if isinstance(texts, str) else texts
         pieces: Counter[str] = Counter()
         for text in corpus:
             if isinstance(text, str):
                 pieces.update(pretokenize(text, version=version))
-        return learn_bpe(pieces, vocab_size, min_frequency, version=version)
+        return learn_bpe(pieces, vocab_size, min_frequency, version=version, shortest=shortest)
 
     @property
     def vocab_size(self) -> int:
@@ -192,6 +254,8 @@ class ByteBPETokenizer:
         return dict(self._special_ids)
 
     def _encode_piece(self, piece: str) -> list[int]:
+        if self._shortest is not None:
+            return self._shortest.encode(piece)
         symbols = list(piece.encode("utf-8"))
         # For typical short words, splice the best adjacent pair in place.
         # Newly formed pairs always rank later. For longer pieces use the
@@ -458,11 +522,11 @@ class ByteBPETokenizer:
             yield tail
 
     def state(self) -> dict[str, object]:
-        return {
-            "version": self.version,
-            **({"splitter": _UNICODE_SPLITTER} if self.version == 2 and self._pattern is not _PRETOKEN_V2 else {}),
-            "merges": [[left, right] for left, right in self.merges],
-        }
+        state: dict[str, object] = {"version": self.version}
+        if self.version == 2 and self._pattern is not _PRETOKEN_V2:
+            state["splitter"] = _SHORTEST_SPLITTER if self._shortest else _UNICODE_SPLITTER
+        state["merges"] = [[left, right] for left, right in self.merges]
+        return state
 
     @classmethod
     def from_state(cls, state: object) -> "ByteBPETokenizer":
@@ -471,9 +535,10 @@ class ByteBPETokenizer:
         raw_merges = state.get("merges")
         if not isinstance(raw_merges, list) or not all(isinstance(pair, list) for pair in raw_merges):
             raise ValueError("Tokenizer checkpoint is missing its list of BPE merges.")
-        if "splitter" in state and (state["version"] != 2 or state["splitter"] != _UNICODE_SPLITTER):
+        tag = state.get("splitter")
+        if "splitter" in state and (state["version"] != 2 or tag not in (_UNICODE_SPLITTER, _SHORTEST_SPLITTER)):
             raise ValueError("Unsupported tokenizer splitter.")
-        tokenizer = cls(raw_merges, version=state["version"])
+        tokenizer = cls(raw_merges, version=state["version"], shortest=tag == _SHORTEST_SPLITTER)
         if tokenizer.version == 2 and "splitter" not in state:
             tokenizer._pattern = _PRETOKEN_V2
         return tokenizer
@@ -481,12 +546,16 @@ class ByteBPETokenizer:
 
 def learn_bpe(
     pieces: Counter[str], size: int, min_frequency: int = 2, *, version: int = TOKENIZER_VERSION,
+    shortest: bool = False,
 ) -> ByteBPETokenizer:
-    """Weighted byte BPE. Index each live adjacent pair by its left position."""
-    minimum = validate_training_options(size, version, min_frequency)
-    if size == minimum:
-        return ByteBPETokenizer(version=version)
+    """Fit exactly the same merges regardless of the encoder used at inference."""
+    minimum = validate_training_options(size, version, min_frequency, shortest=shortest)
+    # Release the training index before building the inference lookup.
+    merges = _learn_merges(pieces, size - minimum, min_frequency) if size > minimum else []
+    return ByteBPETokenizer(merges, version=version, shortest=shortest)
 
+
+def _learn_merges(pieces: Counter[str], budget: int, min_frequency: int) -> list[tuple[int, int]]:
     # Store one linked sequence per unique piece. Positions never move, so
     # leftmost non-overlapping replacements are deterministic even for "aaaa".
     # Each character takes at most four UTF-8 bytes. Use 64-bit offsets only
@@ -542,7 +611,7 @@ def learn_bpe(
     heap = [key(pair) for pair, count in weights.items() if count >= min_frequency]
     heapq.heapify(heap)
     merges = []
-    while heap and len(merges) < size - minimum:
+    while heap and len(merges) < budget:
         negative, _, pair = heapq.heappop(heap)
         if -negative != weights[pair]:
             continue  # Lazy deletion of a priority superseded by a local edit.
@@ -580,4 +649,4 @@ def learn_bpe(
         if len(heap) > 4 * len(weights) + 1000:
             heap = [key(other) for other, count in weights.items() if count >= min_frequency]
             heapq.heapify(heap)
-    return ByteBPETokenizer(merges, version=version)
+    return merges

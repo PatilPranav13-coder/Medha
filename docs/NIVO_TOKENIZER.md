@@ -10,7 +10,8 @@ New Python API calls and supervised chat runs default to version 2. Use `version
 | --- | --- | ---: |
 | v1 | Original unbounded regular expression | 262 |
 | v2 without a splitter field | Original v2 code and Devanagari pattern | 271 |
-| v2 with `"splitter": "unicode"` | Space-prefixed words and Unicode marks | 271 |
+| v2 with `"splitter": "unicode"` | Space-prefixed words and Unicode marks, ranked merges | 271 |
+| v2 with `"splitter": "unicode-shortest"` | Same boundaries, fewest ordinary tokens per piece | 271 |
 
 The loader preserves the original state on re-save. Update readers before deploying newly tagged vocabularies. Earlier readers can ignore the extra field and split text incorrectly. Never add the tag by hand to an existing model.
 
@@ -52,7 +53,7 @@ See [the v2 chat pilot](NIVO_CHAT_PILOT.md) for training, evaluation and replay.
 
 ## Train and evaluate on local files
 
-For the latest comparison see [training memory, Japanese, Chinese, papers, Python and conversations](NIVO_TOKENIZER_DOMAINS.md).
+See [the 32k, 64k and 128k comparison](NIVO_MULTILINGUAL_V2.md) and [the earlier domain benchmark](NIVO_TOKENIZER_DOMAINS.md).
 
 Create a JSON manifest next to UTF-8 text or source files. Each label can identify a language or code domain. Relative paths resolve from the manifest directory.
 
@@ -67,6 +68,21 @@ Create a JSON manifest next to UTF-8 text or source files. Each label can identi
 `weight` is a positive integer, default 1. Weight 2 doubles all training counts for that language without duplicating the files. Larger files still contribute more text. Held-out files are optional for training, required per language for evaluation and always scored once regardless of weight. The loader rejects duplicate whole files after NFC, line-ending and outer whitespace normalization. It does not detect overlapping passages or translations. Make the split by source before preparing the files. The corpus snapshot stays in RAM. Packed integer arrays hold positions instead of a Python set per pair. A removed position is skipped when its previous pair is selected. No change to the saved format or encoder is needed.
 
 To score a domain that has no training data, give its entry only a `heldout` list. At least one other entry needs training files. Separate SHA-256 digests identify the ordered training files with weights and the ordered evaluation files without weights.
+
+### Multilingual v2
+
+Select `--tokenizer-balance multilingual-v2` for a **new v2 vocabulary**. It weights the labeled Malayalam (`ml`), Tamil (`ta`), Arabic (`ar`) and Python groups by 3, Japanese (`ja`) by 4 and Chinese (`zh`) by 5. Other labels keep weight 1. Explicit manifest weights override these defaults. Start with an unweighted manifest such as `uniform.json` from the benchmark builder.
+
+```bash
+python -m medha_local_llm.eval_tokenizer mix.json --tokenizer-balance multilingual-v2 --sizes 32768 65536 131072
+python -m medha_local_llm.tokenizer_corpus mix.json --tokenizer-balance multilingual-v2 --vocab-size 65536 --output vocab64.json
+```
+
+The profile changes encoding as well as training weights. Within each lexical piece it chooses the shortest sequence of byte and learned IDs spelling the input exactly. If two paths are equally short, it prefers the longer first token, then the earlier ID for equal bytes. It cannot select a role ID. With the same vocabulary, this takes at most as many tokens as ranked merging. Separately, changing the training weights can increase another language's token count.
+
+Use `ByteBPETokenizer.train(texts, 65536, shortest=True)` to select this encoding without language weighting. Existing checkpoint IDs are preserved by loading their saved state. Upgrade the reader before loading the new `unicode-shortest` tag. The previous reader rejects this tag. Never retag a trained model.
+
+Use Python integer IDs or `torch.long` for the large vocabularies. The separate signed 16-bit pretraining stream format and 32k research presets keep their original limits.
 
 ### Japanese, Chinese and code
 

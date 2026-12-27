@@ -88,3 +88,28 @@ class DomainTests(unittest.TestCase):
         self.assertNotEqual(uniform.training_sha256, balanced.training_sha256)
         self.assertEqual(load_corpus(dest / "uniform.json", balance="ja-zh-code").training_sha256,
                          balanced.training_sha256)
+
+    def test_transfer_catalogs_do_not_change_training_or_reuse_lines(self):
+        dest = self.root / "data"
+        dest.mkdir()
+        (dest / "train").write_text("one\nold entry", encoding="utf-8")
+        (dest / "held").write_text("other", encoding="utf-8")
+        (dest / "uniform.json").write_text(json.dumps({"code": {"train": ["train"], "heldout": ["held"]}}))
+        for lang in ("ml", "ta", "ar", "ja", "zh_CN"):
+            directory = self.root / lang / "LC_MESSAGES"
+            directory.mkdir(parents=True)
+            for name in ("gtk30", "gtk30-properties", "glib20"):
+                (directory / (name + ".mo")).touch()
+
+        def catalog(stream):
+            lang = Path(stream.name).parents[1].name
+            return type("Catalog", (), {"_catalog": {
+                "A": "old   entry", "B": "other", "C": lang, "D": "D", "E": lang,
+            }})
+
+        with patch.object(domains.gettext, "GNUTranslations", side_effect=catalog):
+            domains.add_transfer(dest, self.root)
+        before = load_corpus(dest / "uniform.json", require_heldout=True)
+        after = load_corpus(dest / "transfer.json", require_heldout=True)
+        self.assertEqual(before.training_sha256, after.training_sha256)
+        self.assertEqual([doc.text.strip() for doc in after.heldout], ["other", "ml", "ta", "ar", "ja", "zh_CN"])

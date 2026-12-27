@@ -103,6 +103,36 @@ def translations(locales: Path, lang: str) -> list[str]:
     return texts
 
 
+def add_transfer(dest: Path, locales: Path) -> None:
+    """Extend only the evaluation split with unseen GTK and GLib translations."""
+    manifest = json.loads((dest / "uniform.json").read_bytes())
+    seen = set()
+    for group in manifest.values():
+        for filenames in group.values():
+            for name in filenames:
+                seen.update(normalized(line) for line in (dest / name).read_text(encoding="utf-8").splitlines())
+
+    for lang in ("ml", "ta", "ar", "ja", "zh_CN"):
+        selected = []
+        for package in ("gtk30", "gtk30-properties", "glib20"):
+            with (locales / lang / "LC_MESSAGES" / f"{package}.mo").open("rb") as stream:
+                records = gettext.GNUTranslations(stream)._catalog
+            for key in sorted(k for k in records if isinstance(k, str) and k):
+                text = records[key]
+                value = normalized(text)
+                if not value or value in seen or value == normalized(key.split("\x04")[-1]):
+                    continue
+                seen.add(value)
+                selected.append(text)
+        if not selected:
+            raise ValueError(f"No new translations for {lang}.")
+        label = f"transfer_{lang}"
+        path = dest / f"{label}.txt"
+        path.write_bytes(("\n".join(selected) + "\n").encode())
+        manifest[label] = {"heldout": [path.name]}
+    (dest / "transfer.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+
 def prepare(dest: Path, locales: Path, paper_path: Path, chat_path: Path) -> None:
     build(dest, locales)
     control = json.loads((dest / "manifest.json").read_bytes())
@@ -137,5 +167,9 @@ if __name__ == "__main__":
     parser.add_argument("--locales", type=Path, default=Path("/usr/share/locale"))
     parser.add_argument("--papers", required=True, type=Path)
     parser.add_argument("--chats", required=True, type=Path)
+    parser.add_argument("--transfer", action="store_true",
+                        help="Also prepare five evaluation-only groups from local GTK 3 and GLib catalogs.")
     args = parser.parse_args()
     prepare(args.destination, args.locales, args.papers, args.chats)
+    if args.transfer:
+        add_transfer(args.destination, args.locales)

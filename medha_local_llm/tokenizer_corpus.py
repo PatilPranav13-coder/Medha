@@ -14,12 +14,17 @@ from .tokenizer import TOKENIZER_VERSION, ByteBPETokenizer, learn_bpe, pretokeni
 
 # Explicit manifest weights always override a preset. Count changes happen
 # only at the corpus boundary, keeping the BPE ranking rules identical.
-BALANCE_PRESETS = {"uniform": {}, "ja-zh-code": {"ja": 3, "zh": 3, "python": 2}}
+MULTILINGUAL = "multilingual-v2"
+BALANCE_PRESETS = {
+    "uniform": {},
+    "ja-zh-code": {"ja": 3, "zh": 3, "python": 2},
+    MULTILINGUAL: {"ml": 3, "ta": 3, "ar": 3, "ja": 4, "zh": 5, "python": 3},
+}
 
 
 def add_balance_argument(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--tokenizer-balance", default="uniform", choices=BALANCE_PRESETS,
-                        help="Default file weights. ja-zh-code triples Japanese and Chinese and doubles Python.")
+                        help="File weighting profile. multilingual-v2 also selects shortest encoding for new v2 vocabularies.")
 
 
 @dataclass(frozen=True)
@@ -36,11 +41,12 @@ class Corpus:
     heldout: list[Document]
     training_sha256: str
     heldout_sha256: str = ""
+    shortest: bool = False
 
     def fit(self, size: int, *, version: int = TOKENIZER_VERSION, min_frequency: int = 2) -> ByteBPETokenizer:
         """Integer weights reproduce whole-file repetition without copying the text."""
-        if size == validate_training_options(size, version, min_frequency):
-            return ByteBPETokenizer(version=version)
+        if size == validate_training_options(size, version, min_frequency, shortest=self.shortest):
+            return ByteBPETokenizer(version=version, shortest=self.shortest)
         pieces: Counter[str] = Counter()
         for doc in self.training:
             words = pretokenize(doc.text, version=version)
@@ -49,7 +55,7 @@ class Corpus:
             else:
                 for word, count in Counter(words).items():
                     pieces[word] += count * doc.weight
-        return learn_bpe(pieces, size, min_frequency, version=version)
+        return learn_bpe(pieces, size, min_frequency, version=version, shortest=self.shortest)
 
 
 def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -112,7 +118,7 @@ def load_corpus(path: Path, *, require_heldout: bool = False, balance: str = "un
                     test_digest.update(json.dumps([language, hashlib.sha256(raw).hexdigest()]).encode())
     if not training:
         raise ValueError("At least one training file is required.")
-    return Corpus(training, heldout, digest.hexdigest(), test_digest.hexdigest())
+    return Corpus(training, heldout, digest.hexdigest(), test_digest.hexdigest(), shortest=balance == MULTILINGUAL)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -128,7 +134,7 @@ def main(argv: list[str] | None = None) -> None:
     tokenizer = corpus.fit(args.vocab_size, version=args.tokenizer_version, min_frequency=args.min_frequency)
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(tokenizer.state(), stream, separators=(",", ":"))
-    print(json.dumps({"version": tokenizer.version, "requested": args.vocab_size,
+    print(json.dumps({"version": tokenizer.version, "profile": args.tokenizer_balance, "requested": args.vocab_size,
                       "actual": tokenizer.vocab_size, "training_sha256": corpus.training_sha256}))
 
 

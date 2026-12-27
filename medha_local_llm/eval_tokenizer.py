@@ -67,6 +67,7 @@ def main(argv: list[str] | None = None) -> None:
                      min_frequency=args.min_frequency) for size in args.sizes]
     print(json.dumps({
         "version": args.tokenizer_version, "unicode": unicodedata.unidata_version,
+        "profile": args.tokenizer_balance, "encoding": "shortest" if corpus.shortest else "ranked",
         "training_sha256": corpus.training_sha256, "min_frequency": args.min_frequency,
         "heldout_sha256": corpus.heldout_sha256,
         "training_weights": {doc.language: doc.weight for doc in corpus.training},

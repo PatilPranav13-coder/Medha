@@ -1,5 +1,7 @@
 # Nivo v2 training memory and domain coverage
 
+See the [follow-up on Malayalam, Tamil, Arabic, Japanese and Chinese](NIVO_MULTILINGUAL_V2.md) for larger vocabularies.
+
 At 32,768 entries, the compact trainer reduced peak process memory by **59.2%** with the same data and weights. It produced the same vocabulary. Separately, expanding the corpus and changing its weights saved **26,727 tokens** across 1,106,091 held-out Unicode code points. All 245 files decoded exactly.
 
 [Detailed counts and encoding times by group and vocabulary size](NIVO_TOKENIZER_DOMAINS.csv) · [Using the tokenizer](NIVO_TOKENIZER.md)
