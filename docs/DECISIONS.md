@@ -286,3 +286,13 @@ Use the effective sharing settings for the search indicator. A saved preference 
 ## INT-02 build evidence
 
 Show a completed build as verified only when its recorded checks and platform builds passed and its source archive still matches the recorded SHA-256 digest. Apply the same test before using code in project history. A missing or changed archive leaves the original run intact and makes the task receipt report missing build evidence. No rebuild runs automatically.
+
+## INT-02 research evidence
+
+A project could exceed 5,000 passages through ordinary uploads. Rank the full authorized collection in batches of 128, keeping only query-term counts and the leading results. Compute BM25 statistics over the whole collection so the rank is independent of batch boundaries. Hybrid search retains up to 64 candidates from each ranking. The extra scans trade latency for predictable application memory. Search time still grows with project size. No new index, embedding provider or background upload is required.
+
+Only request a query vector with semantic search enabled and a matching stored vector. Release the connection while waiting. If the eligible text changes, discard the semantic result and use current keyword matches. Run the scan off the event loop and finish using the session before returning it on cancellation. Recheck authorization and passage identity on lookup. Ambiguous, stale and missing positions cannot silently select a replacement.
+
+New research answers carry quote offsets and digests. Check a generated draft before saving or streaming it. Prefer complete source sentences when a proposed paraphrase cannot be verified. A short reading requires the same subject, quantity, value and unit in a single affirmative measurement. Reject a paper title that shares only one word with a topic of three or more significant terms. This can miss relevant paraphrases. Catalogue results identify publications and cannot substantiate claims about their findings.
+
+Recheck the saved answer, quote coordinates and source snapshot together for task and attachment receipts. Earlier number-only citations remain readable with their original checks. Digests detect changes and provide no authentication against a writer who can change both data and digests. Ordinary coding answers using a project file outside research or web search retain their original citation behavior.

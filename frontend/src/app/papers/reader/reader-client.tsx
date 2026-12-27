@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { api, apiBase } from "@/lib/api";
+import { documentPath, loadReaderPage, readerLocation, type ReaderLocation } from "@/lib/passage-reader.mjs";
 import styles from "../papers.module.css";
 
 type Preview = {
@@ -14,15 +15,19 @@ type Preview = {
 
 export default function Reader() {
   const params = useSearchParams();
+  const target = useMemo(() => readerLocation(params), [params]);
+  if (!target) return <main className={styles.shell}>
+    <p role="alert">This source link is incomplete or invalid. Choose a source from the <Link href="/papers">Research Lab</Link>.</p>
+  </main>;
+  // Never leave the previous document or quote on screen while a different link is loading.
+  return <ReaderPage key={params.toString()} target={target} />;
+}
+
+function ReaderPage({ target }: { target: ReaderLocation }) {
   const router = useRouter();
-  const projectId = params.get("project") || "";
-  const documentId = params.get("document") || "";
-  const page = Math.max(1, Number(params.get("page")) || 1);
-  const chunk = Number(params.get("chunk"));
-  const citationPath = Number.isSafeInteger(chunk) && chunk > 0
-    ? `/api/projects/${encodeURIComponent(projectId)}/research/citations/${encodeURIComponent(documentId)}/${chunk}` : "";
-  const [citation, setCitation] = useState<{ path: string; passage: string } | null>(null);
-  const path = `/api/projects/${encodeURIComponent(projectId)}/documents/${encodeURIComponent(documentId)}`;
+  const { project: projectId, document: documentId, chunk } = target;
+  const path = documentPath(target);
+  const [citation, setCitation] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState("");
   const [source, setSource] = useState("");
@@ -32,23 +37,19 @@ export default function Reader() {
 
   useEffect(() => {
     const controller = new AbortController();
-    if (!projectId || !documentId) return;
-    Promise.all([
-      api<Preview>(`${path}/preview?page=${page}`, { signal: controller.signal }),
-      citationPath ? api<{ passage: string }>(citationPath, { signal: controller.signal }) : Promise.resolve(null),
-    ]).then(([value, cited]) => {
+    loadReaderPage<Preview>(target, api, controller.signal).then(({ preview: value, passage }) => {
       if (controller.signal.aborted) return;
-      setCitation(cited ? { path: citationPath, passage: cited.passage } : null);
+      setCitation(passage);
       setPreview(value); setSource(value.document.source_url); setLicense(value.document.license_label); setError("");
     }).catch((failure) => {
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Could not open this source.");
     });
     return () => controller.abort();
-  }, [projectId, documentId, path, page, citationPath]);
+  }, [target]);
 
   function changePage(nextPage: number) {
     const query = new URLSearchParams({ project: projectId, document: documentId, page: String(nextPage) });
-    setPreview(null); router.replace(`/papers/reader?${query}`);
+    router.replace(`/papers/reader?${query}`);
   }
 
   async function saveMetadata(event: FormEvent) {
@@ -63,9 +64,8 @@ export default function Reader() {
   return <main className={styles.shell}>
     <header className={styles.header}><Link href="/papers">← Research Lab</Link><span>PRIVATE SOURCE READER</span></header>
     <section className={styles.readerIntro}><p className={styles.eyebrow}>DOCUMENT / EVIDENCE</p><h1>{preview?.document.filename || "Source reader"}</h1><p className={styles.meta}>Read the source context, keep its provenance and return to the exact page.</p></section>
-    {(!projectId || !documentId) && <p role="alert">Choose a source from the <Link href="/papers">Research Lab</Link> to open it.</p>}
     {error && <p role="alert" className={styles.error}>{error} <Link href="/">Sign in or check your workspace.</Link></p>}
-    {!preview && !error && projectId && documentId && <p role="status">Loading the stored source…</p>}
+    {!preview && !error && <p role="status">Loading the stored source…</p>}
     {preview && <div className={styles.readerColumns}>
       <section className={styles.panel} aria-label="Source page">
         <div className={styles.sectionHeading}>
@@ -85,7 +85,13 @@ export default function Reader() {
         {!preview.page_count_exact && <p className={styles.notice}>{preview.preview_method === "stored_page_passages"
           ? "The original PDF was not preserved by the earlier release. This preview contains stored passages for this page; the original page count is unknown. Re-upload the PDF for a complete reader."
           : "The earlier upload preserved document text without original page positions. Re-upload the PDF to inspect and cite exact pages."}</p>}
-        {citation && citation.path === citationPath && <section aria-label="Cited passage"><h2>Cited passage {chunk}</h2><blockquote>{citation.passage}</blockquote></section>}
+        {citation && <section aria-label="Cited passage">
+          <h2>Cited passage {chunk}</h2>
+          <p className={styles.meta}>{target.sha256
+            ? "The passage matches the saved SHA-256 digest."
+            : "This link has no saved digest. The reader shows the current passage."}</p>
+          <blockquote style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{citation}</blockquote>
+        </section>}
         <div className={styles.sourceText}>{preview.text || "This page has no extractable text. Open the original to inspect its contents."}</div>
         {preview.truncated && <p className={styles.notice}>This preview is limited to 40,000 characters. Download the original to read the complete source.</p>}
       </section>

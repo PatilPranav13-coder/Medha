@@ -32,6 +32,15 @@ export interface Conversation {
 }
 
 export interface Source extends Publication {
+  passage_sha256?: string;
+  evidence_spans?: {
+    field: "snippet" | "title";
+    kind: "title" | "excerpt" | "measurement";
+    start: number;
+    end: number;
+    citation: number;
+    sha256: string;
+  }[];
   n?: number;
   provider?: Provider;
   reader_path?: string;

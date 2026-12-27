@@ -18,7 +18,7 @@ from app.db import get_db
 from app.models import Document, DocumentChunk, Project, User, utc_now
 from app.schemas import DocumentView, ProjectCreate, ProjectUpdate, ProjectView
 from app.services.library_files import IMAGE_TYPES, WORD_TYPES, validate_image, word_text
-from app.services.retrieval import find_evidence, index_document
+from app.services.retrieval import EvidenceMismatch, find_evidence, index_document
 from app.services.storage import delete_original, read_original, save_original
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -328,5 +328,5 @@ def project_evidence(
     get_owned_project(db, project_id, user.id)
     try:
         return find_evidence(db, user.id, project_id, body.query)
-    except ValueError as exc:
-        raise HTTPException(413, str(exc)) from exc
+    except EvidenceMismatch as exc:
+        raise HTTPException(409, "The project evidence changed. Reload the project and retry.") from exc

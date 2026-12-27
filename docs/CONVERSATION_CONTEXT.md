@@ -10,6 +10,14 @@ The label under a completed reply describes the context supplied to the model. I
 
 **Files cited in replies** links the answer to the source card and the corresponding project reader passage. Compare the passage number, page if known, and SHA-256 of the entire UTF-8 passage. The answer may cite a shorter excerpt. The panel checks up to 100 recent links. Removing a document removes the linked references. A previously saved answer and its source snapshot can still include quotations. Delete that chat if you also want to remove those copies.
 
+## Check a research citation
+
+Follow a number such as **[1]** to its source card. For a new research answer, read the quoted text and expand **Read in context** when more of the excerpt is available. A publication list quotes the catalogue title. A citation confirms a match to saved text. Check the underlying paper, methods and qualifications before relying on a result.
+
+Click the title of a project document to open the reader at the cited page and passage. A quote can occur beyond the page preview. The reader checks the full passage independently. If the passage changed or disappeared, return to the saved excerpt. Older links without a digest cannot detect every change.
+
+For a reproducible audit, use the saved source's `evidence_spans`. The `field` is `snippet` or `title`. Slice it from `start` up to but excluding `end` in Unicode code points. The SHA-256 of those UTF-8 bytes must equal `sha256`. The `citation` offset identifies the opening bracket in the saved answer. A project source also carries a separate `passage_sha256` for the full passage.
+
 ## Data and privacy
 
 * Migration `0023_conversation_context` adds `conversation_summaries`, `message_attachments`, two receipt fields on `messages` and an index for ordered history reads. Apply it before starting the API. The upgrade leaves prior transcripts intact and makes no inference calls. New answers can begin selecting older exchanges from existing transcripts. Historic document citations are not backfilled.

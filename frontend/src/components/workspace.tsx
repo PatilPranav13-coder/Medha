@@ -69,6 +69,8 @@ import {
   streamPost,
 } from "@/lib/api";
 
+import { withPassageHash } from "@/lib/passage-reader.mjs";
+import { sourceExcerpts } from "@/lib/source-excerpts.mjs";
 import { citationParts, remarkCitations } from "@/lib/citation-links.mjs";
 import { catalogueLink, providerName, publicationDates, publicationKind } from "@/lib/source-provenance";
 
@@ -1038,7 +1040,7 @@ function MessageRow({
       <div className="message-main">
         <div className="message-meta"><strong>{isUser ? "You" : "Nivo"}</strong>{!isUser && message.model_name && <span>{message.model_name}</span>}<time>{formatDate(message.created_at)}</time>{streaming && <span className="live-label"><span />GENERATING</span>}</div>
         {editing ? <form className="edit-message-form" onSubmit={(event) => { event.preventDefault(); onResend(draft); setEditing(false); }}><textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={Math.min(10, Math.max(3, draft.split("\n").length))} /><div><button type="button" className="secondary-button" onClick={() => { setEditing(false); setDraft(message.content); }}>Cancel</button><button className="primary-button" disabled={!draft.trim()}><Send size={13} />Save & resend</button></div></form> : <div className={`message-content ${isUser ? "user-content" : "assistant-content"}`}>
-          {message.content && message.model_provider === "extractive" ? <div style={{ whiteSpace: "pre-wrap" }}>{citationParts(message.content, message.id, message.sources).map((part, index) => part.href ? <a key={index} href={part.href}>{part.value}</a> : part.value)}</div>
+          {message.content && (message.model_provider === "extractive" || message.sources?.some(source => source.evidence_spans?.length)) ? <div style={{ whiteSpace: "pre-wrap" }}>{citationParts(message.content, message.id, message.sources).map((part, index) => part.href ? <a key={index} href={part.href}>{part.value}</a> : part.value)}</div>
             : message.content ? <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, [remarkCitations, { messageId: message.id, sources: message.sources }]]} rehypePlugins={[rehypeHighlight, rehypeKatex]} components={MARKDOWN_COMPONENTS}>{message.content}</ReactMarkdown>
             : streaming ? <span className="typing-cursor" aria-label="Generating" /> : <span className="muted-response">No response was saved.</span>}
           {streaming && message.content && <span className="typing-cursor" />}
@@ -1060,8 +1062,9 @@ function SourceCard({ source, messageId, compact = false }: { source: Source; me
   const external = source.url.startsWith("https://") || source.url.startsWith("http://");
   const privateSource = source.url.startsWith("/api/projects/");
   const scholarly = source.kind === "academic" || source.kind === "preprint";
+  const excerpts = compact ? [] : sourceExcerpts(source);
   const href = scholarly ? catalogueLink(source.url, source.provider)
-    : privateSource ? (source.reader_path?.startsWith("/papers/reader?") ? source.reader_path : `${apiBase}${source.url}`)
+    : privateSource ? (source.reader_path ? withPassageHash(source.reader_path, source.passage_sha256, source.url) : `${apiBase}${source.url}`)
     : external ? source.url : null;
   const description = [source.authors, !scholarly && (source.published || source.year), source.venue].filter(Boolean).join(" · ");
   return <div id={messageId && source.n ? `source-${messageId}-${source.n}` : undefined} tabIndex={messageId && source.n ? -1 : undefined} className={`source-card ${compact ? "compact" : ""} ${scholarly ? "scientific-source" : ""}`}>
@@ -1075,7 +1078,13 @@ function SourceCard({ source, messageId, compact = false }: { source: Source; me
     </small>}
     {description && <small>{description}</small>}
     {scholarly && <small>Catalogue metadata</small>}
-    {source.snippet && (scholarly ? <details open={!compact && source.snippet.length <= 240}>
+    {excerpts.length > 0 && <div className="source-excerpts">
+      <small>{excerpts.length === 1 ? "Cited passage" : "Cited passages"}</small>
+      {excerpts.map(({ text, start }) => <blockquote key={start}>{text}</blockquote>)}
+    </div>}
+    {source.snippet && excerpts.length > 0 && !(excerpts.length === 1 && excerpts[0].text === source.snippet) &&
+      <details className="source-context"><summary>Read in context</summary><p>{source.snippet}</p></details>}
+    {source.snippet && !excerpts.length && (scholarly ? <details open={!compact && source.snippet.length <= 240}>
       <summary>Abstract excerpt</summary>
       <p>{source.snippet}</p>
     </details> : <p>{source.snippet}</p>)}
