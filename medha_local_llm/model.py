@@ -238,7 +238,15 @@ class MedhaTransformer(nn.Module):
         past_key_values: KVCache | None = None,
         use_cache: bool = False,
         cache_position: int | None = None,
+        *,
+        supervised_only: bool = False,
     ) -> tuple[Tensor, Tensor | None] | tuple[Tensor, Tensor | None, KVCache]:
+        """With supervised_only, return [scored positions, vocab] logits in row order."""
+        if supervised_only:
+            if use_cache or past_key_values is not None or cache_position is not None:
+                raise ValueError("Supervised projection cannot be used with cached generation.")
+            if targets is None or targets.shape != tokens.shape:
+                raise ValueError("Supervised projection needs targets matching the input shape.")
         if tokens.ndim != 2 or tokens.shape[1] == 0:
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
         if past_key_values is not None and len(past_key_values) != len(self.blocks):
@@ -259,6 +267,15 @@ class MedhaTransformer(nn.Module):
                 hidden, present = block(hidden, past, use_cache, cache_position)
             if present is not None:
                 presents.append(present)
+        if supervised_only:
+            # Prompt tokens still condition every transformer block. Only skip
+            # the final independent vocabulary projection at ignored positions.
+            assert targets is not None
+            scored = targets.ne(-100)
+            targets = targets[scored]
+            if not targets.numel():
+                raise ValueError("A supervised batch needs at least one target.")
+            hidden = hidden[scored]
         logits = self.lm_head(self.norm(hidden))
         loss = None
         if targets is not None:

@@ -283,3 +283,9 @@ Use the [comparison gate](NIVO_MULTILINGUAL_V2.md) to check each target language
 Use a dedicated version for Unicode word boundaries, grouped code punctuation and minimum-token encoding. New fits default to v3 after the [paired comparison](NIVO_TOKENIZER_V3.md) reduced pooled counts and mean per-language cost at all three sizes. The old version numbers keep the original untagged splits. Tagged v2 models keep their saved encoder. An unspecified version on a supervised warm start inherits the source state. Never reuse embedding rows under different token IDs.
 
 Keep the equal-character training recipe separate from two higher Japanese and Chinese weighting options. The latter protect Han-script coverage at a cost in other domains. Use a fresh, bounded CPU chat pilot to verify the measured vocabulary end to end. Keep the original models and production settings untouched.
+
+## V3 coding and engineering continuation
+
+Keep the existing pilot vocabulary and all previous training/test partitions. Hold out complete operations with constants and ordered equation values before writing variants. Check Python answers against a small arithmetic interpreter without executing generated programs. Separate exact code, equation substitution, unseen wording and handwritten scenarios in the [training report](NIVO_TRANSFER.md). Treat the scores as development diagnostics because they informed the second pass.
+
+Use the optional supervised projection in the small chat trainer. Keep all tokens in attention, then select only scored positions before final normalization and the vocabulary layer. Compare both gradients and loss with the original full projection. Ordinary inference, cache use and the checkpoint layout stay unchanged.
