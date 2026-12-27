@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
 from app.api.projects import get_owned_project
 from app.db import get_db
-from app.models import Memory, User
+from app.models import Memory, User, utc_now
 from app.schemas import MemoryCreate, MemoryView
 
 router = APIRouter(prefix="/api/memories", tags=["memory"])
@@ -24,6 +24,27 @@ def create_memory(body: MemoryCreate, db: Session = Depends(get_db), user: User 
         get_owned_project(db, body.project_id, user.id)
     memory = Memory(user_id=user.id, **body.model_dump())
     db.add(memory)
+    db.commit()
+    db.refresh(memory)
+    return memory
+
+
+@router.patch("/{memory_id}", response_model=MemoryView)
+def replace_memory(memory_id: str, body: MemoryCreate, db: Session = Depends(get_db),
+                   user: User = Depends(get_current_user)) -> Memory:
+    memory = db.scalar(select(Memory).where(Memory.id == memory_id, Memory.user_id == user.id))
+    if not memory:
+        raise HTTPException(404, "Memory not found.")
+    # Editing a private project note must never make it global.
+    if memory.project_id != body.project_id:
+        raise HTTPException(409, "Keep the original memory scope.")
+    if memory.project_id:
+        get_owned_project(db, memory.project_id, user.id)
+    memory.content, memory.label, memory.kind = body.content, body.label, body.kind
+    memory.importance, memory.valid_until = body.importance, body.valid_until
+    memory.source, memory.confidence = "user", 1.0
+    memory.embedding = memory.embedding_model = None
+    memory.created_at = utc_now()
     db.commit()
     db.refresh(memory)
     return memory

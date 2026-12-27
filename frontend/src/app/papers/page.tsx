@@ -3,46 +3,55 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { api, apiBase, ApiError, Project } from "@/lib/api";
+import {
+  catalogueLink, catalogueRequest, providerName, publicationDates, publicationKind,
+  type Provider, type Publication,
+} from "@/lib/source-provenance";
 import styles from "./papers.module.css";
 import { ResearchTools } from "./research-tools";
 import { ResearchWorkbench } from "./research-workbench";
 
-type Provider = "crossref" | "openalex" | "semantic_scholar";
-type Paper = {
+type Paper = Publication & {
   title: string;
   doi: string | null;
   authors: string[];
   year: number | null;
   venue: string;
   abstract: string;
+  abstract_source_index?: number;
   sources: { provider: Provider; external_id: string; url: string }[];
 };
 type Result = {
   papers: Paper[];
-  providers: Record<Provider, "ok" | "unavailable" | "disabled">;
+  providers: Partial<Record<Provider, "ok" | "unavailable" | "disabled">>;
 };
 type Saved = { id: string; paper: Paper };
-const providerName: Record<Provider, string> = {
-  crossref: "Crossref",
-  openalex: "OpenAlex",
-  semantic_scholar: "Semantic Scholar",
-};
-
-const keyFor = (paper: Paper) => paper.doi || `${paper.sources[0].provider}:${paper.sources[0].external_id}`;
+const keyFor = (paper: Paper) => paper.doi || (paper.sources.length ? `${paper.sources[0].provider}:${paper.sources[0].external_id}` : null);
 const collectionPath = (id: string) => `/api/projects/${encodeURIComponent(id)}/papers`;
 const messageFor = (error: unknown) => error instanceof Error ? error.message : "Something went wrong. Try again.";
 
 function PaperDetails({ paper }: { paper: Paper }) {
+  const description = [paper.authors.join(", "), paper.venue].filter(Boolean).join(" · ");
   return <>
+    <div className={styles.provenance}>
+      <span data-kind={paper.publication_type}>{publicationKind(paper.publication_type)}</span>
+      <span>{publicationDates(paper)}</span>
+    </div>
     <h3>{paper.title}</h3>
-    <p className={styles.meta}>{[paper.authors.join(", "), paper.year, paper.venue].filter(Boolean).join(" · ")}</p>
-    {paper.abstract && <p className={styles.abstract}>{paper.abstract}</p>}
+    {description && <p className={styles.meta}>{description}</p>}
+    {paper.abstract && <details className={styles.abstract} open={paper.abstract.length <= 320}>
+      <summary>Abstract excerpt · {providerName(paper.sources[paper.abstract_source_index ?? 0]?.provider)}</summary>
+      <p>{paper.abstract}</p>
+    </details>}
     <div className={styles.sources}>
-      {paper.sources.map((source) => (
-        <a key={`${source.provider}:${source.external_id}`} href={source.url} target="_blank" rel="noopener noreferrer">
-          {providerName[source.provider]} ↗
-        </a>
-      ))}
+      {!paper.sources.length && <span>Original link unavailable</span>}
+      {paper.sources.map((source) => {
+        const key = `${source.provider}:${source.external_id}`;
+        const href = catalogueLink(source.url, source.provider, source.external_id);
+        return href ? <a key={key} href={href} target="_blank" rel="noopener noreferrer">
+          {providerName(source.provider)} ↗
+        </a> : <span key={key}>{providerName(source.provider)} link unavailable</span>;
+      })}
       {paper.doi && <span>DOI: {paper.doi}</span>}
     </div>
   </>;
@@ -55,7 +64,8 @@ export default function PaperFinder() {
   const [saved, setSaved] = useState<Saved[]>([]);
   const [collectionLoading, setCollectionLoading] = useState(false);
   const [query, setQuery] = useState("");
-  const [submitted, setSubmitted] = useState("");
+  const [includePubMed, setIncludePubMed] = useState(false);
+  const [submitted, setSubmitted] = useState(() => catalogueRequest(""));
   const [result, setResult] = useState<Result | null>(null);
   const [searching, setSearching] = useState(false);
   const [mutation, setMutation] = useState(false);
@@ -97,9 +107,11 @@ export default function PaperFinder() {
     setSearching(true);
     setSearchError("");
     setResult(null);
-    setSubmitted(text);
+    const request = catalogueRequest(text, includePubMed);
+    setSubmitted(request);
+    setIncludePubMed(false);
     try {
-      setResult(await api<Result>("/api/papers/search", { method: "POST", body: JSON.stringify({ query: text }) }));
+      setResult(await api<Result>("/api/papers/search", { method: "POST", body: JSON.stringify(request) }));
     } catch (error) {
       setSearchError(messageFor(error));
     } finally {
@@ -155,17 +167,28 @@ export default function PaperFinder() {
         <form onSubmit={search} className={styles.form}>
           <label htmlFor="paper-query">Research topic, title, or DOI</label>
           <div>
-            <input id="paper-query" value={query} maxLength={300} required onChange={(event) => setQuery(event.target.value)}
+            <input id="paper-query" aria-describedby="paper-disclosure" value={query} maxLength={300} required onChange={(event) => setQuery(event.target.value)}
               placeholder="e.g. Solid-state battery electrolytes" />
             <button disabled={searching || query.trim().length < 2}>{searching ? "Searching…" : "Search"}</button>
           </div>
-          <small>Only the text you submit is sent to enabled scholarly providers. Don’t include confidential material.</small>
+          <label className={styles.checkboxLabel}>
+            <input type="checkbox" aria-describedby="paper-disclosure" checked={includePubMed} disabled={searching}
+              onChange={(event) => setIncludePubMed(event.target.checked)} />
+            Include PubMed
+          </label>
+          <small id="paper-disclosure">
+            Your query goes to enabled catalogues. This checkbox adds PubMed for one search. Keep confidential details out.
+          </small>
+          {includePubMed && <small>In Research chat, turn on Web sources and ask “Find PubMed papers on …” to search PubMed alone.</small>}
         </form>
         {searchError && <p role="alert">{searchError}</p>}
         {result && <div aria-live="polite">
-          <p className={styles.meta}>{result.papers.length} results for “{submitted}” · Metadata only; paper text not verified.</p>
+          <p className={styles.meta}>{result.papers.length} results for “{submitted.query}” · Catalogue metadata and available abstracts only.</p>
+          {submitted.pubmed && (!result.providers.pubmed || result.providers.pubmed === "disabled") &&
+            <p className={styles.notice}>PubMed is disabled on this server. Only the other enabled catalogues received this query.</p>}
           <ul className={styles.status}>{Object.entries(result.providers).map(([provider, status]) => (
-            <li key={provider}>{providerName[provider as Provider]}: {status === "ok" ? "searched" : status}</li>
+            provider === "pubmed" && !submitted.pubmed ? null :
+              <li key={provider}>{providerName(provider as Provider)} · {status === "ok" ? "searched" : status}</li>
           ))}</ul>
           {!result.papers.length && <p>No paper metadata returned. You can try a different topic or check provider availability.</p>}
           {result.papers.map((paper) => {
@@ -197,7 +220,7 @@ export default function PaperFinder() {
           <PaperDetails paper={paper} />
           <button type="button" disabled={mutation || collectionLoading} onClick={() => remove(id)}>Remove</button>
         </article>)}
-        {projectId && <ResearchTools key={`tools-${projectId}-${documentRevision}`} projectId={projectId} activeSearch={result ? submitted : ""} onLoadSearch={setQuery} />}
+        {projectId && <ResearchTools key={`tools-${projectId}-${documentRevision}`} projectId={projectId} activeSearch={result ? submitted.query : ""} onLoadSearch={(text) => { setIncludePubMed(false); setQuery(text); }} />}
       </section>
     </div>
     {projectId && <ResearchWorkbench key={projectId} projectId={projectId} onDocumentsChanged={() => setDocumentRevision((revision) => revision + 1)} />}

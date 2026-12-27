@@ -1,0 +1,86 @@
+.search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  padding-inline: 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input);
+  color: var(--muted);
+}
+.search svg, .row svg { flex: none; }
+.search:focus-within { border-color: var(--accent); }
+.search input {
+  min-width: 0;
+  width: 100%;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  outline: none;
+  font-size: 13px;
+}
+.row {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+.row summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-radius: inherit;
+  padding: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.row summary::-webkit-details-marker { display: none; }
+.row summary:hover { background: var(--panel-raised); }
+.row summary svg { color: var(--muted); }
+.row[open] summary svg { transform: rotate(180deg); }
+.row strong { color: var(--text); font-weight: 600; }
+.row small { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+.row p, .row > small { margin: 0 10px 8px; }
+.row p, .editor p { color: var(--text-soft); font-size: 14px; line-height: 1.55; white-space: pre-wrap; }
+.actions {
+  display: flex;
+  gap: 8px;
+  padding-inline: 6px;
+  border-top: 1px solid var(--border);
+}
+.actions button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 6px;
+  min-height: 36px;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+.actions button:hover { background: var(--panel-raised); }
+.actions button:last-child { color: var(--red); }
+.editor fieldset, .editor label { display: grid; gap: 7px; color: var(--text-soft); }
+.editor fieldset { gap: 14px; border: 0; padding: 0; margin: 0; }
+.editor :is(input, textarea, select) {
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--input);
+  color: var(--text);
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.editor textarea { resize: vertical; }
+.editor summary { cursor: pointer; color: var(--accent); font-size: 14px; padding-block: 8px; }
+.editor details label { margin-top: 8px; }
+.editor :global(.modal-actions) { margin-top: 16px; }
+@media (pointer: coarse) {
+  .editor summary, .search input { min-height: 44px; }
+}

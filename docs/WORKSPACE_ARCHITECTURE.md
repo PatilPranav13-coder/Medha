@@ -8,6 +8,13 @@ flowchart LR
   API -->|optional public lookup| Sources[MDN · Microsoft Learn · Stack Exchange · Crossref]
   API --> Retrieval[Project and memory retrieval]
   Retrieval --> DB
+  Route --> Recall[INT-02 project context]
+  Recall --> Retrieval
+  Recall --> Episodes[Project tasks, verified results and code excerpts]
+  Episodes --> DB
+  Recall --> Fit[Bounded untrusted context]
+  Fit --> Turn
+  Fit --> Planner
   Browser --> Intake[INT-01 preview and confirmation]
   Intake --> API
   API --> Route[Owner-scoped context and routing]
@@ -19,7 +26,7 @@ flowchart LR
   Route --> DB
 ```
 
-See [INT-01 request routing](INTELLIGENCE.md) for dispatch, cancellation, validation and evidence.
+See [request routing](INTELLIGENCE.md) and [project continuity](INTELLIGENCE.md#int-02-project-continuity) for dispatch, cancellation, retrieval, validation and evidence.
 
 ## Boundaries
 

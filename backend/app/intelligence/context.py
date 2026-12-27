@@ -1,23 +1,30 @@
-"""Owner-scoped candidates for preview. No text enters routing or tool arguments."""
+"""Preview only local, owner-scoped references. Routing never receives retrieved text."""
 from sqlalchemy.orm import Session
 
 from app.api.projects import get_owned_project
-from app.intelligence.contracts import Context
+from app.core.config import settings
+from app.intelligence.records import Context, collect
 from app.intelligence.understanding import Task
-from app.services.retrieval import retrieve_memories, search_evidence
+from app.models import User
+from app.services.chat_evidence import pubmed_topic
+from app.services.retrieval import retrieve_context
 
 
 async def references(db: Session, user_id: str, project_id: str | None, prompt: str,
                      task: Task, *, safety: bool) -> Context:
-    if project_id:
-        get_owned_project(db, project_id, user_id)
+    project = get_owned_project(db, project_id, user_id) if project_id else None
     refs = Context(project_id=project_id)
-    if safety or task.intent not in {"chat", "coding", "research"}:
+    factory = task.intent == "software"
+    if safety or pubmed_topic(prompt) is not None or task.intent not in {"chat", "coding", "research", "software"} or (factory and not project):
         return refs
-    # Use the same lexical retrievers without embedding or searching the web.
-    # Dispatch rechecks current permissions and fits full records to its budget.
-    refs.memory_ids = [m.id for m in retrieve_memories(db, user_id, project_id, prompt, limit=4)]
+    user = db.get(User, user_id)
+    if not user:
+        return refs
+    candidates, refs.conflicts = collect(db, user, project, prompt, factory=factory)
+    for candidate in candidates:
+        if settings.memory_context_tokens or candidate.ref.origin in {"project", "preferences"}:
+            refs.record(candidate.ref)
     if project_id:
-        results = await search_evidence(db, user_id, project_id, prompt, use_semantic=False, limit=5)
-        refs.document_ids = list(dict.fromkeys(p["document_id"] for p in results["passages"]))
+        for source in await retrieve_context(db, user_id, project_id, prompt, use_semantic=False, limit=5):
+            refs.document(source)
     return refs

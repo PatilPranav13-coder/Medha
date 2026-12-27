@@ -6,6 +6,7 @@ import html
 import json
 from datetime import timezone
 from typing import Annotated
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
@@ -16,7 +17,7 @@ from app.api.dependencies import get_current_user
 from app.api.projects import EvidenceRequest, get_owned_project
 from app.db import get_db
 from app.models import Artifact, Document, User, utc_now
-from app.services.retrieval import search_evidence
+from app.services.retrieval import EvidenceMismatch, search_evidence
 
 router = APIRouter(prefix="/api/projects/{project_id}/research", tags=["research-reports"])
 Db = Annotated[Session, Depends(get_db)]
@@ -32,8 +33,8 @@ async def search(project_id: str, body: ResearchSearch, db: Db, user: CurrentUse
     get_owned_project(db, project_id, user.id)
     try:
         return await search_evidence(db, user.id, project_id, body.query, use_semantic=body.use_semantic)
-    except ValueError as exc:
-        raise HTTPException(413, str(exc)) from exc
+    except EvidenceMismatch as exc:
+        raise HTTPException(409, "The project evidence changed. Reload the project and retry.") from exc
 
 
 def report_view(row: Artifact) -> dict:
@@ -65,25 +66,32 @@ def list_reports(project_id: str, db: Db, user: CurrentUser) -> list[dict]:
 
 @router.post("/reports", status_code=201)
 async def create_report(project_id: str, body: ResearchSearch, db: Db, user: CurrentUser) -> dict:
-    project = get_owned_project(db, project_id, user.id)
     result = await search(project_id, body, db, user)
+    project = get_owned_project(db, project_id, user.id)
     documents = {doc.id: doc for doc in db.scalars(select(Document).where(
         Document.id.in_([passage["document_id"] for passage in result["passages"]]),
         Document.user_id == user.id, Document.project_id == project_id,
     ))}
     evidence = []
     for index, passage in enumerate(result["passages"], 1):
-        document = documents[passage["document_id"]]
+        document = documents.get(passage["document_id"])
+        if document is None:
+            raise HTTPException(409, "The project evidence changed. Reload the project and retry.")
         retrieved_at = document.retrieved_at
         if retrieved_at is not None and retrieved_at.tzinfo is None:
             retrieved_at = retrieved_at.replace(tzinfo=timezone.utc)
+        passage_sha256 = hashlib.sha256(passage["passage"].encode("utf-8")).hexdigest()
+        reader_query = urlencode({
+            "project": project_id, "document": document.id, "page": passage["page"] or 1,
+            "chunk": passage["chunk"], "sha256": passage_sha256,
+        })
         evidence.append({
             **passage, "citation": f"S{index}", "source_sha256": document.sha256,
-            "passage_sha256": hashlib.sha256(passage["passage"].encode()).hexdigest(),
+            "passage_sha256": passage_sha256,
             "source_url": document.source_url, "license_label": document.license_label,
             "retrieved_at": retrieved_at.isoformat() if retrieved_at else None,
             "citation_path": f"/api/projects/{project_id}/research/citations/{document.id}/{passage['chunk']}",
-            "reader_path": f"/papers/reader?project={project_id}&document={document.id}&page={passage['page'] or 1}",
+            "reader_path": f"/papers/reader?{reader_query}",
         })
     payload = {
         "title": body.query, "project_name": project.name, "query": body.query,

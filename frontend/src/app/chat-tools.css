@@ -45,8 +45,8 @@
   font-size: 13px;
 }
 .request-delete:hover { background: color-mix(in srgb, var(--red) 12%, transparent); }
-.chat-actions .confirm-delete, .chat-actions .confirm-delete:hover { color: white; background: #bc3248; }
-.chat-actions .confirm-delete:hover { background: #a02a3f; }
+.modal-actions .confirm-delete, .modal-actions .confirm-delete:hover { color: white; background: #bc3248; }
+.modal-actions .confirm-delete:hover { background: #a02a3f; }
 .chat-actions p, .manual-copy p { color: var(--text-soft); font-size: 14px; line-height: 1.6; }
 .manual-copy { text-align: start; white-space: normal; font-family: inherit; }
 .manual-copy textarea { margin: 12px 0; font-family: ui-monospace, monospace; }

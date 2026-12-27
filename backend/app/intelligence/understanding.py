@@ -7,6 +7,8 @@ from typing import Annotated, Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
+from app.services.chat_evidence import pubmed_topic
+
 Intent = Literal[
     "chat", "research", "coding", "software", "os", "robotics", "aerospace", "engineering", "simulation", "training"
 ]
@@ -134,7 +136,8 @@ def _details(parts: list[str]) -> tuple[list[str], list[str], list[str]]:
 
 def _baseline(prompt: str) -> Task:
     text = re.sub(r"[\s_‐‑–—-]+", " ", unicodedata.normalize("NFKC", prompt).casefold())
-    intent = _intent(text)
+    # A paper about building a simulator is a lookup, never a request to run one.
+    intent: Intent = "research" if pubmed_topic(prompt) is not None else _intent(text)
     policy = _POLICIES[intent]
     # Keep the original wording, including units and identifiers. A final long
     # clause retains the remainder of a brief instead of discarding extra steps.

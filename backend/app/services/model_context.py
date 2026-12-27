@@ -30,6 +30,7 @@ class PromptBudget:
 def fit_prompt(
     budget: PromptBudget, system: str, question: str,
     history: Sequence[dict[str, str]], blocks: Sequence[tuple[str, int | None]],
+    *, included: list[int] | None = None,
 ) -> tuple[list[dict[str, str]], set[int]]:
     """Keep the full question, whole evidence records and a suffix of complete turns."""
     available = budget.window - budget.output - budget.template - budget.cost(system)
@@ -39,10 +40,12 @@ def fit_prompt(
     offered: set[int] = set()
     selected: list[str] = []
     user_text = question
-    for text, number in blocks:
+    for index, (text, number) in enumerate(blocks):
         candidate = "\n\n".join([*selected, text, question])
         if budget.cost(candidate) <= available:
             selected.append(text)
+            if included is not None:
+                included.append(index)
             user_text = candidate
             if number is not None:
                 offered.add(number)
