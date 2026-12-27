@@ -48,9 +48,12 @@ def chat(request: ChatRequest) -> dict[str, str]:
     net, vocab = get_model()
     reserve = min(32, max(1, net.config.block_size // 4))
     content_limit = max(0, net.config.block_size - reserve - 3)
-    # Keep the chat markers and reserve context for a reply, even for long inputs.
+    # Never silently discard instructions or numbers from the start of a message.
+    content = vocab.encode(request.message)
+    if len(content) > content_limit:
+        raise HTTPException(422, f"This model accepts at most {content_limit} message tokens. Split this message.")
     prompt = [vocab.bos_token_id, vocab.special_token_ids["<user>"]]
-    prompt.extend(vocab.encode_tail(request.message, content_limit))
+    prompt.extend(content)
     prompt.append(vocab.special_token_ids["<assistant>"])
     input_ids = torch.tensor([prompt], dtype=torch.long, device=DEVICE)
     generated = net.generate(

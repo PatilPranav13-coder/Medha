@@ -190,8 +190,11 @@ class ByteBPETokenizer:
 
     def __init__(
         self, merges: Iterable[tuple[int, int]] = (), *, version: int = TOKENIZER_VERSION,
-        shortest: bool = False, unicode_v2: bool = False,
+        shortest: bool = False, unicode_v2: bool = False, digit_bytes: bool = False,
     ) -> None:
+        if type(digit_bytes) is not bool or (digit_bytes and version != 3):
+            raise ValueError("Decimal byte encoding requires tokenizer v3.")
+        self.digit_bytes = digit_bytes
         specials = special_tokens(version)
         _check_encoding(version, shortest)
         self.version = version
@@ -270,6 +273,10 @@ class ByteBPETokenizer:
         return dict(self._special_ids)
 
     def _encode_piece(self, piece: str) -> list[int]:
+        # Optional v3 pilot profile. Reuse existing ASCII byte IDs so unseen
+        # decimal values compose out of the same ten symbols as familiar ones.
+        if self.digit_bytes and piece.isascii() and piece.isdecimal():
+            return list(piece.encode("ascii"))
         if self._shortest is not None:
             return self._shortest.encode(piece)
         symbols = list(piece.encode("utf-8"))
@@ -541,6 +548,8 @@ class ByteBPETokenizer:
         state: dict[str, object] = {"version": self.version}
         if self.version == 2 and self._pattern is not _PRETOKEN_V2:
             state["splitter"] = _SHORTEST_SPLITTER if self._shortest else _UNICODE_SPLITTER
+        if self.digit_bytes:
+            state["digit_bytes"] = True
         state["merges"] = [[left, right] for left, right in self.merges]
         return state
 
@@ -555,7 +564,7 @@ class ByteBPETokenizer:
         if "splitter" in state and (state["version"] != 2 or tag not in (_UNICODE_SPLITTER, _SHORTEST_SPLITTER)):
             raise ValueError("Unsupported tokenizer splitter.")
         return cls(raw_merges, version=state["version"], shortest=tag == _SHORTEST_SPLITTER,
-                   unicode_v2=tag == _UNICODE_SPLITTER)
+                   unicode_v2=tag == _UNICODE_SPLITTER, digit_bytes=state.get("digit_bytes", False))
 
 
 def learn_bpe(

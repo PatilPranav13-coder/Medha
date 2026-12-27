@@ -17,11 +17,13 @@ cd medha_local_llm
 python -m unittest discover -s tests
 ```
 
-Train only when intentionally working on the research track:
+For the licensed data pipeline, validation, pretrained pilot and conversation continuation see [Nivo training and evaluation](../docs/NIVO_NUMBERS.md).
+
+The bundled nine conversations support a short installation check. Run the following command only for that purpose.
 
 ```powershell
 cd ..
-python -m medha_local_llm.train --tokenizer-version 3 --steps 2500
+python -m medha_local_llm.train --tokenizer-version 3 --steps 25
 ```
 
 The supervised chat trainer accepts complete User/Nivo pairs, historical Medha replies and explicitly authored chat JSONL with `--format jsonl`. Never feed it unreviewed user conversations. It refuses to replace a checkpoint unless `--overwrite` is set. New training uses tokenizer v3. The [coding and equations experiment](../docs/NIVO_TRANSFER.md) describes how to continue the [v3 pilot](../docs/NIVO_TOKENIZER_V3.md) without replacing it. The [v2 experiment](../docs/NIVO_CHAT_PILOT.md) documents the older checkpoint.
