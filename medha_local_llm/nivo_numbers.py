@@ -258,7 +258,8 @@ def same_list_ast(actual: str, expected: str) -> bool:
 
 
 @torch.inference_mode()
-def evaluate(checkpoint: Path) -> dict:
+def evaluate(checkpoint: Path, *,
+             suites: dict[str, dict[str, list[Conversation]]] | None = None) -> dict:
     net, vocab = load_checkpoint(checkpoint, "cpu")
     net.eval()
     if vocab.version != 3:
@@ -267,14 +268,16 @@ def evaluate(checkpoint: Path) -> dict:
               "parameters": sum(p.numel() for p in net.parameters()), "generated": True, "sets": {}}
     # Group by prompt width so padding never enters the KV cache.
     batches = defaultdict(list)
-    for name, groups in probes().items():
+    if suites is None:
+        suites = probes()
+    for name, groups in suites.items():
         metrics = nivo_pilot.score(net, vocab, groups)
         metrics["sha256"] = hashlib.sha256(b"".join(serialize(rows) for rows in groups.values())).hexdigest()
         report["sets"][name] = metrics
         for group, rows in groups.items():
             stats = metrics["groups"][group]
             stats["generated_exact"] = 0
-            if group.startswith(("python", "affine")):
+            if group.startswith(("python", "affine")) or group in {"scalar", "compound"}:
                 stats["passed_python_probes"] = 0
             if group == "lists":
                 stats["matching_ast"] = 0
