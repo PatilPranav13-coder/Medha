@@ -20,9 +20,15 @@ from torch.utils.checkpoint import checkpoint
 try:  # Support both package use and the documented local unittest discovery command.
     from .tokenizer import ByteBPETokenizer
     from .word_pointer import VERSION as POINTER_VERSION, WordPointer
+    from .span_pointer import VERSION as SPAN_VERSION, SpanPointer
+    from .field_pointer import VERSION as FIELD_VERSION, FieldPointer
+    from .cpu_decode import CPUDecoder
 except ImportError:  # pragma: no cover - exercised only when run from this folder.
     from tokenizer import ByteBPETokenizer
     from word_pointer import VERSION as POINTER_VERSION, WordPointer
+    from span_pointer import VERSION as SPAN_VERSION, SpanPointer
+    from field_pointer import VERSION as FIELD_VERSION, FieldPointer
+    from cpu_decode import CPUDecoder
 
 CHECKPOINT_VERSION = 2
 KVCache: TypeAlias = tuple[tuple[Tensor, Tensor], ...]
@@ -328,6 +334,7 @@ class MedhaTransformer(nn.Module):
         cache_dtype: torch.dtype | None = None,
         prefix_key_values: KVCache | None = None,
         prefix_length: int = 0,
+        fast_cpu: bool = True,
     ) -> Tensor:
         if tokens.ndim != 2 or tokens.shape[1] == 0:
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
@@ -349,7 +356,15 @@ class MedhaTransformer(nn.Module):
             max_new_tokens = min(max_new_tokens, self.config.block_size - context.shape[1])
             if max_new_tokens == 0:
                 return tokens
-            if prefix_key_values is not None:
+            # Keep the generic path for prefix sharing, other precisions and older PyTorch.
+            decoder = None
+            if (fast_cpu and len(self.blocks) == 100 and tokens.device.type == "cpu"
+                    and self.token_embedding.weight.dtype == torch.float32
+                    and use_cache and cache_dtype is None and prefix_key_values is None
+                    and hasattr(F, "rms_norm") and not torch.is_autocast_enabled("cpu")):
+                decoder = CPUDecoder(self, tokens.size(0), context.size(1) + max_new_tokens)
+                logits = decoder(context)
+            elif prefix_key_values is not None:
                 if not use_cache or cache_dtype is not None:
                     raise ValueError("Prefix KV reuse requires the default-precision cache path.")
                 if prefix_length <= 0 or prefix_length >= context.shape[1]:
@@ -378,7 +393,7 @@ class MedhaTransformer(nn.Module):
             else:
                 result = self(context, use_cache=use_cache)
                 logits, _, cache = result if use_cache else (*result, None)
-            static_cache = bool(use_cache and cache_dtype is None)
+            static_cache = bool(use_cache and cache_dtype is None and decoder is None)
             cache_position = context.shape[1]
             if use_cache and cache_dtype is not None:
                 if cache_dtype not in {torch.float16, torch.bfloat16, torch.float32}:
@@ -418,7 +433,9 @@ class MedhaTransformer(nn.Module):
                 if eos_token_id is not None and bool(finished.all()):
                     break
                 if step + 1 < max_new_tokens:
-                    if use_cache:
+                    if decoder is not None:
+                        logits = decoder(output)
+                    elif use_cache:
                         # Attention consumes cache tensors in its projection dtype.
                         # Cast only the tensors used for this step; retain compressed
                         # tensors in the cache between decoding steps.
@@ -471,7 +488,12 @@ def save_checkpoint(
     if model.word_pointer is not None:
         if model.word_pointer.vocab.state() != tokenizer.state():
             raise ValueError("Word pointer vocabulary mismatch.")
-        payload["word_pointer_version"] = POINTER_VERSION
+        if isinstance(model.word_pointer, FieldPointer):
+            payload["word_pointer_version"] = FIELD_VERSION
+        elif isinstance(model.word_pointer, SpanPointer):
+            payload["word_pointer_version"] = SPAN_VERSION
+        else:
+            payload["word_pointer_version"] = POINTER_VERSION
     if training_state is not None:
         payload["training"] = training_state
     try:
@@ -498,9 +520,11 @@ def load_checkpoint(path: Path, device: torch.device | str) -> tuple[MedhaTransf
     if tokenizer.vocab_size != config.vocab_size:
         raise ValueError("Tokenizer vocabulary does not match the model configuration.")
     if "word_pointer_version" in state:
-        if state["word_pointer_version"] != POINTER_VERSION or tokenizer.version != 3:
+        version = state["word_pointer_version"]
+        readouts = {POINTER_VERSION: WordPointer, SPAN_VERSION: SpanPointer, FIELD_VERSION: FieldPointer}
+        if type(version) is not int or version not in readouts or tokenizer.version != 3:
             raise ValueError("Unsupported word pointer checkpoint.")
-        model.word_pointer = WordPointer(tokenizer).to(device)
+        model.word_pointer = readouts[version](tokenizer).to(device)
     model.load_state_dict(state["model"], strict=True)
     model.eval()
     return model, tokenizer
