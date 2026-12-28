@@ -6,6 +6,8 @@ This folder contains an experimental decoder-only Transformer trained from rando
 
 The [instruction-following pilot](../docs/NIVO_INSTRUCTIONS.md) continues the decimal model from the numbers experiment. Its evaluation includes eight languages, Python paraphrases and conversations replayed with the model's own replies.
 
+The [list, equation and dialogue experiment](../docs/NIVO_TRANSFER_RESULTS.md) continues the refined weights. It includes frozen list tasks, reversed engineering measurements, localized tutoring and three-turn name changes.
+
 ## Tokenization
 
 The [native tokenizer guide](../docs/NIVO_TOKENIZER.md) covers version selection, checkpoint compatibility, protected roles, and the CPU benchmark.

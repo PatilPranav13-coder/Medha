@@ -307,3 +307,11 @@ Use the previous decimal checkpoint as a fixed parent. Continue with authored mu
 Report both fixed-history and generated-history results. In the latter, only the model's actual replies can become context. Missing end tokens and overlong conversations count as failures. For number updates, test both presentation orders to expose a last-number shortcut. See [the pilot report](NIVO_INSTRUCTIONS.md) for test boundaries and results.
 
 Keep the first instruction checkpoint as a comparison point. Its failures on updated values motivated an extra short pass with alternate correction wording, both orders of old and new information, and preference changes. Retain a deterministic sample of earlier examples and evaluate both checkpoints on identical cases. Use a separate late wording check after the last update because the earlier checks informed that change.
+
+## Nivo list operations, equation substitution and multilingual conversations
+
+Continue from the refined instruction checkpoint. Train each list operation with both comparison signs and pair both orders of measurements with the same engineering expression. Add localized name changes and short lessons in the eight existing languages. Keep the parent tokenizer, architecture and inference code fixed. Use locally authored examples and deterministic rehearsal from both earlier recipes.
+
+The earlier 40 failures motivated this training. Keep those cases and the earlier 66 conversations frozen by digest. Check additional wording, input order, unfamiliar names and topic-dependent follow-ups separately. Replay generated answers, require EOS and report complete conversations as well as final replies. Compare list syntax trees without running generated code. Keep the experiment separate from app defaults. See [results and limits](NIVO_TRANSFER_RESULTS.md).
+
+In long supervised chats, only the last response ends in an explicit EOS training target. Add a second recipe with a separate complete example for every prefix ending in an assistant response. Deduplicate shared prefixes, reject conflicting intermediate targets and keep the same validation corpus. This preserves the normal chat encoding and teaches response boundaries without inserting end tokens inside ongoing conversations.
