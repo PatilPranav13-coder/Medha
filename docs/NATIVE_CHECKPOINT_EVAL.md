@@ -62,11 +62,27 @@ We reran the 60 knowledge and 40 instruction items on one CPU thread with a 48-t
 | Window in token IDs | 192 | 4,096 |
 | Parameters | 366,240 | 443,040 |
 | Checkpoint SHA-256 | `46982d83bc8d238768fa9cd799b5e992fce59963c7421e30b9fcc56f96b80203` | `75f7878ab40d1dc88834e1a861bc45a70a183b8b01957e01c18634640689e1c9` |
-| Diagnostic fingerprint | `687fe068a9637ad248259e8b961707cf3f26832770280c5330fbeb2437a885aa` | `7b013e25385c6eab2245388a50f4e463938913b5cae23ecab85ef35b8367bd05` |
+| Diagnostic fingerprint | `925ef48c3f0db99b1f178780ccb308a2325968d23c4a38b0e949d22a30d69392` | `2deba58c30d6b564799736e0fe04c6952bed49b2e0a322c4d97b1bdc875df849` |
 
 The v3 pilot started from random weights. Training used the 6,141 synthetic conversations from `nivo_transfer.examples(refine=True)`, with dated system instructions cycling through code, engineering, code, research, architecture, code, research and code. Dates cycled from 26 to 10 December 2026, excluding the evaluation date of 27 December. The training set SHA-256 was `4abb414a1f70d34cab07b5b275f57f31a82e22a01724c16e4f5c437f6b9caa16`. The v3 tokenizer learned 1,440 IDs from those conversations alone. The run used three layers, width 96, four query heads, two KV heads, batch size 12, assistant-only loss, seed 42, initial learning rate 0.0015 and 1,200 updates. The context window describes capacity only.
 
 The signed-in test verified 100/100 streamed answers against stored text and the checkpoint digest. The decoder matched one speed substitution out of the 100 engineering questions. None of the 111 held-out Python prompts passed the restricted arithmetic-expression checker. That checker compares simple functions without running generated code. These templated questions reuse task families and expected answers across phrasings. They cannot establish research or repository-level coding ability.
+
+### Paired search-off prompt replay
+
+The original training wrapper omitted the workspace's final sentence about offline search. To isolate that difference, we continued the same native parent twice for 360 updates each. One run kept the original prefix. The other appended `SEARCH_OFF_NOTICE` to the system message of every training row. Both reused the parent's tokenizer, batch size 12, initial learning rate 0.0008 and batch seed 157. The 50,027 supervised targets and row order matched. The order digest was `9ee43df77ac210084f61eea47b34720eab9c8157cbfa0060ebee925c6dd39b01`. Dropout can still consume different random numbers as input lengths change.
+
+| CPU decoder | Signed-in engineering | Restricted Python | Knowledge and instructions | Distinct replies on those 100 items |
+| --- | ---: | ---: | ---: | ---: |
+| Original v3 pilot | 1/100 | 0/111 | 0/100 | 93 |
+| Continue with original prefix | 1/100 | 0/111 | 0/100 | 89 |
+| Continue with search-off notice | 1/100 | 0/111 | 0/100 | 61 |
+
+The continuation digests were `0cc45b8de9450936e92d1cfb1497dd34f8b15c772e9460227be586d6b5749294` for the control and `008624707f5ddf391c29abc47d9b01a3d18d7f1c96ec56d68f723094cd30dc82` for the changed prefix. The engineering panel used the same 100 questions with search off, a fresh conversation per test and 68 distinct expected substitutions. All 300 replies matched their saved text and model identities. The Python prompts come from the Python and affine groups of `nivo_transfer.probe_sets()`. All runs used 48 output IDs. Adding the notice gave no measured benefit.
+
+At revision `0a2d027`, before importing the new tokenizer changes from main, the full diagnostic bank returned all 310 turns per decoder with no history drops. Each decoder passed 0 of 190 scorable tasks. The other 20 required unavailable Docker workers. The strict checkpoint preflight stopped with exit code 2. The 100 knowledge and instruction items are included in the bank. A separate rerun of those 100 items with the updated tokenizer preserved both original v2 and v3 results above. The fingerprints in the earlier table refer to that rerun.
+
+These small pilots are independent of the [multilingual instruction checkpoints](NIVO_INSTRUCTIONS.md) on main. No production weights changed.
 
 ## Paired decoder check on a broader task set
 
