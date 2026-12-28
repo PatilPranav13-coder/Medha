@@ -10,6 +10,8 @@ The [list, equation and dialogue experiment](../docs/NIVO_TRANSFER_RESULTS.md) c
 
 The [100-layer Nivaru checkpoint](../docs/NIVO_100_LAYERS.md) expands the three-block dialogue pilot to 100 independently trained Transformer blocks. The original experiment and artifact identifiers retain the previous Nivo name. See the controlled depth comparison, multilingual recall results and CPU costs before choosing a checkpoint.
 
+The [multilingual Nivaru continuation](../docs/NIVARU_LOCAL_RECALL.md) trains the final two blocks and two copy mechanisms, tests rephrased and local-script instructions and measures CPU latency across eight languages.
+
 ## Tokenization
 
 The [native tokenizer guide](../docs/NIVO_TOKENIZER.md) covers version selection, checkpoint compatibility, protected roles, and the CPU benchmark.
