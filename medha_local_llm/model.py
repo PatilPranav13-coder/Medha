@@ -22,12 +22,14 @@ try:  # Support both package use and the documented local unittest discovery com
     from .word_pointer import VERSION as POINTER_VERSION, WordPointer
     from .span_pointer import VERSION as SPAN_VERSION, SpanPointer
     from .field_pointer import VERSION as FIELD_VERSION, FieldPointer
+    from .recovery_pointer import VERSION as RECOVERY_VERSION, RecoveryPointer
     from .cpu_decode import CPUDecoder
 except ImportError:  # pragma: no cover - exercised only when run from this folder.
     from tokenizer import ByteBPETokenizer
     from word_pointer import VERSION as POINTER_VERSION, WordPointer
     from span_pointer import VERSION as SPAN_VERSION, SpanPointer
     from field_pointer import VERSION as FIELD_VERSION, FieldPointer
+    from recovery_pointer import VERSION as RECOVERY_VERSION, RecoveryPointer
     from cpu_decode import CPUDecoder
 
 CHECKPOINT_VERSION = 2
@@ -488,7 +490,9 @@ def save_checkpoint(
     if model.word_pointer is not None:
         if model.word_pointer.vocab.state() != tokenizer.state():
             raise ValueError("Word pointer vocabulary mismatch.")
-        if isinstance(model.word_pointer, FieldPointer):
+        if isinstance(model.word_pointer, RecoveryPointer):
+            payload["word_pointer_version"] = RECOVERY_VERSION
+        elif isinstance(model.word_pointer, FieldPointer):
             payload["word_pointer_version"] = FIELD_VERSION
         elif isinstance(model.word_pointer, SpanPointer):
             payload["word_pointer_version"] = SPAN_VERSION
@@ -521,7 +525,12 @@ def load_checkpoint(path: Path, device: torch.device | str) -> tuple[MedhaTransf
         raise ValueError("Tokenizer vocabulary does not match the model configuration.")
     if "word_pointer_version" in state:
         version = state["word_pointer_version"]
-        readouts = {POINTER_VERSION: WordPointer, SPAN_VERSION: SpanPointer, FIELD_VERSION: FieldPointer}
+        readouts = {
+            POINTER_VERSION: WordPointer,
+            SPAN_VERSION: SpanPointer,
+            FIELD_VERSION: FieldPointer,
+            RECOVERY_VERSION: RecoveryPointer,
+        }
         if type(version) is not int or version not in readouts or tokenizer.version != 3:
             raise ValueError("Unsupported word pointer checkpoint.")
         model.word_pointer = readouts[version](tokenizer).to(device)

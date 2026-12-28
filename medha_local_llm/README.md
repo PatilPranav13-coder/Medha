@@ -64,3 +64,5 @@ included.
 ### Coding pilot
 
 The native CPU coding pilot trains on original fixtures and records functional baseline and post-training scores. See [reproduction, catalogue provenance and acceptance limits](../docs/MEDHA_CODING_PILOT.md).
+
+The [100-layer recovery experiment](../docs/NIVARU_RECOVERY.md) continues the local recall checkpoint with an update for list programs and separate English preference, comparison and arithmetic components. It includes offline reproduction and evaluation commands.
