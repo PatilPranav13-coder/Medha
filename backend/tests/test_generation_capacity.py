@@ -216,7 +216,10 @@ def test_stream_failure_releases_capacity_and_generation_claim(signed_in: TestCl
     assert gate.occupancy == (0, 0)
 
 
-def test_disconnect_before_first_token_closes_request_and_frees_slot(signed_in: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("regenerate", [False, True])
+def test_disconnect_before_first_token_closes_request_and_frees_slot(
+    signed_in: TestClient, monkeypatch: pytest.MonkeyPatch, regenerate: bool,
+) -> None:
     gate = GenerationCapacity(1, 0, 1)
     monkeypatch.setattr(conversations, "generation_capacity", gate)
     started, stopped = asyncio.Event(), asyncio.Event()
@@ -236,13 +239,18 @@ def test_disconnect_before_first_token_closes_request_and_frees_slot(signed_in: 
         finally:
             stopped.set()
 
+    messages = path = new_chat(signed_in)
+    if regenerate:
+        monkeypatch.setattr(conversations, "stream_chat", fixed_answer)
+        signed_in.post(messages, json={"content": "Question"}).raise_for_status()
+        original = signed_in.get(messages).json()
+        path = f"{messages}/{original[1]['id']}/regenerate"
     monkeypatch.setattr(conversations, "stream_chat", slow)
-    path = new_chat(signed_in)
     cookie = signed_in.cookies.get("medha_session")
     monkeypatch.setitem(signed_in.app.dependency_overrides, get_db, observed_db)
 
     async def exercise() -> None:
-        body = json.dumps({"content": "Question"}).encode()
+        body = json.dumps({} if regenerate else {"content": "Question"}).encode()
         scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.4"}, "http_version": "1.1",
                  "method": "POST", "scheme": "http", "path": path, "raw_path": path.encode(), "root_path": "",
                  "query_string": b"", "client": ("localhost", 1234), "server": ("testserver", 80),
@@ -265,6 +273,9 @@ def test_disconnect_before_first_token_closes_request_and_frees_slot(signed_in: 
         assert stopped.is_set()
     asyncio.run(exercise())
     assert gate.occupancy == (0, 0)
-    assert [row["role"] for row in signed_in.get(path).json()] == ["user"]
+    if regenerate:
+        assert signed_in.get(messages).json() == original
+    else:
+        assert [row["role"] for row in signed_in.get(messages).json()] == ["user"]
     with SessionLocal() as db:
         assert db.get(Conversation, path.split("/")[3]).active_generation_id is None

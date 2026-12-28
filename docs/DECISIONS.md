@@ -301,6 +301,12 @@ Keep private note contents collapsed until opened. Filter the personal and curre
 
 Use the effective sharing settings for the search indicator. A saved preference for web search must stay off while the user enters a memory command.
 
+## INT-02 reply order and App Developer previews
+
+Regeneration replaces the answer next to its original question. Keep the existing answer until the replacement, attachments and receipts can commit together. Preserve the order by timestamp and ID, use a new answer ID, and reconnect the saved summary pair. When tied timestamps leave no room for a replacement, return 409 and keep the transcript intact. A failed generation must leave the earlier answer available.
+
+The first App Developer plan may use a previewed project fact only while its label and text still match. Document references must also match the original filename, page and unique passage at the reviewed position. Store fingerprints in the existing private task record and omit them from public receipts. Discard optional evidence that changed, disappeared or came from an older unbound preview. The user can preview again to include current evidence.
+
 ## INT-02 build evidence
 
 Show a completed build as verified only when its recorded checks and platform builds passed and its source archive still matches the recorded SHA-256 digest. Apply the same test before using code in project history. A missing or changed archive leaves the original run intact and makes the task receipt report missing build evidence. No rebuild runs automatically.

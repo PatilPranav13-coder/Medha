@@ -18,21 +18,25 @@ from app.intelligence.models import IntelligenceTask
 from app.intelligence.records import Candidate, Context, collect, compress
 from app.intelligence.routing import RouteUnavailable, select_profile
 from app.models import Document, DocumentChunk, Project, User
+from app.services.retrieval import passage_fingerprint
 
 
 def _documents(db: Session, reviewed: Context, run: FactoryRun) -> list[Candidate]:
     results = []
     for ref in reviewed.items:
-        if ref.origin != "document" or not ref.chunk:
+        if ref.origin != "document" or not ref.chunk or not ref.preview_sha256:
             continue
-        hit = db.execute(select(DocumentChunk.content, Document.filename)
+        # A document position is only usable if it still has one unambiguous match.
+        hits = db.execute(select(DocumentChunk.content, Document.filename, DocumentChunk.page_number)
             .join(Document, Document.id == DocumentChunk.document_id)
             .where(Document.user_id == run.user_id, Document.project_id == run.project_id,
                    DocumentChunk.user_id == run.user_id, DocumentChunk.project_id == run.project_id,
-                   DocumentChunk.document_id == ref.record_id, DocumentChunk.chunk_index == ref.chunk - 1)).first()
-        if hit:
-            text, name = clean(db, list(hit))
-            results.append(Candidate(ref, text, f"{name} chunk {ref.chunk}"))
+                   DocumentChunk.document_id == ref.record_id, DocumentChunk.chunk_index == ref.chunk - 1)
+            .limit(2)).all()
+        if len(hits) != 1 or passage_fingerprint(*hits[0]) != ref.preview_sha256:
+            continue
+        text, name = clean(db, list(hits[0][:2]))
+        results.append(Candidate(ref, text, f"{name} chunk {ref.chunk}"))
     return results
 
 
@@ -57,9 +61,10 @@ def attach(db: Session, run: FactoryRun, payload: dict) -> None:
     if not project or not profile or task.routing.get("model_profile") != profile.id:
         return
     reviewed = Context.model_validate(task.context_refs)
-    allowed = {(item.origin, item.record_id, item.kind) for item in reviewed.items}
+    # Older receipts remain readable. Missing pins cannot authorize new planner input.
+    allowed = {(item.origin, item.record_id, item.kind, item.preview_sha256) for item in reviewed.items}
     candidates, conflicts = collect(db, db.get(User, run.user_id), project, run.description, factory=True)
-    candidates = [c for c in candidates if (c.ref.origin, c.ref.record_id, c.ref.kind) in allowed]
+    candidates = [c for c in candidates if (c.ref.origin, c.ref.record_id, c.ref.kind, c.fingerprint()) in allowed]
     candidates += _documents(db, reviewed, run)
     selected = Context(project_id=project.id, stage="selected", conflicts=conflicts)
     # Keep full output capacity. Use the exact gateway estimator, including

@@ -6,13 +6,13 @@ import asyncio
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from threading import Event
 from typing import Annotated, Any, Literal, Protocol
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import delete, or_, select, tuple_, update
 from sqlalchemy.orm import Session, selectinload
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
@@ -58,6 +58,14 @@ class LocalReply:
     name: str
     provider: str
     version: str
+
+
+@dataclass(frozen=True)
+class ReplySlot:
+    """Replace a particular answer only after its successor is ready to save."""
+    original_id: str
+    original_time: datetime
+    replacement_time: datetime
 
 
 class TurnBackend(Protocol):
@@ -107,10 +115,10 @@ def _web_mode(body: MessageCreate | ResendOptions | None) -> str:
     return body.search_mode or ("always" if body.web_search else "off")
 
 
-def _recent_history(db: Session, conversation_id: str, before: datetime | None = None) -> list[Message]:
+def _recent_history(db: Session, conversation_id: str, before: Message | None = None) -> list[Message]:
     query = select(Message).where(Message.conversation_id == conversation_id)
     if before is not None:
-        query = query.where(Message.created_at < before)
+        query = query.where(tuple_(Message.created_at, Message.id) < (before.created_at, before.id))
     # Bound database work independently of how many short turns the model can fit.
     rows = list(db.scalars(query.order_by(Message.created_at.desc(), Message.id.desc()).limit(HISTORY_ROWS)))
     rows.reverse()
@@ -439,6 +447,7 @@ def _turn_events(
     backend: TurnBackend | None = None,
     on_save: Callable[[Session, str], None] | None = None,
     after_save: Callable[[], Awaitable[None]] | None = None,
+    regenerating: ReplySlot | None = None,
 ) -> PreparedStream:
     saved = False
     sources = context.sources
@@ -506,7 +515,7 @@ def _turn_events(
         )
         try:
             assistant_id = await run_in_threadpool(
-                _save_answer, assistant, user_id, generation_id, user_message_id, content, on_save
+                _save_answer, assistant, user_id, generation_id, user_message_id, content, on_save, regenerating
             )
         except HTTPException as exc:
             if exc.status_code != 409:
@@ -536,10 +545,12 @@ def _turn_events(
 
 
 def _save_answer(assistant: Message, user_id: str, generation_id: str, question_id: str, question: str,
-                 on_save: Callable[[Session, str], None] | None = None) -> str | None:
+                 on_save: Callable[[Session, str], None] | None = None,
+                 regenerating: ReplySlot | None = None) -> str | None:
     with SessionLocal.begin() as db:
         question_unchanged = select(Message.id).where(
-            Message.id == question_id, Message.conversation_id == assistant.conversation_id, Message.content == question
+            Message.id == question_id, Message.conversation_id == assistant.conversation_id,
+            Message.role == "user", Message.content == question
         ).exists()
         claimed = db.execute(update(Conversation).where(
             Conversation.id == assistant.conversation_id, Conversation.user_id == user_id,
@@ -547,8 +558,27 @@ def _save_answer(assistant: Message, user_id: str, generation_id: str, question_
         ).values(active_generation_id=None, updated_at=utc_now()))
         if claimed.rowcount != 1:
             return None
+        if regenerating is not None:
+            # Delete and create the replacement in the same transaction as
+            # its receipts. A failed stream or rejected receipt keeps the original.
+            removed = db.execute(delete(Message).where(
+                Message.id == regenerating.original_id, Message.role == "assistant",
+                Message.conversation_id == assistant.conversation_id,
+                Message.created_at == regenerating.original_time,
+            ))
+            if removed.rowcount != 1:
+                raise HTTPException(409, "The original reply changed.")
+            assistant.created_at = regenerating.replacement_time
         db.add(assistant)
         db.flush()
+        if regenerating is not None:
+            # The summary stores user statements, each paired with a live
+            # answer. Preserve selections older than the rolling scan window.
+            state = db.get(ConversationSummary, assistant.conversation_id)
+            pair = [question_id, regenerating.original_id]
+            if state and pair in state.pairs:
+                state.pairs = [[question_id, assistant.id] if p == pair else p for p in state.pairs]
+                state.updated_at = utc_now()
         try:
             record_attachments(db, assistant, user_id)
         except AttachmentMismatch as exc:
@@ -712,7 +742,7 @@ async def _start_turn(
     on_save: Callable[[Session, str], None] | None = None,
     extractive_only: bool = False,
     receipt: Context | None = None,
-    regenerating: bool = False,
+    regenerating: ReplySlot | None = None,
 ) -> TurnStream:
     deadline = time.monotonic() + 12
     category = classify_message(content)
@@ -826,7 +856,8 @@ async def _start_turn(
         try:
             question_id = await run_in_threadpool(write_claim)
             return _turn_events(conversation_id, user_id, question_id, content, model_name, context,
-                                generation_id, evidence_requested, deadline, local_reply, slot, backend, on_save, after_save)
+                                generation_id, evidence_requested, deadline, local_reply, slot, backend, on_save,
+                                after_save, regenerating)
         except BaseException:
             if slot is not None:
                 slot.release()
@@ -890,8 +921,11 @@ async def resend_edited_message(
     if not user_message:
         raise HTTPException(status_code=404, detail="User message not found.")
     requested_model = body.model_name or conversation.model_name or None
-    later_messages = db.scalars(select(Message).where(Message.conversation_id == conversation_id, Message.created_at > user_message.created_at)).all()
-    history = _recent_history(db, conversation_id, user_message.created_at)
+    later_messages = db.scalars(select(Message).where(
+        Message.conversation_id == conversation_id,
+        tuple_(Message.created_at, Message.id) > (user_message.created_at, user_message.id),
+    )).all()
+    history = _recent_history(db, conversation_id, user_message)
     return await _start_turn(
         conversation,
         user,
@@ -914,17 +948,32 @@ async def regenerate_response(conversation_id: str, message_id: str, db: Session
     assistant = db.scalar(select(Message).where(Message.id == message_id, Message.conversation_id == conversation_id, Message.role == "assistant"))
     if not assistant:
         raise HTTPException(status_code=404, detail="Assistant response not found.")
-    previous_user = db.scalar(
-        select(Message).where(Message.conversation_id == conversation_id, Message.role == "user", Message.created_at <= assistant.created_at).order_by(Message.created_at.desc(), Message.id.desc()).limit(1)
-    )
-    if not previous_user:
-        raise HTTPException(status_code=409, detail="No user message is available to regenerate.")
-    requested_model = conversation.model_name or None
-    history = _recent_history(db, conversation_id, previous_user.created_at)
-    prompt = previous_user.content
-    user_message_id = previous_user.id
+    # Use the transcript's exact ordering. Skipping over an intervening
+    # assistant could send the wrong question back to the model or to search.
+    previous_user = db.scalar(select(Message).where(
+        Message.conversation_id == conversation_id,
+        tuple_(Message.created_at, Message.id) < (assistant.created_at, assistant.id),
+    ).order_by(Message.created_at.desc(), Message.id.desc()).limit(1))
+    if previous_user is None or previous_user.role != "user":
+        raise HTTPException(status_code=409, detail="No adjacent question is available to regenerate.")
+
+    # Receipts require a fresh ID. If the timestamp is tied, that random ID
+    # could reorder the transcript. Use a free microsecond inside this slot.
+    following = db.scalar(select(Message.created_at).where(
+        Message.conversation_id == conversation_id,
+        tuple_(Message.created_at, Message.id) > (assistant.created_at, assistant.id),
+    ).order_by(Message.created_at, Message.id).limit(1))
+    timestamp = assistant.created_at
+    if timestamp == previous_user.created_at:
+        timestamp += timedelta(microseconds=1)
+    elif timestamp == following:
+        timestamp -= timedelta(microseconds=1)
+    if timestamp <= previous_user.created_at or (following is not None and timestamp >= following):
+        raise HTTPException(409, "This reply shares its time with adjacent messages. Resend the question instead.")
+
+    history = _recent_history(db, conversation_id, previous_user)
     return await _start_turn(
-        conversation, user, prompt, conversation.mode, requested_model,
-        _web_mode(body),
-        history, db, user_message_id=user_message_id, replaced_messages=(assistant,), regenerating=True,
+        conversation, user, previous_user.content, conversation.mode, conversation.model_name or None,
+        _web_mode(body), history, db, user_message_id=previous_user.id,
+        regenerating=ReplySlot(assistant.id, assistant.created_at, timestamp),
     )

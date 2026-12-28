@@ -66,7 +66,7 @@ async def preview(db: Session, user: User, body: Intake) -> Receipt:
     refs = await references(db, user.id, options.project_id, body.prompt, task, safety=safety or remember)
     plan = select_plan(db, user.id, task, options, body.prompt, safety=safety)
     row = IntelligenceTask(user_id=user.id, project_id=options.project_id, prompt_hash=fingerprint(body.prompt),
-        classification=task.model_dump(), options=options.model_dump(), context_refs=refs.model_dump(),
+        classification=task.model_dump(), options=options.model_dump(), context_refs=refs.for_storage(),
         routing=plan.model_dump(), status=plan.status, reason=plan.reason)
     db.add(row)
     db.commit()

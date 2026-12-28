@@ -23,8 +23,10 @@ async def references(db: Session, user_id: str, project_id: str | None, prompt: 
     candidates, refs.conflicts = collect(db, user, project, prompt, factory=factory)
     for candidate in candidates:
         if settings.memory_context_tokens or candidate.ref.origin in {"project", "preferences"}:
+            if factory:
+                candidate.ref.preview_sha256 = candidate.fingerprint()
             refs.record(candidate.ref)
     if project_id:
-        for source in await retrieve_context(db, user_id, project_id, prompt, use_semantic=False, limit=5):
+        for source in await retrieve_context(db, user_id, project_id, prompt, use_semantic=False, limit=5, pin=factory):
             refs.document(source)
     return refs
