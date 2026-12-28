@@ -135,3 +135,19 @@ The two middle rows used identical batches and 280,147 supervised targets over 1
 The engineering checks require the exact expression with substituted numbers and a unit, before calculating the answer. Each set covers force, pressure, speed and voltage. The first has 68 distinct target strings. On the second, the numeric run passed 27/48 one-digit and 0/52 two-digit prompts. The app routed 20 personal-measurement prompts to private evidence. Calling the decoder directly on all 100 scored 35. The Python probes use a restricted expression checker for small arithmetic functions.
 
 On the last 100 held-out questions, using the last checkpoint with the same sampler and seeds produced 39 matches with the user question alone and zero with the offline workspace instructions. All 200 generations reached EOS. Preserve the real instructions and privacy routing in future trials. Short-prompt loss alone failed to predict chat quality.
+
+## Two-digit readings with the workspace instructions
+
+The earlier numeric loss could reward a digit of 21 copied from 12. A value in an earlier user question could also attract attention after the user changed it. The corrected loss restricts eligible sources to the current request and matches complete decimal token runs at the same offset. This changes training only. Test the loss separately with `python -m unittest medha_local_llm.tests.test_numeric_copy`.
+
+Starting from the same two-digit pilot, we ran two CPU continuations on identical batches. Both used the current Nivaru instructions, varied dates, short prompts, Engineering and Code modes, and both orders of the same training measurements. Each ran 1,050 updates of ten examples with 133,380 supervised tokens. Within a minibatch the shared prefix was evaluated once with gradients enabled. Loss and gradients were checked against full-prompt training with dropout disabled. The only difference between continuations was which source digits received auxiliary credit.
+
+| Checkpoint | First rendering /100 | Order swapped /100 | Correct both ways /100 |
+| --- | ---: | ---: | ---: |
+| Parent | 0 | 0 | 0 |
+| Previous digit rule | 89 | 89 | 84 |
+| Current-turn whole runs | 88 | 90 | 80 |
+
+We froze 100 distinct pairs of two-digit inputs before training, using 31 values absent from the pilot training and validation measurements. Each of four topics had 25 examples. Swapping the presentation order preserved the correct expression, including the order of division. All 600 responses used the native decoder in fresh signed-in Engineering chats with search disabled. The streamed text, saved text, system prompt and model receipts were checked. See [aggregate measurements and digests](evidence/native-numeric-runs.json).
+
+The new training mixture improved substitution on these four formula families. Both continuations got 178/200 overall and the control was more consistent across word orders. These data give no evidence of higher accuracy from the alignment correction itself. This panel checks exact substitution with units before arithmetic. It cannot qualify a checkpoint for general chat or engineering calculations.

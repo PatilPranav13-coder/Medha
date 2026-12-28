@@ -19,18 +19,39 @@ def decimal_ids(tokenizer: ByteBPETokenizer, device: torch.device) -> Tensor:
     return torch.tensor(flags, device=device, dtype=torch.bool)
 
 
+def _run_keys(tokens: Tensor, digits: Tensor) -> Tensor:
+    """Identify a token by the entire digit run and its offset within it."""
+    width = tokens.size(1)
+    positions = torch.arange(width, device=tokens.device)
+    starts = digits & ~torch.nn.functional.pad(digits[:, :-1], (1, 0), value=False)
+    offsets = positions - torch.where(starts, positions, 0).cummax(1).values
+
+    # Compare token sequences exactly, including leading zeros. Construct one
+    # row per run, never an integer conversion or a potentially colliding hash.
+    # The caller already limits the quadratic alignment work to 512 positions.
+    index = starts.flatten().cumsum(0).view_as(tokens)
+    runs = tokens.new_full((starts.nonzero().size(0) + 1, width), -1)
+    runs[index[digits], offsets[digits]] = tokens[digits]
+    _, classes = torch.unique(runs, dim=0, return_inverse=True)
+    return classes[index] * width + offsets
+
+
 def links(x: Tensor, y: Tensor, decimals: Tensor, tokenizer: ByteBPETokenizer) -> Tensor:
-    """Identify earlier user digits that match the next supervised assistant ID."""
+    """Align assistant digits to the same run in the current user turn."""
     ids = tokenizer.special_token_ids
-    # The last contiguous block of IDs in the vocabulary is reserved for roles
-    # and controls. Literal tag text can never enter this range.
     positions = torch.arange(x.size(1), device=x.device)
     markers = torch.where(x >= tokenizer.pad_token_id, positions, 0)
     role = x.gather(1, markers.cummax(dim=1).values)
-    user = role.eq(ids["<user>"])
+    user = role.eq(ids["<user>"]) & decimals[x]
     answer = role.eq(ids["<assistant>"]) & y.ge(0) & decimals[y.clamp_min(0)]
-    matching = x[:, None, :].eq(y[:, :, None])
-    return (matching & answer[:, :, None] & user[:, None, :]).tril()
+
+    # A tool exchange belongs to the latest user request. An older request
+    # with the same digits must not supervise the new answer.
+    turn = x.eq(ids["<user>"]).cumsum(dim=1)
+    eligible = answer[:, :, None] & user[:, None, :]
+    eligible &= turn[:, :, None].eq(turn[:, None, :])
+    source, target = _run_keys(torch.cat((x, y)), torch.cat((user, answer))).chunk(2)
+    return (eligible & target[:, :, None].eq(source[:, None, :])).tril()
 
 
 def aligned_loss(

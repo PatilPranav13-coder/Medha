@@ -442,3 +442,7 @@ A workspace transcript can start with a system instruction and can interleave to
 Hash and load the same open checkpoint in the transfer, numeric and language evaluators. A change detected while loading aborts the measurement. A later file replacement must leave the whole instruction audit on its original in-memory model, including dialogue with generated history. Check the language corpus digest on both sides of scoring. These checks bind local evidence to its inputs. They cannot establish the trustworthiness of a downloaded model.
 
 A failed SQL or markup checker must leave a task unscored and block the release gate. Invalid submissions still receive a negative verdict when the worker completes normally. Keep the draft engine's word pointer in the native benchmark fingerprint so results cannot be compared across silent changes to decoding.
+
+## Numeric supervision in multi-turn chat
+
+When the tokenizer separates digits, a single token can refer to different measurements or a different place within one measurement. Train the auxiliary attention head only on identical contiguous sequences of decimal tokens at the same offset, within the current user turn. Preserve every occurrence of a repeated number. Intervening tool results remain excluded, and generated values without a matching run keep the ordinary language loss alone. This check covers token runs, so punctuation separates the components of a fraction or decimal. It does not verify arithmetic or change decoding. Existing checkpoints must be evaluated separately from further training.
