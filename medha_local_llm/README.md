@@ -1,4 +1,4 @@
-# Nivo's from-scratch research model
+# Nivaru's from-scratch research model
 
 See [native training and compatibility](../docs/NATIVE_TRAINING.md) for 32-bit token streams, tokenizer compatibility, document isolation, assistant-only supervision and CPU measurements.
 
@@ -7,6 +7,10 @@ The [unified native model](../docs/UNIFIED_NATIVE_MODEL.md) combines three nativ
 This folder contains an experimental decoder-only Transformer trained from random initialization. Its byte-level BPE tokenizer, RoPE, RMSNorm, SwiGLU, grouped-query attention, KV cache, and versioned checkpoint format are learning and research code. The native CPU experiments use temporary research models and leave the deployed assistant unchanged.
 
 The [instruction-following pilot](../docs/NIVO_INSTRUCTIONS.md) continues the decimal model from the numbers experiment. Its evaluation includes eight languages, Python paraphrases and conversations replayed with the model's own replies.
+
+The [list, equation and dialogue experiment](../docs/NIVO_TRANSFER_RESULTS.md) continues the refined weights. It includes frozen list tasks, reversed engineering measurements, localized tutoring and three-turn name changes.
+
+The [100-layer Nivaru checkpoint](../docs/NIVO_100_LAYERS.md) expands the three-block dialogue pilot to 100 independently trained Transformer blocks. The original experiment and artifact identifiers retain the previous Nivaru name. See the controlled depth comparison, multilingual recall results and CPU costs before choosing a checkpoint.
 
 ## Tokenization
 
@@ -19,7 +23,7 @@ Use Python 3.11+ and install requirements.txt from the repository root. To run t
     cd medha_local_llm
     python -m unittest discover -s tests
 
-For the licensed data pipeline, validation, pretrained pilot and conversation continuation see [Nivo training and evaluation](../docs/NIVO_NUMBERS.md).
+For the licensed data pipeline, validation, pretrained pilot and conversation continuation see [Nivaru training and evaluation](../docs/NIVO_NUMBERS.md).
 
 The bundled nine conversations support a short installation check. Run the following command only for that purpose.
 
@@ -28,7 +32,7 @@ cd ..
 python -m medha_local_llm.train --tokenizer-version 3 --steps 25 --checkpoint reports/nivo-chat.pt
 ```
 
-The supervised chat trainer accepts complete User/Nivo pairs, historical Medha replies and explicitly authored chat JSONL with `--format jsonl`. Never feed it unreviewed user conversations. It refuses to replace a checkpoint unless `--overwrite` is set. New training uses tokenizer v3. The [coding and equations experiment](../docs/NIVO_TRANSFER.md) describes how to continue the [v3 pilot](../docs/NIVO_TOKENIZER_V3.md) without replacing it. The [v2 experiment](../docs/NIVO_CHAT_PILOT.md) documents the older checkpoint.
+The supervised chat trainer accepts complete User/Nivaru pairs, historical Nivaru and Medha replies and explicitly authored chat JSONL with `--format jsonl`. Never feed it unreviewed user conversations. It refuses to replace a checkpoint unless `--overwrite` is set. New training uses tokenizer v3. The [coding and equations experiment](../docs/NIVO_TRANSFER.md) describes how to continue the [v3 pilot](../docs/NIVO_TOKENIZER_V3.md) without replacing it. The [v2 experiment](../docs/NIVO_CHAT_PILOT.md) documents the older checkpoint.
 
 The development server loads a checkpoint from checkpoints/medha.pt (or MEDHA_EXPERIMENTAL_CHECKPOINT) and serves the small demo UI:
 
@@ -41,13 +45,13 @@ Only train on text you own, text with a compatible licence, or material you have
 
 ## Native one-billion-parameter track
 
-The [Nivo 1B research runbook](../docs/MEDHA_1B_RESEARCH.md) prepares approved starter-pack records, builds a native tokenizer, and trains the existing architecture from random initialization with resumable checkpoints. It is separate from the toy chat trainer above and does not supply trained weights.
+The [Nivaru 1B research runbook](../docs/MEDHA_1B_RESEARCH.md) prepares approved starter-pack records, builds a native tokenizer, and trains the existing architecture from random initialization with resumable checkpoints. It is separate from the toy chat trainer above and does not supply trained weights.
 
 Before attempting a 1B run, use the [Phase 4 pretraining preflight](../docs/PHASE4_PRETRAINING_PREFLIGHT.md) to verify the token artifact and inspect the target CUDA device's static memory floor. Use [Phase 5 run telemetry](../docs/PHASE5_PRETRAINING_TELEMETRY.md) to record pilot loss, throughput, CUDA memory and checkpoint measurements. A passing preflight still requires a short monitored pilot.
 
 ## Native one-trillion-parameter design
 
-The separate [Nivo 1T design](../docs/MEDHA_1T_RESEARCH.md) verifies about one trillion unique dense parameters without allocating weights and estimates a sharded state floor. The [distributed training harness](../docs/MEDHA_DISTRIBUTED_TRAINING.md) is for small verification runs. Full 1T training remains unverified.
+The separate [Nivaru 1T design](../docs/MEDHA_1T_RESEARCH.md) verifies about one trillion unique dense parameters without allocating weights and estimates a sharded state floor. The [distributed training harness](../docs/MEDHA_DISTRIBUTED_TRAINING.md) is for small verification runs. Full 1T training remains unverified.
 
 ### Coding pilot
 

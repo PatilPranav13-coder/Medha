@@ -12,7 +12,11 @@ from medha_local_llm.model import load_checkpoint
 from medha_local_llm.nivo_pilot import serialize
 
 
-def continue_pilot(source: Path, out: Path, *, steps: int, rate: float, refine: bool = False) -> dict:
+def continue_pilot(source: Path, out: Path, *, steps: int, rate: float,
+                   refine: bool = False, transfer: bool = False, dialogue: bool = False,
+                   recall: bool = False) -> dict:
+    if sum((refine, transfer, dialogue, recall)) > 1:
+        raise ValueError("Choose only one continuation recipe.")
     if steps < 1:
         raise ValueError("Steps must be positive.")
     before = nivo_transfer.digest(source)
@@ -21,7 +25,14 @@ def continue_pilot(source: Path, out: Path, *, steps: int, rate: float, refine: 
         raise ValueError("Start with a v3 decimal checkpoint.")
     out.mkdir(parents=True, exist_ok=False)
     data, valid, child = out / "train.jsonl", out / "validation.jsonl", out / "nivo-instructions.pt"
-    rows, held = instruction_data.datasets(refine=refine)
+    if recall:
+        from medha_local_llm import recall_data
+        rows, held = recall_data.datasets()
+    elif transfer or dialogue:
+        from medha_local_llm import transfer_data
+        rows, held = transfer_data.dialogue_datasets() if dialogue else transfer_data.datasets()
+    else:
+        rows, held = instruction_data.datasets(refine=refine)
     data.write_bytes(serialize(rows))
     valid.write_bytes(serialize(held))
     train.main(["--warm-start", str(source), "--checkpoint", str(child), "--tokenizer-version", "3",
@@ -45,13 +56,18 @@ def main() -> None:
     action.add_argument("--evaluate", type=Path, help="New aggregate metrics file.")
     parser.add_argument("--steps", type=int, default=1500)
     parser.add_argument("--learning-rate", type=float, default=0.00055)
-    parser.add_argument("--refine", action="store_true", help="Use the focused follow-up recipe.")
+    recipe = parser.add_mutually_exclusive_group()
+    recipe.add_argument("--transfer", action="store_true", help="Rehearse lists, substitutions and multilingual dialogue.")
+    recipe.add_argument("--recall", action="store_true", help="Practice varied word recall and list comparisons.")
+    recipe.add_argument("--dialogue", action="store_true", help="Practice stopping after each reply and recalling context.")
+    recipe.add_argument("--refine", action="store_true", help="Use the focused follow-up recipe.")
     args = parser.parse_args()
-    if args.refine and not args.out:
-        parser.error("--refine requires --out")
+    if (args.refine or args.transfer or args.dialogue or args.recall) and not args.out:
+        parser.error("A training recipe requires --out")
     torch.set_num_threads(1)
     if args.out:
-        result = continue_pilot(args.source, args.out, steps=args.steps, rate=args.learning_rate, refine=args.refine)
+        result = continue_pilot(args.source, args.out, steps=args.steps, rate=args.learning_rate, refine=args.refine,
+                                transfer=args.transfer, dialogue=args.dialogue, recall=args.recall)
         path = args.out / "training.json"
     else:
         path = args.evaluate

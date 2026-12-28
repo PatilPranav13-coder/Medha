@@ -1,6 +1,6 @@
-# Medha dataset starter pack
+# Nivaru dataset starter pack
 
-This folder contains the canonical data formats and ingestion policy for Medha. The complete ZIP is available in the ChatGPT response; this GitHub folder carries the source documentation and JSON Schemas so they can be versioned with the codebase.
+This folder contains the canonical data formats and ingestion policy for Nivaru. The complete ZIP is available in the ChatGPT response; this GitHub folder carries the source documentation and JSON Schemas so they can be versioned with the codebase.
 
 ## Four independent data products
 - **Pretraining:** high-quality raw text/code/math, with domain tags and provenance.

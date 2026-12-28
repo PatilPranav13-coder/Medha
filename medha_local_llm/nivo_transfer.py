@@ -1,4 +1,4 @@
-"""Continue the Nivo v3 pilot on authored Python and formula tasks, offline."""
+"""Continue the Nivaru v3 pilot on authored Python and formula tasks, offline."""
 from __future__ import annotations
 
 import argparse

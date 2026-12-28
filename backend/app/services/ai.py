@@ -34,7 +34,8 @@ def model_catalog() -> dict[str, Any]:
         status = native_status()
         return {
             "provider": "native", "configured": status["configured"],
-            "models": [{"id": model, "name": model} for model in settings.configured_models or ("medha-native",)],
+            "models": [{"id": model, "name": "Nivaru" if model in {"medha-native", "Medha", "Nivo"} else model}
+                       for model in settings.configured_models or ("medha-native",)],
             "native": status,
             "embeddings": {"configured": False, "model": ""},
         }
@@ -65,7 +66,7 @@ def require_model(model_name: str | None = None) -> str:
         raise AIConfigurationError("MEDHA_AI_PROVIDER must be native, ollama or openai-compatible.")
     selected = model_name or catalog[0]
     if selected not in catalog:
-        raise AIConfigurationError("Select a model listed by Nivo's configured model registry.")
+        raise AIConfigurationError("Select a model listed by Nivaru's configured model registry.")
     return selected
 
 
@@ -264,7 +265,7 @@ async def stream_chat(
                         if isinstance(token, str) and token:
                             yield token
     except (httpx.TimeoutException, httpx.ConnectError) as exc:
-        raise AIProviderError("Nivo could not reach the configured model provider. Check its URL and service status.") from exc
+        raise AIProviderError("Nivaru could not reach the configured model provider. Check its URL and service status.") from exc
     except httpx.HTTPError as exc:
         raise AIProviderError("The model provider request failed. Check the provider configuration and logs.") from exc
 

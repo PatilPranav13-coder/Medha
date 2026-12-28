@@ -232,3 +232,12 @@ export function promptContextLabel(message: ContextMessage, streaming: boolean):
   }
   return items.length ? "Prompt included " + items.join(" and ") + "." : "";
 }
+
+// Only rebrand our own legacy provider labels. Keep other model IDs, saved
+// provenance and message text unchanged.
+export function displayModelName(name: string, provider?: string): string {
+  if (provider === "native" && ["medha-native", "Medha", "Nivo"].includes(name)) return "Nivaru";
+  if (provider === "memory" && ["Medha Memory", "Nivo Memory"].includes(name)) return "Nivaru Memory";
+  if (provider === "safety" && ["Medha safety", "Nivo safety"].includes(name)) return "Nivaru safety";
+  return name;
+}

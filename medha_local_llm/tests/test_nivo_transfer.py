@@ -1,4 +1,4 @@
-"""Local regression checks for the Nivo v3 continuation and supervised projection."""
+"""Local regression checks for the Nivaru v3 continuation and supervised projection."""
 import hashlib
 import io
 import tempfile

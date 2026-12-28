@@ -1,4 +1,4 @@
-"""Small decoder-only Transformer used for Nivo's from-scratch research track.
+"""Small decoder-only Transformer used for Nivaru's from-scratch research track.
 
 The model stays deliberately separate from the launch brain. Its architecture is
 useful for learning and experiments, while the production adapter can point at a
@@ -19,8 +19,10 @@ from torch.utils.checkpoint import checkpoint
 
 try:  # Support both package use and the documented local unittest discovery command.
     from .tokenizer import ByteBPETokenizer
+    from .word_pointer import VERSION as POINTER_VERSION, WordPointer
 except ImportError:  # pragma: no cover - exercised only when run from this folder.
     from tokenizer import ByteBPETokenizer
+    from word_pointer import VERSION as POINTER_VERSION, WordPointer
 
 CHECKPOINT_VERSION = 2
 KVCache: TypeAlias = tuple[tuple[Tensor, Tensor], ...]
@@ -284,6 +286,7 @@ class MedhaTransformer(nn.Module):
         super().__init__()
         self.config = config
         self.gradient_checkpointing = False
+        self.word_pointer: WordPointer | None = None
         self.token_embedding = nn.Embedding(config.vocab_size, config.n_embed)
         self.rotary_cache = RotaryCache(config)
         self.blocks = nn.ModuleList(TransformerBlock(config, self.rotary_cache) for _ in range(config.n_layers))
@@ -314,6 +317,7 @@ class MedhaTransformer(nn.Module):
         loss_mask: Tensor | None = None,
         ignore_index: int = -100,
         document_ids: Tensor | None = None,
+        prior_tokens: Tensor | None = None,
     ) -> tuple[Tensor, Tensor | None] | tuple[Tensor, Tensor | None, KVCache]:
         """Predict next tokens, optionally limiting supervision and attention.
 
@@ -344,6 +348,9 @@ class MedhaTransformer(nn.Module):
 
         attention_mask = within_document = None
         if document_ids is not None:
+            # Pointer retrieval reads a whole row and does not honor attention boundaries.
+            if self.word_pointer is not None and not self.training and targets is None:
+                raise ValueError("Word retrieval cannot score packed documents.")
             if past_key_values is not None or cache_position is not None or use_cache:
                 raise ValueError("Packed document attention cannot reuse or return a KV cache.")
             attention_mask, within_document = _document_masks(tokens, document_ids, predicting=targets is not None)
@@ -369,6 +376,15 @@ class MedhaTransformer(nn.Module):
             targets = targets[scored]
             hidden = hidden[scored]
         logits = self.lm_head(self.norm(hidden))
+        # The optional readout is trained separately. The LM objective stays
+        # unchanged. A KV cache stores projections, not the original spelling.
+        if self.word_pointer is not None and not self.training and targets is None:
+            full = tokens
+            if past_len:
+                if prior_tokens is None or prior_tokens.shape != (tokens.size(0), past_len):
+                    raise ValueError("Cached word retrieval requires matching prior_tokens.")
+                full = torch.cat((prior_tokens, tokens), dim=1)
+            logits = self.word_pointer.mix(logits, full, past_len)
         loss = None
         if targets is not None:
             loss = F.cross_entropy(
@@ -457,7 +473,7 @@ class MedhaTransformer(nn.Module):
                     value_buffer[..., :prefix_length, :].copy_(value)
                 logits, _, cache = self(
                     context[:, prefix_length:], past_key_values=cache, use_cache=True,
-                    cache_position=prefix_length,
+                    cache_position=prefix_length, prior_tokens=context[:, :prefix_length],
                 )
             else:
                 result = self(context, use_cache=use_cache)
@@ -515,14 +531,19 @@ class MedhaTransformer(nn.Module):
                             compute_dtype = self.token_embedding.weight.dtype
                             compute_cache = tuple((key.to(dtype=compute_dtype), value.to(dtype=compute_dtype))
                                                    for key, value in cache)
+                        history = None
+                        if self.word_pointer is not None:
+                            start = tokens.size(1) - context.size(1)
+                            history = output[:, start:-1]
                         if static_cache:
                             logits, _, cache = self(
                                 next_token, past_key_values=cache, use_cache=True,
-                                cache_position=cache_position,
+                                cache_position=cache_position, prior_tokens=history,
                             )
                             cache_position += 1
                         else:
-                            logits, _, cache = self(next_token, past_key_values=compute_cache, use_cache=True)
+                            logits, _, cache = self(next_token, past_key_values=compute_cache,
+                                                    use_cache=True, prior_tokens=history)
                         if cache_dtype is not None:
                             cache = tuple((key.to(dtype=cache_dtype), value.to(dtype=cache_dtype))
                                           for key, value in cache)
@@ -551,6 +572,10 @@ def save_checkpoint(
         "tokenizer": tokenizer.state(),
         "model": model.state_dict(),
     }
+    if model.word_pointer is not None:
+        if model.word_pointer.vocab.state() != tokenizer.state():
+            raise ValueError("Word pointer vocabulary mismatch.")
+        payload["word_pointer_version"] = POINTER_VERSION
     if training_state is not None:
         payload["training"] = training_state
     try:
@@ -573,9 +598,13 @@ def load_checkpoint(path: Path | BinaryIO, device: torch.device | str) -> tuple[
         raise ValueError("Checkpoint is missing model configuration or weights.")
     config = ModelConfig(**state["config"])
     model = MedhaTransformer(config).to(device)
-    model.load_state_dict(state["model"], strict=True)
-    model.eval()
     tokenizer = ByteBPETokenizer.from_state(state.get("tokenizer", {}))
     if tokenizer.vocab_size != config.vocab_size:
         raise ValueError("Tokenizer vocabulary does not match the model configuration.")
+    if "word_pointer_version" in state:
+        if state["word_pointer_version"] != POINTER_VERSION or tokenizer.version != 3:
+            raise ValueError("Unsupported word pointer checkpoint.")
+        model.word_pointer = WordPointer(tokenizer).to(device)
+    model.load_state_dict(state["model"], strict=True)
+    model.eval()
     return model, tokenizer
