@@ -72,7 +72,7 @@
 }
 .thread-find [role=status] { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .message-content.search-target { outline: 2px solid var(--accent-strong); outline-offset: 3px; border-radius: 6px; }
-::highlight(medha-match) { background: #ffe084; color: #271c00; }
+::highlight(nivaru-match) { background: #ffe084; color: #271c00; }
 
 /* Keep the tools stationary while a long line scrolls inside the pre. */
 .code-block {

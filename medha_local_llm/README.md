@@ -8,7 +8,7 @@ The [instruction-following pilot](../docs/NIVO_INSTRUCTIONS.md) continues the de
 
 The [list, equation and dialogue experiment](../docs/NIVO_TRANSFER_RESULTS.md) continues the refined weights. It includes frozen list tasks, reversed engineering measurements, localized tutoring and three-turn name changes.
 
-The [100-layer Nivo checkpoint](../docs/NIVO_100_LAYERS.md) expands the three-block dialogue pilot to 100 independently trained Transformer blocks. See the controlled depth comparison, multilingual recall results and CPU costs before choosing a checkpoint.
+The [100-layer Nivaru checkpoint](../docs/NIVO_100_LAYERS.md) expands the three-block dialogue pilot to 100 independently trained Transformer blocks. The original experiment and artifact identifiers retain the previous Nivo name. See the controlled depth comparison, multilingual recall results and CPU costs before choosing a checkpoint.
 
 ## Tokenization
 

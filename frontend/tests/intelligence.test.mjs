@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allowedActions, conversationModel, isRecordId, linkedRecord, taskPath, taskRequest, verificationSummary,
+import { allowedActions, conversationModel, displayModelName, isRecordId, linkedRecord, taskPath, taskRequest, verificationSummary,
   workflowLink } from "../src/lib/intelligence.ts";
 
 const draft = { prompt: "Explain transformers.", project_id: null, search_mode: "off",
@@ -100,4 +100,16 @@ test("only explicit evidence supports a passing claim and citation matches have 
   assert.match(verificationSummary({ kind: "citations", passed: true }), /Claims still need review/);
   assert.match(verificationSummary({ kind: "citations", passed: false }), /No verified citations/);
   assert.doesNotMatch(verificationSummary({ kind: "none", passed: null }), /passed/);
+});
+
+// The label is presentation-only; model IDs used for selection and provenance stay unchanged.
+test("old native and safety labels display the current brand without renaming external models", () => {
+  assert.equal(displayModelName("Medha", "native"), "Nivaru");
+  assert.equal(displayModelName("Nivo", "native"), "Nivaru");
+  assert.equal(displayModelName("medha-native", "native"), "Nivaru");
+  assert.equal(displayModelName("Medha safety", "safety"), "Nivaru safety");
+  assert.equal(displayModelName("Nivo safety", "safety"), "Nivaru safety");
+  assert.equal(displayModelName("Medha", "openai-compatible"), "Medha");
+  assert.equal(displayModelName("Medha", undefined), "Medha");
+  assert.equal(displayModelName("qwen2.5", "native"), "qwen2.5");
 });

@@ -1,4 +1,4 @@
-# Medha coding curriculum
+# Nivaru coding curriculum
 
 This starter covers generation, understanding, debugging, testing, repository engineering, and agentic coding. The bundled fixtures are original synthetic examples. The build replays the 15 exercises and exports candidate records with source provenance and observed verification results. It also exports four separate raw-code examples.
 
@@ -24,4 +24,4 @@ The local replay runs only the bundled fixtures. It is evidence about fixture be
 
 For Stages 2 and 3, the rows expose a candidate ID, task type, prompt, reference answer, and verification history. Use the existing `promote-sft` path after rights approval, independent review and isolated replay. Run external repository patches only through an isolated runner. Assign splits by upstream repository and task family, keeping related prompts, variants and solutions together. The six public smoke examples are excluded from the candidate exports. Because their answers are public, use separate sealed tasks for model evaluation.
 
-The Stage 4 replay is a reference demonstration. A Medha training trajectory needs the identity of the Medha checkpoint and task fixture, a plan visible to the user, recorded tool calls with their outputs and status, the resulting patch, and independent replay of the regression and existing tests. Exclude secrets and private content from trace exports. Keep failed or unverified attempts available for diagnostic review. Approved positive trajectories require verified completion. This starter records zero Medha-generated trajectories.
+The Stage 4 replay is a reference demonstration. A Nivaru training trajectory needs the identity of the Nivaru checkpoint and task fixture, a plan visible to the user, recorded tool calls with their outputs and status, the resulting patch, and independent replay of the regression and existing tests. Exclude secrets and private content from trace exports. Keep failed or unverified attempts available for diagnostic review. Approved positive trajectories require verified completion. This starter records zero Nivaru-generated trajectories.

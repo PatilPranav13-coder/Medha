@@ -42,7 +42,7 @@ import Link from "next/link";
 import { ChatActions, FindInChat } from "./chat-actions";
 import { CodeBlock, CopyButton } from "./code-block";
 import { Brand, Credentials, OrbitArt, Overlay, useVisibleHeight, useWorkspaceLayout } from "./workspace-ui";
-import { conversationModel, isRecordId } from "@/lib/intelligence";
+import { conversationModel, displayModelName, isRecordId } from "@/lib/intelligence";
 import { ProjectAttachment, UploadNotice, fileProblem, fileSize, type UploadState } from "./project-attachment";
 import { supportedFiles } from "../app/library/types";
 import React, { FormEvent, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -1007,7 +1007,7 @@ function MessageRow({
     <article className={`message-row ${isUser ? "from-user" : "from-assistant"}`}>
       <div aria-hidden="true" className={`message-avatar ${isUser ? "user-avatar" : "assistant-avatar"}`}>{isUser ? initial : <Brand iconOnly />}</div>
       <div className="message-main">
-        <div className="message-meta"><strong>{isUser ? "You" : "Nivaru"}</strong>{!isUser && message.model_name && <span>{message.model_name}</span>}<time>{formatDate(message.created_at)}</time>{streaming && <span className="live-label"><span />GENERATING</span>}</div>
+        <div className="message-meta"><strong>{isUser ? "You" : "Nivaru"}</strong>{!isUser && message.model_name && <span title={message.model_name}>{displayModelName(message.model_name, message.model_provider)}</span>}<time>{formatDate(message.created_at)}</time>{streaming && <span className="live-label"><span />GENERATING</span>}</div>
         {editing ? <form className="edit-message-form" onSubmit={(event) => { event.preventDefault(); onResend(draft); setEditing(false); }}><textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={Math.min(10, Math.max(3, draft.split("\n").length))} /><div><button type="button" className="secondary-button" onClick={() => { setEditing(false); setDraft(message.content); }}>Cancel</button><button className="primary-button" disabled={!draft.trim()}><Send size={13} />Save & resend</button></div></form> : <div className={`message-content ${isUser ? "user-content" : "assistant-content"}`}>
           {message.content && message.model_provider === "extractive" ? <div style={{ whiteSpace: "pre-wrap" }}>{citationParts(message.content, message.id, message.sources).map((part, index) => part.href ? <a key={index} href={part.href}>{part.value}</a> : part.value)}</div>
             : message.content ? <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, [remarkCitations, { messageId: message.id, sources: message.sources }]]} rehypePlugins={[rehypeHighlight, rehypeKatex]} components={MARKDOWN_COMPONENTS}>{message.content}</ReactMarkdown>
