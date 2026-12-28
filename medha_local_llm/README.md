@@ -6,7 +6,11 @@ The [unified native model](../docs/UNIFIED_NATIVE_MODEL.md) combines three nativ
 
 This folder contains an experimental decoder-only Transformer trained from random initialization. Its byte-level BPE tokenizer, RoPE, RMSNorm, SwiGLU, grouped-query attention, KV cache, and versioned checkpoint format are learning and research code. The native CPU experiments use temporary research models and leave the deployed assistant unchanged.
 
-The [native tokenizer guide](../docs/NIVO_TOKENIZER.md) covers version selection, checkpoint compatibility, protected roles and CPU measurements.
+The [instruction-following pilot](../docs/NIVO_INSTRUCTIONS.md) continues the decimal model from the numbers experiment. Its evaluation includes eight languages, Python paraphrases and conversations replayed with the model's own replies.
+
+## Tokenization
+
+The [native tokenizer guide](../docs/NIVO_TOKENIZER.md) covers version selection, checkpoint compatibility, protected roles, and the CPU benchmark.
 
 ## Development
 
@@ -15,11 +19,13 @@ Use Python 3.11+ and install requirements.txt from the repository root. To run t
     cd medha_local_llm
     python -m unittest discover -s tests
 
-Train only when intentionally working on the research track:
+For the licensed data pipeline, validation, pretrained pilot and conversation continuation see [Nivo training and evaluation](../docs/NIVO_NUMBERS.md).
+
+The bundled nine conversations support a short installation check. Run the following command only for that purpose.
 
 ```powershell
 cd ..
-python -m medha_local_llm.train --tokenizer-version 3 --steps 2500 --checkpoint reports/nivo-chat.pt
+python -m medha_local_llm.train --tokenizer-version 3 --steps 25 --checkpoint reports/nivo-chat.pt
 ```
 
 The supervised chat trainer accepts complete User/Nivo pairs, historical Medha replies and explicitly authored chat JSONL with `--format jsonl`. Never feed it unreviewed user conversations. It refuses to replace a checkpoint unless `--overwrite` is set. New training uses tokenizer v3. The [coding and equations experiment](../docs/NIVO_TRANSFER.md) describes how to continue the [v3 pilot](../docs/NIVO_TOKENIZER_V3.md) without replacing it. The [v2 experiment](../docs/NIVO_CHAT_PILOT.md) documents the older checkpoint.

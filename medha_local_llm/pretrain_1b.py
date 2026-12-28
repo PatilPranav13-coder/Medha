@@ -157,13 +157,14 @@ def train(args: argparse.Namespace) -> list[dict]:
         raise ValueError("The 1B trainer requires CUDA; use --preset tiny --device cpu for smoke tests.")
     if args.bf16 and (device.type != "cuda" or not torch.cuda.is_bf16_supported()):
         raise ValueError("--bf16 requires a CUDA device that supports bfloat16.")
-    config_limit = research_config().block_size if args.preset == "research-1b" else 128
+    config_limit = research_config().block_size if args.preset == "research-1b" else (512 if args.preset == "pilot" else 128)
     if args.sequence > config_limit:
         raise ValueError(f"Sequence length exceeds preset limit of {config_limit}.")
     tokenizer, datasets, corpus_id = load_dataset(args.data, args.sequence)
     config = research_config() if args.preset == "research-1b" else ModelConfig(
         vocab_size=tokenizer.vocab_size, block_size=args.sequence,
-        n_embed=32, n_heads=4, n_kv_heads=2, n_layers=2, dropout=0.0,
+        n_embed=96 if args.preset == "pilot" else 32, n_heads=4, n_kv_heads=2,
+        n_layers=3 if args.preset == "pilot" else 2, dropout=0.0,
     )
     if config.vocab_size != tokenizer.vocab_size:
         raise ValueError("The 1B preset requires a 32,768-token Nivo-trained tokenizer.")
@@ -418,7 +419,7 @@ def parser(*, distributed: bool = False) -> argparse.ArgumentParser:
     else:
         out.add_argument("--metrics-out", type=Path, help="New JSONL telemetry file; existing files are never overwritten")
         out.add_argument("--export", type=Path, help="Optional model-only checkpoint for evaluation")
-        out.add_argument("--preset", choices=("research-1b", "tiny"), default="research-1b")
+        out.add_argument("--preset", choices=("research-1b", "pilot", "tiny"), default="research-1b")
     out.add_argument("--device", default="cuda")
     out.add_argument("--bf16", action="store_true")
     out.add_argument("--no-activation-checkpointing", action="store_true")

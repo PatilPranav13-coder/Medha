@@ -360,3 +360,21 @@ Use the optional supervised projection in the small chat trainer. Keep all token
 The decoder saw a dated system instruction in signed-in chat that the original pilot never saw during training. Keep that application instruction and the original control recipe. Permit a matched comparison with the same questions and a rotated date in the training prefix. Reserve the evaluation date and keep the entire prefix out of the supervised targets. Check both generated replies and saved messages before drawing conclusions about the workspace.
 
 Give paired runs an independent, opt-in batch seed. Dropout previously changed which rows a run saw when prompt lengths changed. Preserve old experiments by default and store an ordered row-index digest for paired runs. Apply this protocol to the v3 transfer harness as well as the v2 pilot.
+
+## Controlled pretraining and the numeric continuation
+
+Keep two different starting points. The previous v3 pilot measures changes in assistant behavior. The 256-token, 96-wide CPU pretraining experiment measures general-text retention during chat fine-tuning. Both use 8,192 entries but their paired vocabularies are different. Replay checks the full tokenizer state before sampling from the training stream. Use a separate random generator so that replay cannot change the chat batches.
+
+Group paper revisions, source modules and translations of one source key before hashing to partitions. Exclude test rows from BPE, pretraining and model selection. Keep separate numerical validation values and original evaluation questions. Preserve intentional replay weights in earlier experiments by making chat deduplication an option and enabling it in the new recipe. Reject overlapping supervised chat contexts when validation is supplied.
+
+Keep the bundled chat file as an installation check. Limit default exposure to 25 updates of four examples each. Report an explicit size error for messages outside the checkpoint context instead of dropping earlier instructions. Only fresh chat models get the larger default context. See [training and evaluation](NIVO_NUMBERS.md) for evidence and remaining limitations.
+
+Use a checkpoint-specific v3 ASCII digit profile for the follow-up continuation. Persist it explicitly so that chat, evaluation and future warm starts agree. The vocabulary IDs, merge table and all untagged tokenizers keep their original behavior. Test the final model on a separate set of questions written after training stopped.
+
+## Instruction following and rephrasing
+
+Use the previous decimal checkpoint as a fixed parent. Continue with authored multilingual questions, programming variants and multi-turn corrections. No external downloads, user transcripts, tools or answer rewriting are part of this training data. Keep the vocabulary and inference path unchanged. Reserve full prompts, new instruction templates and ten two-digit values for evaluation. Keep four other values for validation.
+
+Report both fixed-history and generated-history results. In the latter, only the model's actual replies can become context. Missing end tokens and overlong conversations count as failures. For number updates, test both presentation orders to expose a last-number shortcut. See [the pilot report](NIVO_INSTRUCTIONS.md) for test boundaries and results.
+
+Keep the first instruction checkpoint as a comparison point. Its failures on updated values motivated an extra short pass with alternate correction wording, both orders of old and new information, and preference changes. Retain a deterministic sample of earlier examples and evaluate both checkpoints on identical cases. Use a separate late wording check after the last update because the earlier checks informed that change.
