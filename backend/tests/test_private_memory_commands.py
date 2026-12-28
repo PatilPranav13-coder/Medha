@@ -148,20 +148,21 @@ def test_conflicts_cannot_save_or_promote_a_project_memory(signed_in, monkeypatc
     path = messages(signed_in, project_id=pid)
     original = conversations._save_answer
 
-    def changed(assistant, owner, generation, question_id, question, on_save):
+    def changed(assistant, owner, generation, question_id, question, on_save, regenerating):
+        assert regenerating is None  # An explicit save must always come from a new turn.
         if failure == "receipt":
             def reject(tx, answer_id):
                 on_save(tx, answer_id)
                 assert tx.scalar(select(Memory.id)) is not None
                 raise HTTPException(409, "Cancelled")
-            return original(assistant, owner, generation, question_id, question, reject)
+            return original(assistant, owner, generation, question_id, question, reject, regenerating)
         with SessionLocal.begin() as db:
             row = db.get(Conversation, assistant.conversation_id)
             if failure == "stale":
                 row.active_generation_id = None
             else:
                 row.project_id = None
-        return original(assistant, owner, generation, question_id, question, on_save)
+        return original(assistant, owner, generation, question_id, question, on_save, regenerating)
 
     monkeypatch.setattr(conversations, "_save_answer", changed)
     response = signed_in.post(path, json={"content": COMMAND})
