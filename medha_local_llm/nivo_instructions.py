@@ -13,8 +13,9 @@ from medha_local_llm.nivo_pilot import serialize
 
 
 def continue_pilot(source: Path, out: Path, *, steps: int, rate: float,
-                   refine: bool = False, transfer: bool = False, dialogue: bool = False) -> dict:
-    if sum((refine, transfer, dialogue)) > 1:
+                   refine: bool = False, transfer: bool = False, dialogue: bool = False,
+                   recall: bool = False) -> dict:
+    if sum((refine, transfer, dialogue, recall)) > 1:
         raise ValueError("Choose only one continuation recipe.")
     if steps < 1:
         raise ValueError("Steps must be positive.")
@@ -24,7 +25,10 @@ def continue_pilot(source: Path, out: Path, *, steps: int, rate: float,
         raise ValueError("Start with a v3 decimal checkpoint.")
     out.mkdir(parents=True, exist_ok=False)
     data, valid, child = out / "train.jsonl", out / "validation.jsonl", out / "nivo-instructions.pt"
-    if transfer or dialogue:
+    if recall:
+        from medha_local_llm import recall_data
+        rows, held = recall_data.datasets()
+    elif transfer or dialogue:
         from medha_local_llm import transfer_data
         rows, held = transfer_data.dialogue_datasets() if dialogue else transfer_data.datasets()
     else:
@@ -54,15 +58,16 @@ def main() -> None:
     parser.add_argument("--learning-rate", type=float, default=0.00055)
     recipe = parser.add_mutually_exclusive_group()
     recipe.add_argument("--transfer", action="store_true", help="Rehearse lists, substitutions and multilingual dialogue.")
+    recipe.add_argument("--recall", action="store_true", help="Practice varied word recall and list comparisons.")
     recipe.add_argument("--dialogue", action="store_true", help="Practice stopping after each reply and recalling context.")
     recipe.add_argument("--refine", action="store_true", help="Use the focused follow-up recipe.")
     args = parser.parse_args()
-    if (args.refine or args.transfer or args.dialogue) and not args.out:
+    if (args.refine or args.transfer or args.dialogue or args.recall) and not args.out:
         parser.error("A training recipe requires --out")
     torch.set_num_threads(1)
     if args.out:
         result = continue_pilot(args.source, args.out, steps=args.steps, rate=args.learning_rate, refine=args.refine,
-                                transfer=args.transfer, dialogue=args.dialogue)
+                                transfer=args.transfer, dialogue=args.dialogue, recall=args.recall)
         path = args.out / "training.json"
     else:
         path = args.evaluate
