@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import heapq
+import json
 import math
 import re
 import unicodedata
@@ -307,8 +308,14 @@ def _search_project(db: Session, scope: Select, user_id: str, project_id: str, q
             "embedding_model": settings.embedding_model if method.startswith("hybrid") else None}
 
 
+def passage_fingerprint(content: str, filename: str, page: int | None) -> str:
+    """Bind the exact passage and its original label without retaining private text."""
+    fields = json.dumps([filename, page, content], ensure_ascii=False, separators=(",", ":"))
+    return sha256(fields.encode("utf-8")).hexdigest()
+
+
 async def retrieve_context(db: Session, user_id: str, project_id: str | None, query: str, limit: int = 5,
-                           *, use_semantic: bool = True) -> list[dict[str, str]]:
+                           *, use_semantic: bool = True, pin: bool = False) -> list[dict[str, str]]:
     if not project_id:
         return []
     try:
@@ -337,6 +344,7 @@ async def retrieve_context(db: Session, user_id: str, project_id: str | None, qu
                                                        "chunk": item["chunk"], "page": item["page"] or 1}),
          "document_id": item["document_id"],
          "passage_sha256": sha256(item["passage"].encode("utf-8")).hexdigest(),
+         **({"preview_sha256": passage_fingerprint(item["passage"], item["filename"], item["page"])} if pin else {}),
          "snippet": item["passage"]}
         for item in hits
         if counts[item["document_id"], item["chunk"] - 1] == 1

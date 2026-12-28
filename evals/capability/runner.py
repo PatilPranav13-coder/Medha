@@ -50,7 +50,7 @@ def _complete_bank(rows: list[dict]) -> bool:
 def benchmark_digest(task_list: list[dict], generation: dict, *, native: bool) -> str:
     scoring = {
         name: Path(__file__).with_name(name).read_text(encoding="utf-8")
-        for name in ("runner.py", "inference.py", "checkers.py", "sandbox.py", "bar.json")
+        for name in ("runner.py", "inference.py", "checkers.py", "sandbox.py", "markup.py", "bar.json")
     }
     if native:
         root = Path(__file__).resolve().parents[2]
@@ -87,6 +87,10 @@ def validate_evidence(report: dict[str, Any]) -> None:
                 or row.get("error_type", "") is not None or not isinstance(row.get("checker_note"), str)
                 or "worker unavailable:" in row["checker_note"]):
             raise ValueError("Incomplete, unscorable or invalid task result")
+        if native:
+            trimmed = row.get("turns_with_history_trimmed")
+            if type(trimmed) is not int or not 0 <= trimmed < count or (trimmed and row["passed"]):
+                raise ValueError("Missing or contradictory native history evidence")
         passed[task["category"]] += int(row["passed"])
         totals[task["category"]] += 1
     categories = report.get("categories")
@@ -135,6 +139,9 @@ def run_suite(brain: Brain | NativeCheckpoint, tasks: list[dict] | None = None) 
             if multi:
                 passed = generated.strip() == task["expected"]
                 reason = "" if passed else "final answer did not retain the scripted details"
+                # A lucky final answer cannot demonstrate retention of turns that never reached the decoder.
+                if any(sample.dropped_turns for sample in samples):
+                    passed, reason = False, "native context omitted earlier turns"
             else:
                 passed, reason = check_answer(task, generated)
                 if "worker unavailable:" in reason:
@@ -217,6 +224,8 @@ def _markdown(model: str, report: dict[str, Any], category_bar: dict[str, float]
         lines += ["", f"Received {counts['count']} final answers with {counts['distinct']} distinct texts. "
                   f"The most frequent answer appeared {counts['most_frequent_count']} times."]
     if receipt := report.get("native"):
+        trimmed = sum(row.get("turns_with_history_trimmed", 0) for row in report["results"])
+        lines.append(f"Earlier context was omitted on {trimmed} turns. Affected tasks count as failures.")
         lines += ["", f"Native {receipt['format']} checkpoint `{receipt['checkpoint_sha256']}`",
                   f"Measured in process on {receipt['device']}. The chat server and its queue were bypassed.",
                   f"Mean decoder rate across answered tasks was {report['generated_ids_per_second_mean']:.2f} IDs/s, "

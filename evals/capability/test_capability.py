@@ -252,7 +252,7 @@ class CapabilityTests(unittest.TestCase):
         self.assertTrue(
             check_answer(
                 html_task,
-                '<nav aria-label="Primary navigation"><a>Home</a><a>Research</a></nav>',
+                '<nav aria-label="Primary navigation"><a href="/">Home</a><a href="/r">Research</a></nav>',
             )[0]
         )
         css_task = tasks["code-css-01"]
@@ -299,7 +299,7 @@ class CapabilityTests(unittest.TestCase):
             "firstUnique": "function firstUnique(value) { return [...value].find(ch=>value.indexOf(ch)===value.lastIndexOf(ch)) ?? null; }",
         }
         html = {
-            "code-html-01": '<nav aria-label="Primary navigation"><a>Home</a><a>Research</a></nav>',
+            "code-html-01": '<nav aria-label="Primary navigation"><a href="/">Home</a><a href="/r">Research</a></nav>',
             "code-html-02": '<label>Email address<input type="email" aria-label="Email address"></label>',
             "code-html-03": '<button aria-label="Save draft">Save draft</button>',
             "code-html-04": "<main><h1>Mission status</h1></main>",

@@ -301,6 +301,12 @@ Keep private note contents collapsed until opened. Filter the personal and curre
 
 Use the effective sharing settings for the search indicator. A saved preference for web search must stay off while the user enters a memory command.
 
+## INT-02 reply order and App Developer previews
+
+Regeneration replaces the answer next to its original question. Keep the existing answer until the replacement, attachments and receipts can commit together. Preserve the order by timestamp and ID, use a new answer ID, and reconnect the saved summary pair. When tied timestamps leave no room for a replacement, return 409 and keep the transcript intact. A failed generation must leave the earlier answer available.
+
+The first App Developer plan may use a previewed project fact only while its label and text still match. Document references must also match the original filename, page and unique passage at the reviewed position. Store fingerprints in the existing private task record and omit them from public receipts. Discard optional evidence that changed, disappeared or came from an older unbound preview. The user can preview again to include current evidence.
+
 ## INT-02 build evidence
 
 Show a completed build as verified only when its recorded checks and platform builds passed and its source archive still matches the recorded SHA-256 digest. Apply the same test before using code in project history. A missing or changed archive leaves the original run intact and makes the task receipt report missing build evidence. No rebuild runs automatically.
@@ -382,6 +388,12 @@ A learned formula must pass the arithmetic verifier before the native planner ca
 ## Evidence for permitting a calculation
 
 Keep the [paired scientific classifier](PAIRED_SCIENCE_EVALUATION.md) offline. Count a matched pair as successful only when the complete question is solved and the incomplete twin is declined. The candidate passed more pairs but gave more unsupported answers than the installed system. Do not replace the installed checkpoint or change the default planner.
+
+## Evidence for capability checks
+
+Grade instruction prompts against the constraints they actually state. Verify HTML structure and CSS declarations in bounded offline helpers. A native multi-turn response that lost earlier turns cannot demonstrate retention even if its last string matches. Include the markup helper in the benchmark digest. Regenerate comparisons under the same code and generation policy. Never pool historical and updated scores.
+
+An intentionally constant checkpoint must fail all six categories after answering every turn with both isolated code workers available. Test the report, counts and reason for failure so an infrastructure fault cannot masquerade as a successful negative control.
 
 ## Checkpoint identity during post-training
 

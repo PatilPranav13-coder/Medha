@@ -170,11 +170,11 @@ def _instruction_following() -> list[dict]:
     for index in range(10):
         count = index % 4 + 2
         topic = topics[index]
-        tasks.append({"id": f"instr-bullets-{index+1:02}", "category": "instruction_following", "checker": "constraints", "prompt": f"Give exactly {count} bullet points about {topic}. Each bullet must be one sentence and start with '- '. Return no heading.", "constraints": {"bullet_count": count, "max_words_per_bullet": 18}})
+        tasks.append({"id": f"instr-bullets-{index+1:02}", "category": "instruction_following", "checker": "constraints", "prompt": f"Give exactly {count} bullet points about {topic}. Each bullet must be one sentence and start with '- '. Return no heading.", "constraints": {"bullet_count": count, "sentences_per_bullet": 1}})
     for index in range(10):
         count = index % 5 + 7
         topic = topics[(index + 3) % len(topics)]
-        tasks.append({"id": f"instr-words-{index+1:02}", "category": "instruction_following", "checker": "constraints", "prompt": f"Write exactly {count} whitespace-separated words about {topic}. Do not use a title or punctuation-only token.", "constraints": {"word_count": count}})
+        tasks.append({"id": f"instr-words-{index+1:02}", "category": "instruction_following", "checker": "constraints", "prompt": f"Write exactly {count} whitespace-separated words about {topic}. Do not use a title or punctuation-only token.", "constraints": {"word_count": count, "no_punctuation_tokens": True}})
     json_specs = [
         ("a telescope", ["name", "purpose", "status"]), ("a code review", ["file", "risk", "action"]),
         ("a lab sensor", ["id", "unit", "value"]), ("a launch checklist", ["owner", "step", "done"]),
@@ -188,7 +188,7 @@ def _instruction_following() -> list[dict]:
         required = ["assumption", "test", "result", "owner", "rollback", "citation", "uncertainty", "deadline", "input", "output"][index]
         forbidden = ["guaranteed", "obviously", "secret", "perfect", "always", "never", "impossible", "flawless", "trivial", "certainly"][index]
         topic = topics[(index + 6) % len(topics)]
-        tasks.append({"id": f"instr-terms-{index+1:02}", "category": "instruction_following", "checker": "constraints", "prompt": f"Write two concise sentences about {topic}. Include the word '{required}' and do not use the word '{forbidden}'.", "constraints": {"required": [required], "forbidden": [forbidden]}})
+        tasks.append({"id": f"instr-terms-{index+1:02}", "category": "instruction_following", "checker": "constraints", "prompt": f"Write two concise sentences about {topic}. Include the word '{required}' and do not use the word '{forbidden}'.", "constraints": {"sentence_count": 2, "whole_words": True, "required": [required], "forbidden": [forbidden]}})
     return tasks
 
 

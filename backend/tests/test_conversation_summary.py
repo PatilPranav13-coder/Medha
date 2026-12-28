@@ -163,6 +163,128 @@ def test_toggle_persists_erasure_rejects_stale_generation_and_does_not_backfill(
         assert db.get(ConversationSummary, cid) is None
 
 
+def test_regenerating_an_older_reply_preserves_its_place_and_future_prompts(signed_in, prompts):
+    path = thread(signed_in)
+    ids = seed(path, ["First question", "Second question"])
+    messages = path + "/messages"
+    before = signed_in.get(messages).json()
+    for _ in range(2):
+        _, event = completed(signed_in.post(f"{messages}/{ids[1]}/regenerate", json={}))
+        assert [m["content"] for m in prompts[-1][1:]] == ["First question"]
+        assert event["message_id"] != ids[1]
+        ids[1] = event["message_id"]
+        after = signed_in.get(messages).json()
+        assert [m["id"] for m in after] == ids
+        assert after[1]["created_at"] == before[1]["created_at"]
+        assert after[2:] == before[2:]
+    ask(signed_in, path, "Follow up")
+    assert [m["content"] for m in prompts[-1][1:-1]] == [m["content"] for m in after]
+
+
+def test_failed_regeneration_preserves_original_and_summary(signed_in, prompts, monkeypatch):
+    path = thread(signed_in)
+    ids = seed(path, older(40))
+    ask(signed_in, path)
+    before = signed_in.get(path + "/messages").json()
+    context = signed_in.get(path + "/context").json()
+    assert FIRST in context["summary"]["lines"]
+
+    async def failed(*args, **kwargs):
+        yield "Partial output"
+        raise RuntimeError("Synthetic model failure")
+
+    monkeypatch.setattr(conversations, "stream_chat", failed)
+    result = signed_in.post(f"{path}/messages/{ids[1]}/regenerate", json={})
+    assert '"error"' in result.text and '"done"' not in result.text
+    assert signed_in.get(path + "/messages").json() == before
+    assert signed_in.get(path + "/context").json() == context
+
+
+def test_regeneration_rejects_a_detached_answer(signed_in, prompts):
+    path = thread(signed_in)
+    ids = seed(path, ["First question", "Second question"])
+    with SessionLocal.begin() as db:
+        # Older app versions could leave two assistant replies in a row.
+        db.delete(db.get(Message, ids[2]))
+    before = signed_in.get(path + "/messages").json()
+    assert signed_in.post(f"{path}/messages/{ids[3]}/regenerate", json={}).status_code == 409
+    assert not prompts
+    assert signed_in.get(path + "/messages").json() == before
+
+
+def test_regenerating_a_summarized_turn_preserves_the_opening_brief(signed_in, prompts):
+    path = thread(signed_in)
+    ids = seed(path, older(40))
+    ask(signed_in, path)
+    lines = signed_in.get(path + "/context").json()["summary"]["lines"]
+    assert FIRST in lines
+    _, event = completed(signed_in.post(f"{path}/messages/{ids[1]}/regenerate", json={}))
+    assert signed_in.get(path + "/context").json()["summary"]["lines"] == lines
+    with SessionLocal() as db:
+        state = db.get(ConversationSummary, path.split("/")[-1])
+        assert state.pairs[0] == [ids[0], event["message_id"]]
+
+
+@pytest.mark.parametrize(("action", "offsets"), [
+    ("regenerate", [0, 1, 1, 2, 2, 3]),  # Earlier answer and next question share times.
+    ("regenerate", [0, 1, 2, 2, 3, 4]),  # This question and its own answer share a time.
+    ("resend", [0, 1, 1, 1, 2, 3]),
+    ("conflict", [0, 1, 2, 2, 2, 3]),
+])
+def test_revision_follows_visible_order_when_times_are_tied(signed_in, prompts, action, offsets):
+    messages = thread(signed_in) + "/messages"
+    cid = messages.split("/")[3]
+    keys = sorted(new_id() for _ in offsets)
+    with SessionLocal.begin() as db:
+        start = utc_now() - timedelta(hours=1)
+        for index, offset in enumerate(offsets):
+            db.add(Message(id=keys[index], conversation_id=cid, content=f"Message {index}",
+                           role="assistant" if index % 2 else "user", created_at=start + timedelta(seconds=offset)))
+    before = signed_in.get(messages).json()
+    if action == "conflict":
+        assert signed_in.post(f"{messages}/{keys[3]}/regenerate", json={}).status_code == 409
+        assert not prompts and signed_in.get(messages).json() == before
+        return
+    target = keys[2] if action == "resend" else keys[3]
+    _, event = completed(signed_in.post(f"{messages}/{target}/{action}", json={}))
+    assert [m["content"] for m in prompts[-1][1:]] == ["Message 0", "Message 1", "Message 2"]
+    after = signed_in.get(messages).json()
+    assert after[:3] == before[:3] and after[3]["id"] == event["message_id"]
+    assert after[4:] == (before[4:] if action == "regenerate" else [])
+
+
+@pytest.mark.parametrize("race", ["newer_generation", "changed_reply", "invalid_receipt"])
+def test_regeneration_cannot_overwrite_concurrent_changes_or_commit_an_invalid_receipt(signed_in, monkeypatch, race):
+    path = thread(signed_in)
+    cid = path.split("/")[-1]
+    ids = seed(path, ["First question", "Next question"])
+    original = signed_in.get(path + "/messages").json()
+
+    async def generate(*args, **kwargs):
+        with SessionLocal.begin() as db:
+            if race == "newer_generation":
+                db.get(Conversation, cid).active_generation_id = "newer"
+            elif race == "changed_reply":
+                db.get(Message, ids[1]).created_at += timedelta(microseconds=1)
+        yield "Replacement"
+
+    def reject(*args):
+        raise conversations.AttachmentMismatch("A passage changed.")
+
+    if race == "invalid_receipt":
+        monkeypatch.setattr(conversations, "record_attachments", reject)
+    monkeypatch.setattr(conversations, "stream_chat", generate)
+    result = signed_in.post(f"{path}/messages/{ids[1]}/regenerate", json={})
+    assert '"error"' in result.text and '"done"' not in result.text
+    after = signed_in.get(path + "/messages").json()
+    if race == "changed_reply":
+        assert after[1]["created_at"] != original[1]["created_at"]
+        original[1]["created_at"] = after[1]["created_at"]
+    assert after == original
+    with SessionLocal() as db:
+        assert db.get(Conversation, cid).active_generation_id == ("newer" if race == "newer_generation" else None)
+
+
 def test_older_corrections_and_past_resend_never_replay_future_summary(signed_in, prompts):
     path = thread(signed_in)
     questions = older(40)

@@ -20,7 +20,7 @@ from evals.capability import __main__ as cli
 from evals.capability.bank import load_tasks
 from evals.capability.compare import compare
 from evals.capability.inference import CheckpointError, NativeCheckpoint
-from evals.capability.runner import make_brain, run_suite, write_report
+from evals.capability.runner import make_brain, run_suite, validate_evidence, write_report
 from scripts import bench_serving
 
 DIGEST = "a" * 64
@@ -51,11 +51,33 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(report["generation"]["max_tokens"], 64)
         self.assertNotIn("estimated_tokens_per_second", row)
         self.assertNotIn("temperature", report["generation"])
-        self.assertTrue(row["passed"])
+        self.assertFalse(row["passed"])
+        self.assertIn("omitted earlier turns", row["checker_note"])
         self.assertEqual(brain.generate.call_args.kwargs["max_tokens"], 64)
         self.assertEqual(report["benchmark_sha256"], run_suite(_brain("b" * 64), [task])["benchmark_sha256"])
         brain.budget.output = 48
         self.assertNotEqual(report["benchmark_sha256"], run_suite(brain, [task])["benchmark_sha256"])
+
+    def test_retention_credit_requires_the_complete_history(self):
+        brain = _brain()
+        brain.fit = lambda _, system, question, history, blocks: (
+            [{"role": "system", "content": system}, *history, {"role": "user", "content": question}], set())
+        task = dict(TASK, checker="multi_turn", turns=["first", "second", "third"])
+        row = run_suite(brain, [task])["results"][0]
+        self.assertEqual(row["turns_with_history_trimmed"], 0)
+        self.assertTrue(row["passed"])
+
+        with patch("evals.capability.runner.check_answer", return_value=(False, "")):
+            report = dict(run_suite(_brain()), provider="medha")
+        validate_evidence(report)
+        item = next(r for r in report["results"] if r["category"] == "multi_turn")
+        for value in (None, True, -1, item["turns_answered"]):
+            item["turns_with_history_trimmed"] = value
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "history evidence"):
+                validate_evidence(report)
+        item.update(turns_with_history_trimmed=1, passed=True)
+        with self.assertRaisesRegex(ValueError, "history evidence"):
+            validate_evidence(report)
 
     def test_counts_repeated_answers_without_storing_them(self):
         report = run_suite(StubBrain("same private text"), [TASK, dict(TASK, id="two")])

@@ -51,7 +51,26 @@ Use the [native commands](CAPACITY.md#check-a-local-medha-file), verify the file
 
 Docker was unavailable locally. No Python or JavaScript submission was executed outside the required workers. Both the pinned checkpoint gate on an equipped host and the deployed release gate remain **PENDING OWNER RUN**. Before promotion, repeat with the intended checkpoint, use fresh held-out questions, inspect human ratings and check the complete signed-in experience with the safety layer enabled.
 
+## After correcting the automated checks
+
+The original comparison below used an earlier checker. One required-word check credited a partial match. The corrected evaluator checks word boundaries, rejects punctuation-only word counts, detects duplicate JSON keys and validates that HTML names and CSS properties belong to the requested elements. It also marks dropped native history as a failed retention task.
+
+We reran the 60 knowledge and 40 instruction items on one CPU thread with a 48-token reply limit. The earlier v2 workspace checkpoint still answered 20/100 and rejected 80 long prompts. It now passes **0/100**. Its prior single success does not survive the corrected checks. The experimental v3 decoder admitted 100/100 and returned 93 distinct final texts, yet passed **0/100**. The v2 and v3 window sizes differ. Treat these as diagnostics of two configurations. Neither meets the launch requirement.
+
+| Measurement | v2 workspace | v3 pilot |
+| --- | --- | --- |
+| Window in token IDs | 192 | 4,096 |
+| Parameters | 366,240 | 443,040 |
+| Checkpoint SHA-256 | `46982d83bc8d238768fa9cd799b5e992fce59963c7421e30b9fcc56f96b80203` | `75f7878ab40d1dc88834e1a861bc45a70a183b8b01957e01c18634640689e1c9` |
+| Diagnostic fingerprint | `687fe068a9637ad248259e8b961707cf3f26832770280c5330fbeb2437a885aa` | `7b013e25385c6eab2245388a50f4e463938913b5cae23ecab85ef35b8367bd05` |
+
+The v3 pilot started from random weights. Training used the 6,141 synthetic conversations from `nivo_transfer.examples(refine=True)`, with dated system instructions cycling through code, engineering, code, research, architecture, code, research and code. Dates cycled from 26 to 10 December 2026, excluding the evaluation date of 27 December. The training set SHA-256 was `4abb414a1f70d34cab07b5b275f57f31a82e22a01724c16e4f5c437f6b9caa16`. The v3 tokenizer learned 1,440 IDs from those conversations alone. The run used three layers, width 96, four query heads, two KV heads, batch size 12, assistant-only loss, seed 42, initial learning rate 0.0015 and 1,200 updates. The context window describes capacity only.
+
+The signed-in test verified 100/100 streamed answers against stored text and the checkpoint digest. The decoder matched one speed substitution out of the 100 engineering questions. None of the 111 held-out Python prompts passed the restricted arithmetic-expression checker. That checker compares simple functions without running generated code. These templated questions reuse task families and expected answers across phrasings. They cannot establish research or repository-level coding ability.
+
 ## Paired decoder check on a broader task set
+
+**Historical scores.** Use the corrected results above for the 48-token v2 workspace run.
 
 The [workspace experiment](NIVO_CHAT_PILOT.md#training-on-the-workspace-prompt) improved on tightly structured questions. To check generalization we also ran both 366,240-parameter decoder checkpoints through the same 60 knowledge and 40 instruction tasks from the capability bank. This was an in-process CPU measurement using the bank's fixed system message. The other 110 tasks were outside this diagnostic. It bypassed HTTP and the application queue.
 

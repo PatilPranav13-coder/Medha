@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from hashlib import sha256
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -25,6 +26,8 @@ class Reference(BaseModel):
     chunk: int | None = None
     cost: int = 0
     compressed: bool = False
+    # A private consistency check. Public receipts must not expose hashes of short private facts.
+    preview_sha256: str | None = Field(default=None, exclude=True)
 
 
 class Context(BaseModel):
@@ -36,6 +39,13 @@ class Context(BaseModel):
     stage: Literal["preview", "selected"] = "preview"
     conflicts: int = 0
     budget: int = 0
+
+    def for_storage(self) -> dict:
+        data = self.model_dump()
+        for item, stored in zip(self.items, data["items"], strict=True):
+            if item.preview_sha256:
+                stored["preview_sha256"] = item.preview_sha256
+        return data
 
     def record(self, item: Reference) -> None:
         self.items.append(item)
@@ -51,7 +61,7 @@ class Context(BaseModel):
         url = source.get("url", "")
         if url.startswith(base) and (hit := re.fullmatch(r"([\w-]+)/([1-9]\d*)", url[len(base):])):
             self.record(Reference(kind="technical", origin="document", record_id=hit[1],
-                                  chunk=int(hit[2]), cost=cost))
+                                  chunk=int(hit[2]), cost=cost, preview_sha256=source.get("preview_sha256")))
 
 
 @dataclass(frozen=True)
@@ -59,6 +69,10 @@ class Candidate:
     ref: Reference
     text: str
     label: str
+
+    def fingerprint(self) -> str:
+        fields = json.dumps([self.label, self.text], ensure_ascii=False, separators=(",", ":"))
+        return sha256(fields.encode("utf-8")).hexdigest()
 
     def block(self, query: str, budget: PromptBudget, maximum: int) -> tuple[str, Reference] | None:
         """Shrink the value, never the label, JSON framing or trust boundary."""

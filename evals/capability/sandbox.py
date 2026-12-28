@@ -341,30 +341,9 @@ finally: db.close()
 
 def run_markup_tests(source: str, language: str, task: dict) -> tuple[bool, str]:
     source = strip_code_fence(source)
-    runner = r'''import json,re,sys
-from html.parser import HTMLParser
-payload=json.loads(sys.stdin.read()); source=payload["source"]
-if payload["language"] == "html":
- class Facts(HTMLParser):
-  def __init__(self): super().__init__(convert_charrefs=True); self.tags=[]; self.attrs=[]; self.text=[]
-  def handle_starttag(self,tag,attrs): self.tags.append(tag.lower()); self.attrs.extend((key.lower(),value or "") for key,value in attrs)
-  def handle_data(self,data): self.text.append(data)
- facts=Facts()
- try: facts.feed(source); facts.close()
- except Exception: sys.stdout.write("false"); raise SystemExit
- checks=payload["task"]["checks"]
- attrs_ok=all(any(name==key and value.casefold()==expected.casefold() for name,value in facts.attrs) for key,expected in checks.get("attrs",{}).items())
- text=" ".join(facts.text).casefold()
- ok=all(tag in facts.tags for tag in checks.get("tags",[])) and attrs_ok and all(term.casefold() in text for term in checks.get("text",[]))
-else:
- css=re.sub(r"/\*[\s\S]*?\*/","",source).casefold(); ok=True
- for selector,prop,value in payload["task"].get("rules",[]):
-  if selector.startswith("@"):
-   ok=ok and selector.casefold() in css and prop.casefold() in css and value.casefold() in css; continue
-  blocks=re.findall(re.escape(selector.casefold())+r"\s*\{([^}]*)\}",css)
-  ok=ok and bool(blocks) and any(re.search(r"(?:^|;)\s*"+re.escape(prop.casefold())+r"\s*:\s*[^;]*"+re.escape(value.casefold()),block) for block in blocks)
-sys.stdout.write(json.dumps(bool(ok)))
-'''
+    if len(source.encode("utf-8")) > _MAX_OUTPUT_BYTES:
+        return False, "markup submission too large"
+    runner = Path(__file__).with_name("markup.py").read_text(encoding="utf-8")
     try:
         with tempfile.TemporaryDirectory(prefix="medha-eval-markup-") as directory:
             Path(directory, "runner.py").write_text(runner, encoding="utf-8")
