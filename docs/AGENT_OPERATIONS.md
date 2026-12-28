@@ -1,4 +1,4 @@
-# Operating the Medha agent harness
+# Operating the Nivaru agent harness
 
 This is an opt-in harness, not a claim of model quality. Apply migrations, configure
 operator-owned model profiles and deliberate budgets as described in

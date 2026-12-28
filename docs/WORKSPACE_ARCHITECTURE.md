@@ -1,4 +1,4 @@
-# Nivo architecture
+# Nivaru architecture
 
 ```mermaid
 flowchart LR

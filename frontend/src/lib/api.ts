@@ -146,7 +146,7 @@ export async function streamPost(
       if (event.done) handlers.onDone(event);
       if (typeof event.error === "string") handlers.onError(event.error);
     } catch {
-      handlers.onError("Nivo received an invalid stream event.");
+      handlers.onError("Nivaru received an invalid stream event.");
     }
   };
   while (true) {

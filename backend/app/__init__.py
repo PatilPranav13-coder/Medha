@@ -1,1 +1,1 @@
-"""Nivo application package."""
+"""Nivaru application package."""

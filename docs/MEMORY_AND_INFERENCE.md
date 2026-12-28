@@ -1,4 +1,4 @@
-# Nivo memory and inference efficiency
+# Nivaru memory and inference efficiency
 
 This document describes the first production-code slice for hierarchical memory and native KV-cache efficiency. It does not claim that every research technique in the roadmap is implemented.
 

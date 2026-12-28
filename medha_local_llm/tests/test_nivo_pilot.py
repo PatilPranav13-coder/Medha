@@ -1,4 +1,4 @@
-"""Regression checks for the authored Nivo training and evaluation splits."""
+"""Regression checks for the authored Nivaru training and evaluation splits."""
 import unittest
 
 import torch

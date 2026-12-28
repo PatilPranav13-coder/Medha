@@ -1,12 +1,12 @@
-# Nivo AI
+# Nivaru AI
 
-Nivo is the new name for Medha. Existing deployments keep their repository URL, `MEDHA_*` settings, stored data and native checkpoint formats.
+Nivaru is the new name for Nivo (formerly Medha). Existing deployments keep their repository URL, `MEDHA_*` settings, stored data and native checkpoint formats.
 
 **An AI research and engineering laboratory for discovering, designing, testing, and building what comes next.**
 
-Nivo is an ambitious, research-first AI project. Its goal is to become a powerful working environment for scientists, researchers, engineers, and builders — not simply another chatbot that answers questions.
+Nivaru is an ambitious, research-first AI project. Its goal is to become a powerful working environment for scientists, researchers, engineers, and builders — not simply another chatbot that answers questions.
 
-Nivo should help a researcher move from an initial idea to a defensible result. It should be able to investigate scientific literature, formulate hypotheses, plan experiments, run computational studies, analyse results, design complex systems, write the software and engineering tools needed to realise an idea, and document the complete process.
+Nivaru should help a researcher move from an initial idea to a defensible result. It should be able to investigate scientific literature, formulate hypotheses, plan experiments, run computational studies, analyse results, design complex systems, write the software and engineering tools needed to realise an idea, and document the complete process.
 
 > **Vision:** Build the AI research partner that scientists and engineers want beside them — a system that can reason across disciplines, use professional tools, create and test designs, learn from evidence, and help turn ambitious ideas into working results.
 
@@ -54,9 +54,9 @@ The original vision below remains the destination. The implementation status doc
 
 ## The ambition
 
-Imagine asking Nivo to investigate a new battery material, compare competing turbine designs, develop a jet-engine concept, explore a semiconductor architecture, or build a complete research application.
+Imagine asking Nivaru to investigate a new battery material, compare competing turbine designs, develop a jet-engine concept, explore a semiconductor architecture, or build a complete research application.
 
-Nivo should not stop at giving a textual explanation. Its long-term goal is to help carry out the work:
+Nivaru should not stop at giving a textual explanation. Its long-term goal is to help carry out the work:
 
 1. Understand the objective, constraints, and success criteria.
 2. Review prior research, standards, and existing designs.
@@ -70,11 +70,11 @@ Nivo should not stop at giving a textual explanation. Its long-term goal is to h
 
 The system must show its work. Important conclusions should be traceable to sources, equations, input data, simulation settings, code versions, and measured results.
 
-## What Nivo is being built to do
+## What Nivaru is being built to do
 
 ### 1. Scientific research and discovery
 
-Nivo should support the scientific process from question to evidence.
+Nivaru should support the scientific process from question to evidence.
 
 Planned capabilities:
 
@@ -87,11 +87,11 @@ Planned capabilities:
 - Maintain a reproducible research notebook with references, code, data lineage, and experiment history.
 - Draft literature reviews, research proposals, lab reports, and technical publications for human review.
 
-**The objective:** Nivo should help researchers think more clearly, investigate faster, and produce stronger, reproducible research — not fabricate discoveries or replace scientific judgement.
+**The objective:** Nivaru should help researchers think more clearly, investigate faster, and produce stronger, reproducible research — not fabricate discoveries or replace scientific judgement.
 
 ### 2. Experiment design and execution
 
-Nivo should eventually become an experiment-design and experiment-analysis environment.
+Nivaru should eventually become an experiment-design and experiment-analysis environment.
 
 A researcher should be able to describe a question and receive a structured experimental plan containing:
 
@@ -106,11 +106,11 @@ A researcher should be able to describe a question and receive a structured expe
 
 The first practical focus should be **computational experiments**: simulations, numerical models, parameter sweeps, optimisation, and analysis of supplied datasets.
 
-Physical laboratory execution is a later capability. It would require compatible instruments or robotics, validated device drivers, calibration, laboratory access, institutional approvals, and human supervision. Nivo must never claim that a physical experiment was performed when it only generated a plan or simulation.
+Physical laboratory execution is a later capability. It would require compatible instruments or robotics, validated device drivers, calibration, laboratory access, institutional approvals, and human supervision. Nivaru must never claim that a physical experiment was performed when it only generated a plan or simulation.
 
 ### 3. Engineering design and development
 
-Nivo should grow into a cross-disciplinary engineering design environment. It should help users move from requirements and first-principles calculations to models, candidate designs, simulations, and engineering documentation.
+Nivaru should grow into a cross-disciplinary engineering design environment. It should help users move from requirements and first-principles calculations to models, candidate designs, simulations, and engineering documentation.
 
 #### Aerospace, aircraft, and propulsion
 
@@ -124,7 +124,7 @@ Long-term areas of work:
 - CFD and finite-element simulation workflows.
 - Performance trade-offs, design optimisation, and engineering reports.
 
-Nivo should be able to create and revise candidate designs, prepare simulation inputs, interpret validated solver results, and explain trade-offs. It must not represent an unverified conceptual design as flight-ready or safe to manufacture.
+Nivaru should be able to create and revise candidate designs, prepare simulation inputs, interpret validated solver results, and explain trade-offs. It must not represent an unverified conceptual design as flight-ready or safe to manufacture.
 
 #### Semiconductors and chip engineering
 
@@ -139,7 +139,7 @@ Long-term areas of work:
 - Thermal, interconnect, reliability, and manufacturing-constraint studies.
 - Design-space exploration and documentation.
 
-Nivo should eventually connect research reasoning with established electronic-design-automation (EDA) tools. Generated RTL, layouts, and device concepts must pass independent verification and technology-specific design-rule checks before being treated as valid engineering outputs.
+Nivaru should eventually connect research reasoning with established electronic-design-automation (EDA) tools. Generated RTL, layouts, and device concepts must pass independent verification and technology-specific design-rule checks before being treated as valid engineering outputs.
 
 #### Other engineering disciplines
 
@@ -152,11 +152,11 @@ The architecture should support future specialist work in:
 - Space systems, orbital mechanics, satellites, and mission design.
 - Quantum technologies and other emerging fields.
 
-These are long-term research domains, not a claim that Nivo already has validated expertise in every discipline.
+These are long-term research domains, not a claim that Nivaru already has validated expertise in every discipline.
 
 ### 4. Build complete software and applications from scratch
 
-Nivo should also become a software creation system. A user should be able to describe an application or technical tool in natural language and work with Nivo to build it from an empty project to a tested, deployable product.
+Nivaru should also become a software creation system. A user should be able to describe an application or technical tool in natural language and work with Nivaru to build it from an empty project to a tested, deployable product.
 
 Planned workflow:
 
@@ -182,7 +182,7 @@ Code execution must take place in isolated, resource-limited sandboxes — never
 
 ### 5. A reasoning and tool-using research agent
 
-Nivo should coordinate multi-step work rather than rely on one model response.
+Nivaru should coordinate multi-step work rather than rely on one model response.
 
 The future agent system should be able to:
 
@@ -196,9 +196,9 @@ The future agent system should be able to:
 
 Each workflow should have visible steps, logs, tool outputs, and a clear distinction between proposed, simulated, tested, and physically verified results.
 
-### 6. Develop Nivo's own AI models
+### 6. Develop Nivaru's own AI models
 
-Nivo's model strategy is to develop its own language models and model capabilities from the ground up, reducing long-term dependence on external AI providers.
+Nivaru's model strategy is to develop its own language models and model capabilities from the ground up, reducing long-term dependence on external AI providers.
 
 The model research programme should progress through evidence-based stages:
 
@@ -211,11 +211,11 @@ The model research programme should progress through evidence-based stages:
 7. Investigate multimodal models for text, code, diagrams, images, tables, and scientific data.
 8. Scale compute and model size only when measured progress justifies the expense.
 
-A small prototype is a starting point for research, not a competitive foundation model. Nivo-trained models should become primary only when they meet task-specific quality, reliability, and safety thresholds. During development, model adapters may be used for controlled comparisons or temporary baselines without changing the long-term objective of building Nivo's own models.
+A small prototype is a starting point for research, not a competitive foundation model. Nivaru-trained models should become primary only when they meet task-specific quality, reliability, and safety thresholds. During development, model adapters may be used for controlled comparisons or temporary baselines without changing the long-term objective of building Nivaru's own models.
 
 ---
 
-## The Nivo research loop
+## The Nivaru research loop
 
 This is the central product concept.
 
@@ -252,16 +252,16 @@ Reproducible report and reviewable artifacts
           +----------> Iterate
 ```
 
-Nivo should preserve the full chain: the original question, assumptions, source material, design versions, code commits, input data, environment, simulation settings, outputs, analysis, and human approvals.
+Nivaru should preserve the full chain: the original question, assumptions, source material, design versions, code commits, input data, environment, simulation settings, outputs, analysis, and human approvals.
 
 ## Product pillars
 
 | Pillar | Purpose |
 |---|---|
-| **Nivo Research** | Scientific discovery, literature analysis, hypotheses, experiment planning, data analysis, and research reports. |
-| **Nivo Engineering** | Aircraft, propulsion, semiconductors, materials, robotics, energy, and other engineering design workflows. |
-| **Nivo Studio** | Build complete applications, research tools, simulations, and software projects from scratch. |
-| **Nivo Model Lab** | Train, evaluate, and improve Nivo's own models, tokenizers, and inference systems. |
+| **Nivaru Research** | Scientific discovery, literature analysis, hypotheses, experiment planning, data analysis, and research reports. |
+| **Nivaru Engineering** | Aircraft, propulsion, semiconductors, materials, robotics, energy, and other engineering design workflows. |
+| **Nivaru Studio** | Build complete applications, research tools, simulations, and software projects from scratch. |
+| **Nivaru Model Lab** | Train, evaluate, and improve Nivaru's own models, tokenizers, and inference systems. |
 
 All pillars should share common foundations: projects, files, structured knowledge, retrieval, tool execution, model access, experiment tracking, and verification.
 
@@ -278,7 +278,7 @@ The initial system should be a modular platform that a solo developer can build 
 | File storage | Private S3-compatible object storage |
 | Background execution | Redis-backed queue and dedicated workers |
 | Model research | PyTorch |
-| Model gateway | Versioned adapters for Nivo models and controlled baseline models |
+| Model gateway | Versioned adapters for Nivaru models and controlled baseline models |
 | Compute sandbox | Isolated, resource-limited execution workers |
 | Scientific tools | Validated integrations with numerical, statistical, CAD, CAE, CFD, and EDA tools |
 | Deployment | Docker-based deployment, then orchestration as required |
@@ -300,7 +300,7 @@ A research and engineering system must earn trust through evidence and validatio
 - **Data protection:** Keep private research and customer uploads isolated; do not use customer content for model training by default.
 - **Responsible datasets:** Respect copyright, licences, research ethics, privacy, and data-use restrictions.
 
-Nivo is intended to support researchers and engineers, not to certify aircraft, engines, chips, medical systems, industrial equipment, or other safety-critical products.
+Nivaru is intended to support researchers and engineers, not to certify aircraft, engines, chips, medical systems, industrial equipment, or other safety-critical products.
 
 ## Roadmap
 
@@ -330,7 +330,7 @@ This roadmap is directional. Each phase should have working demonstrations, test
 - Generate statistical analyses, plots, and technical reports.
 - Establish a human-reviewed benchmark for research quality.
 
-### Phase 3 — Nivo Studio: build software from scratch
+### Phase 3 — Nivaru Studio: build software from scratch
 
 - Turn natural-language requirements into project plans.
 - Generate complete multi-file application codebases.
@@ -357,13 +357,13 @@ Start with focused, testable engineering modules rather than attempting every di
 - CAD/CAE/CFD/EDA integration and design verification.
 - Domain-specific benchmarks and qualified human review.
 
-### Phase 6 — Nivo Model Lab
+### Phase 6 — Nivaru Model Lab
 
 - Build a licensed and documented training-data pipeline.
 - Improve the tokenizer and from-scratch Transformer implementation.
 - Establish reproducible pretraining, evaluation, and checkpoint recovery.
 - Explore instruction tuning, tool use, and longer context.
-- Compare Nivo models against relevant baselines and publish model cards.
+- Compare Nivaru models against relevant baselines and publish model cards.
 - Scale training and inference only when resources and measured capability support it.
 
 ### Phase 7 — Connected laboratories and global deployment
@@ -378,7 +378,7 @@ Start with focused, testable engineering modules rather than attempting every di
 
 ## How progress should be measured
 
-Nivo should be judged on the quality of work it helps users complete — not only on how fluent its responses sound.
+Nivaru should be judged on the quality of work it helps users complete — not only on how fluent its responses sound.
 
 | Area | Example measurements |
 |---|---|
@@ -400,23 +400,23 @@ Targets should be set after establishing baselines for each domain. A model or w
 4. **Reproducibility by default:** Make it possible to inspect and repeat important work.
 5. **Modular development:** Keep research, engineering, software creation, and model training independently testable.
 6. **Safety and human responsibility:** Never confuse AI output with professional certification or physical validation.
-7. **Long-term independence:** Develop Nivo's own models and infrastructure through measurable milestones.
+7. **Long-term independence:** Develop Nivaru's own models and infrastructure through measurable milestones.
 8. **Global research community:** Design for researchers across countries, disciplines, and institutions.
 
 ## Current project status
 
-Nivo now has a consolidated research workspace and narrow reproducible computation workflows. See the [implementation status](docs/IMPLEMENTATION_STATUS.md) for the tested scope and its evidence. The native 1B training pipeline and 1T architecture are research infrastructure, not trained or validated foundation models. Full autonomous scientific research, validated aircraft and chip design, commercial solver integration, physical laboratory execution, and global operation remain future milestones.
+Nivaru now has a consolidated research workspace and narrow reproducible computation workflows. See the [implementation status](docs/IMPLEMENTATION_STATUS.md) for the tested scope and its evidence. The native 1B training pipeline and 1T architecture are research infrastructure, not trained or validated foundation models. Full autonomous scientific research, validated aircraft and chip design, commercial solver integration, physical laboratory execution, and global operation remain future milestones.
 
 The next research gates are a rights-approved corpus, measured 1B training on real hardware, held-out capability evaluation, and expert-reviewed end-to-end research demonstrations.
 
 ---
 
-**Nivo AI — Discover. Hypothesise. Design. Experiment. Build.**
+**Nivaru AI — Discover. Hypothesise. Design. Experiment. Build.**
 
 
 ## Deep-tech training corpus
 
-Nivo maintains a rights-aware textbook acquisition kit for scientific and engineering learning material. It is intended for textbooks and teaching resources — not an indiscriminate dump of general web articles.
+Nivaru maintains a rights-aware textbook acquisition kit for scientific and engineering learning material. It is intended for textbooks and teaching resources — not an indiscriminate dump of general web articles.
 
 - [Deep-tech book corpus acquisition kit](datasets/deeptech_books_v0_1/README.md)
 - [Curated title catalogue](datasets/deeptech_books_v0_1/catalog.csv)

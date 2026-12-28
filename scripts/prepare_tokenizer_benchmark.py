@@ -1,4 +1,4 @@
-"""Rebuild the local Nivo tokenizer comparison corpus without downloading data.
+"""Rebuild the local Nivaru tokenizer comparison corpus without downloading data.
 
 Requires a local checkout including BASE and trusted GNU gettext catalogues
 from Debian's Inkscape package (GNU GPL). Do not commit the extracted files.

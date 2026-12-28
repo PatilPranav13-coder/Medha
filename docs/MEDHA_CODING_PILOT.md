@@ -1,6 +1,6 @@
-# Medha native coding pilot
+# Nivaru native coding pilot
 
-This experiment implements the smallest measured code-generation step from the [coding-model goals and data-pool specification](https://github.com/PatilPranav13-coder/Medha/pull/37). It runs the native Medha Transformer with assistant-target-only supervised training on original Python fixtures. The model starts with random weights. It generates complete functions for an arithmetic task family.
+This experiment implements the smallest measured code-generation step from the [coding-model goals and data-pool specification](https://github.com/PatilPranav13-coder/Medha/pull/37). It runs the native Nivaru Transformer with assistant-target-only supervised training on original Python fixtures. The model starts with random weights. It generates complete functions for an arithmetic task family.
 
 The runner reads the coding catalogue at a pinned Git commit and records its hash and rights statuses. The catalogue contains source pointers. It provides no approved shards to the runner. The pilot fixtures are generated locally for this experiment and contain no records from the catalogue, the six-skill pack, or external benchmarks. The report and checkpoint carry the fixture and catalogue fingerprints. The checkpoint is local and marked ineligible for production promotion.
 

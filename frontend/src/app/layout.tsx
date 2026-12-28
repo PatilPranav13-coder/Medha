@@ -8,7 +8,7 @@ import "./chat-tools.css";
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-content" };
 
 export const metadata: Metadata = {
-  title: "Nivo — Technical Intelligence Workspace",
+  title: "Nivaru — Technical Intelligence Workspace",
   description: "A focused workspace for coding, research, architecture, and engineering.",
 };
 

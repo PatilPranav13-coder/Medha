@@ -1,7 +1,7 @@
 """Build tokenizer comparisons from local inputs. No downloads or model training.
 
 Run with python -m scripts.prepare_tokenizer_domains. Keep outputs private.
-Requires the historical Inkscape/code inputs, GIMP translations, a Nivo arXiv
+Requires the historical Inkscape/code inputs, GIMP translations, a Nivaru arXiv
 JSONL shard with document licenses and OpenAssistant ready conversation trees.
 """
 from __future__ import annotations

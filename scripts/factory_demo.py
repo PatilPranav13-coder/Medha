@@ -1,6 +1,6 @@
-"""Submit or resume the task-manager acceptance case on a configured Nivo deployment.
+"""Submit or resume the task-manager acceptance case on a configured Nivaru deployment.
 
-Set MEDHA_DEMO_SESSION to the signed-in owner's Nivo session cookie value.
+Set MEDHA_DEMO_SESSION to the signed-in owner's Nivaru session cookie value.
 Use --run to resume monitoring a previous run, and --approve-plan after review.
 This client never substitutes a model fixture or executes downloaded candidate code.
 """
@@ -102,9 +102,9 @@ def main() -> int:
     try:
         return run(parser.parse_args())
     except HTTPError as exc:
-        print(f"Nivo returned HTTP {exc.code}.", file=sys.stderr)
+        print(f"Nivaru returned HTTP {exc.code}.", file=sys.stderr)
     except (URLError, TimeoutError):
-        print("Nivo could not be reached.", file=sys.stderr)
+        print("Nivaru could not be reached.", file=sys.stderr)
     except (ValueError, OSError) as exc:
         print(str(exc), file=sys.stderr)
     return 1

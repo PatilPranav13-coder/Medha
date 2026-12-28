@@ -1,4 +1,4 @@
-# Medha 1T — execution plan
+# Nivaru 1T — execution plan
 
 - **Status reviewed:** 2026-11-29
 - **Architecture branch:** `feat/medha-1t-from-scratch`
@@ -11,7 +11,7 @@
 
 ### The 1T architecture exists as a tested design
 
-`medha_local_llm/research_1t.py` constructs the real Medha module on PyTorch's metadata-only device and counts unique parameter tensors without allocating them.
+`medha_local_llm/research_1t.py` constructs the real Nivaru module on PyTorch's metadata-only device and counts unique parameter tensors without allocating them.
 
 | Item | Current design |
 |---|---:|
@@ -143,7 +143,7 @@ References:
 
 **Tasks**
 
-1. Extend the existing Medha dataset registry for textbooks, academic papers, mathematics, verified code, experimental datasets and engineering project records.
+1. Extend the existing Nivaru dataset registry for textbooks, academic papers, mathematics, verified code, experimental datasets and engineering project records.
 2. Require source URL, immutable revision/edition, licence, attribution, rights status, retrieval date, file hash, language, subject tags and transformation version.
 3. Keep CC BY / CC0 / other approved content separate from conditional, share-alike, non-commercial, no-derivatives and unreviewed sources.
 4. Add layout-aware PDF extraction that retains book, chapter, section, page, equation, table and figure provenance.
@@ -247,7 +247,7 @@ After a base model trains successfully:
 5. Add expert review for open-ended experimental design and research synthesis.
 6. Evaluate safety and reliability on engineering and scientific tasks; never use benchmark improvement alone as approval for safety-critical use.
 
-### WP7 — Inference and Medha product integration
+### WP7 — Inference and Nivaru product integration
 
 1. Build a model-serving profile for sharded weights; keep application APIs independent of the training implementation.
 2. Estimate and measure weight residency, KV cache, batch size, context length, latency, throughput and concurrency.
@@ -298,4 +298,4 @@ After a base model trains successfully:
 
 The solo developer should own architecture, benchmark design, source/licence review, code integration and release decisions. Use cloud GPU access for measured experiments; seek a university, research lab or compute partner before budgeting a 1T training cluster. The 1T branch's example 1,024-rank topology is a planning illustration, not a claim that this resource is available.
 
-**North-star acceptance criterion:** Medha 1T is not considered built when the parameter counter says one trillion. It is considered built only when its full distributed training runtime can initialise, train, checkpoint, resume, converge on a rights-cleared corpus, pass held-out scientific evaluations and serve through Medha with measured reliability.
+**North-star acceptance criterion:** Nivaru 1T is not considered built when the parameter counter says one trillion. It is considered built only when its full distributed training runtime can initialise, train, checkpoint, resume, converge on a rights-cleared corpus, pass held-out scientific evaluations and serve through Nivaru with measured reliability.
