@@ -124,3 +124,11 @@ export function verificationSummary(evidence: Receipt["verification"]) {
   if (evidence.kind === "safety") return "Local safety response";
   return "No verification result";
 }
+
+// Only rebrand our own legacy provider labels. Keep other model IDs, saved
+// provenance and message text unchanged.
+export function displayModelName(name: string, provider?: string): string {
+  if (provider === "native" && ["medha-native", "Medha", "Nivo"].includes(name)) return "Nivaru";
+  if (provider === "safety" && ["Medha safety", "Nivo safety"].includes(name)) return "Nivaru safety";
+  return name;
+}

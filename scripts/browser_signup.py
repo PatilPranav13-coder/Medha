@@ -90,7 +90,7 @@ class Browser:
 
     def signup(self, email: str) -> None:
         command("POST", self.path + "/url", {"url": WEB})
-        self.contains(".medha-brand", "Nivaru")
+        self.contains(".nivaru-brand", "Nivaru")
         assert self.evaluate("return document.title.startsWith('Nivaru')")
         self.click(".auth-switch button")
         self.type("input[name=email]", email)
