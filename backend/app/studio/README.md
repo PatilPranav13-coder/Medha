@@ -1,4 +1,4 @@
-# Nivo Studio: reviewed experiment-tracker template
+# Nivaru Studio: reviewed experiment-tracker template
 
 This is a bounded software-building workflow. It creates a complete FastAPI,
 SQLite, HTML/CSS/JavaScript application from a reviewed template, then supports

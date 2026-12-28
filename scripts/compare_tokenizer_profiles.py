@@ -1,4 +1,4 @@
-"""Compare Nivo's two multilingual recipes on a local benchmark and emit CSV.
+"""Compare Nivaru's two multilingual recipes on a local benchmark and emit CSV.
 
 Use the uniform.json or transfer.json manifest from prepare_tokenizer_domains.
 Fail if a target group regresses, either fit underfills, or a round trip fails.

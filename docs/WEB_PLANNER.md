@@ -1,4 +1,4 @@
-# Native Medha web planner experiment
+# Native Nivaru web planner experiment
 
 This is a CPU research model for extracting ten feature types from short English
 web requests. It identifies accounts, storage, search, filters, dashboards,

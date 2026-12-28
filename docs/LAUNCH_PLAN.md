@@ -6,7 +6,7 @@ Target date: 1 January 2027. The launch is a public beta for students and engine
 
 ## Build order
 
-1. **WP1 — Plan and architecture:** make `backend/` the app entry point, serve the Medha OS client there, document decisions, and preserve the from-scratch model as an experimental adapter.
+1. **WP1 — Plan and architecture:** make `backend/` the app entry point, serve the Nivaru OS client there, document decisions, and preserve the from-scratch model as an experimental adapter.
 2. **WP2 — Brain adapter:** add a common streaming interface for the experimental model, OpenAI-compatible local servers, and a deterministic test stub. Bound context, output, retries, queueing, and timeouts. Do not choose a production model on the owner's behalf.
 3. **WP3 — Accounts and persistence:** add SQLite migrations, invite-only signup, scrypt password storage, hashed sessions, CSRF checks, lockout, and per-user ownership checks.
 4. **WP4 — Chat product:** wire persisted conversations to streamed SSE responses and replace simulated client behavior with API-backed sign-in and chat.

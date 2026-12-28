@@ -1,1 +1,1 @@
-"""Experimental Nivo model package."""
+"""Experimental Nivaru model package."""

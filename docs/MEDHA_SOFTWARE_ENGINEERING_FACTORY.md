@@ -1,6 +1,6 @@
-# Medha Software Engineering Data Factory
+# Nivaru Software Engineering Data Factory
 
-The factory prepares data for Medha's software-engineering capabilities. It is a data operation, not a model fine-tuning run.
+The factory prepares data for Nivaru's software-engineering capabilities. It is a data operation, not a model fine-tuning run.
 
 ## Pipeline
 
@@ -74,7 +74,7 @@ python -m backend.medha_data_factory verify \
 
 ## Four dataset formats
 
-- **Pretraining:** `pretraining_train.jsonl`, `pretraining_validation.jsonl`, `pretraining_test.jsonl`. Every row validates against the Medha pretraining schema and carries file-level hash/provenance.
+- **Pretraining:** `pretraining_train.jsonl`, `pretraining_validation.jsonl`, `pretraining_test.jsonl`. Every row validates against the Nivaru pretraining schema and carries file-level hash/provenance.
 - **SFT:** task candidates are written to `task_candidates.jsonl` and are not training examples. Use `promote-sft` only after a reviewed answer plus passing build/tests and isolated verification.
 - **Preference:** `make-preference` converts one explicit human comparison into chosen/rejected. Strength must be between −3 and +3; ties are rejected. Example input is in the training formats guide.
 - **Evaluation:** `make-evaluation` creates records with `split=test`. Evaluation prompts, answers and hidden tests must remain sealed and must never be added to training.
@@ -93,7 +93,7 @@ Discovery metadata is not licence approval. Repository-level licence badges may 
 - Exact duplicate handling prefers test, then validation, then train and writes a provenance ledger.
 - The streaming shard builder uses two input passes and a temporary SQLite fingerprint index; record bodies are not accumulated in RAM. It emits per-split shards and a SHA-256 manifest.
 - No source licence is automatically approved. Unknown/held sources are blocked.
-- The data factory prepares training records but does not fine-tune Medha or change model weights.
+- The data factory prepares training records but does not fine-tune Nivaru or change model weights.
 
 ## Tests and CI
 

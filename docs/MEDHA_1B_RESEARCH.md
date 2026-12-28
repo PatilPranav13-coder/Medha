@@ -1,4 +1,4 @@
-# Medha 1B: from-scratch research track
+# Nivaru 1B: from-scratch research track
 
 This continues the native Transformer and ByteBPE tokenizer already in `medha_local_llm` on `launch/2027-01`. It does not import another model's weights or change the production brain. The existing small chat demo and checkpoints remain supported.
 

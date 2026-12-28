@@ -1,6 +1,6 @@
 # Native coding specialist experiment
 
-Medha's 173,824-parameter Transformer learned to write and repair a single
+Nivaru's 173,824-parameter Transformer learned to write and repair a single
 integer-range validator in Python and TypeScript. With the same 160 prompts,
 the random initialisation scored **0/160** and the reloaded trained checkpoint
 scored **124/160 (77.5%)**. All 160 baseline responses hit the output limit.

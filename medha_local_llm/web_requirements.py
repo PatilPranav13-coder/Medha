@@ -1,4 +1,4 @@
-"""Native Nivo word tagger for short English web briefs. No tool or file permissions."""
+"""Native Nivaru word tagger for short English web briefs. No tool or file permissions."""
 
 from __future__ import annotations
 

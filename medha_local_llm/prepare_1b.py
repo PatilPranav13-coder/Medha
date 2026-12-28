@@ -1,4 +1,4 @@
-"""Prepare Nivo-native pretraining data from local, approved starter-pack records."""
+"""Prepare Nivaru-native pretraining data from local, approved starter-pack records."""
 from __future__ import annotations
 
 import argparse

@@ -1,4 +1,4 @@
-# Medha agent harness
+# Nivaru agent harness
 
 This document specifies the implementation boundary, not measured model capability.
 The canonical application remains `backend/app/` and `frontend/`. The legacy

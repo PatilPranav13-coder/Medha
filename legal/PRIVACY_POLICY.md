@@ -3,9 +3,9 @@
 **Last updated:** 27 November 2026  
 **Contact:** `GRIEVANCE_EMAIL` (the operator must configure a monitored address before launch).
 
-## What Medha stores
+## What Nivaru stores
 
-Medha stores your email address, a salted password verifier, session and consent records, conversations and assistant responses, source links, feedback, and any memories or files you choose to save. The product also records limited operational events such as signup and feature counts. These events must not contain message text, passwords, session tokens, or uploaded-file contents.
+Nivaru stores your email address, a salted password verifier, session and consent records, conversations and assistant responses, source links, feedback, and any memories or files you choose to save. The product also records limited operational events such as signup and feature counts. These events must not contain message text, passwords, session tokens, or uploaded-file contents.
 
 ## Why it is used
 
@@ -13,7 +13,7 @@ The data is used to authenticate you, provide chat and research features, retrie
 
 ## Models and search providers
 
-The beta is designed to use a locally served model selected by the operator. Chat content is not sent to a hosted model API by default. When web search is selected, Medha sends the query to the configured Brave Search API, SearXNG instance, or Wikipedia service. Search providers and linked websites have their own privacy practices. Do not include information in a search request that you do not want sent to that provider.
+The beta is designed to use a locally served model selected by the operator. Chat content is not sent to a hosted model API by default. When web search is selected, Nivaru sends the query to the configured Brave Search API, SearXNG instance, or Wikipedia service. Search providers and linked websites have their own privacy practices. Do not include information in a search request that you do not want sent to that provider.
 
 ## Storage and retention
 
@@ -25,7 +25,7 @@ You can export your data as JSON, delete all conversations, manage saved memorie
 
 ## Security and incidents
 
-Medha uses invite-only signup, password hashing, secure session cookies, request limits, and access controls. No internet-connected service can promise perfect security. The operator follows `docs/INCIDENT_RESPONSE.md` and will confirm any legally required notice and deadlines with counsel before launch.
+Nivaru uses invite-only signup, password hashing, secure session cookies, request limits, and access controls. No internet-connected service can promise perfect security. The operator follows `docs/INCIDENT_RESPONSE.md` and will confirm any legally required notice and deadlines with counsel before launch.
 
 ## Children and sensitive uses
 

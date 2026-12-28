@@ -1,8 +1,8 @@
-# Nivo's from-scratch research model
+# Nivaru's from-scratch research model
 
 The [unified native model](../docs/UNIFIED_NATIVE_MODEL.md) combines three native decoder checkpoints and a learned router into one artifact served through the main workspace. Its research design supports 100M-, 1B- and 1T-class decoders.
 
-This folder contains an experimental decoder-only Transformer trained from random initialization. Its byte-level BPE tokenizer, RoPE, RMSNorm, SwiGLU, grouped-query attention, KV cache, and versioned checkpoint format are learning and research code. The small model is not Nivo's production assistant brain and is not retrained as part of the public-beta work.
+This folder contains an experimental decoder-only Transformer trained from random initialization. Its byte-level BPE tokenizer, RoPE, RMSNorm, SwiGLU, grouped-query attention, KV cache, and versioned checkpoint format are learning and research code. The small model is not Nivaru's production assistant brain and is not retrained as part of the public-beta work.
 
 The [instruction-following pilot](../docs/NIVO_INSTRUCTIONS.md) continues the decimal model from the numbers experiment. Its evaluation includes eight languages, Python paraphrases and conversations replayed with the model's own replies.
 
@@ -23,7 +23,7 @@ cd medha_local_llm
 python -m unittest discover -s tests
 ```
 
-For the licensed data pipeline, validation, pretrained pilot and conversation continuation see [Nivo training and evaluation](../docs/NIVO_NUMBERS.md).
+For the licensed data pipeline, validation, pretrained pilot and conversation continuation see [Nivaru training and evaluation](../docs/NIVO_NUMBERS.md).
 
 The bundled nine conversations support a short installation check. Run the following command only for that purpose.
 
@@ -32,7 +32,7 @@ cd ..
 python -m medha_local_llm.train --tokenizer-version 3 --steps 25
 ```
 
-The supervised chat trainer accepts complete User/Nivo pairs, historical Medha replies and explicitly authored chat JSONL with `--format jsonl`. Never feed it unreviewed user conversations. It refuses to replace a checkpoint unless `--overwrite` is set. New training uses tokenizer v3. The [coding and equations experiment](../docs/NIVO_TRANSFER.md) describes how to continue the [v3 pilot](../docs/NIVO_TOKENIZER_V3.md) without replacing it. The [v2 experiment](../docs/NIVO_CHAT_PILOT.md) documents the older checkpoint.
+The supervised chat trainer accepts complete User/Nivaru pairs, historical Nivo and Medha replies and explicitly authored chat JSONL with `--format jsonl`. Never feed it unreviewed user conversations. It refuses to replace a checkpoint unless `--overwrite` is set. New training uses tokenizer v3. The [coding and equations experiment](../docs/NIVO_TRANSFER.md) describes how to continue the [v3 pilot](../docs/NIVO_TOKENIZER_V3.md) without replacing it. The [v2 experiment](../docs/NIVO_CHAT_PILOT.md) documents the older checkpoint.
 
 The development server loads a checkpoint from `checkpoints/medha.pt` (or `MEDHA_EXPERIMENTAL_CHECKPOINT`) and serves the small demo UI:
 
@@ -47,14 +47,14 @@ Only train on text you own, text with a compatible licence, or material you have
 
 ## Native one-billion-parameter track
 
-The [Nivo 1B research runbook](../docs/MEDHA_1B_RESEARCH.md) prepares approved
+The [Nivaru 1B research runbook](../docs/MEDHA_1B_RESEARCH.md) prepares approved
 starter-pack records, builds a native tokenizer, and trains the existing
 architecture from random initialization with resumable checkpoints. It is
 separate from the toy chat trainer above and does not supply trained weights.
 
 ## Native one-trillion-parameter design
 
-The separate [Nivo 1T design](../docs/MEDHA_1T_RESEARCH.md) verifies about one
+The separate [Nivaru 1T design](../docs/MEDHA_1T_RESEARCH.md) verifies about one
 trillion unique dense parameters without allocating weights and estimates a
 sharded state floor. No 1T checkpoint or distributed training runtime is
 included.

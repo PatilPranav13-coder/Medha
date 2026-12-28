@@ -1,4 +1,4 @@
-"""Train Nivo's experimental model from trusted, local chat examples."""
+"""Train Nivaru's experimental model from trusted, local chat examples."""
 from __future__ import annotations
 
 import argparse
@@ -22,7 +22,7 @@ Conversation = list[dict[str, str]]
 
 
 def parse_conversations(text: str) -> list[Conversation]:
-    """Read complete, alternating User:/Nivo: pairs, one message per line."""
+    """Read complete, alternating User:/Nivaru: pairs, one message per line."""
     conversations: list[Conversation] = []
     pending_user: str | None = None
     for line_no, line in enumerate(text.splitlines(), 1):
@@ -31,7 +31,7 @@ def parse_conversations(text: str) -> list[Conversation]:
         if pending_user is None:
             prefix = "User: "
         else:
-            prefix = "Medha: " if line.startswith("Medha: ") else "Nivo: "
+            prefix = next((role for role in ("Nivaru: ", "Nivo: ", "Medha: ") if line.startswith(role)), "Nivaru: ")
         content = line.removeprefix(prefix).strip()
         if not line.startswith(prefix) or not content:
             raise ValueError(f"Line {line_no} must contain a nonempty {prefix.strip()} message.")
@@ -44,7 +44,7 @@ def parse_conversations(text: str) -> list[Conversation]:
             ])
             pending_user = None
     if pending_user is not None or not conversations:
-        raise ValueError("The corpus must contain complete User:/Nivo: training pairs.")
+        raise ValueError("The corpus must contain complete User:/Nivaru: training pairs.")
     return conversations
 
 
@@ -188,7 +188,7 @@ def _publish(
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Train the experimental Nivo research model.")
+    parser = argparse.ArgumentParser(description="Train the experimental Nivaru research model.")
     parser.add_argument("--steps", type=int, default=25)
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
@@ -380,7 +380,7 @@ def main(argv: list[str] | None = None) -> None:
         "supervised_targets_seen": supervised, "device": str(device), "torch": str(torch.__version__),
     }
     _publish(args.checkpoint, model, tokenizer, args.overwrite, training)
-    print(f"Saved experimental Nivo weights to {args.checkpoint}")
+    print(f"Saved experimental Nivaru weights to {args.checkpoint}")
 
 
 if __name__ == "__main__":
