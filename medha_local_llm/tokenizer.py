@@ -25,6 +25,7 @@ SPECIAL_TOKENS_V2 = SPECIAL_TOKENS_V1 + (
     "<think>", "</think>", "<cite>", "</cite>",
 )
 SPECIAL_TOKENS = SPECIAL_TOKENS_V2
+SUPERVISED_ROLES = frozenset({"assistant", "tool_call"})
 _PRETOKEN = re.compile(r"\s+| ?\w+| ?[^\w\s]+", re.UNICODE)
 
 # Preserve each newline and keep indentation separate from the next identifier.
@@ -51,7 +52,7 @@ def special_tokens(version: int = TOKENIZER_VERSION) -> tuple[str, ...]:
 
 
 # The original v2 format shipped without a splitter field. Keep that exact
-# pattern above for existing models, including the first Nivo pilot.
+# pattern above for existing models, including the first Nivaru pilot.
 _UNICODE_SPLITTER = "unicode"
 # Readers predating this encoding must reject the new tag instead of silently
 # replaying a shortest-path checkpoint with the rank-ordered encoder.
@@ -186,7 +187,7 @@ class _ShortestPieces:
 
 
 class ByteBPETokenizer:
-    """Train and apply Nivo's byte-pair encoding vocabulary."""
+    """Train and apply Nivaru's byte-pair encoding vocabulary."""
 
     def __init__(
         self, merges: Iterable[tuple[int, int]] = (), *, version: int = TOKENIZER_VERSION,
@@ -511,7 +512,7 @@ class ByteBPETokenizer:
                 start = len(ids)
                 for part in parts:
                     ids.extend(part)
-                mask.extend([role in ("assistant", "tool_call")] * (len(ids) - start))
+                mask.extend([role in SUPERVISED_ROLES] * (len(ids) - start))
             ids.append(self.eos_token_id)
             mask.append(True)
             yield ids, mask

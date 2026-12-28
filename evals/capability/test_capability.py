@@ -216,6 +216,47 @@ class CapabilityTests(unittest.TestCase):
         )
         self.assertFalse(blocked)
 
+    def test_sql_and_markup_require_a_completed_worker_verdict(self) -> None:
+        tasks = [t for t in load_tasks() if t["id"] in {"code-sql-06", "code-css-05", "code-html-01"}]
+        self.assertEqual(len(tasks), 3)
+        for code, output in ((124, ""), (1, "true"), (0, "diagnostic"), (0, "1")):
+            with self.subTest(code=code, output=output), patch(
+                "evals.capability.sandbox._run_process", return_value=(code, output)
+            ):
+                report = run_suite(StubBrain("candidate"), tasks)
+                self.assertEqual(report["unscored"], 3)
+                self.assertEqual(report["categories"]["coding"]["passed"], 0)
+                for row in report["results"]:
+                    self.assertEqual(row["error_type"], "WorkerUnavailable")
+                    self.assertNotIn("diagnostic", row["checker_note"])
+        with patch("evals.capability.sandbox._run_process", return_value=(0, "false\n")):
+            report = run_suite(StubBrain("candidate"), tasks)
+        self.assertEqual(report["unscored"], 0)
+        self.assertEqual(report["categories"]["coding"]["passed"], 0)
+
+    def test_malformed_source_is_scored_as_incorrect(self) -> None:
+        tasks = [t for t in load_tasks() if t["id"] in {"code-css-05", "code-html-01"}]
+        self.assertEqual(len(tasks), 2)
+        report = run_suite(StubBrain("</mismatched>"), tasks)
+        self.assertEqual(report["unscored"], 0)
+        self.assertEqual(report["categories"]["coding"]["passed"], 0)
+
+    def test_missing_label_is_an_incorrect_answer(self) -> None:
+        task = next(t for t in load_tasks() if t.get("language") == "html" and t["checks"].get("tags") == ["nav", "a"])
+        source = '<nav><a href="#" aria-labelledby="missing">Open</a></nav>'
+        report = run_suite(StubBrain(source), [task])
+        self.assertEqual(report["unscored"], 0)
+        self.assertFalse(report["results"][0]["passed"])
+
+    def test_sql_fixture_failure_is_unscored(self) -> None:
+        broken = [("broken", "duplicate INTEGER, duplicate INTEGER", [])]
+        ok, note = run_sql_tests("SELECT 1", broken, [(1,)])
+        self.assertFalse(ok)
+        self.assertIn("worker unavailable", note)
+        ok, note = run_sql_tests("not valid SQL", [], [])
+        self.assertFalse(ok)
+        self.assertNotIn("worker unavailable", note)
+
     def test_sql_join_prompt_names_existing_columns_and_required_order(self):
         task = next(task for task in load_tasks() if task["id"] == "code-sql-06")
         prompt = task["prompt"].split("Tables/data:")[0]

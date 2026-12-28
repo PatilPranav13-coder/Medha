@@ -1,4 +1,4 @@
-# Medha App Developer
+# Nivaru App Developer
 
 The existing /factory URL and API names remain stable. See [Node.js servers and browser verification](APP_DEVELOPER.md) for the additional runtime.
 
@@ -12,7 +12,7 @@ The factory extends this architecture with a persisted project run, a dependency
 
 ## Running the factory
 
-1. Configure the existing Medha database, authentication secret and frontend origin as described in [workspace setup](WORKSPACE_SETUP.md). Use a separate deployment for development inference. Apply the migrations with `python -m alembic -c backend/alembic.ini upgrade head`.
+1. Configure the existing Nivaru database, authentication secret and frontend origin as described in [workspace setup](WORKSPACE_SETUP.md). Use a separate deployment for development inference. Apply the migrations with `python -m alembic -c backend/alembic.ini upgrade head`.
 2. Give the gateway an enabled model profile authorized for this user. For vLLM or Ollama's OpenAI-compatible interface, use the actual service URL and installed model name. Set its real context and output limits. Seed the private profile configuration with `PYTHONPATH=backend python -m app.gateway.seed --config /path/to/profiles.json`. The gateway guide covers user allowances, profile fields and secret handling. [Model gateway](MODEL_GATEWAY.md)
 3. Set `MEDHA_AGENT_ENABLED=true`, positive `MEDHA_AGENT_DAILY_TOKENS` and `MEDHA_AGENT_GLOBAL_DAILY_TOKENS` according to the available model capacity. For automatic routing to a self-hosted service outside the local network, set `MEDHA_FACTORY_AUTO_PROFILES` to its eligible profile IDs. The gateway also enforces configured cost ceilings. The factory can use an operator-seeded `medha_native` profile with a compatible local checkpoint.
 4. Enable `MEDHA_SANDBOX_ENABLED=true` on a Docker host that enforces resource limits. Build the pinned Python candidate image with `docker build -f backend/app/sandbox/images/Dockerfile.python -t medha-sandbox-python:3.11.18-v2 .`. Set the configured Docker group to the socket's group on that host. Native builds use authenticated platform workers running the appropriate SDKs. [Build workers and receipts](APP_FACTORY_BUILD_WORKERS.md)
@@ -38,4 +38,4 @@ For the sample task-management brief, `python scripts/factory_demo.py --help` de
 
 The local web builder supports standard-library Python applications with HTML, a `server.py` entry point on port 8080 and functional unittest files under `tests/`. The planner receives the contract before assigning files. Other toolchains require a compatible build worker. The research tool can read permitted project evidence and public documentation. File changes use validated owned snapshots and patches. Shell execution and native builds remain inside their respective build environments.
 
-The retained 63,648-parameter Medha science pilot completed a real CPU gateway call during development and returned invalid planner JSON. The CTO rejected that output. The live trials with self-hosted coding models and the two downloadable Docker-verified examples are recorded in [validation results](VALIDATION.md#app-factory-web-delivery).
+The retained 63,648-parameter Nivaru science pilot completed a real CPU gateway call during development and returned invalid planner JSON. The CTO rejected that output. The live trials with self-hosted coding models and the two downloadable Docker-verified examples are recorded in [validation results](VALIDATION.md#app-factory-web-delivery).

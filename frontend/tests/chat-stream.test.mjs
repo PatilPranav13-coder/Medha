@@ -50,7 +50,7 @@ test("chat stream rejects a cleanly closed connection without a terminal event",
         onDone: () => assert.fail("incomplete stream must not report completion"),
         onError: () => {},
       }),
-      /ended before Nivo confirmed completion/,
+      /ended before Nivaru confirmed completion/,
     );
     assert.equal(text, "partial");
   });

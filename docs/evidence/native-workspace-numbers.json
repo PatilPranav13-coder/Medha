@@ -1,0 +1,705 @@
+{
+  "parameters": 443040,
+  "source_draft": "7348428c1f976e41272019a443478aa711317dfe",
+  "workspace_date": "2026-12-27",
+  "workspace_name": "Nivo",
+  "max_output_tokens": 48,
+  "checkpoints": {
+    "native": {
+      "digest": "75f7878ab40d1dc88834e1a861bc45a70a183b8b01957e01c18634640689e1c9",
+      "engineering": {
+        "questions_sha256": "dc926eaca1929b273593d2bd137b43744049906ecdba88b7477889723b20f9df",
+        "saved_and_checked": 100,
+        "exact": 1,
+        "ignoring_whitespace": 1,
+        "by_topic": {
+          "force": {
+            "verified": 25,
+            "strict": 0
+          },
+          "pressure": {
+            "verified": 25,
+            "strict": 0
+          },
+          "speed": {
+            "verified": 25,
+            "strict": 1
+          },
+          "voltage": {
+            "verified": 25,
+            "strict": 0
+          }
+        },
+        "native_replies": 100
+      },
+      "fresh": {
+        "questions_sha256": "6e4ceab65f0b13b071a80b870589b163665f2d7cf664ecd56aadc2be2a2f1033",
+        "saved_and_checked": 100,
+        "exact": 0,
+        "ignoring_whitespace": 0,
+        "by_topic": {
+          "force": {
+            "verified": 25,
+            "strict": 0
+          },
+          "pressure": {
+            "verified": 25,
+            "strict": 0
+          },
+          "speed": {
+            "verified": 25,
+            "strict": 0
+          },
+          "voltage": {
+            "verified": 25,
+            "strict": 0
+          }
+        },
+        "native_replies": 80,
+        "extractive_replies": 20,
+        "direct_model_exact": 0,
+        "strata": {
+          "single-forward": {
+            "verified": 24,
+            "strict": 0,
+            "direct_correct": 0
+          },
+          "single-reversed": {
+            "verified": 24,
+            "strict": 0,
+            "direct_correct": 0
+          },
+          "double-forward": {
+            "verified": 28,
+            "strict": 0,
+            "direct_correct": 0
+          },
+          "double-reversed": {
+            "verified": 24,
+            "strict": 0,
+            "direct_correct": 0
+          }
+        }
+      },
+      "sealed": {
+        "exact": 0,
+        "saved_and_checked": 100,
+        "questions_sha256": "6ecf2ab51e95c720c3b9e27ba2434c3d12e261c5f49955867361b83517fe254d",
+        "held_out_jsonl": "75415d6b078a659a12298857b051e89d5513d7cfee0f3c9627a44a2fe1a3630f"
+      },
+      "python": {
+        "probes_sha256": "274608f4a200770647fd42151d348e89b85b8c8acac2d348c0b39d35bfb02a42",
+        "total": 111,
+        "exact": 0,
+        "functional": 0,
+        "by_family": {
+          "development/python": {
+            "attempts": 6,
+            "exact": 0,
+            "functional": 0
+          },
+          "development/python_rephrased": {
+            "attempts": 6,
+            "exact": 0,
+            "functional": 0
+          },
+          "transfer/python": {
+            "attempts": 6,
+            "exact": 0,
+            "functional": 0
+          },
+          "additional/python": {
+            "attempts": 36,
+            "exact": 0,
+            "functional": 0
+          },
+          "additional/affine": {
+            "attempts": 51,
+            "exact": 0,
+            "functional": 0
+          },
+          "scenarios/python": {
+            "attempts": 6,
+            "exact": 0,
+            "functional": 0
+          }
+        }
+      }
+    },
+    "control": {
+      "digest": "1708db8a9f80c035b1cb4f25856fe3e54970cd9af303b9e733ec3107b159c049",
+      "continuations": [
+        {
+          "sha256": "d985926fcb6b9982bcc7d9928d0a32262c8af66df514c604bc1c07706a17eb89",
+          "seconds": 133.5,
+          "training": {
+            "replay_fingerprint": null,
+            "replay_weight": 0,
+            "validation_sha256": "ce2bbad7a2e08cf3305e74522bef57fcb4e4a8c57b5bd6e655d2d82f07e60f2b",
+            "validation": [
+              {
+                "step": 0,
+                "loss": 2.658551440682522
+              },
+              {
+                "step": 1400,
+                "loss": 2.787969165070112
+              }
+            ],
+            "deduplicated": false,
+            "corpus_sha256": "3b70b7dd2f841395c7d8ffa8cde0722ee47b987e76a7668a5faf00fea760f988",
+            "examples": 6141,
+            "tokenizer_version": 3,
+            "seed": 42,
+            "steps": 1400,
+            "batch_size": 12,
+            "initial_learning_rate": 0.0012,
+            "schedule": "cosine to 10%",
+            "tokenizer_corpus_sha256": null,
+            "tokenizer_profile": null,
+            "warm_start_sha256": "75f7878ab40d1dc88834e1a861bc45a70a183b8b01957e01c18634640689e1c9",
+            "numeric_copy_weight": 0,
+            "supervised_only": true,
+            "supervised_targets_seen": 196061,
+            "device": "cpu",
+            "torch": "2.15.0+cpu",
+            "batch_seed": 413,
+            "batch_order_sha256": "3026d7d9fb8babe4a980a29204e99a395dda4cf8120a25abee5281ee1272833a"
+          }
+        },
+        {
+          "sha256": "1708db8a9f80c035b1cb4f25856fe3e54970cd9af303b9e733ec3107b159c049",
+          "seconds": 573.61,
+          "training": {
+            "replay_fingerprint": null,
+            "replay_weight": 0,
+            "validation_sha256": "f50ef125c9fd9e5d68f2460f724f061ae8cc27129191b93c8185689015b6ffc9",
+            "validation": [
+              {
+                "step": 0,
+                "loss": 3.4499935383020444
+              },
+              {
+                "step": 600,
+                "loss": 3.1025086197742198
+              }
+            ],
+            "deduplicated": false,
+            "corpus_sha256": "c90bca415a7cd87cf9a5d106ac1debdbeb95fb29831dbc6840bfd3a5ff90f0c9",
+            "examples": 6141,
+            "tokenizer_version": 3,
+            "seed": 42,
+            "steps": 600,
+            "batch_size": 12,
+            "initial_learning_rate": 0.00065,
+            "schedule": "cosine to 10%",
+            "tokenizer_corpus_sha256": null,
+            "tokenizer_profile": null,
+            "warm_start_sha256": "d985926fcb6b9982bcc7d9928d0a32262c8af66df514c604bc1c07706a17eb89",
+            "numeric_copy_weight": 0,
+            "supervised_only": true,
+            "supervised_targets_seen": 84086,
+            "device": "cpu",
+            "torch": "2.15.0+cpu",
+            "batch_seed": 414,
+            "batch_order_sha256": "19326031251c01084f32f759bf88ad2629904f7d1bb5578b4af1ff8ecb4eb839"
+          }
+        }
+      ],
+      "engineering": {
+        "questions_sha256": "dc926eaca1929b273593d2bd137b43744049906ecdba88b7477889723b20f9df",
+        "saved_and_checked": 100,
+        "exact": 8,
+        "ignoring_whitespace": 8,
+        "by_topic": {
+          "force": {
+            "verified": 25,
+            "strict": 2
+          },
+          "pressure": {
+            "verified": 25,
+            "strict": 1
+          },
+          "speed": {
+            "verified": 25,
+            "strict": 2
+          },
+          "voltage": {
+            "verified": 25,
+            "strict": 3
+          }
+        },
+        "native_replies": 100
+      },
+      "fresh": {
+        "questions_sha256": "6e4ceab65f0b13b071a80b870589b163665f2d7cf664ecd56aadc2be2a2f1033",
+        "saved_and_checked": 100,
+        "exact": 0,
+        "ignoring_whitespace": 0,
+        "by_topic": {
+          "force": {
+            "verified": 25,
+            "strict": 0
+          },
+          "pressure": {
+            "verified": 25,
+            "strict": 0
+          },
+          "speed": {
+            "verified": 25,
+            "strict": 0
+          },
+          "voltage": {
+            "verified": 25,
+            "strict": 0
+          }
+        },
+        "native_replies": 80,
+        "extractive_replies": 20,
+        "direct_model_exact": 3,
+        "strata": {
+          "single-forward": {
+            "verified": 24,
+            "strict": 0,
+            "direct_correct": 3
+          },
+          "single-reversed": {
+            "verified": 24,
+            "strict": 0,
+            "direct_correct": 0
+          },
+          "double-forward": {
+            "verified": 28,
+            "strict": 0,
+            "direct_correct": 0
+          },
+          "double-reversed": {
+            "verified": 24,
+            "strict": 0,
+            "direct_correct": 0
+          }
+        }
+      },
+      "sealed": {
+        "exact": 0,
+        "saved_and_checked": 100,
+        "questions_sha256": "6ecf2ab51e95c720c3b9e27ba2434c3d12e261c5f49955867361b83517fe254d",
+        "held_out_jsonl": "75415d6b078a659a12298857b051e89d5513d7cfee0f3c9627a44a2fe1a3630f"
+      },
+      "python": {
+        "probes_sha256": "274608f4a200770647fd42151d348e89b85b8c8acac2d348c0b39d35bfb02a42",
+        "total": 111,
+        "exact": 71,
+        "functional": 71,
+        "by_family": {
+          "development/python": {
+            "attempts": 6,
+            "exact": 6,
+            "functional": 6
+          },
+          "development/python_rephrased": {
+            "attempts": 6,
+            "exact": 5,
+            "functional": 5
+          },
+          "transfer/python": {
+            "attempts": 6,
+            "exact": 6,
+            "functional": 6
+          },
+          "additional/python": {
+            "attempts": 36,
+            "exact": 29,
+            "functional": 29
+          },
+          "additional/affine": {
+            "attempts": 51,
+            "exact": 21,
+            "functional": 21
+          },
+          "scenarios/python": {
+            "attempts": 6,
+            "exact": 4,
+            "functional": 4
+          }
+        }
+      }
+    },
+    "aligned": {
+      "digest": "16799ec15ea38efa71dcf6047156052745432f71e85ebc37f7c9a525d81c2d98",
+      "continuations": [
+        {
+          "sha256": "b7161c3ce62bcce47966d818fd11d5b2d2fe538625e798fa00aaa6c74a7bf008",
+          "seconds": 136.06,
+          "training": {
+            "replay_fingerprint": null,
+            "replay_weight": 0,
+            "validation_sha256": "ce2bbad7a2e08cf3305e74522bef57fcb4e4a8c57b5bd6e655d2d82f07e60f2b",
+            "validation": [
+              {
+                "step": 0,
+                "loss": 2.658551440682522
+              },
+              {
+                "step": 1400,
+                "loss": 3.302774423776671
+              }
+            ],
+            "deduplicated": false,
+            "corpus_sha256": "3b70b7dd2f841395c7d8ffa8cde0722ee47b987e76a7668a5faf00fea760f988",
+            "examples": 6141,
+            "tokenizer_version": 3,
+            "seed": 42,
+            "steps": 1400,
+            "batch_size": 12,
+            "initial_learning_rate": 0.0012,
+            "schedule": "cosine to 10%",
+            "tokenizer_corpus_sha256": null,
+            "tokenizer_profile": null,
+            "warm_start_sha256": "75f7878ab40d1dc88834e1a861bc45a70a183b8b01957e01c18634640689e1c9",
+            "numeric_copy_weight": 0.25,
+            "supervised_only": true,
+            "supervised_targets_seen": 196061,
+            "device": "cpu",
+            "torch": "2.15.0+cpu",
+            "batch_seed": 413,
+            "batch_order_sha256": "3026d7d9fb8babe4a980a29204e99a395dda4cf8120a25abee5281ee1272833a"
+          }
+        },
+        {
+          "sha256": "16799ec15ea38efa71dcf6047156052745432f71e85ebc37f7c9a525d81c2d98",
+          "seconds": 1139.2,
+          "training": {
+            "replay_fingerprint": null,
+            "replay_weight": 0,
+            "validation_sha256": "f50ef125c9fd9e5d68f2460f724f061ae8cc27129191b93c8185689015b6ffc9",
+            "validation": [
+              {
+                "step": 0,
+                "loss": 3.8023894498514577
+              },
+              {
+                "step": 600,
+                "loss": 3.8736318155776623
+              }
+            ],
+            "deduplicated": false,
+            "corpus_sha256": "c90bca415a7cd87cf9a5d106ac1debdbeb95fb29831dbc6840bfd3a5ff90f0c9",
+            "examples": 6141,
+            "tokenizer_version": 3,
+            "seed": 42,
+            "steps": 600,
+            "batch_size": 12,
+            "initial_learning_rate": 0.00065,
+            "schedule": "cosine to 10%",
+            "tokenizer_corpus_sha256": null,
+            "tokenizer_profile": null,
+            "warm_start_sha256": "b7161c3ce62bcce47966d818fd11d5b2d2fe538625e798fa00aaa6c74a7bf008",
+            "numeric_copy_weight": 0.25,
+            "supervised_only": true,
+            "supervised_targets_seen": 84086,
+            "device": "cpu",
+            "torch": "2.15.0+cpu",
+            "batch_seed": 414,
+            "batch_order_sha256": "19326031251c01084f32f759bf88ad2629904f7d1bb5578b4af1ff8ecb4eb839"
+          }
+        }
+      ],
+      "engineering": {
+        "questions_sha256": "dc926eaca1929b273593d2bd137b43744049906ecdba88b7477889723b20f9df",
+        "saved_and_checked": 100,
+        "exact": 82,
+        "ignoring_whitespace": 82,
+        "by_topic": {
+          "force": {
+            "verified": 25,
+            "strict": 20
+          },
+          "pressure": {
+            "verified": 25,
+            "strict": 20
+          },
+          "speed": {
+            "verified": 25,
+            "strict": 22
+          },
+          "voltage": {
+            "verified": 25,
+            "strict": 20
+          }
+        },
+        "native_replies": 100
+      },
+      "fresh": {
+        "questions_sha256": "6e4ceab65f0b13b071a80b870589b163665f2d7cf664ecd56aadc2be2a2f1033",
+        "saved_and_checked": 100,
+        "exact": 27,
+        "ignoring_whitespace": 27,
+        "by_topic": {
+          "force": {
+            "verified": 25,
+            "strict": 10
+          },
+          "pressure": {
+            "verified": 25,
+            "strict": 5
+          },
+          "speed": {
+            "verified": 25,
+            "strict": 3
+          },
+          "voltage": {
+            "verified": 25,
+            "strict": 9
+          }
+        },
+        "native_replies": 80,
+        "extractive_replies": 20,
+        "direct_model_exact": 35,
+        "strata": {
+          "single-forward": {
+            "verified": 24,
+            "strict": 14,
+            "direct_correct": 18
+          },
+          "single-reversed": {
+            "verified": 24,
+            "strict": 13,
+            "direct_correct": 17
+          },
+          "double-forward": {
+            "verified": 28,
+            "strict": 0,
+            "direct_correct": 0
+          },
+          "double-reversed": {
+            "verified": 24,
+            "strict": 0,
+            "direct_correct": 0
+          }
+        }
+      },
+      "sealed": {
+        "exact": 0,
+        "saved_and_checked": 100,
+        "questions_sha256": "6ecf2ab51e95c720c3b9e27ba2434c3d12e261c5f49955867361b83517fe254d",
+        "held_out_jsonl": "75415d6b078a659a12298857b051e89d5513d7cfee0f3c9627a44a2fe1a3630f"
+      },
+      "python": {
+        "probes_sha256": "274608f4a200770647fd42151d348e89b85b8c8acac2d348c0b39d35bfb02a42",
+        "total": 111,
+        "exact": 67,
+        "functional": 67,
+        "by_family": {
+          "development/python": {
+            "attempts": 6,
+            "exact": 3,
+            "functional": 3
+          },
+          "development/python_rephrased": {
+            "attempts": 6,
+            "exact": 3,
+            "functional": 3
+          },
+          "transfer/python": {
+            "attempts": 6,
+            "exact": 2,
+            "functional": 2
+          },
+          "additional/python": {
+            "attempts": 36,
+            "exact": 17,
+            "functional": 17
+          },
+          "additional/affine": {
+            "attempts": 51,
+            "exact": 40,
+            "functional": 40
+          },
+          "scenarios/python": {
+            "attempts": 6,
+            "exact": 2,
+            "functional": 2
+          }
+        }
+      }
+    },
+    "double": {
+      "digest": "74c683717e724d95766f6a1ac6476098b4402af835dcd3e5cc9fd701c6efd511",
+      "continuations": [
+        {
+          "sha256": "74c683717e724d95766f6a1ac6476098b4402af835dcd3e5cc9fd701c6efd511",
+          "training": {
+            "replay_fingerprint": null,
+            "replay_weight": 0,
+            "validation_sha256": "ce2bbad7a2e08cf3305e74522bef57fcb4e4a8c57b5bd6e655d2d82f07e60f2b",
+            "validation": [
+              {
+                "step": 0,
+                "loss": 2.5723392285798727
+              },
+              {
+                "step": 1600,
+                "loss": 0.00907766896263255
+              }
+            ],
+            "deduplicated": false,
+            "corpus_sha256": "fc04b8585fd130a2c2f16d076e51cf628c3b63d10486576a6ccbea2005dcb3cf",
+            "examples": 12909,
+            "tokenizer_version": 3,
+            "seed": 42,
+            "steps": 1600,
+            "batch_size": 12,
+            "initial_learning_rate": 0.0008,
+            "schedule": "cosine to 10%",
+            "tokenizer_corpus_sha256": null,
+            "tokenizer_profile": null,
+            "warm_start_sha256": "16799ec15ea38efa71dcf6047156052745432f71e85ebc37f7c9a525d81c2d98",
+            "numeric_copy_weight": 0.25,
+            "supervised_only": true,
+            "supervised_targets_seen": 239445,
+            "device": "cpu",
+            "torch": "2.15.0+cpu",
+            "batch_seed": 415,
+            "batch_order_sha256": "f8e82169293ebfa6a302ea7d2f4b4a4fe8d22839bdb63ed2164f2416c34409fa"
+          }
+        }
+      ],
+      "engineering": {
+        "questions_sha256": "dc926eaca1929b273593d2bd137b43744049906ecdba88b7477889723b20f9df",
+        "saved_and_checked": 100,
+        "exact": 13,
+        "ignoring_whitespace": 13,
+        "by_topic": {
+          "force": {
+            "verified": 25,
+            "strict": 3
+          },
+          "pressure": {
+            "verified": 25,
+            "strict": 4
+          },
+          "speed": {
+            "verified": 25,
+            "strict": 3
+          },
+          "voltage": {
+            "verified": 25,
+            "strict": 3
+          }
+        },
+        "native_replies": 100
+      },
+      "fresh": {
+        "questions_sha256": "6e4ceab65f0b13b071a80b870589b163665f2d7cf664ecd56aadc2be2a2f1033",
+        "saved_and_checked": 100,
+        "exact": 0,
+        "ignoring_whitespace": 0,
+        "by_topic": {
+          "force": {
+            "verified": 25,
+            "strict": 0
+          },
+          "pressure": {
+            "verified": 25,
+            "strict": 0
+          },
+          "speed": {
+            "verified": 25,
+            "strict": 0
+          },
+          "voltage": {
+            "verified": 25,
+            "strict": 0
+          }
+        },
+        "native_replies": 80,
+        "extractive_replies": 20,
+        "direct_model_exact": 3,
+        "strata": {
+          "single-forward": {
+            "verified": 24,
+            "strict": 0,
+            "direct_correct": 3
+          },
+          "single-reversed": {
+            "verified": 24,
+            "strict": 0,
+            "direct_correct": 0
+          },
+          "double-forward": {
+            "verified": 28,
+            "strict": 0,
+            "direct_correct": 0
+          },
+          "double-reversed": {
+            "verified": 24,
+            "strict": 0,
+            "direct_correct": 0
+          }
+        }
+      },
+      "sealed": {
+        "exact": 0,
+        "saved_and_checked": 100,
+        "questions_sha256": "6ecf2ab51e95c720c3b9e27ba2434c3d12e261c5f49955867361b83517fe254d",
+        "held_out_jsonl": "75415d6b078a659a12298857b051e89d5513d7cfee0f3c9627a44a2fe1a3630f"
+      },
+      "python": {
+        "probes_sha256": "274608f4a200770647fd42151d348e89b85b8c8acac2d348c0b39d35bfb02a42",
+        "total": 111,
+        "exact": 23,
+        "functional": 23,
+        "by_family": {
+          "development/python": {
+            "attempts": 6,
+            "exact": 1,
+            "functional": 1
+          },
+          "development/python_rephrased": {
+            "attempts": 6,
+            "exact": 1,
+            "functional": 1
+          },
+          "transfer/python": {
+            "attempts": 6,
+            "exact": 0,
+            "functional": 0
+          },
+          "additional/python": {
+            "attempts": 36,
+            "exact": 1,
+            "functional": 1
+          },
+          "additional/affine": {
+            "attempts": 51,
+            "exact": 20,
+            "functional": 20
+          },
+          "scenarios/python": {
+            "attempts": 6,
+            "exact": 0,
+            "functional": 0
+          }
+        }
+      }
+    }
+  },
+  "final_checkpoint_prompt_test": {
+    "checkpoint": "74c683717e724d95766f6a1ac6476098b4402af835dcd3e5cc9fd701c6efd511",
+    "questions": "75415d6b078a659a12298857b051e89d5513d7cfee0f3c9627a44a2fe1a3630f",
+    "unwrapped": {
+      "exact": 39,
+      "ended": 100,
+      "count": 100
+    },
+    "workspace": {
+      "exact": 0,
+      "ended": 100,
+      "count": 100
+    },
+    "seed_start": 42,
+    "temperature": 0.7,
+    "top_p": 0.9
+  }
+}

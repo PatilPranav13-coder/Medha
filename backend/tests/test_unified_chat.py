@@ -35,7 +35,7 @@ def test_one_public_model_and_real_checkpoint_generation(signed_in: TestClient, 
         monkeypatch.setattr(module, "settings", cfg)
     for key, value in (("_loaded", None), ("_identity", None), ("_metadata", {})):
         monkeypatch.setattr(native_model, key, value)
-    assert [m["id"] for m in ai.model_catalog()["models"]] == ["Medha"]
+    assert ai.model_catalog()["models"] == [{"id": "Medha", "name": "Nivaru"}]
     with pytest.raises(ValueError, match="one public model"):
         replace(cfg, ai_models=("Medha", "other"))
     # Random fixture decoders may emit arbitrary bytes. Replace only token

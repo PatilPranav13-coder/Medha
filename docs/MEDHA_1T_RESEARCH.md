@@ -1,6 +1,6 @@
-# Medha 1T: dense, from-scratch research design
+# Nivaru 1T: dense, from-scratch research design
 
-The 1T design continues Medha’s native decoder and ByteBPE design. The preset is designed for random initialization from scratch. The [distributed trainer](MEDHA_DISTRIBUTED_TRAINING.md) has small-scale CPU validation. A trained 1T checkpoint and full-scale GPU measurements are pending.
+The 1T design continues Nivaru’s native decoder and ByteBPE design. The preset is designed for random initialization from scratch. The [distributed trainer](MEDHA_DISTRIBUTED_TRAINING.md) has small-scale CPU validation. A trained 1T checkpoint and full-scale GPU measurements are pending.
 
 | Component | 1T preset |
 | --- | ---: |
@@ -42,4 +42,4 @@ Run with `--device cpu --dtype float32` to check the CPU path. The device is rec
 
 1. Qualify the [distributed trainer](MEDHA_DISTRIBUTED_TRAINING.md) on a GPU cluster with tensor and pipeline parallelism, tied embeddings, and sharded model and optimizer state.
 2. Verify a small multi-device run against unsharded reference outputs and gradients. Test tied embeddings, restart after a failed rank, streaming data-position recovery, and sharded save/restore. Measure peak memory and sustained tokens per second on the actual interconnect before planning scale.
-3. Build a rights-cleared, deduplicated corpus and an independent evaluation set with scientific methods, evidence-grounded paper questions, and checked engineering calculations and units. Keep the existing Medha 1B model as the first benchmark to measure whether scale earns its cost. Neither parameter count nor a successful training smoke test establishes research quality.
+3. Build a rights-cleared, deduplicated corpus and an independent evaluation set with scientific methods, evidence-grounded paper questions, and checked engineering calculations and units. Keep the existing Nivaru 1B model as the first benchmark to measure whether scale earns its cost. Neither parameter count nor a successful training smoke test establishes research quality.

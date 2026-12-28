@@ -18,7 +18,7 @@
 .project-library-link { font-size: 13px; min-height: 44px; padding: 4px; }
 .project-library-link svg:last-child { margin-left: auto; }
 .project-library-link:hover, .history-expand:hover { text-decoration: underline; }
-.assistant-avatar .medha-brand svg { width: 18px; height: 18px; }
+.assistant-avatar .nivaru-brand svg { width: 18px; height: 18px; }
 .message-avatar.user-avatar { color: var(--text-soft); }
 .jump-row { position: relative; height: 0; z-index: 1; flex: none; align-self: end; width: 100%; }
 .jump-latest {

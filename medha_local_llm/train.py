@@ -1,4 +1,4 @@
-"""Train Nivo's experimental model from trusted, local chat examples."""
+"""Train Nivaru's experimental model from trusted, local chat examples."""
 from __future__ import annotations
 
 import argparse
@@ -8,14 +8,14 @@ import math
 import os
 import tempfile
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 import torch
 
 from medha_local_llm.model import MedhaTransformer, ModelConfig, load_checkpoint, save_checkpoint
 from medha_local_llm.numeric_copy import aligned_loss, decimal_ids
-from medha_local_llm.tokenizer import ByteBPETokenizer, TOKENIZER_VERSION, TOKENIZER_VERSIONS
+from medha_local_llm.tokenizer import ByteBPETokenizer, SUPERVISED_ROLES, TOKENIZER_VERSION, TOKENIZER_VERSIONS
 from medha_local_llm.tokenizer_corpus import add_balance_argument, load_corpus
 
 ROOT = Path(__file__).parent
@@ -23,7 +23,7 @@ Conversation = list[dict[str, str]]
 
 
 def parse_conversations(text: str) -> list[Conversation]:
-    """Read complete, alternating User:/Nivo: pairs, one message per line."""
+    """Read complete, alternating User:/Nivaru: pairs, one message per line."""
     conversations: list[Conversation] = []
     pending_user: str | None = None
     for line_no, line in enumerate(text.splitlines(), 1):
@@ -32,7 +32,7 @@ def parse_conversations(text: str) -> list[Conversation]:
         if pending_user is None:
             prefix = "User: "
         else:
-            prefix = "Medha: " if line.startswith("Medha: ") else "Nivo: "
+            prefix = next((role for role in ("Nivaru: ", "Nivo: ", "Medha: ") if line.startswith(role)), "Nivaru: ")
         content = line.removeprefix(prefix).strip()
         if not line.startswith(prefix) or not content:
             raise ValueError(f"Line {line_no} must contain a nonempty {prefix.strip()} message.")
@@ -45,7 +45,7 @@ def parse_conversations(text: str) -> list[Conversation]:
             ])
             pending_user = None
     if pending_user is not None or not conversations:
-        raise ValueError("The corpus must contain complete User:/Nivo: training pairs.")
+        raise ValueError("The corpus must contain complete User:/Nivaru: training pairs.")
     return conversations
 
 
@@ -123,10 +123,16 @@ def chat_batch(
     return inputs, targets, loss_mask
 
 
-def prompt_key(row: Conversation) -> tuple:
+def _context_key(messages: Conversation) -> tuple[tuple[str, str], ...]:
+    # The tokenizer emits the same control ID for both tool result spellings.
+    return tuple(("tool_result" if m["role"] == "tool" else m["role"],
+                  " ".join(unicodedata.normalize("NFC", m["content"]).split()))
+                 for m in messages)
+
+
+def prompt_key(row: Conversation) -> tuple[tuple[str, str], ...]:
     """Match the complete normalized context, independently of its final reply."""
-    return tuple((m["role"], " ".join(unicodedata.normalize("NFC", m["content"]).split()))
-                 for m in row[:-1])
+    return _context_key(row[:-1])
 
 
 def distinct_chats(rows: list[Conversation]) -> list[Conversation]:
@@ -139,11 +145,25 @@ def distinct_chats(rows: list[Conversation]) -> list[Conversation]:
     return list(unique.values())
 
 
+def _split_key(row: Conversation) -> tuple[tuple[str, str], ...]:
+    # A workspace date or other system wrapper must not move an old question
+    # into a fresh evaluation split. Keep the wrapper for training deduplication.
+    messages = row[1:] if row and row[0]["role"] == "system" else row
+    return _context_key(messages)
+
+
+def _supervised_contexts(row: Conversation) -> Iterator[tuple[tuple[str, str], ...]]:
+    key = _split_key(row)
+    for index, (role, _) in enumerate(key):
+        if role in SUPERVISED_ROLES:
+            yield key[:index]
+
+
 def check_splits(training: list[Conversation], validation: list[Conversation]) -> None:
-    train_keys = {prompt_key(row[:i]) for row in training for i in range(2, len(row) + 1, 2)}
-    if any(prompt_key(row[:i]) in train_keys for row in validation for i in range(2, len(row) + 1, 2)):
+    train_keys = {key for row in training for key in _supervised_contexts(row)}
+    if any(key in train_keys for row in validation for key in _supervised_contexts(row)):
         raise ValueError("Training and validation share a supervised prompt.")
-    if len({prompt_key(row) for row in validation}) != len(validation):
+    if len({_split_key(row)[:-1] for row in validation}) != len(validation):
         raise ValueError("Repeated validation prompt.")
 
 
@@ -188,11 +208,10 @@ def _publish(
             path.hardlink_to(staged)
 
 
-def _load_parent(
+def load_verified_checkpoint(
     path: Path, device: torch.device,
 ) -> tuple[MedhaTransformer, ByteBPETokenizer, str]:
-    # Hash and deserialize the same open file. A rotation or in-place write
-    # must never attach the previous model's identity to a new training run.
+    """Bind training and evaluation receipts to the same open file as the weights."""
     with path.open("rb") as stream:
         before = os.fstat(stream.fileno())
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
@@ -201,12 +220,12 @@ def _load_parent(
         after = os.fstat(stream.fileno())
         if (not os.path.samestat(before, path.stat()) or before.st_size != after.st_size
                 or before.st_mtime_ns != after.st_mtime_ns or before.st_ctime_ns != after.st_ctime_ns):
-            raise ValueError("The parent checkpoint changed during loading. Retry with a stable file.")
+            raise ValueError("The checkpoint changed during loading. Retry with a stable file.")
     return model, tokenizer, digest
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Train the experimental Nivo research model.")
+    parser = argparse.ArgumentParser(description="Train the experimental Nivaru research model.")
     parser.add_argument("--steps", type=int, default=25)
     parser.add_argument("--batch-seed", type=int,
                         help="Isolate row sampling from dropout for paired experiments.")
@@ -292,7 +311,7 @@ def main(argv: list[str] | None = None) -> None:
     source_digest = None
     vocabulary_digest = None
     if args.warm_start:
-        model, tokenizer, source_digest = _load_parent(args.warm_start, device)
+        model, tokenizer, source_digest = load_verified_checkpoint(args.warm_start, device)
         if args.tokenizer_version is not None and tokenizer.version != args.tokenizer_version:
             parser.error("The tokenizer version must match the source checkpoint.")
         if args.numeric_copy_weight and tokenizer.version == 1:
@@ -410,7 +429,7 @@ def main(argv: list[str] | None = None) -> None:
     if row_rng is not None:
         training.update(batch_seed=args.batch_seed, batch_order_sha256=batch_order.hexdigest())
     _publish(args.checkpoint, model, tokenizer, args.overwrite, training)
-    print(f"Saved experimental Nivo weights to {args.checkpoint}")
+    print(f"Saved experimental Nivaru weights to {args.checkpoint}")
 
 
 if __name__ == "__main__":

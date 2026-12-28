@@ -75,6 +75,8 @@ class Fragment(HTMLParser):
     def name(self, node: Element) -> str:
         attrs = node.attrs
         if refs := attrs.get("aria-labelledby"):
+            if any(key not in self.ids for key in refs.split()):
+                raise ValueError("unknown label reference")
             return clean(" ".join(self.ids[k].visible_text() for k in refs.split()))
         if "aria-label" in attrs:
             return clean(attrs["aria-label"])
@@ -172,8 +174,12 @@ def css_matches(source: str, rules: list) -> bool:
 if __name__ == "__main__":
     payload = json.load(sys.stdin)
     source, task = payload["source"], payload["task"]
-    if payload["language"] == "html":
-        matched = html_matches(source, task["checks"])
-    else:
-        matched = css_matches(source, task["rules"])
+    try:
+        if payload["language"] == "html":
+            matched = html_matches(source, task["checks"])
+        else:
+            matched = css_matches(source, task["rules"])
+    except ValueError:
+        # Rejected candidate syntax is a scored failure, unlike a worker crash.
+        matched = False
     print(json.dumps(matched))

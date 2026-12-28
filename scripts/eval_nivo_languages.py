@@ -10,14 +10,15 @@ from pathlib import Path
 
 import torch
 
-from medha_local_llm.model import load_checkpoint
+from medha_local_llm.train import load_verified_checkpoint
 from medha_local_llm.nivo_transfer import digest
 from medha_local_llm.prepare_1b import normalize, records
 
 
 @torch.inference_mode()
 def evaluate(checkpoint: Path, corpus: Path) -> dict:
-    model, tokenizer = load_checkpoint(checkpoint, "cpu")
+    model, tokenizer, identity = load_verified_checkpoint(checkpoint, torch.device("cpu"))
+    source_digest = digest(corpus)
     model.eval()
     groups = defaultdict(lambda: {"examples": 0, "tokens": 0, "next_correct": 0, "nll": 0.0})
     for _, split, text, source, _ in records(corpus):
@@ -41,7 +42,9 @@ def evaluate(checkpoint: Path, corpus: Path) -> dict:
         raise ValueError("No scorable test examples.")
     for group in groups.values():
         group["mean_loss"] = group["nll"] / group["tokens"]
-    return {"source_sha256": digest(corpus), "checkpoint_sha256": digest(checkpoint), "groups": dict(groups)}
+    if digest(corpus) != source_digest:
+        raise ValueError("Language corpus changed during evaluation.")
+    return {"source_sha256": source_digest, "checkpoint_sha256": identity, "groups": dict(groups)}
 
 
 if __name__ == "__main__":

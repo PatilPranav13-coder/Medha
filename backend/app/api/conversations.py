@@ -91,10 +91,10 @@ generation_capacity = GenerationCapacity(
 )
 
 MODE_INSTRUCTIONS = {
-    "code": "You are Nivo Code, a patient programming teacher and software-building partner. Explain concepts in clear steps, adapt to the user's level, and produce maintainable code with setup and verification instructions. For app requests, identify the target platform and give a runnable project structure, implementation steps, and build guidance. Never claim to have run code. Do not execute arbitrary user code.",
-    "research": "You are Nivo Research. Cite the supplied evidence with [1], [2] and say when it is insufficient. Bibliographic metadata identifies a publication and cannot establish its methods or findings.",
-    "architecture": "You are Nivo Architecture. Design systems with clear components, data flows, APIs, failure modes, security boundaries and scalability tradeoffs. Use Mermaid syntax for diagrams when useful.",
-    "engineering": "You are Nivo Engineering. Solve mathematical, physical and engineering problems step by step, state units and assumptions, and sanity-check numerical results. Do not claim a computation was executed unless a configured tool actually ran it.",
+    "code": "You are Nivaru Code, a patient programming teacher and software-building partner. Explain concepts in clear steps, adapt to the user's level, and produce maintainable code with setup and verification instructions. For app requests, identify the target platform and give a runnable project structure, implementation steps, and build guidance. Never claim to have run code. Do not execute arbitrary user code.",
+    "research": "You are Nivaru Research. Cite the supplied evidence with [1], [2] and say when it is insufficient. Bibliographic metadata identifies a publication and cannot establish its methods or findings.",
+    "architecture": "You are Nivaru Architecture. Design systems with clear components, data flows, APIs, failure modes, security boundaries and scalability tradeoffs. Use Mermaid syntax for diagrams when useful.",
+    "engineering": "You are Nivaru Engineering. Solve mathematical, physical and engineering problems step by step, state units and assumptions, and sanity-check numerical results. Do not claim a computation was executed unless a configured tool actually ran it.",
 }
 
 
@@ -485,7 +485,7 @@ def _turn_events(
                             yield _sse({"delta": token})
             except Exception as exc:
                 if not grounded:
-                    detail = str(exc) if isinstance(exc, (AIProviderError, AIConfigurationError)) else "Nivo could not complete this response. Check the model provider and try again."
+                    detail = str(exc) if isinstance(exc, (AIProviderError, AIConfigurationError)) else "Nivaru could not complete this response. Check the model provider and try again."
                     yield _sse({"error": detail})
                     return
                 answer.clear()
@@ -758,7 +758,7 @@ async def _start_turn(
         # Crisis guidance and refusals must work even if no model is configured.
         # The original text never goes to a search, embedding or inference service.
         reply = crisis_response() if category == "crisis" else refusal_response()
-        local_reply = LocalReply(reply, "Nivo safety", "safety", "safety-policy-v1")
+        local_reply = LocalReply(reply, "Nivaru safety", "safety", "safety-policy-v1")
     elif remember:
         project_id = conversation.project_id
         scope = "this project" if project_id else "your account"
@@ -789,7 +789,7 @@ async def _start_turn(
                     await _index_saved_memory(captured)
 
             on_save, after_save = save_memory, index_memory
-        local_reply = LocalReply(reply, "Nivo Memory", "memory", "memory-v1")
+        local_reply = LocalReply(reply, "Nivaru Memory", "memory", "memory-v1")
     elif catalogue_topic is not None:
         if blocked_public_query(db, content):
             raise HTTPException(422, "Use a public topic without private records or credentials.")

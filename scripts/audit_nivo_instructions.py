@@ -8,7 +8,7 @@ from pathlib import Path
 import torch
 
 from medha_local_llm import instruction_data as data, nivo_numbers as prior, train
-from medha_local_llm.model import MedhaTransformer, load_checkpoint
+from medha_local_llm.model import MedhaTransformer
 from medha_local_llm.nivo_pilot import dialogue
 from medha_local_llm.tokenizer import ByteBPETokenizer
 from medha_local_llm.train import Conversation
@@ -88,9 +88,8 @@ def audit(checkpoint: Path) -> dict:
             if train.prompt_key(row) in known:
                 raise ValueError("Overlapping challenge prompt.")
             known.add(train.prompt_key(row))
-    result = prior.evaluate(checkpoint, suites=suites)
-    net, vocab = load_checkpoint(checkpoint, "cpu")
-    net.eval()
+    net, vocab, identity = train.load_verified_checkpoint(checkpoint, torch.device("cpu"))
+    result = {"checkpoint_sha256": identity, **prior.score_loaded(net, vocab, suites=suites)}
     dialogues = {**existing["new_dialogue"], "audit_corrections": existing["wording_audit"]["correction"]}
     result["own_history"] = {}
     for label, cases in dialogues.items():

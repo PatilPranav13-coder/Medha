@@ -1,6 +1,6 @@
-# Medha Deep-Tech Book Corpus — v0.1
+# Nivaru Deep-Tech Book Corpus — v0.1
 
-This is a rights-aware **acquisition and extraction kit**, not a completed 100,000-book archive. It contains a seed catalogue, a bounded downloader, licence controls, page-aware PDF text extraction, provenance manifests and instructions for the native Medha training workflow.
+This **acquisition and extraction kit** tracks source rights. The 100,000-book archive remains a target. It contains a seed catalogue, a bounded downloader, licence controls, page-aware PDF text extraction, provenance manifests and instructions for the native Nivaru training workflow.
 
 ## Why this is not 100,000 books yet
 

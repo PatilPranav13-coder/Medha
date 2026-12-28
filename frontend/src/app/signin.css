@@ -1,5 +1,5 @@
-.medha-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-size: 24px; font-weight: 620; letter-spacing: -.045em; }
-.medha-brand svg { color: var(--accent); flex-shrink: 0; }
+.nivaru-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-size: 24px; font-weight: 620; letter-spacing: -.045em; }
+.nivaru-brand svg { color: var(--accent); flex-shrink: 0; }
 .signin-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(480px, 1fr);
@@ -28,8 +28,8 @@
   background: radial-gradient(#a7c5ff33 .8px, transparent 1px) center / 21px 21px;
   mask-image: linear-gradient(transparent, black 28%, black 72%, transparent);
 }
-.signin-art .medha-brand { color: #f2f4ff; font-size: 28px; }
-.signin-art .medha-brand svg { color: #adbeff; }
+.signin-art .nivaru-brand { color: #f2f4ff; font-size: 28px; }
+.signin-art .nivaru-brand svg { color: #adbeff; }
 .orbit-art {
   position: absolute;
   z-index: -1;
@@ -106,7 +106,7 @@
     padding: 0 max(24px, (100% - 388px) / 2);
     background: linear-gradient(120deg, #11182f, #1a2551 78%, #1e2a5c);
   }
-  .signin-art .medha-brand { font-size: 24px; }
+  .signin-art .nivaru-brand { font-size: 24px; }
   .signin-caption { display: none; }
   .orbit-art { inset: 50% auto auto 86%; width: 65%; height: auto; max-width: 430px; }
   .signin-body { align-items: start; padding: clamp(38px, 8svh, 88px) 24px 24px; }

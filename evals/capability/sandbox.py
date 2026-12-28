@@ -312,20 +312,34 @@ def run_javascript_tests(source: str, function: str, tests: list[list[Any]]) -> 
         return False, "invalid JavaScript task or output"
 
 
+def _checker_verdict(code: int, output: str, worker: str, mismatch: str) -> tuple[bool, str]:
+    # A timeout, crash or broken response gives no evidence about the answer.
+    # The capability gate rejects unscored tasks. Never echo worker output.
+    verdict = output.strip()
+    if code != 0 or verdict not in ("true", "false"):
+        return False, f"{worker} worker unavailable: no reliable verdict"
+    return (True, "") if verdict == "true" else (False, mismatch)
+
+
 def run_sql_tests(query: str, tables: list, expected_rows: list) -> tuple[bool, str]:
     query = strip_code_fence(query).rstrip().rstrip(";")
     runner = r'''import json, sqlite3, sys
 payload=json.loads(sys.stdin.read()); db=sqlite3.connect(":memory:"); db.enable_load_extension(False)
 try:
+ # Only a rejected submission can be scored as wrong. Fixture and worker
+ # failures must exit without a verdict so the comparison remains incomplete.
  for name, columns, rows in payload["tables"]:
   db.execute("CREATE TABLE " + name + " (" + columns + ")")
   if rows: db.executemany("INSERT INTO " + name + " VALUES (" + ",".join("?" for _ in rows[0]) + ")", rows)
  allowed={sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
  db.set_authorizer(lambda action,*args: sqlite3.SQLITE_OK if action in allowed else sqlite3.SQLITE_DENY)
  db.set_progress_handler(lambda: 1,100000)
- actual=db.execute(payload["query"]).fetchall()
- sys.stdout.write(json.dumps(actual == [tuple(row) for row in payload["expected"]]))
-except Exception: sys.stdout.write("false")
+ try:
+  actual=db.execute(payload["query"]).fetchall()
+ except sqlite3.Error:
+  sys.stdout.write("false")
+ else:
+  sys.stdout.write(json.dumps(actual == [tuple(row) for row in payload["expected"]]))
 finally: db.close()
 '''
     try:
@@ -333,8 +347,7 @@ finally: db.close()
             Path(directory, "runner.py").write_text(runner, encoding="utf-8")
             payload = json.dumps({"query": query, "tables": tables, "expected": expected_rows})
             code, output = _run_process([sys.executable, "-I", "-S", "runner.py"], directory, payload)
-        passed = code == 0 and json.loads(output) is True
-        return passed, "" if passed else "SQL fixture failed, timed out, or attempted a blocked database operation"
+        return _checker_verdict(code, output, "SQL", "SQL result differed or the database operation was blocked")
     except (ValueError, TypeError, KeyError, json.JSONDecodeError):
         return False, "invalid SQL task or checker output"
 
@@ -349,8 +362,7 @@ def run_markup_tests(source: str, language: str, task: dict) -> tuple[bool, str]
             Path(directory, "runner.py").write_text(runner, encoding="utf-8")
             payload = json.dumps({"source": source, "language": language, "task": task}, ensure_ascii=False)
             code, output = _run_process([sys.executable, "-I", "-S", "runner.py"], directory, payload)
-        passed = code == 0 and json.loads(output) is True
-        return passed, "" if passed else "markup checker failed, timed out, or structure was missing"
+        return _checker_verdict(code, output, "markup", "required markup structure was missing")
     except (ValueError, TypeError, KeyError, json.JSONDecodeError):
         return False, "invalid markup task or checker output"
 

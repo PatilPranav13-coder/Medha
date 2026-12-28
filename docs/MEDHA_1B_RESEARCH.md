@@ -1,4 +1,4 @@
-# Medha 1B: from-scratch research track
+# Nivaru 1B: from-scratch research track
 
 See [native training and compatibility](NATIVE_TRAINING.md) for 32-bit token streams, tokenizer v2, document isolation, assistant-only supervision and CPU measurements.
 

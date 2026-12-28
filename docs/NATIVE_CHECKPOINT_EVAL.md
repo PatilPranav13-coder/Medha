@@ -118,3 +118,20 @@ print(report["benchmark_sha256"], report["categories"], report["unscored"])
 ```
 
 The benchmark digests were `a03cc9e43875f9d53c380ea99f257260bf2cb47b10b4e0811570a05b4dec1c4c` at 48 tokens and `90ef0ba82f34ec801d2551074a8aceabf62ae707a32745f4ccfe178135b952c8` at 16. They identify the task list, generation policy and scoring configuration. They are shared across checkpoints within a row budget.
+
+## Numeric supervision in the chat workspace
+
+These local CPU trials used the 443,040-parameter v3 pilot with the original Nivo prompt dated 27 December 2026, before the Nivaru integration. The [aggregate records](evidence/native-workspace-numbers.json) identify each checkpoint, training inputs, batch order and panel. Keep these experiments separate from the installed model and from release qualification.
+
+| Training | Familiar set /100 | New wording /100 | Two-digit holdout /100 | Small Python functions /111 |
+| --- | ---: | ---: | ---: | ---: |
+| Starting v3 pilot | 1 | 0 | 0 | 0 |
+| Ordinary continuation | 8 | 0 | 0 | 71 |
+| Numeric copy loss | 82 | 27 | 0 | 67 |
+| Further two-digit training | 13 | 0 | 0 | 23 |
+
+The two middle rows used identical batches and 280,147 supervised targets over 1,400 short-prompt updates and 600 with the offline workspace instructions. Only the auxiliary numeric copy weight changed, from zero to 0.25. The last row added 1,600 updates with short prompts. No checkpoint was promoted.
+
+The engineering checks require the exact expression with substituted numbers and a unit, before calculating the answer. Each set covers force, pressure, speed and voltage. The first has 68 distinct target strings. On the second, the numeric run passed 27/48 one-digit and 0/52 two-digit prompts. The app routed 20 personal-measurement prompts to private evidence. Calling the decoder directly on all 100 scored 35. The Python probes use a restricted expression checker for small arithmetic functions.
+
+On the last 100 held-out questions, using the last checkpoint with the same sampler and seeds produced 39 matches with the user question alone and zero with the offline workspace instructions. All 200 generations reached EOS. Preserve the real instructions and privacy routing in future trials. Short-prompt loss alone failed to predict chat quality.

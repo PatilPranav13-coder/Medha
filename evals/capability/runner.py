@@ -57,7 +57,7 @@ def benchmark_digest(task_list: list[dict], generation: dict, *, native: bool) -
         for name in ("backend/app/services/native_model.py", "backend/app/services/model_context.py",
                      "medha_local_llm/model.py", "medha_local_llm/unified.py",
                      "medha_local_llm/science_planner.py", "medha_local_llm/science_mathcheck.py",
-                     "medha_local_llm/tokenizer.py"):
+                     "medha_local_llm/word_pointer.py", "medha_local_llm/tokenizer.py"):
             scoring[name] = (root / name).read_text(encoding="utf-8")
     benchmark = {"tasks": task_list, "system": SYSTEM, "generation": generation, "scoring": scoring}
     return hashlib.sha256(json.dumps(benchmark, sort_keys=True).encode("utf-8")).hexdigest()

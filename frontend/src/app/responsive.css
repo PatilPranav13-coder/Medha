@@ -37,8 +37,8 @@ body > main { overflow-wrap: anywhere; }
 .sidebar > :not(.sidebar-scroll), .context-panel > * { flex: none; }
 .sidebar { gap: 6px; }
 .sidebar-head { padding-bottom: 6px; }
-.sidebar .medha-brand { font-size: 20px; }
-.sidebar .medha-brand svg { width: 29px; }
+.sidebar .nivaru-brand { font-size: 20px; }
+.sidebar .nivaru-brand svg { width: 29px; }
 .sidebar-section-head { margin: 16px 9px 6px; }
 .sidebar .mode-nav-item { font-size: 13px; }
 .sidebar .mode-nav-item svg, .conversation-row svg, .project-row svg { flex: none; }
@@ -69,7 +69,7 @@ body > main { overflow-wrap: anywhere; }
 .context-panel, .sidebar { overflow-wrap: anywhere; }
 .context-panel { scrollbar-width: thin; }
 .welcome-panel { padding-block: clamp(20px, 7cqh, 64px) 12px; }
-.welcome-panel .medha-brand svg { width: clamp(40px, 7cqi, 64px); height: auto; }
+.welcome-panel .nivaru-brand svg { width: clamp(40px, 7cqi, 64px); height: auto; }
 .welcome-panel h1 { margin: 12px 0 34px; font: 500 clamp(30px, 5.8cqi, 50px)/1.1 ui-serif, Georgia, serif; letter-spacing: -.045em; text-wrap: balance; }
 .mode-card { min-width: 0; }
 .mode-card strong { font-size: 13px; }
@@ -183,7 +183,7 @@ body > main { overflow-wrap: anywhere; }
   .composer textarea { padding-block: 1px; min-height: 30px; }
   .composer-footnote, .provider-callout { margin: 2px 0; }
   .provider-callout { padding: 3px; }
-  .welcome-panel .medha-brand { display: none; }
+  .welcome-panel .nivaru-brand { display: none; }
 }
 @media (max-width: 740px), (pointer: coarse) {
   /* Prevent iOS Safari's focus zoom without disabling user zoom. */

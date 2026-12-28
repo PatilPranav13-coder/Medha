@@ -1,4 +1,4 @@
-# Medha v1 integration map
+# Nivaru v1 integration map
 
 This inventory starts at [main after public Free signup](https://github.com/PatilPranav13-coder/Medha/commit/d1c4e97406381e65117ce72f44059609bd520745). The default Compose image starts `app.main:app` from `backend/app`; the browser uses `frontend/src`. An implementation on the older SQLite launch branch or in an offline benchmark counts only when the deployed app can exercise it. The [workspace CI run](https://github.com/PatilPranav13-coder/Medha/actions/runs/47316376273) and [regression run](https://github.com/PatilPranav13-coder/Medha/actions/runs/47316376237) give the baseline. Staging and production measurements require separate runs.
 

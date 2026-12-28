@@ -127,7 +127,7 @@ export function FindInChat({ thread, close }: { thread: RefObject<HTMLDivElement
     const block = element?.closest(".message-content");
     block?.classList.add("search-target");
     if (typeof Highlight !== "undefined" && CSS.highlights) {
-      CSS.highlights.set("medha-match", new Highlight(hit));
+      CSS.highlights.set("nivaru-match", new Highlight(hit));
     }
     // Keep scrolling inside the transcript, even on a keyboard-sized viewport.
     const rect = hit.getBoundingClientRect();
@@ -140,7 +140,7 @@ export function FindInChat({ thread, close }: { thread: RefObject<HTMLDivElement
     }
     return () => {
       block?.classList.remove("search-target");
-      CSS.highlights?.delete("medha-match");
+      CSS.highlights?.delete("nivaru-match");
     };
   }, [hits, index, thread]);
 

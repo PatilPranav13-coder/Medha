@@ -17,7 +17,7 @@ from medha_local_llm.copy_supervision import aligned_loss, lexical_ids
 from medha_local_llm.model import MedhaTransformer
 from medha_local_llm.preferences import Pair, load_splits
 from medha_local_llm.tokenizer import ByteBPETokenizer
-from medha_local_llm.train import _load_parent, _publish, chat_batch
+from medha_local_llm.train import _publish, chat_batch, load_verified_checkpoint
 
 
 @dataclass(frozen=True)
@@ -251,7 +251,7 @@ def main() -> None:
     splits = load_splits({"train": args.train, "validation": args.validation})
     # The split checks may take time. Do not evaluate a checkpoint swapped
     # after preflight, even if the original file is restored before export.
-    model, tokenizer, loaded_digest = _load_parent(args.base, torch.device(args.device))
+    model, tokenizer, loaded_digest = load_verified_checkpoint(args.base, torch.device(args.device))
     if loaded_digest != fingerprints["base"]:
         raise SystemExit("Parent checkpoint changed. Nothing published.")
     args.out.mkdir(parents=True, exist_ok=False)

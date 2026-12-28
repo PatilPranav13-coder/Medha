@@ -1,10 +1,10 @@
-# Medha: 100-million-example software-engineering programme
+# Nivaru: 100-million-example software-engineering programme
 
 ## Objective
 
-Build Medha into a capable software-engineering assistant that can understand, design, implement, test, debug, review, secure, optimise, and maintain software across Python, JavaScript, TypeScript, Java, C++, Swift, and multi-language full-stack repositories.
+Build Nivaru into a capable software-engineering assistant that can understand, design, implement, test, debug, review, secure, optimise, and maintain software across Python, JavaScript, TypeScript, Java, C++, Swift, and multi-language full-stack repositories.
 
-The approved planning target is **100,000,000 unique engineering examples**. This is a target, not a statement that the corpus has been collected. The current data factory is still an early prototype: it can inspect approved repositories, create pretraining records and task candidates, and promote reviewed work under gates. The plan and counters do not download data, create model weights, or train Medha.
+The approved planning target is **100,000,000 unique engineering examples**. This is a target, not a statement that the corpus has been collected. The current data factory is still an early prototype: it can inspect approved repositories, create pretraining records and task candidates, and promote reviewed work under gates. The plan and counters do not download data, create model weights, or train Nivaru.
 
 ## What counts as one example
 
@@ -66,7 +66,7 @@ At least **20,000,000 examples** should be tagged as full-stack or cross-layer w
 
 Split by repository, issue lineage, benchmark family, and near-duplicate cluster before deriving chunks or tasks. Keep test prompts, reference answers, patches, and hidden tests out of training.
 
-## What Medha must learn
+## What Nivaru must learn
 
 The companion software-engineering curriculum defines eight progressive levels:
 
@@ -120,4 +120,4 @@ Do not skip a milestone merely because a raw row counter reaches its number. The
 
 ## Current state
 
-At the time this plan was added, the repository contained the prototype data factory and held source templates; it did **not** contain 100M examples. No external repository corpus has been collected by this planning change, and Medha's model weights have not been updated. The next practical milestone is to validate 10,000 accepted examples end to end, then measure real throughput, storage, review effort, and training costs before raising collection volume.
+At the time this plan was added, the repository contained the prototype data factory and held source templates; it did **not** contain 100M examples. No external repository corpus has been collected by this planning change, and Nivaru's model weights have not been updated. The next practical milestone is to validate 10,000 accepted examples end to end, then measure real throughput, storage, review effort, and training costs before raising collection volume.
