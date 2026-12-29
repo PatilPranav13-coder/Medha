@@ -119,6 +119,9 @@ class WordPointer(nn.Module):
     def select_field(self, text: str) -> tuple[list[int], float] | None:
         return None
 
+    def select_pair(self, first: str, second: str) -> tuple[list[int], float] | None:
+        return None
+
     def plans(self, ids: list[int]):
         """Read trusted, alternating role markers only. Never source system or tool data."""
         vocab = self.vocab
@@ -142,6 +145,10 @@ class WordPointer(nn.Module):
             expected = user
             if len(users) == 1 and type(self).select_field is not WordPointer.select_field:
                 selected = self.select_field(vocab.decode(users[0]))
+                if selected is not None:
+                    yield i, selected
+            elif len(users) == 2 and type(self).select_pair is not WordPointer.select_pair:
+                selected = self.select_pair(vocab.decode(users[0]), vocab.decode(users[1]))
                 if selected is not None:
                     yield i, selected
             elif len(users) >= 3:
