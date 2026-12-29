@@ -333,3 +333,9 @@ Train the final two decoder blocks and select the update fraction by token-weigh
 Train separate selectors for single-turn fields and prior user spans. Require enough confidence to copy, retain abstention, and exclude system and tool content. The float32 CPU path reuses rotary factors and request-local copy plans. All 100 layers run. Compare speed and exact output against the original path and keep a fallback for other precisions, older PyTorch releases and prefix sharing.
 
 Keep the experimental weights in an unpublished GitHub draft. See [the training and evaluation report](NIVARU_LOCAL_RECALL.md) for selection, known failures and reproduction.
+
+## Continue the 100-layer dialogue checkpoint in isolation
+
+Freeze the multilingual selectors and fit a rank-one contrast in the final feed-forward layer to separate summing from counting. Use an optional fourth readout version for English preference corrections, short comparison chains and a learned digit transition. Keep the historical three versions readable. The comparison path uses a bounded grammar and explicit graph reachability. The arithmetic path aligns two integer inputs before applying a neural cell across digits. Neither path executes generated code.
+
+Keep the CPU research weights in an unpublished draft and leave production routing unchanged. Record the development regressions, additional transfer probes and limitations in [the recovery report](NIVARU_RECOVERY.md).
