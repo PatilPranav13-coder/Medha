@@ -131,6 +131,106 @@ class ScientificMathCheckTests(unittest.TestCase):
             with patch.object(planner, "check_math", return_value={"status": status, "reason": "new wording"}):
                 self.assertFalse(planner.SciencePlanner.propose(model, request)["accepted"])
 
+    def test_incompatible_requested_quantities_do_not_authorize_a_checked_answer(self):
+        # The planner can choose the same familiar operation for different
+        # requests about the same measurements. Correct division is insufficient.
+        for facts, target, equation in (
+            ("A cart travels 216 m in 12 s.", "acceleration", "216 / 12 = 18 m/s."),
+            ("A cart travels 216 m in 12 s.", "travel time", "216 / 12 = 18 m/s."),
+            ("A cart travels 216 m in 12 s.", "distance", "216 / 12 = 18 m/s."),
+            ("A load runs at 36 V and 4 A.", "conductance", "36 / 4 = 9 ohms."),
+            ("A load runs at 36 V and 4 A.", "wattage", "36 / 4 = 9 ohms."),
+            ("A load runs at 36 V and 4 A.", "potential difference", "36 / 4 = 9 ohms."),
+            ("A sample has 4 kg in 2 m³.", "density", "2 / 4 = 0.5 m³/kg."),
+            ("A sample has 4 kg in 2 m³.", "specific volume", "4 / 2 = 2 kg/m³."),
+            ("Dry soil weighs 72 g and occupies 8 cm³.", "mass", "72 / 8 = 9 g/cm3."),
+            ("A force of 12 N moves 4 m.", "pressure", "12 / 4 = 3 N/m."),
+            ("A force of 12 N moves 4 m.", "resulting work", "12 / 4 = 3 N/m."),
+            ("A force of 12 N moves 4 m.", "force per unit area", "12 / 4 = 3 N/m."),
+        ):
+            for candidate in (equation, equation.split("=")[0] + "= 99 " + equation.split()[-1]):
+                with self.subTest(target=target, candidate=candidate):
+                    checked = check_math(f"{facts} Calculate its {target}.", candidate)
+                    self.assertEqual(checked["status"], "unchecked")
+                    self.assertEqual(checked["answer"], candidate)
+
+    def test_requested_units_apply_even_with_spacing_parentheses_or_more_instructions(self):
+        for suffix in (
+            "in km / h.", "in km per hour.", "(in km/h).", "in knots please.",
+            "in km/h and explain.", "in units of cm/s, to two decimals.",
+            "in m/s² please.", "in m / s^2.", "in m/s / s.", "in m / unknown.",
+            "in km/h? Give the answer only.", "in km/h, then in m/s.",
+            "(km/h).", "in (km/h).", "[km/h].", "in m/s squared.", "in m/s · s.",
+        ):
+            with self.subTest(suffix=suffix):
+                q = f"A cart covers 13 m in 4 s. Estimate its speed {suffix}"
+                self.assertEqual(check_math(q, "13 / 4 = 3.25 m/s.")["status"], "unchecked")
+                self.assertEqual(check_math(q, "13 / 4 = 1 m/s.")["status"], "unchecked")
+        for suffix in ("in m / s please.", "in metres per second.", "in units of m/s.", "(in m/s).", "[m/s].", "in (m/s)."):
+            q = f"A cart covers 13 m in 4 s. Estimate its speed {suffix}"
+            self.assertEqual(check_math(q, "13 / 4 = 3.25 m/s.")["status"], "arithmetic_verified")
+
+    def test_never_verify_just_the_first_part_of_a_compound_unit_or_quantity(self):
+        for unit in ("N·m", "N*m", "N × m", "N squared", "N / widget", "N ^ 4"):
+            q = f"A force of 12 {unit} acts over 3 m. Calculate stiffness."
+            self.assertEqual(check_math(q, "12 / 3 = 4 N/m.")["status"], "unchecked")
+        self.assertIsNone(complete_math("Inputs 12 N on 3 m ^ 4.", "12 / 4"))
+        q = "A cart travels 12 m in 3 s. Find the rate of change of speed."
+        self.assertEqual(check_math(q, "12 / 3 = 4 m/s.")["status"], "unchecked")
+        q = "Dry soil weighs 72 g and occupies 8 cm³. Find current density."
+        self.assertEqual(check_math(q, "72 / 8 = 9 g/cm3.")["status"], "unchecked")
+        q = "A wire carries 12 A through 3 m². Find current density."
+        self.assertEqual(check_math(q, "12 / 3 = 4 A/m².")["status"], "arithmetic_verified")
+
+    def test_physical_units_require_compatible_dimensions_and_scale(self):
+        for question, expression, unit, wrong in (
+            ("Change in velocity is 12 m/s in 4 s. Find acceleration.", "12 / 4 = 3", "m/s²", "m/s"),
+            ("A force of 12 N acts on 4 m². Calculate pressure.", "12 / 4 = 3", "Pa", "kPa"),
+            ("A force of 12 N acts on 4 m^2. Calculate force per unit area.", "12 / 4 = 3", "N/m2", "N/m"),
+            ("A force of 12 N acts on 4 m2. Calculate pressure.", "12 / 4 = 3", "N/m²", "N/cm²"),
+            ("For 12 volts and 4 mA, calculate resistance in kΩ.", "12 / 4 = 3", "kohms", "ohms"),
+            ("For 12 volts and 4 amperes, calculate resistance.", "12 / 4 = 3", "Ω", "kΩ"),
+            ("Heat capacity is 12 kJ/K and change is 4 K. Calculate heat.", "12 * 4 = 48", "kJ", "J"),
+            ("Flow is 12 L/s at 4 mg/L. Find the mass rate.", "12 * 4 = 48", "mg/s", "mg"),
+            ("The sample is 12 grams in 4 cubic centimetres. Find bulk density.",
+             "12 / 4 = 3", "g/cm³", "kg/m³"),
+            ("A spring changes 12 mN over 4 mm. Find stiffness.", "12 / 4 = 3", "mN/mm", "N/mm"),
+            ("The SD is 12 mV for 4 readings. Estimate standard error.", "12 / sqrt(4) = 6", "mV", "V"),
+            ("The cart covers 12 kilometres in 4 hours. Compute speed in km per hour.",
+             "12 / 4 = 3", "km/h", "m/s"),
+        ):
+            with self.subTest(question=question):
+                good = check_math(question, f"{expression} {unit}.")
+                self.assertEqual(good["status"], "arithmetic_verified", good)
+                self.assertEqual(check_math(question, f"{expression} {wrong}.")["status"], "unchecked")
+        for unit in ("m^2", "m²", "m2", "m^20", "m^4", "m^5"):
+            q = f"Calculate pressure for 12 N on 6 {unit}."
+            self.assertIsNone(complete_math(q, "12 / 2"))
+        self.assertIsNone(complete_math("Calculate pressure for 12 N on 6 m^4.", "12 / 4"))
+
+    def test_replay_checked_equations_from_signed_in_regression(self):
+        import json
+
+        # Replay just the numerical proposals so the release check needs no weights.
+        # The first group was incorrectly endorsed, the second is a positive control.
+        path = Path(__file__).resolve().parents[2] / "docs/evidence/native-requested-units.json"
+        cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
+        totals = {"unchecked": 0, "arithmetic_verified": 0}
+        for case in cases:
+            if case["before"] == "incorrect_checked":
+                expected, value = "unchecked", case["before_result"]
+            elif case["after"] == "correct_checked":
+                expected, value = "arithmetic_verified", case["after_result"]
+            else:
+                continue
+            with self.subTest(case=case["prompt"]):
+                answer = f"{case['expression']} ≈ {value}."
+                result = check_math(case["prompt"], answer)
+                self.assertEqual(result["status"], expected)
+                self.assertEqual(result["answer"], answer)
+                totals[expected] += 1
+        self.assertEqual(totals, {"unchecked": 48, "arithmetic_verified": 34})
+
     def test_requested_dimensions_are_separate_from_the_operands_and_unit_scale(self):
         problem = "Voltage is 12 V and current is 2 A. "
         self.assertEqual(check_math(problem + "Find electrical power.", "12 / 2 = 6 ohms.")["status"], "unchecked")

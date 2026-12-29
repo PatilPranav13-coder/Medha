@@ -446,3 +446,7 @@ A failed SQL or markup checker must leave a task unscored and block the release 
 ## Numeric supervision in multi-turn chat
 
 When the tokenizer separates digits, a single token can refer to different measurements or a different place within one measurement. Train the auxiliary attention head only on identical contiguous sequences of decimal tokens at the same offset, within the current user turn. Preserve every occurrence of a repeated number. Intervening tool results remain excluded, and generated values without a matching run keep the ordinary language loss alone. This check covers token runs, so punctuation separates the components of a fraction or decimal. It does not verify arithmetic or change decoding. Existing checkpoints must be evaluated separately from further training.
+
+## What a checked scientific reply means
+
+Treat the requested quantity and output unit as independent constraints on a native proposal. Reuse a common unit grammar for measurements and requests, preserve case and scale, and decline unsupported compound units instead of accepting a shorter prefix. A successful check covers arithmetic and recognized units only. Keep the model responsible for the proposed operation. Record declined results and separate calculator replies independently in the [signed-in regression](NATIVE_QUANTITY_CHECKS.md#requested-dimensions-and-scales-in-signed-in-chat).
