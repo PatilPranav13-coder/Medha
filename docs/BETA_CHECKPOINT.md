@@ -38,7 +38,7 @@ Backend paths in the table are relative to `backend/app`. The [v1 integration ma
 
 ## Owner review and model gate
 
-The missing inputs at this stop are the approved model and quantization, its private serving endpoint and target hardware, and the isolated evaluation worker with both pinned images. The release preflight in this development workspace stopped at the unavailable Docker workers, before contacting a model. No capability result was recorded.
+The [installed native bundle](NATIVE_CHECKPOINT_EVAL.md) failed the local capability diagnostic. The release preflight also stopped at the unavailable Docker workers before contacting a server. The production gate remains **PENDING OWNER RUN**. The outstanding inputs are the approved checkpoint and quantization, private serving endpoint, target hardware and isolated worker with both pinned images.
 
 On the target setup, use a fresh evidence directory and the selected model's served ID:
 

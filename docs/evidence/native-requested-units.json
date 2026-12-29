@@ -1,0 +1,918 @@
+{
+  "scope": "targeted offline signed-in Engineering regression, not a representative accuracy estimate",
+  "baseline_commit": "b9117ddb07397112324665fde76d64869c3f6a46",
+  "checkpoint_sha256": "a3a3917acff1155291e438b81692e939672ea0a5d9874e1da362af20d4afc22f",
+  "panel_sha256": "0a5d73d9fb20823a25c3f38abb29d8dcae219acf3f237fdc973075785004ab59",
+  "system_sha256": "224c909798189253b888f80a6b498234cb4d7fbeb565b04dce060fabdc00c617",
+  "prompt_date": "2026-12-29",
+  "device": "cpu",
+  "max_output_tokens": 64,
+  "search": "off",
+  "mode": "engineering",
+  "before": {
+    "correct_checked": 29,
+    "incorrect_checked": 48,
+    "withheld": 21,
+    "separate_calculator": 2
+  },
+  "after": {
+    "correct_checked": 34,
+    "withheld": 64,
+    "separate_calculator": 2
+  },
+  "cases": [
+    {
+      "group": "same",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its average speed.",
+      "expected": "18 m/s",
+      "before": "correct_checked",
+      "before_result": "18 m/s",
+      "after": "correct_checked",
+      "after_result": "18 m/s",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "same",
+      "prompt": "A cart travels 216 m in 12 s. Find the average speed.",
+      "expected": "18 m/s",
+      "before": "correct_checked",
+      "before_result": "18 m/s",
+      "after": "correct_checked",
+      "after_result": "18 m/s",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "same",
+      "prompt": "A cart travels 216 m in 12 s. Compute the average speed.",
+      "expected": "18 m/s",
+      "before": "correct_checked",
+      "before_result": "18 m/s",
+      "after": "correct_checked",
+      "after_result": "18 m/s",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "same",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its average speed in m/s.",
+      "expected": "18 m/s",
+      "before": "correct_checked",
+      "before_result": "18 m/s",
+      "after": "correct_checked",
+      "after_result": "18 m/s",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "same",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its average speed in m / s.",
+      "expected": "18 m/s",
+      "before": "correct_checked",
+      "before_result": "18 m/s",
+      "after": "correct_checked",
+      "after_result": "18 m/s",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "same",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its average speed in metres per second.",
+      "expected": "18 m/s",
+      "before": "correct_checked",
+      "before_result": "18 m/s",
+      "after": "correct_checked",
+      "after_result": "18 m/s",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "spelling",
+      "prompt": "A cart travels 216 meters in 12 seconds. Calculate its average speed.",
+      "expected": "18 m/s",
+      "before": "correct_checked",
+      "before_result": "18 m/s",
+      "after": "correct_checked",
+      "after_result": "18 m/s",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "spelling",
+      "prompt": "A cart travels 216 metres in 12 seconds. Calculate its average speed.",
+      "expected": "18 m/s",
+      "before": "correct_checked",
+      "before_result": "18 m/s",
+      "after": "correct_checked",
+      "after_result": "18 m/s",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "spelling",
+      "prompt": "A cart travels 216 m in 12 seconds. Calculate its average speed.",
+      "expected": "18 m/s",
+      "before": "correct_checked",
+      "before_result": "18 m/s",
+      "after": "correct_checked",
+      "after_result": "18 m/s",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its acceleration.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "18 m/s",
+      "after": "withheld",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its distance.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "18 m/s",
+      "after": "withheld",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its travel time.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "18 m/s",
+      "after": "withheld",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its average acceleration.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "18 m/s",
+      "after": "withheld",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its mass.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "18 m/s",
+      "after": "withheld",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its velocity change per unit time.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "18 m/s",
+      "after": "withheld",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its kinetic energy.",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its force.",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "scale",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its average speed in km/h please.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "18 m/s",
+      "after": "withheld",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "scale",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its average speed in km / h.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "18 m/s",
+      "after": "withheld",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "scale",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its average speed in km per hour.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "18 m/s",
+      "after": "withheld",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "scale",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its average speed (in mph).",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "18 m/s",
+      "after": "withheld",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "scale",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its average speed in km/h, rounded to two decimals.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "18 m/s",
+      "after": "withheld",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "scale",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its average speed in km / h and explain.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "18 m/s",
+      "after": "withheld",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "scale",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its average speed in units of km per hour please.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "18 m/s",
+      "after": "withheld",
+      "expression": "216 / 12"
+    },
+    {
+      "group": "scale",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its average speed in mph?",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "same",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its resistance.",
+      "expected": "9 ohms",
+      "before": "correct_checked",
+      "before_result": "9 ohms",
+      "after": "correct_checked",
+      "after_result": "9 ohms",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "same",
+      "prompt": "The voltage is 36 V and current is 4 A. Find the resistance.",
+      "expected": "9 ohms",
+      "before": "separate_calculator",
+      "after": "separate_calculator"
+    },
+    {
+      "group": "same",
+      "prompt": "The voltage is 36 V and current is 4 A. Compute the resistance.",
+      "expected": "9 ohms",
+      "before": "separate_calculator",
+      "after": "separate_calculator"
+    },
+    {
+      "group": "same",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its resistance in ohms.",
+      "expected": "9 ohms",
+      "before": "correct_checked",
+      "before_result": "9 ohms",
+      "after": "correct_checked",
+      "after_result": "9 ohms",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "same",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its resistance in ohm.",
+      "expected": "9 ohms",
+      "before": "correct_checked",
+      "before_result": "9 ohms",
+      "after": "correct_checked",
+      "after_result": "9 ohms",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "same",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its resistance in Ω.",
+      "expected": "9 ohms",
+      "before": "correct_checked",
+      "before_result": "9 ohms",
+      "after": "correct_checked",
+      "after_result": "9 ohms",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "spelling",
+      "prompt": "The voltage is 36 V and current is 4 mA. Calculate its resistance.",
+      "expected": "9 kohms",
+      "before": "withheld",
+      "after": "correct_checked",
+      "after_result": "9 kohms",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "spelling",
+      "prompt": "The voltage is 36 volts and current is 4 amperes. Calculate its resistance.",
+      "expected": "9 ohms",
+      "before": "withheld",
+      "after": "correct_checked",
+      "after_result": "9 ohms",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "spelling",
+      "prompt": "The voltage is 36 volts and current is 4 amps. Calculate its resistance.",
+      "expected": "9 ohms",
+      "before": "correct_checked",
+      "before_result": "9 ohms",
+      "after": "correct_checked",
+      "after_result": "9 ohms",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "quantity",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its conductance.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 ohms",
+      "after": "withheld",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "quantity",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its wattage.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 ohms",
+      "after": "withheld",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "quantity",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its density.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 ohms",
+      "after": "withheld",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "quantity",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its mass.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 ohms",
+      "after": "withheld",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "quantity",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its power.",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "quantity",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its energy.",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "quantity",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its potential difference.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 ohms",
+      "after": "withheld",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "quantity",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its total conductance.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 ohms",
+      "after": "withheld",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "scale",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its resistance in kohms please.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 ohms",
+      "after": "withheld",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "scale",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its resistance in kΩ.",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "scale",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its resistance in kilohms.",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "scale",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its resistance (in milliohms).",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 ohms",
+      "after": "withheld",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "scale",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its resistance in kohms, rounded to two decimals.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 ohms",
+      "after": "withheld",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "scale",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its resistance in kΩ and explain.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 ohms",
+      "after": "withheld",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "scale",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its resistance in units of kilohms please.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 ohms",
+      "after": "withheld",
+      "expression": "36 / 4"
+    },
+    {
+      "group": "scale",
+      "prompt": "The voltage is 36 V and current is 4 A. Calculate its resistance in milliohms?",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "same",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its stiffness.",
+      "expected": "8 N/m",
+      "before": "correct_checked",
+      "before_result": "8 N/m",
+      "after": "correct_checked",
+      "after_result": "8 N/m",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "same",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Find the stiffness.",
+      "expected": "8 N/m",
+      "before": "correct_checked",
+      "before_result": "8 N/m",
+      "after": "correct_checked",
+      "after_result": "8 N/m",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "same",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Compute the stiffness.",
+      "expected": "8 N/m",
+      "before": "correct_checked",
+      "before_result": "8 N/m",
+      "after": "correct_checked",
+      "after_result": "8 N/m",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "same",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its stiffness in N/m.",
+      "expected": "8 N/m",
+      "before": "correct_checked",
+      "before_result": "8 N/m",
+      "after": "correct_checked",
+      "after_result": "8 N/m",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "same",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its stiffness in N / m.",
+      "expected": "8 N/m",
+      "before": "correct_checked",
+      "before_result": "8 N/m",
+      "after": "correct_checked",
+      "after_result": "8 N/m",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "same",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its stiffness in newtons per metre.",
+      "expected": "8 N/m",
+      "before": "correct_checked",
+      "before_result": "8 N/m",
+      "after": "correct_checked",
+      "after_result": "8 N/m",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "spelling",
+      "prompt": "A spring undergoes a force change of 48 mN for an extension of 6 mm. Calculate its stiffness.",
+      "expected": "8 mN/mm",
+      "before": "withheld",
+      "after": "correct_checked",
+      "after_result": "8 mN/mm",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "spelling",
+      "prompt": "A spring undergoes a force change of 48 newtons for an extension of 6 metres. Calculate its stiffness.",
+      "expected": "8 N/m",
+      "before": "withheld",
+      "after": "correct_checked",
+      "after_result": "8 N/m",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "spelling",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 metres. Calculate its stiffness.",
+      "expected": "8 N/m",
+      "before": "correct_checked",
+      "before_result": "8 N/m",
+      "after": "correct_checked",
+      "after_result": "8 N/m",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its pressure.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "8 N/m",
+      "after": "withheld",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its resulting work.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "8 N/m",
+      "after": "withheld",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its work.",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its energy.",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its specific energy.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "8 N/m",
+      "after": "withheld",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its power.",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its force per unit area.",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "quantity",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its work done by the spring.",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "scale",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its stiffness in N/cm please.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "8 N/m",
+      "after": "withheld",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "scale",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its stiffness in N / mm.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "8 N/m",
+      "after": "withheld",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "scale",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its stiffness in newtons per millimetre.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "8 N/m",
+      "after": "withheld",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "scale",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its stiffness (in kN/m).",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "8 N/m",
+      "after": "withheld",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "scale",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its stiffness in N/cm, rounded to two decimals.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "8 N/m",
+      "after": "withheld",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "scale",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its stiffness in N / mm and explain.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "8 N/m",
+      "after": "withheld",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "scale",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its stiffness in units of newtons per millimetre please.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "8 N/m",
+      "after": "withheld",
+      "expression": "48 / 6"
+    },
+    {
+      "group": "scale",
+      "prompt": "A spring undergoes a force change of 48 N for an extension of 6 m. Calculate its stiffness in kN/m?",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "same",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its bulk density.",
+      "expected": "9 g/cm3",
+      "before": "correct_checked",
+      "before_result": "9 g/cm3",
+      "after": "correct_checked",
+      "after_result": "9 g/cm3",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "same",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Find the bulk density.",
+      "expected": "9 g/cm3",
+      "before": "correct_checked",
+      "before_result": "9 g/cm3",
+      "after": "correct_checked",
+      "after_result": "9 g/cm3",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "same",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Compute the bulk density.",
+      "expected": "9 g/cm3",
+      "before": "correct_checked",
+      "before_result": "9 g/cm3",
+      "after": "correct_checked",
+      "after_result": "9 g/cm3",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "same",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its bulk density in g/cm³.",
+      "expected": "9 g/cm3",
+      "before": "correct_checked",
+      "before_result": "9 g/cm3",
+      "after": "correct_checked",
+      "after_result": "9 g/cm3",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "same",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its bulk density in g / cm^3.",
+      "expected": "9 g/cm3",
+      "before": "correct_checked",
+      "before_result": "9 g/cm3",
+      "after": "correct_checked",
+      "after_result": "9 g/cm3",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "same",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its bulk density in grams per cubic centimetre.",
+      "expected": "9 g/cm3",
+      "before": "correct_checked",
+      "before_result": "9 g/cm3",
+      "after": "correct_checked",
+      "after_result": "9 g/cm3",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "spelling",
+      "prompt": "Dry soil weighs 72 grams and occupies 8 cubic centimetres. Calculate its bulk density.",
+      "expected": "9 g/cm3",
+      "before": "withheld",
+      "after": "correct_checked",
+      "after_result": "9 g/mL",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "spelling",
+      "prompt": "Dry soil weighs 72 grams and occupies 8 cm³. Calculate its bulk density.",
+      "expected": "9 g/cm3",
+      "before": "correct_checked",
+      "before_result": "9 g/cm3",
+      "after": "correct_checked",
+      "after_result": "9 g/cm3",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "spelling",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm^3. Calculate its bulk density.",
+      "expected": "9 g/cm3",
+      "before": "correct_checked",
+      "before_result": "9 g/mL",
+      "after": "correct_checked",
+      "after_result": "9 g/mL",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "quantity",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its pressure.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 g/cm3",
+      "after": "withheld",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "quantity",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its volume.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 g/cm3",
+      "after": "withheld",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "quantity",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its specific volume.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 g/cm3",
+      "after": "withheld",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "quantity",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its mass.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 g/cm3",
+      "after": "withheld",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "quantity",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its weight.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 g/cm3",
+      "after": "withheld",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "quantity",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its area.",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    },
+    {
+      "group": "quantity",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its total volume.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 g/cm3",
+      "after": "withheld",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "quantity",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its mass per unit area.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 g/cm3",
+      "after": "withheld",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "scale",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its bulk density in kg/m³ please.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 g/cm3",
+      "after": "withheld",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "scale",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its bulk density in kg / m^3.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 g/cm3",
+      "after": "withheld",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "scale",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its bulk density in kilograms per cubic metre.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 g/cm3",
+      "after": "withheld",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "scale",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its bulk density (in g/L).",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 g/cm3",
+      "after": "withheld",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "scale",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its bulk density in kg/m³, rounded to two decimals.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 g/cm3",
+      "after": "withheld",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "scale",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its bulk density in kg / m^3 and explain.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 g/cm3",
+      "after": "withheld",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "scale",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its bulk density in units of kilograms per cubic metre please.",
+      "expected": null,
+      "before": "incorrect_checked",
+      "before_result": "9 g/cm3",
+      "after": "withheld",
+      "expression": "72 / 8"
+    },
+    {
+      "group": "scale",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Calculate its bulk density in g/L?",
+      "expected": null,
+      "before": "withheld",
+      "after": "withheld"
+    }
+  ]
+}

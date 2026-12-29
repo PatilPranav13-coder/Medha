@@ -51,6 +51,36 @@ class CopyTests(unittest.TestCase):
         self.assertEqual(x[pairs.any(1)].tolist(), [ord("7"), ord("7"), ord("4")])
         self.assertFalse(links(x, torch.full_like(y, -100), decimals, vocab).any())
 
+    def test_copy_uses_exact_runs_and_offsets_with_digit_bytes(self) -> None:
+        vocab = ByteBPETokenizer(version=3, digit_bytes=True)
+        rows = [
+            [{"role": "user", "content": "12 21 12 33 43"},
+             {"role": "assistant", "content": "21 33 12 3 31"}],
+            [{"role": "user", "content": "012 123"}, {"role": "assistant", "content": "12"}],
+        ]
+        x, y, mask = chat_batch(vocab, rows, 64)
+        pairs = links(x, y.masked_fill(~mask, -100), decimal_ids(vocab, x.device), vocab)
+        # Inputs begin with BOS and the user marker. The assistant marker
+        # predicts the first target. Both copies of 12 are legitimate sources.
+        offset = int((x[0] == vocab.special_token_ids["<assistant>"]).nonzero().item())
+        actual = {(i - offset, j - 2) for i, j in pairs[0].nonzero().tolist()}
+        self.assertEqual(actual, {(0, 3), (1, 4), (3, 9), (4, 10),
+                                  (6, 0), (7, 1), (6, 6), (7, 7)})
+        self.assertFalse(pairs[1].any())
+
+    def test_copy_excludes_old_turns_and_unrelated_tool_values(self) -> None:
+        vocab = ByteBPETokenizer(version=3)
+        row = [{"role": role, "content": content} for role, content in (
+            ("user", "54 56"), ("assistant", "54"), ("user", "56"),
+            ("tool_call", "54"), ("tool_result", "54 56"), ("assistant", "54 56"),
+        )]
+        x, y, mask = chat_batch(vocab, [row], 64)
+        pairs = links(x, y.masked_fill(~mask, -100), decimal_ids(vocab, x.device), vocab)
+        self.assertEqual(int(pairs.sum()), 4)
+        last = int((x[0] == vocab.special_token_ids["<user>"]).nonzero()[-1].item())
+        self.assertFalse(pairs[0, last:, :last].any())
+        self.assertEqual(pairs[0, last:].any(0).nonzero().flatten().tolist(), [last + 1, last + 2])
+
     def test_copy_loss_keeps_gradients_and_removes_hook(self):
         vocab = ByteBPETokenizer.train("123 ५ 123 ५ " * 6, version=2)
         decimals = decimal_ids(vocab, torch.device("cpu"))

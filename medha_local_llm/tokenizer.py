@@ -25,6 +25,7 @@ SPECIAL_TOKENS_V2 = SPECIAL_TOKENS_V1 + (
     "<think>", "</think>", "<cite>", "</cite>",
 )
 SPECIAL_TOKENS = SPECIAL_TOKENS_V2
+SUPERVISED_ROLES = frozenset({"assistant", "tool_call"})
 _PRETOKEN = re.compile(r"\s+| ?\w+| ?[^\w\s]+", re.UNICODE)
 
 # Preserve each newline and keep indentation separate from the next identifier.
@@ -511,7 +512,7 @@ class ByteBPETokenizer:
                 start = len(ids)
                 for part in parts:
                     ids.extend(part)
-                mask.extend([role in ("assistant", "tool_call")] * (len(ids) - start))
+                mask.extend([role in SUPERVISED_ROLES] * (len(ids) - start))
             ids.append(self.eos_token_id)
             mask.append(True)
             yield ids, mask

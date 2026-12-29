@@ -12,7 +12,8 @@ from pathlib import Path
 import torch
 
 from medha_local_llm import coding_pilot, nivo_pilot, nivo_transfer, train
-from medha_local_llm.model import load_checkpoint
+from medha_local_llm.model import MedhaTransformer, load_checkpoint
+from medha_local_llm.tokenizer import ByteBPETokenizer
 from medha_local_llm.nivo_pilot import FORMULAS, dialogue, serialize
 from medha_local_llm.train import Conversation
 
@@ -260,11 +261,20 @@ def same_list_ast(actual: str, expected: str) -> bool:
 @torch.inference_mode()
 def evaluate(checkpoint: Path, *,
              suites: dict[str, dict[str, list[Conversation]]] | None = None) -> dict:
-    net, vocab = load_checkpoint(checkpoint, "cpu")
+    net, vocab, identity = train.load_verified_checkpoint(checkpoint, torch.device("cpu"))
+    return {"checkpoint_sha256": identity, **score_loaded(net, vocab, suites=suites)}
+
+
+@torch.inference_mode()
+def score_loaded(
+    net: MedhaTransformer, vocab: ByteBPETokenizer, *,
+    suites: dict[str, dict[str, list[Conversation]]] | None = None,
+) -> dict:
+    """Allow a dialogue audit to reuse these weights without reopening a mutable path."""
     net.eval()
     if vocab.version != 3:
         raise ValueError("Expected a v3 checkpoint.")
-    report = {"checkpoint_sha256": nivo_transfer.digest(checkpoint), "vocabulary_size": vocab.vocab_size,
+    report = {"vocabulary_size": vocab.vocab_size,
               "parameters": sum(p.numel() for p in net.parameters()), "generated": True, "sets": {}}
     # Group by prompt width so padding never enters the KV cache.
     batches = defaultdict(list)

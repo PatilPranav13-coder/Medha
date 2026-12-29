@@ -361,6 +361,44 @@ The decoder saw a dated system instruction in signed-in chat that the original p
 
 Give paired runs an independent, opt-in batch seed. Dropout previously changed which rows a run saw when prompt lengths changed. Preserve old experiments by default and store an ordered row-index digest for paired runs. Apply this protocol to the v3 transfer harness as well as the v2 pilot.
 
+## Native post-training and checked research answers
+
+Use the native decoder, its own tokenizer and a frozen copy of the same checkpoint for preference comparisons. Supervised training uses the existing role mask. Pairwise and online updates score only the final response. A verifier can compare observed values, units, source numbers and missing or conflicting evidence without executing a generated command. Unknown reward types fail closed.
+
+Train and compare experiment candidates in fresh local directories. Keep weights, input records and individual outputs outside Git. A validation or test run must never select a live chat model automatically. See [post-training](NATIVE_POSTTRAINING.md) and the [preference review guide](MEDHA_CONSTITUTION.md).
+
+## Source supervision for measured answers
+
+Keep the study in the native training branch. Use extra attention and token losses only on reviewed training rows. The regular decoder receives just the question at evaluation time. A matching citation or a correct unit alone cannot pass a numerical answer. Record a change in observations separately from a change in specimen names. The latter exposed a transfer failure in every candidate. See the [matched comparison](NATIVE_POSTTRAINING.md#learning-which-row-supports-an-answer).
+
+## Training variation and transfer
+
+Use the same initial checkpoint, targets, tokenizer and sampled records for both arms. Vary the names and prompt lengths only in training for the second arm. Reserve separate transfer labels. Publish each test condition independently so improvements on unfamiliar wording cannot hide losses in numerical accuracy. See the [variation study](NATIVE_POSTTRAINING.md#how-much-does-the-wording-matter).
+
+## Measure the native checkpoint behind chat
+
+Use the canonical native loader for `--brain medha` in the capability and timing commands. The previous experimental adapter could measure a different checkpoint under the requested model label. Bind the run to the loaded bytes, verify every completed turn and count checked replies separately from decoder work. Keep the served release gate distinct because local inference bypasses admission, storage, retrieval and transport. Exclude incomplete and mismatched runs from model comparisons. Keep review text in the private spreadsheet only.
+
+See the [native measurements](NATIVE_CHECKPOINT_EVAL.md) and [reproduction procedure](CAPACITY.md#check-a-local-medha-file).
+
+## Requested physical quantity
+
+A learned formula must pass the arithmetic verifier before the native planner can approve it. Require compatible physical dimensions when the user explicitly names a supported quantity. Keep operand scale checks independent. A mismatch causes abstention, with no substitution of an unverified formula. See the [signed-in regression](NATIVE_QUANTITY_CHECKS.md).
+
+## Evidence for permitting a calculation
+
+Keep the [paired scientific classifier](PAIRED_SCIENCE_EVALUATION.md) offline. Count a matched pair as successful only when the complete question is solved and the incomplete twin is declined. The candidate passed more pairs but gave more unsupported answers than the installed system. Do not replace the installed checkpoint or change the default planner.
+
+## Evidence for capability checks
+
+Grade instruction prompts against the constraints they actually state. Verify HTML structure and CSS declarations in bounded offline helpers. A native multi-turn response that lost earlier turns cannot demonstrate retention even if its last string matches. Include the markup helper in the benchmark digest. Regenerate comparisons under the same code and generation policy. Never pool historical and updated scores.
+
+An intentionally constant checkpoint must fail all six categories after answering every turn with both isolated code workers available. Test the report, counts and reason for failure so an infrastructure fault cannot masquerade as a successful negative control.
+
+## Checkpoint identity during post-training
+
+Retain the same sampler for the signed-in decoder and capability receipts. Reuse the native trainer's single-file hash and load check before evaluating a parent or creating a candidate directory. Compare the loaded digest with the inputs read at preflight and recheck all three inputs before publishing. A change invalidates the run. Include the verified digests, method, seed, tokenizer version and update count in the candidate so that its lineage is still available if the metrics file is separated.
+
 ## Controlled pretraining and the numeric continuation
 
 Keep two different starting points. The previous v3 pilot measures changes in assistant behavior. The 256-token, 96-wide CPU pretraining experiment measures general-text retention during chat fine-tuning. Both use 8,192 entries but their paired vocabularies are different. Replay checks the full tokenizer state before sampling from the training stream. Use a separate random generator so that replay cannot change the chat batches.
@@ -397,6 +435,22 @@ Train a separate, optional copy distribution on synthetic user turns. Limit the 
 
 Rename the current user-facing product, assistant prompts, display labels and new sample conversations to Nivaru. Retain historical Nivo and Medha corpus prefixes, exact experimental fixtures, published results, model and checkpoint identifiers, repository URL, settings, storage keys and import paths. Version the renamed signup notices without modifying prior consent records. Do not rewrite historical or user-authored replies. The rename does not train or replace any model weights.
 
+## INT-02 native validation and checkpoint identity
+
+A workspace transcript can start with a system instruction and can interleave tool calls and tool results. Match the actual supervised assistant and tool-call positions used by the tokenizer. Keep the system message in training deduplication because it conditions the reply. Ignore that initial wrapper when checking split isolation so changing the date cannot move a seen question into validation. Distinct user questions under a common system message remain eligible. Treat `tool` and `tool_result` as one context role because the decoder encodes them identically.
+
+Hash and load the same open checkpoint in the transfer, numeric and language evaluators. A change detected while loading aborts the measurement. A later file replacement must leave the whole instruction audit on its original in-memory model, including dialogue with generated history. Check the language corpus digest on both sides of scoring. These checks bind local evidence to its inputs. They cannot establish the trustworthiness of a downloaded model.
+
+A failed SQL or markup checker must leave a task unscored and block the release gate. Invalid submissions still receive a negative verdict when the worker completes normally. Keep the draft engine's word pointer in the native benchmark fingerprint so results cannot be compared across silent changes to decoding.
+
+## Numeric supervision in multi-turn chat
+
+When the tokenizer separates digits, a single token can refer to different measurements or a different place within one measurement. Train the auxiliary attention head only on identical contiguous sequences of decimal tokens at the same offset, within the current user turn. Preserve every occurrence of a repeated number. Intervening tool results remain excluded, and generated values without a matching run keep the ordinary language loss alone. This check covers token runs, so punctuation separates the components of a fraction or decimal. It does not verify arithmetic or change decoding. Existing checkpoints must be evaluated separately from further training.
+
+## What a checked scientific reply means
+
+Treat the requested quantity and output unit as independent constraints on a native proposal. Reuse a common unit grammar for measurements and requests, preserve case and scale, and decline unsupported compound units instead of accepting a shorter prefix. A successful check covers arithmetic and recognized units only. Keep the model responsible for the proposed operation. Record declined results and separate calculator replies independently in the [signed-in regression](NATIVE_QUANTITY_CHECKS.md#requested-dimensions-and-scales-in-signed-in-chat).
+
 ## Nivaru local scripts, instruction following and CPU generation
 
 Train the final two decoder blocks and select the update fraction by token-weighted validation loss. Use current starter text by default. An explicit replay flag reconstructs the pre-rename assistant responses in memory for historical checkpoint reproduction. Keep the original training fixture and application settings on the main branch intact.
@@ -406,3 +460,5 @@ Train separate selectors for single-turn fields and prior user spans. Require en
 Keep the experimental weights in an unpublished GitHub draft. See [the training and evaluation report](NIVARU_LOCAL_RECALL.md) for selection, known failures and reproduction.
 
 Keep the positional CPU generation option from the main branch and accept streaming callbacks by keyword. Both paths publish sampled token IDs through the same generation loop. Prefix sharing still uses reference decoding.
+
+Native benchmark identities also include the CPU decoder and both learned pointer implementations. A change to how the checkpoint generates tokens requires a fresh measurement.

@@ -312,20 +312,34 @@ def run_javascript_tests(source: str, function: str, tests: list[list[Any]]) -> 
         return False, "invalid JavaScript task or output"
 
 
+def _checker_verdict(code: int, output: str, worker: str, mismatch: str) -> tuple[bool, str]:
+    # A timeout, crash or broken response gives no evidence about the answer.
+    # The capability gate rejects unscored tasks. Never echo worker output.
+    verdict = output.strip()
+    if code != 0 or verdict not in ("true", "false"):
+        return False, f"{worker} worker unavailable: no reliable verdict"
+    return (True, "") if verdict == "true" else (False, mismatch)
+
+
 def run_sql_tests(query: str, tables: list, expected_rows: list) -> tuple[bool, str]:
     query = strip_code_fence(query).rstrip().rstrip(";")
     runner = r'''import json, sqlite3, sys
 payload=json.loads(sys.stdin.read()); db=sqlite3.connect(":memory:"); db.enable_load_extension(False)
 try:
+ # Only a rejected submission can be scored as wrong. Fixture and worker
+ # failures must exit without a verdict so the comparison remains incomplete.
  for name, columns, rows in payload["tables"]:
   db.execute("CREATE TABLE " + name + " (" + columns + ")")
   if rows: db.executemany("INSERT INTO " + name + " VALUES (" + ",".join("?" for _ in rows[0]) + ")", rows)
  allowed={sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
  db.set_authorizer(lambda action,*args: sqlite3.SQLITE_OK if action in allowed else sqlite3.SQLITE_DENY)
  db.set_progress_handler(lambda: 1,100000)
- actual=db.execute(payload["query"]).fetchall()
- sys.stdout.write(json.dumps(actual == [tuple(row) for row in payload["expected"]]))
-except Exception: sys.stdout.write("false")
+ try:
+  actual=db.execute(payload["query"]).fetchall()
+ except sqlite3.Error:
+  sys.stdout.write("false")
+ else:
+  sys.stdout.write(json.dumps(actual == [tuple(row) for row in payload["expected"]]))
 finally: db.close()
 '''
     try:
@@ -333,45 +347,22 @@ finally: db.close()
             Path(directory, "runner.py").write_text(runner, encoding="utf-8")
             payload = json.dumps({"query": query, "tables": tables, "expected": expected_rows})
             code, output = _run_process([sys.executable, "-I", "-S", "runner.py"], directory, payload)
-        passed = code == 0 and json.loads(output) is True
-        return passed, "" if passed else "SQL fixture failed, timed out, or attempted a blocked database operation"
+        return _checker_verdict(code, output, "SQL", "SQL result differed or the database operation was blocked")
     except (ValueError, TypeError, KeyError, json.JSONDecodeError):
         return False, "invalid SQL task or checker output"
 
 
 def run_markup_tests(source: str, language: str, task: dict) -> tuple[bool, str]:
     source = strip_code_fence(source)
-    runner = r'''import json,re,sys
-from html.parser import HTMLParser
-payload=json.loads(sys.stdin.read()); source=payload["source"]
-if payload["language"] == "html":
- class Facts(HTMLParser):
-  def __init__(self): super().__init__(convert_charrefs=True); self.tags=[]; self.attrs=[]; self.text=[]
-  def handle_starttag(self,tag,attrs): self.tags.append(tag.lower()); self.attrs.extend((key.lower(),value or "") for key,value in attrs)
-  def handle_data(self,data): self.text.append(data)
- facts=Facts()
- try: facts.feed(source); facts.close()
- except Exception: sys.stdout.write("false"); raise SystemExit
- checks=payload["task"]["checks"]
- attrs_ok=all(any(name==key and value.casefold()==expected.casefold() for name,value in facts.attrs) for key,expected in checks.get("attrs",{}).items())
- text=" ".join(facts.text).casefold()
- ok=all(tag in facts.tags for tag in checks.get("tags",[])) and attrs_ok and all(term.casefold() in text for term in checks.get("text",[]))
-else:
- css=re.sub(r"/\*[\s\S]*?\*/","",source).casefold(); ok=True
- for selector,prop,value in payload["task"].get("rules",[]):
-  if selector.startswith("@"):
-   ok=ok and selector.casefold() in css and prop.casefold() in css and value.casefold() in css; continue
-  blocks=re.findall(re.escape(selector.casefold())+r"\s*\{([^}]*)\}",css)
-  ok=ok and bool(blocks) and any(re.search(r"(?:^|;)\s*"+re.escape(prop.casefold())+r"\s*:\s*[^;]*"+re.escape(value.casefold()),block) for block in blocks)
-sys.stdout.write(json.dumps(bool(ok)))
-'''
+    if len(source.encode("utf-8")) > _MAX_OUTPUT_BYTES:
+        return False, "markup submission too large"
+    runner = Path(__file__).with_name("markup.py").read_text(encoding="utf-8")
     try:
         with tempfile.TemporaryDirectory(prefix="medha-eval-markup-") as directory:
             Path(directory, "runner.py").write_text(runner, encoding="utf-8")
             payload = json.dumps({"source": source, "language": language, "task": task}, ensure_ascii=False)
             code, output = _run_process([sys.executable, "-I", "-S", "runner.py"], directory, payload)
-        passed = code == 0 and json.loads(output) is True
-        return passed, "" if passed else "markup checker failed, timed out, or structure was missing"
+        return _checker_verdict(code, output, "markup", "required markup structure was missing")
     except (ValueError, TypeError, KeyError, json.JSONDecodeError):
         return False, "invalid markup task or checker output"
 

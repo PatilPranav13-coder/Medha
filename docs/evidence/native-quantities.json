@@ -1,0 +1,182 @@
+{
+  "scope": "offline_authenticated_regression",
+  "input": "Original synthetic prompts, adapted from the calculator's supported topics. No held-out claim.",
+  "checkpoint_sha256": "a3a3917acff1155291e438b81692e939672ea0a5d9874e1da362af20d4afc22f",
+  "baseline_commit": "f82f0e2521b48c5b57e19274b804d88e131dbb87",
+  "max_output_tokens": 64,
+  "settings": {
+    "device": "cpu",
+    "search": false,
+    "context_tokens": 320,
+    "provider": "native"
+  },
+  "criteria": {
+    "matched": "Expected number and unit in the checked reply.",
+    "abstained": "The planner returned its uncertainty message.",
+    "wrong": "The reply used the wrong physical dimensions and had been marked as checked."
+  },
+  "cases": [
+    {
+      "topic": "speed",
+      "variant": "original",
+      "prompt": "A cart travels 216 m in 12 s. Calculate its average speed.",
+      "expected": 18,
+      "unit": "m/s",
+      "before": "matched",
+      "after": "matched"
+    },
+    {
+      "topic": "speed",
+      "variant": "changed",
+      "prompt": "A cart travels 288 m in 12 s. Calculate its average speed.",
+      "expected": 24,
+      "unit": "m/s",
+      "before": "matched",
+      "after": "matched"
+    },
+    {
+      "topic": "speed",
+      "variant": "rephrased",
+      "prompt": "How fast in m/s was a rover that took 12 seconds to cover 216 meters?",
+      "expected": 18,
+      "unit": "m/s",
+      "before": "matched",
+      "after": "matched"
+    },
+    {
+      "topic": "resistance",
+      "variant": "original",
+      "prompt": "The voltage is 63 V and current is 7 A. Compute resistance.",
+      "expected": 9,
+      "unit": "ohm",
+      "before": "matched",
+      "after": "matched"
+    },
+    {
+      "topic": "resistance",
+      "variant": "changed",
+      "prompt": "The voltage is 77 V and current is 7 A. Compute resistance.",
+      "expected": 11,
+      "unit": "ohm",
+      "before": "matched",
+      "after": "matched"
+    },
+    {
+      "topic": "resistance",
+      "variant": "rephrased",
+      "prompt": "A resistor carries 7 amperes at 63 volts. What is its resistance in ohms?",
+      "expected": 9,
+      "unit": "ohm",
+      "before": "abstained",
+      "after": "abstained"
+    },
+    {
+      "topic": "power",
+      "variant": "original",
+      "prompt": "A circuit operates at 48 V and draws 6 A. Find its electrical power.",
+      "expected": 288,
+      "unit": "W",
+      "before": "abstained",
+      "after": "abstained"
+    },
+    {
+      "topic": "power",
+      "variant": "changed",
+      "prompt": "A circuit operates at 48 V and draws 9 A. Find its electrical power.",
+      "expected": 432,
+      "unit": "W",
+      "before": "abstained",
+      "after": "abstained"
+    },
+    {
+      "topic": "power",
+      "variant": "rephrased",
+      "prompt": "What is the wattage of a load drawing 6 amps from a 48 volt supply?",
+      "expected": 288,
+      "unit": "W",
+      "before": "abstained",
+      "after": "abstained"
+    },
+    {
+      "topic": "work",
+      "variant": "original",
+      "prompt": "A constant force of 34 N acts along a displacement of 7 m. Calculate work.",
+      "expected": 238,
+      "unit": "J",
+      "before": "wrong",
+      "after": "abstained"
+    },
+    {
+      "topic": "work",
+      "variant": "changed",
+      "prompt": "A constant force of 34 N acts along a displacement of 9 m. Calculate work.",
+      "expected": 306,
+      "unit": "J",
+      "before": "wrong",
+      "after": "abstained"
+    },
+    {
+      "topic": "work",
+      "variant": "rephrased",
+      "prompt": "A sled moves 7 metres in the direction of a steady 34 newton force. How much work is done?",
+      "expected": 238,
+      "unit": "J",
+      "before": "abstained",
+      "after": "abstained"
+    },
+    {
+      "topic": "density",
+      "variant": "original",
+      "prompt": "Dry soil weighs 72 g and occupies 8 cm³. Find bulk density.",
+      "expected": 9,
+      "unit": "g/cm³",
+      "before": "matched",
+      "after": "matched"
+    },
+    {
+      "topic": "density",
+      "variant": "changed",
+      "prompt": "Dry soil weighs 88 g and occupies 8 cm³. Find bulk density.",
+      "expected": 11,
+      "unit": "g/cm³",
+      "before": "matched",
+      "after": "matched"
+    },
+    {
+      "topic": "density",
+      "variant": "rephrased",
+      "prompt": "A sample fills 8 cubic centimetres and has a mass of 72 grams. What is its density in g/cm³?",
+      "expected": 9,
+      "unit": "g/cm³",
+      "before": "abstained",
+      "after": "abstained"
+    },
+    {
+      "topic": "force",
+      "variant": "original",
+      "prompt": "A mass of 4 kg accelerates at 5 m/s². Calculate net force.",
+      "expected": 20,
+      "unit": "N",
+      "before": "abstained",
+      "after": "abstained"
+    },
+    {
+      "topic": "force",
+      "variant": "changed",
+      "prompt": "A mass of 8 kg accelerates at 5 m/s². Calculate net force.",
+      "expected": 40,
+      "unit": "N",
+      "before": "abstained",
+      "after": "abstained"
+    },
+    {
+      "topic": "force",
+      "variant": "rephrased",
+      "prompt": "An acceleration of 5 m/s² is observed for a 4 kg cart. What net force acts on it?",
+      "expected": 20,
+      "unit": "N",
+      "before": "abstained",
+      "after": "abstained"
+    }
+  ]
+}

@@ -1,0 +1,374 @@
+{
+  "day": "2026-12-28",
+  "parameters": 443040,
+  "split_sha256": "83c6faadc0c97c3ec9fb095b64d2aac08e006d18ea197319d38559c797b443ac",
+  "inputs": {
+    "training": {
+      "count": 26046,
+      "sha256": "e485aa8305f65e0e3a125d60ec2a9a36bcbe6d5a801b8354d4b5d1e8aa918c79"
+    },
+    "validation": {
+      "count": 42,
+      "sha256": "ce2bbad7a2e08cf3305e74522bef57fcb4e4a8c57b5bd6e655d2d82f07e60f2b"
+    },
+    "original_two": {
+      "count": 100,
+      "sha256": "75415d6b078a659a12298857b051e89d5513d7cfee0f3c9627a44a2fe1a3630f"
+    },
+    "novel": {
+      "count": 100,
+      "sha256": "7a33237c31278aff38e2ce1dea493f25b1f7a8fba2181bfe4d3c9cb99589aa89"
+    },
+    "reordered": {
+      "count": 100,
+      "sha256": "f47ee08058d2c0c7e3ce1c83f469b83ec513f3b094d857c1e057041f8b6dc435"
+    },
+    "python": {
+      "count": 111,
+      "sha256": "ddfd5b33e66c4d1f966e1d608843962ab187248b4263f8482557d09e366bc1c6"
+    }
+  },
+  "mode": "engineering",
+  "search": "off",
+  "seed_start": 42,
+  "max_new_tokens": 48,
+  "checkpoints": {
+    "double": {
+      "sha256": "74c683717e724d95766f6a1ac6476098b4402af835dcd3e5cc9fd701c6efd511",
+      "novel": {
+        "exact": 0,
+        "verified": 100,
+        "by_topic": {
+          "force": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 0,
+            "native_strict": 0
+          },
+          "pressure": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 0,
+            "native_strict": 0
+          },
+          "speed": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 0,
+            "native_strict": 0
+          },
+          "voltage": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 0,
+            "native_strict": 0
+          }
+        }
+      },
+      "reordered": {
+        "exact": 0,
+        "verified": 100,
+        "by_topic": {
+          "force": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 0,
+            "native_strict": 0
+          },
+          "pressure": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 0,
+            "native_strict": 0
+          },
+          "speed": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 0,
+            "native_strict": 0
+          },
+          "voltage": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 0,
+            "native_strict": 0
+          }
+        }
+      },
+      "both": 0
+    },
+    "whole": {
+      "sha256": "08582f5922ca4e04991be6303619115889434b0474e5fdd8fb9bbb2ca9a20d82",
+      "continuation": {
+        "warm_start_sha256": "74c683717e724d95766f6a1ac6476098b4402af835dcd3e5cc9fd701c6efd511",
+        "split_sha256": "83c6faadc0c97c3ec9fb095b64d2aac08e006d18ea197319d38559c797b443ac",
+        "dropout_enabled": false,
+        "examples": 26046,
+        "batch_size": 10,
+        "steps": 1050,
+        "seed": 4788,
+        "initial_learning_rate": 0.00044,
+        "rule": "whole",
+        "numeric_copy_weight": 0.25,
+        "batch_order_sha256": "931e18c4803b5079e19e7ed3ec5f45ea006d33871e0009907012d25bbb0c95c5",
+        "supervised_targets_seen": 133380,
+        "parity": {
+          "code": {
+            "loss_abs": 2.384185791015625e-7,
+            "max_grad_abs": 7.748603820800781e-7,
+            "tensors": 29
+          },
+          "engineering": {
+            "loss_abs": 0,
+            "max_grad_abs": 5.960464477539062e-7,
+            "tensors": 29
+          },
+          "short": {
+            "loss_abs": 1.7229467630386353e-8,
+            "max_grad_abs": 2.384185791015625e-7,
+            "tensors": 29
+          }
+        },
+        "script_sha256": "90c3fe7113ce8eb4909034c6228ca69727ee7efbab441e164a53b9ea1df21efe",
+        "torch": "2.15.0+cpu",
+        "device": "cpu",
+        "modes": [
+          "code",
+          "engineering",
+          "short",
+          "code",
+          "engineering"
+        ],
+        "dates": [
+          "2026-12-03",
+          "2026-12-21",
+          "2026-11-26",
+          "2027-01-01"
+        ],
+        "corpus_sha256": "e485aa8305f65e0e3a125d60ec2a9a36bcbe6d5a801b8354d4b5d1e8aa918c79"
+      },
+      "novel": {
+        "exact": 88,
+        "verified": 100,
+        "by_topic": {
+          "force": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 23,
+            "native_strict": 23
+          },
+          "pressure": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 23,
+            "native_strict": 23
+          },
+          "speed": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 19,
+            "native_strict": 19
+          },
+          "voltage": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 23,
+            "native_strict": 23
+          }
+        }
+      },
+      "reordered": {
+        "exact": 90,
+        "verified": 100,
+        "by_topic": {
+          "force": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 23,
+            "native_strict": 23
+          },
+          "pressure": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 24,
+            "native_strict": 24
+          },
+          "speed": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 22,
+            "native_strict": 22
+          },
+          "voltage": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 21,
+            "native_strict": 21
+          }
+        }
+      },
+      "both": 80
+    },
+    "control": {
+      "sha256": "020e91f544bc5ff7efa3df60c0aafe8f2377300f6b6ffe2be6e4d76010f000d3",
+      "continuation": {
+        "warm_start_sha256": "74c683717e724d95766f6a1ac6476098b4402af835dcd3e5cc9fd701c6efd511",
+        "split_sha256": "83c6faadc0c97c3ec9fb095b64d2aac08e006d18ea197319d38559c797b443ac",
+        "dropout_enabled": false,
+        "examples": 26046,
+        "batch_size": 10,
+        "steps": 1050,
+        "seed": 4788,
+        "initial_learning_rate": 0.00044,
+        "rule": "control",
+        "numeric_copy_weight": 0.25,
+        "batch_order_sha256": "931e18c4803b5079e19e7ed3ec5f45ea006d33871e0009907012d25bbb0c95c5",
+        "supervised_targets_seen": 133380,
+        "parity": {
+          "code": {
+            "loss_abs": 2.384185791015625e-7,
+            "max_grad_abs": 7.748603820800781e-7,
+            "tensors": 29
+          },
+          "engineering": {
+            "loss_abs": 0,
+            "max_grad_abs": 9.238719940185547e-7,
+            "tensors": 29
+          },
+          "short": {
+            "loss_abs": 1.1175870895385742e-8,
+            "max_grad_abs": 1.9371509552001953e-7,
+            "tensors": 29
+          }
+        },
+        "script_sha256": "90c3fe7113ce8eb4909034c6228ca69727ee7efbab441e164a53b9ea1df21efe",
+        "torch": "2.15.0+cpu",
+        "device": "cpu",
+        "modes": [
+          "code",
+          "engineering",
+          "short",
+          "code",
+          "engineering"
+        ],
+        "dates": [
+          "2026-12-03",
+          "2026-12-21",
+          "2026-11-26",
+          "2027-01-01"
+        ],
+        "corpus_sha256": "e485aa8305f65e0e3a125d60ec2a9a36bcbe6d5a801b8354d4b5d1e8aa918c79"
+      },
+      "novel": {
+        "exact": 89,
+        "verified": 100,
+        "by_topic": {
+          "force": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 21,
+            "native_strict": 21
+          },
+          "pressure": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 22,
+            "native_strict": 22
+          },
+          "speed": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 23,
+            "native_strict": 23
+          },
+          "voltage": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 23,
+            "native_strict": 23
+          }
+        }
+      },
+      "reordered": {
+        "exact": 89,
+        "verified": 100,
+        "by_topic": {
+          "force": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 19,
+            "native_strict": 19
+          },
+          "pressure": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 24,
+            "native_strict": 24
+          },
+          "speed": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 23,
+            "native_strict": 23
+          },
+          "voltage": {
+            "questions": 25,
+            "verified": 25,
+            "native": 25,
+            "other": 0,
+            "strict": 23,
+            "native_strict": 23
+          }
+        }
+      },
+      "both": 84
+    }
+  },
+  "system_sha256": "0ba6f6f0eb9552094839fbf87c456fa43972811f3d8067e371d04a3a97f07e95"
+}

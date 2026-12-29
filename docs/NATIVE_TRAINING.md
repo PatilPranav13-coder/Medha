@@ -46,7 +46,7 @@ The starter trainer supports one pair per two lines in the original format. For 
 {"messages":[{"role":"user","content":"What is the difference between 31 and 12?"},{"role":"tool_call","content":"subtract(31, 12)"},{"role":"tool_result","content":"19"},{"role":"assistant","content":"The difference is 19."}]}
 ```
 
-The trainer treats tools as inert text and scores only authored call payloads, assistant responses and the final end token. Each conversation has its own padded row. It rejects overlong examples and refuses accidental checkpoint replacement. A new checkpoint needs a filesystem supporting hard links. Use a fresh path. This small in-memory training command starts from scratch. Fine-tuning an existing large checkpoint, tool authorization and model deployment are separate operations.
+The trainer treats tools as inert text and scores only authored call payloads, assistant responses and the final end token. Each conversation has its own padded row. It rejects overlong examples and refuses accidental checkpoint replacement. A new checkpoint needs a filesystem supporting hard links. Use a fresh path. This small in-memory training command starts from scratch. For a fitting native checkpoint, see [post-training and evidence evaluation](NATIVE_POSTTRAINING.md). Tool authorization and model deployment remain separate operations.
 
 ## Tokenizer measurements
 

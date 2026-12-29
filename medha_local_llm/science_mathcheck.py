@@ -6,7 +6,7 @@ import ast
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from decimal import Decimal, DecimalException, ROUND_HALF_UP, localcontext
+from decimal import ROUND_HALF_UP, Decimal, DecimalException, localcontext
 from typing import Literal, TypedDict
 
 Status = Literal["unchecked", "arithmetic_verified", "arithmetic_corrected"]
@@ -22,8 +22,8 @@ class MathCheck(TypedDict):
 
 NUM = r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)"
 SIGNED = rf"[+-]?{NUM}"
-QUESTION_NUMBER = re.compile(rf"(?<![\w.,+\-]){SIGNED}(?![0-9]|[eE][+-]?[0-9]|\.[0-9]|,[0-9])")
-RHS = re.compile(rf"\s*(?P<number>{SIGNED})\s*(?P<unit>[a-zA-Z0-9³Ω%/^ ]*?)\s*[.]?\s*$")
+QUESTION_NUMBER = re.compile(rf"(?<![\w.,+^\-]){SIGNED}(?![0-9]|[eE][+-]?[0-9]|\.[0-9]|,[0-9])")
+RHS = re.compile(rf"\s*(?P<number>{SIGNED})\s*(?P<unit>[a-zA-Z0-9²³Ω%/^ ]*?)\s*[.]?\s*$")
 SAFE_EXPRESSION = re.compile(r"(?:[0-9. +*/()\-]|sqrt)+")
 TRANSLATION = str.maketrans({"×": "*", "÷": "/", "−": "-", "·": "*"})
 # Six physical dimensions, followed by scale exponents for 2, 3, and 5. Keeping scale in the
@@ -53,6 +53,7 @@ UNITS = {
     "mm": _unit(length=1, decade=-3),
     "km": _unit(length=1, decade=3),
     "s": _unit(time=1),
+    "s2": _unit(time=2),
     "ms": _unit(time=1, decade=-3),
     "min": (0, 0, 1, 0, 0, 0, 2, 1, 1),
     "h": (0, 0, 1, 0, 0, 0, 4, 2, 2),
@@ -60,6 +61,9 @@ UNITS = {
     "K": _unit(temperature=1),
     "A": _unit(current=1),
     "mA": _unit(current=1, decade=-3),
+    "m2": _unit(length=2),
+    "cm2": _unit(length=2, decade=-4),
+    "mm2": _unit(length=2, decade=-6),
     "m3": _unit(length=3),
     "cm3": _unit(length=3, decade=-6),
     "L": _unit(length=3, decade=-3),
@@ -68,13 +72,29 @@ UNITS = {
     "counts": _unit(count=1),
     "J": _unit(mass=1, length=2, time=-2),
     "N": _unit(mass=1, length=1, time=-2),
+    "kJ": _unit(mass=1, length=2, time=-2, decade=3),
+    "mN": _unit(mass=1, length=1, time=-2, decade=-3),
+    "Pa": _unit(mass=1, length=-1, time=-2),
+    "kPa": _unit(mass=1, length=-1, time=-2, decade=3),
     "V": _unit(mass=1, length=2, time=-3, current=-1),
+    "mV": _unit(mass=1, length=2, time=-3, current=-1, decade=-3),
+    "kohm": _unit(mass=1, length=2, time=-3, current=-2, decade=3),
+    "S": _unit(mass=-1, length=-2, time=3, current=2),
     "ohm": _unit(mass=1, length=2, time=-3, current=-2),
     "ohms": _unit(mass=1, length=2, time=-3, current=-2),
     "W": _unit(mass=1, length=2, time=-3),
     "mW": _unit(mass=1, length=2, time=-3, decade=-3),
 }
 ALIASES = {
+    "kilometres": "km", "kilometers": "km", "kilometre": "km", "kilometer": "km",
+    "centimetres": "cm", "centimeters": "cm", "centimetre": "cm", "centimeter": "cm",
+    "millimetres": "mm", "millimeters": "mm", "millimetre": "mm", "millimeter": "mm",
+    "kilograms": "kg", "kilogram": "kg", "gram": "g",
+    "newtons": "N", "newton": "N", "pascals": "Pa", "pascal": "Pa",
+    "amperes": "A", "ampere": "A", "amp": "A", "volt": "V",
+    "watt": "W", "watts": "W", "joule": "J", "kilojoules": "kJ",
+    "hour": "h", "minute": "min",
+    "kohms": "kohm", "kΩ": "kohm", "kilohms": "kohm", "kilohm": "kohm",
     "metres": "m",
     "metre": "m",
     "meters": "m",
@@ -98,7 +118,15 @@ ALIASES = {
     "observations": "fraction",
 }
 NAMES = "|".join(re.escape(name) for name in sorted({*UNITS, *ALIASES} - {""}, key=len, reverse=True))
-QUESTION_UNIT = re.compile(rf"\s*(?:independent\s+)?({NAMES})(?:\s*(?:/|\bper\b)\s*({NAMES}))?(?![\w/³^])")
+# Use the same unit grammar for supplied measurements and requested results.
+# Never accept a valid prefix of an unsupported product, power or quotient.
+_UNIT_TOKEN = (
+    rf"(?P<unit>(?:{NAMES})(?:\s*(?:/|\bper\b)\s*(?:{NAMES}))?)"
+    r"(?![\w²³]|\s*(?:[/^·*×]|\b(?:per|squared|cubed)\b))"
+)
+QUESTION_UNIT = re.compile(r"\s*(?:independent\s+)?" + _UNIT_TOKEN)
+_OUTPUT_UNIT = re.compile(_UNIT_TOKEN)
+_UNIT_START = re.compile(rf"(?:{NAMES})(?!\w)")
 NUMERIC_REQUEST = re.compile(
     r"\b(how (?:many|much|far|fast|long)|compute|calculate|evaluate|work out)\b|"
     r"\b(what|find|determine|derive|estimate|report|give|predict|infer|express)\b[^?.!]{0,85}?"
@@ -112,7 +140,15 @@ PURE_PROBLEM = re.compile(r"(?:what is|compute|calculate|evaluate|check)\s+(.+?)
 
 
 def _normalize_units(source: str) -> str:
-    return source.replace("cm³", "cm3").replace("m³", "m3").replace("cm^3", "cm3").replace("m^3", "m3")
+    # Keep exponents attached to their units so they cannot become operands.
+    source = re.sub(r"\^\s+", "^", source)
+    source = re.sub(r"([ms])(?:²|\^2)", r"\g<1>2", source)
+    source = re.sub(r"m(?:³|\^3)", "m3", source)
+    return re.sub(
+        r"\b(square|cubic)\s+(metres?|meters?|centimetres?|centimeters?|millimetres?|millimeters?)\b",
+        lambda m: ALIASES[m[2]] + ("2" if m[1] == "square" else "3"),
+        source,
+    )
 
 
 def _unit_value(source: str) -> Unit:
@@ -125,6 +161,94 @@ def _unit_value(source: str) -> Unit:
         raise ValueError("unknown result unit")
     first = UNITS[ALIASES.get(parts[0], parts[0])]
     return _combine(first, UNITS[ALIASES.get(parts[1], parts[1])], -1) if len(parts) == 2 else first
+
+
+# An expression can be dimensionally self-consistent yet solve a different
+# problem. Use the explicitly requested quantity as a second, independent check.
+# These are dimensions only. They cannot select a formula or supply an answer.
+_TARGET_UNITS = {
+    "force constant": "N/m", "spring constant": "N/m", "stiffness": "N/m",
+    "voltage gain": "", "power ratio": "", "voltage ratio": "", "current ratio": "",
+    "work": "J", "energy": "J", "power": "W", "force": "N", "speed": "m/s",
+    "resistance": "ohm", "voltage": "V", "current": "A", "conductance": "S",
+    "potential difference": "V", "wattage": "W", "heat": "J", "heat capacity": "J/K",
+    "acceleration": "m/s2", "velocity": "m/s", "distance": "m", "length": "m",
+    "travel time": "s", "time": "s", "area": "m2", "volume": "m3", "mass": "kg",
+    "pressure": "Pa", "density": "kg/m3", "mass density": "kg/m3", "weight": "N",
+    "specific volume": "m3/kg", "specific energy": "J/kg", "energy density": "J/m3",
+    "mass rate": "kg/s", "mass flow rate": "kg/s", "volume flow rate": "m3/s",
+    "current density": "A/m2", "period": "s",
+    "pressure ratio": "", "density ratio": "", "mass ratio": "", "speed ratio": "",
+}
+# Prefer whole quantity names (voltage gain is dimensionless). "Current" can
+# also modify a quantity, as in "current speed".
+_TARGET = re.compile(
+    r"\b(?:calculate|compute|determine|estimate|find|report|give|evaluate|work out|how much|"
+    r"how many joules of|what(?: is|'s)?) "
+    r"(?:(?:the|its|a|amount of|value of|net|total|average|mean|mechanical|electrical|effective|"
+    r"current(?! density\b)|positive|negative|elastic|spring|kinetic|potential|resulting|bulk|dry|initial|final|"
+    r"linear|applied|steady|constant|\w+'s) ){0,6}"
+    r"(?P<derivative>rate of change of )?"
+    r"(?P<quantity>" + "|".join(sorted(_TARGET_UNITS, key=len, reverse=True)) + r")\b(?! out\b)"
+)
+
+
+# A named numerator alone does not determine the result for rates or slopes.
+_PER = re.compile(r" (?:change )?per (?:unit )?(?P<denominator>\w+)")
+_DENOMINATORS = {
+    "length": "m", "distance": "m", "extension": "m", "displacement": "m",
+    "time": "s", "mass": "kg", "area": "m2", "volume": "m3", "current": "A", "voltage": "V",
+}
+
+
+def _normalized_request(question: str) -> str:
+    return " ".join(question.casefold().replace("’", "'").split())
+
+
+def _check_target(request: str, result: Unit) -> None:
+    for match in _TARGET.finditer(request):
+        name = match["quantity"]
+        # Only the first six exponents represent physical dimensions. The
+        # existing operand and requested-unit checks still verify exact scale.
+        expected = _unit_value(_TARGET_UNITS[name])
+        if match["derivative"]:
+            expected = _combine(expected, UNITS["s"], -1)
+        if ratio := _PER.match(request, match.end()):
+            denominator = _DENOMINATORS.get(ratio["denominator"])
+            if denominator is None:
+                raise ValueError("unknown denominator in the requested quantity")
+            expected = _combine(expected, UNITS[denominator], -1)
+        if result[:6] != expected[:6]:
+            raise ValueError("result dimensions incompatible with the requested quantity")
+
+
+# Validate each explicit output unit, including requests followed by another
+# sentence or a precision instruction. Preserve SI case (mA and MA differ).
+_UNIT_INTRO = re.compile(
+    r"(?:\bin\s+(?P<explicit>units?\s+of\s+)?(?:[(\[]\s*)?|(?P<bracket>[(\[])\s*(?!in\b))"
+    r"(?=[a-zΩ%])", re.IGNORECASE,
+)
+
+
+def _check_requested_units(question: str, result: Unit) -> None:
+    text = _normalize_units(question)
+    for intro in _UNIT_INTRO.finditer(text):
+        # A parenthesized note elsewhere in the prompt is not a unit request.
+        # A bounded lookback also avoids repeatedly scanning the whole question.
+        before = _normalized_request(text[max(0, intro.start() - 192):intro.start()].rstrip(" ("))
+        after_target = any(m.end() == len(before) for m in _TARGET.finditer(before))
+        if intro["bracket"] and not after_target:
+            continue
+        tail = text[intro.end():]
+        unit = _OUTPUT_UNIT.match(tail)
+        if unit:
+            if _unit_value(unit["unit"]) != result:
+                raise ValueError("reported unit differs from the explicitly requested unit")
+        elif (intro["explicit"] or after_target or _UNIT_START.match(tail)
+              or re.fullmatch(r"[\wΩ%/^²³]+[.?!]?", tail.strip())):
+            # Reject unknown unit requests without treating an unrelated phrase
+            # such as "change in velocity is ..." as an output specification.
+            raise ValueError("unsupported requested unit")
 
 
 @dataclass
@@ -153,8 +277,8 @@ def _evaluate(question: str, expression: str) -> Term:
         literals[value] += 1
         suffix = QUESTION_UNIT.match(normalized, match.end())
         unit = None
-        if suffix and not re.match(r"\s*(?:/|\bper\b|\^|³)", normalized[suffix.end() :]):
-            unit = _unit_value(suffix[1] + ("/" + suffix[2] if suffix[2] else ""))
+        if suffix:
+            unit = _unit_value(suffix["unit"])
         elif re.search(
             r"\b(?:trial|batch|id|station|run|sample|serial|channel)\s*#?\s*$",
             normalized[max(0, match.start() - 24) : match.start()],
@@ -250,7 +374,10 @@ def check_math(question: str, answer: str) -> MathCheck:
     }
     pure = PURE_PROBLEM.fullmatch(question.strip()) if len(question) <= 4096 else None
     explicit = bool(pure and SAFE_EXPRESSION.fullmatch(pure[1].translate(TRANSLATION)))
-    if len(answer) > 2048 or len(question) > 4096 or not (NUMERIC_REQUEST.search(question) or explicit):
+    if len(answer) > 2048 or len(question) > 4096:
+        return output
+    request = _normalized_request(question)
+    if not (NUMERIC_REQUEST.search(question) or _TARGET.search(request) or explicit):
         return output
     symbols = list(re.finditer(r"[=~≈]", answer))
     if len(symbols) != 1:
@@ -272,9 +399,8 @@ def check_math(question: str, answer: str) -> MathCheck:
             context.prec = 40
             term = _evaluate(question, expr)
             expected = _unit_value(rhs["unit"])
-            requested = re.search(r"\bin (?:units of )?([A-Za-zΩ%][\w/^³Ω%]*)\s*[.?!]?\s*$", question)
-            if requested and _unit_value(requested[1]) != expected:
-                raise ValueError("reported unit differs from the explicitly requested unit")
+            _check_target(request, expected)
+            _check_requested_units(question, expected)
             # Numeric-only prompts such as "Calculate (13 + 4) / 2" allow a dimensionless answer.
             # A natural-language problem with unknown units cannot establish compatibility.
             bare_match = (

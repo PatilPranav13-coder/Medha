@@ -258,11 +258,11 @@ def same_program(actual: str, expected: str) -> bool:
 
 @torch.inference_mode()
 def evaluate(checkpoint: Path, *, generate: bool = True, workspace_date: date | None = None) -> dict:
-    net, vocab = load_checkpoint(checkpoint, "cpu")
+    net, vocab, identity = train.load_verified_checkpoint(checkpoint, torch.device("cpu"))
     net.eval()
     if vocab.version != 3:
         raise ValueError("This experiment requires the v3 pilot.")
-    report = {"checkpoint_sha256": digest(checkpoint), "vocabulary_size": vocab.vocab_size,
+    report = {"checkpoint_sha256": identity, "vocabulary_size": vocab.vocab_size,
               "parameters": sum(p.numel() for p in net.parameters()), "generated": generate, "sets": {}}
     if workspace_date:
         report["workspace_date"] = workspace_date.isoformat()

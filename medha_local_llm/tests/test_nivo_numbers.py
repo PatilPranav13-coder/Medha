@@ -14,7 +14,7 @@ from medha_local_llm import app, nivo_numbers as numbers, train
 from medha_local_llm.model import MedhaTransformer, ModelConfig, load_checkpoint, save_checkpoint
 from medha_local_llm.nivo_pilot import dialogue, serialize
 from medha_local_llm.tokenizer import ByteBPETokenizer
-from scripts import eval_nivo_languages, prepare_nivo_mix as mix
+from scripts import audit_nivo_instructions as audit, eval_nivo_languages, prepare_nivo_mix as mix
 
 
 class NumberDataTests(unittest.TestCase):
@@ -86,6 +86,43 @@ class NumberDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Repeated"):
             train.check_splits([dialogue("other", "yes")], [a, b])
 
+    def test_shared_workspace_prefix_does_not_make_different_questions_duplicates(self) -> None:
+        system = {"role": "system", "content": "Workspace instructions"}
+        one = [system, *dialogue("First question", "A")]
+        two = [system, *dialogue("Second question", "B")]
+        train.check_splits([one], [two])
+        train.check_splits([two], [one])
+
+    def test_dated_system_text_cannot_hide_a_reused_question(self) -> None:
+        question = dialogue("café now", "original")
+        training = [{"role": "system", "content": "Monday"}, *question]
+        for prefix in ([], [{"role": "system", "content": "Tuesday"}]):
+            changed = [*prefix, *dialogue("cafe\u0301  now", "a different answer")]
+            with self.assertRaisesRegex(ValueError, "share"):
+                train.check_splits([training], [changed])
+            with self.assertRaisesRegex(ValueError, "share"):
+                train.check_splits([changed], [training])
+            with self.assertRaisesRegex(ValueError, "Repeated"):
+                train.check_splits([dialogue("Other", "OK")], [training, changed])
+
+    def test_tool_call_contexts_follow_supervised_roles(self) -> None:
+        trace = [
+            {"role": "system", "content": "Tool use"},
+            {"role": "user", "content": "Find the value"},
+            {"role": "tool_call", "content": "read"},
+            {"role": "tool_result", "content": "7"},
+            {"role": "assistant", "content": "Seven"},
+        ]
+        # The call is a training target even when its result and answer change.
+        changed = [trace[1], {**trace[2], "content": "search"}, trace[3], trace[4]]
+        with self.assertRaisesRegex(ValueError, "share"):
+            train.check_splits([trace], [changed])
+        alternate = [*trace[:3], {**trace[3], "role": "tool"}, trace[4]]
+        self.assertEqual(train.prompt_key(trace), train.prompt_key(alternate))
+        self.assertEqual(train.distinct_chats([trace, alternate]), [trace])
+        with self.assertRaisesRegex(ValueError, "Repeated"):
+            train.check_splits([dialogue("Other", "OK")], [trace, alternate])
+
     def test_source_filter_and_split_stability(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -110,6 +147,49 @@ class CheckpointTests(unittest.TestCase):
         self.net = MedhaTransformer(ModelConfig(self.vocab.vocab_size, n_embed=16, n_layers=1, n_heads=4,
                                                 block_size=192, dropout=0))
         save_checkpoint(self.source, self.net, self.vocab)
+
+    def test_checkpoint_change_during_scoring_load_cannot_relabel_weights(self) -> None:
+        original = MedhaTransformer.load_state_dict
+
+        def mutate(model, state, **kwargs):
+            result = original(model, state, **kwargs)
+            with self.source.open("ab") as stream:
+                stream.write(b"changed")
+            return result
+
+        with patch.object(MedhaTransformer, "load_state_dict", mutate):
+            for evaluate in (numbers.evaluate, numbers.nivo_transfer.evaluate):
+                with self.subTest(evaluate=evaluate.__module__), self.assertRaisesRegex(ValueError, "checkpoint changed"):
+                    with patch.object(numbers.nivo_transfer, "probe_sets", return_value={}), \
+                         patch.object(numbers, "probes", return_value={}):
+                        evaluate(self.source)
+
+    def test_dialogue_audit_uses_same_loaded_decoder_after_checkpoint_rotation(self) -> None:
+        before = numbers.nivo_transfer.digest(self.source)
+        decoded = []
+        probes = {"suite": {"copy": [dialogue("Challenge", "1")]}}
+        history = {"new_dialogue": {"dialogue": [dialogue("History", "2")]},
+                   "wording_audit": {"correction": [dialogue("Correction", "3")]}}
+        original = numbers.nivo_pilot.score
+
+        def rotate(model, vocab, groups):
+            decoded.append(model)
+            save_checkpoint(self.source, MedhaTransformer(self.net.config), vocab)
+            return original(model, vocab, groups)
+
+        def check_model(model, vocab, case):
+            self.assertIs(model, decoded[0])
+            return True, True
+
+        with patch.object(audit, "challenge", return_value=probes), \
+             patch.object(audit.data, "datasets", return_value=([], [])), \
+             patch.object(audit.data, "test_sets", return_value=history), \
+             patch.object(numbers.nivo_pilot, "score", side_effect=rotate), \
+             patch.object(audit, "play", side_effect=check_model) as play:
+            report = audit.audit(self.source)
+        self.assertEqual(play.call_count, 2)
+        self.assertNotEqual(numbers.nivo_transfer.digest(self.source), before)
+        self.assertEqual(report["checkpoint_sha256"], before)
 
     def test_api_rejects_instead_of_truncating(self):
         with patch.object(app, "get_model", return_value=(self.net, self.vocab)):
@@ -159,7 +239,20 @@ class CheckpointTests(unittest.TestCase):
             key = next(str(i) for i in range(1000) if mix.partition(str(i)) == split)
             items.append((key, key, "Sample " + split, split, {"underlying_license": "fixture"}))
         mix.build(self.root / "mix", [iter(items)])
-        report = eval_nivo_languages.evaluate(self.source, self.root / "mix/mix.jsonl")
+        corpus = self.root / "mix/mix.jsonl"
+        report = eval_nivo_languages.evaluate(self.source, corpus)
+        self.assertEqual(report["checkpoint_sha256"], numbers.nivo_transfer.digest(self.source))
+        self.assertEqual(report["source_sha256"], numbers.nivo_transfer.digest(corpus))
+
+        records = eval_nivo_languages.records
+
+        def replace_after_read(path):
+            yield from records(path)
+            path.write_text("changed", encoding="utf-8")
+
+        with patch.object(eval_nivo_languages, "records", replace_after_read):
+            with self.assertRaisesRegex(ValueError, "corpus changed"):
+                eval_nivo_languages.evaluate(self.source, corpus)
         self.assertEqual(list(report["groups"]), ["test"])
         self.assertEqual(report["groups"]["test"]["examples"], 1)
 

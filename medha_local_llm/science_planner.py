@@ -285,8 +285,9 @@ class SciencePlanner:
         unit = " " + pattern["unit"] if pattern["unit"] else ""
         answer = f"{pattern['principle']} {expression} ≈ {value}{unit}."
         checked = check_math(question, answer)
-        # If the selected dimensions disagree with the stated unit, never label it validated.
-        if "incompatible" in checked["reason"]:
+        # Only a positive verdict may authorize a formula. Explanatory error
+        # strings can change and unknown units must not accidentally pass.
+        if checked["status"] != "arithmetic_verified":
             return trace
         return {
             **trace,

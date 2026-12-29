@@ -18,6 +18,12 @@ python -m evals.capability --release-gate --brain openai_compat --model "$MODEL_
 
 The release command checks both pinned Docker workers before contacting the model. It returns 2 for blocked preflight and 1 when a measured run falls below [the category thresholds](bar.json), lacks a scored category, or encounters a provider or checker error. For a completed run, `metrics.json` and `report.md` retain the gate outcome. A pass covers the automated capability thresholds. The owner still reviews the human samples and verifies signed-in generation and capacity on the target host.
 
+## What the automated checks establish
+
+A native multi-turn conversation counts as failed if earlier turns fell out of the decoder context, even when the final text happens to match. The report counts how many turns lost context. The native control test uses intentionally constant output so a working gate must return a below-threshold score on the entire bank.
+
+Instruction checks measure formatting and required words. Sentence boundaries use punctuation heuristics. HTML checks associate names with elements and their containers. CSS checks cover a limited set of explicit declarations and media queries. Equivalent markup outside that subset can fail. These tests cannot verify browser rendering, accessibility in a screen reader or the meaning of an answer. Review those separately. Scoring changes invalidate older report fingerprints, so compare both candidates again under the same revision.
+
 ## Compare two served models
 
 Run both models with `--release-gate` at the same Git revision. For a baseline that requires provider sampling defaults, add `--provider-sampling-defaults` to both runs. This omits temperature and top-p during warmup and generation. The report records the request settings and a fingerprint of the tasks, prompt, and scoring code. Record the deployed model versions and actual provider defaults separately.

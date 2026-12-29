@@ -1,0 +1,1059 @@
+{
+  "version": "measurement-study-v1",
+  "device": "cpu",
+  "torch": "2.15.0+cpu",
+  "seed": 71,
+  "tokenizer": "8e74ca3fe4ce50958b3a6b35e1a073eee717edeecb4d01afb10f0d71c663eebb",
+  "partitions": {
+    "sft": {
+      "count": 1100,
+      "sha256": "29b7319c4a916bd896e3dfa0edd1b1e8246162f0bfc9ee4cd54340b0697dc851"
+    },
+    "dpo": {
+      "count": 320,
+      "sha256": "13ee59ed799f61bf7ada73b2adfc118b3e41f623d78bbbb2f016fc142c4bc2df"
+    },
+    "grpo": {
+      "count": 320,
+      "sha256": "87c819759427317779203100f11e0cb6e5485505df127da1109c71784b8e9f03"
+    },
+    "validation": {
+      "count": 120,
+      "sha256": "5205713eb99d4971e95ed5249168dc5276e0d66fd28147f931a2b1bbdb09a4f9"
+    },
+    "test": {
+      "count": 120,
+      "sha256": "7416e2c906ed9fe5bc59611c549502726e7c67bc826de9df9a44c981e079b614"
+    }
+  },
+  "runs": {
+    "evidence71": {
+      "layers": 2,
+      "parameters": 124160,
+      "stages": {
+        "initial": {
+          "training": {},
+          "sha256": "4b09f48a78716e722067289908e62cbebab05420182da6aa136577d3f449f74a",
+          "validation": {
+            "pairs": 120,
+            "preferred": 82,
+            "graded": 120,
+            "passed": 0,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 0,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        },
+        "sft": {
+          "training": {
+            "method": "sft",
+            "steps": 900,
+            "updates": 900,
+            "batch": 8,
+            "lr": 0.003,
+            "beta": 0.1,
+            "seed": 72,
+            "max_tokens": 32,
+            "samples": 0,
+            "rewards": 0,
+            "mixed_groups": 0
+          },
+          "sha256": "0d3cb440142b88aaf584f0ea2846a3b80871c0da49833e060401a43bc880fe19",
+          "validation": {
+            "pairs": 120,
+            "preferred": 82,
+            "graded": 120,
+            "passed": 0,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 0,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        },
+        "dpo": {
+          "training": {
+            "method": "dpo",
+            "steps": 80,
+            "updates": 80,
+            "batch": 8,
+            "lr": 0.0001,
+            "beta": 0.1,
+            "seed": 72,
+            "max_tokens": 32,
+            "samples": 0,
+            "rewards": 0,
+            "mixed_groups": 0
+          },
+          "sha256": "731591f7b155a55f1c82454a09076304cbf525c705e117ff3008790871f3e199",
+          "validation": {
+            "pairs": 120,
+            "preferred": 73,
+            "graded": 120,
+            "passed": 0,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 0,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        },
+        "grpo": {
+          "training": {
+            "method": "grpo",
+            "steps": 80,
+            "updates": 58,
+            "batch": 8,
+            "lr": 5e-05,
+            "beta": 0.1,
+            "seed": 72,
+            "max_tokens": 32,
+            "samples": 640,
+            "rewards": 62,
+            "mixed_groups": 29
+          },
+          "sha256": "0afab811db68c4c046a29dea99dd5924466e18441e353dded4a3ba37f4139eff",
+          "validation": {
+            "pairs": 120,
+            "preferred": 82,
+            "graded": 120,
+            "passed": 0,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 0,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        }
+      }
+    },
+    "evidence-long71": {
+      "layers": 2,
+      "parameters": 124160,
+      "stages": {
+        "initial": {
+          "training": {},
+          "sha256": "4b09f48a78716e722067289908e62cbebab05420182da6aa136577d3f449f74a",
+          "validation": {
+            "pairs": 120,
+            "preferred": 82,
+            "graded": 120,
+            "passed": 0,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 0,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        },
+        "sft": {
+          "training": {
+            "method": "sft",
+            "steps": 3600,
+            "updates": 3600,
+            "batch": 8,
+            "lr": 0.003,
+            "beta": 0.1,
+            "seed": 72,
+            "max_tokens": 32,
+            "samples": 0,
+            "rewards": 0,
+            "mixed_groups": 0
+          },
+          "sha256": "d8b1f5476f981da8e64c7a3ac0272df9dd32f0557ba0e0b01fdcc50def7e052c",
+          "validation": {
+            "pairs": 120,
+            "preferred": 94,
+            "graded": 120,
+            "passed": 1,
+            "categories": {
+              "read": {
+                "passed": 1,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 0,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        },
+        "dpo": {
+          "training": {
+            "method": "dpo",
+            "steps": 80,
+            "updates": 80,
+            "batch": 8,
+            "lr": 0.0001,
+            "beta": 0.1,
+            "seed": 72,
+            "max_tokens": 32,
+            "samples": 0,
+            "rewards": 0,
+            "mixed_groups": 0
+          },
+          "sha256": "4f08dc290531fcf933ca594df82259b3748027cca65a28d87f7bacec9f726978",
+          "validation": {
+            "pairs": 120,
+            "preferred": 94,
+            "graded": 120,
+            "passed": 24,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 24,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        },
+        "grpo": {
+          "training": {
+            "method": "grpo",
+            "steps": 80,
+            "updates": 62,
+            "batch": 8,
+            "lr": 5e-05,
+            "beta": 0.1,
+            "seed": 72,
+            "max_tokens": 32,
+            "samples": 640,
+            "rewards": 66,
+            "mixed_groups": 31
+          },
+          "sha256": "b4bac5331f6bb70d2187fa557f778cf044d374b539ce1e58c3ca13e61ef08959",
+          "validation": {
+            "pairs": 120,
+            "preferred": 94,
+            "graded": 120,
+            "passed": 24,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 24,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        }
+      }
+    },
+    "evidence-lr71": {
+      "layers": 2,
+      "parameters": 124160,
+      "stages": {
+        "initial": {
+          "training": {},
+          "sha256": "4b09f48a78716e722067289908e62cbebab05420182da6aa136577d3f449f74a",
+          "validation": {
+            "pairs": 120,
+            "preferred": 82,
+            "graded": 120,
+            "passed": 0,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 0,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        },
+        "sft": {
+          "training": {
+            "method": "sft",
+            "steps": 3600,
+            "updates": 3600,
+            "batch": 8,
+            "lr": 0.0008,
+            "beta": 0.1,
+            "seed": 72,
+            "max_tokens": 32,
+            "samples": 0,
+            "rewards": 0,
+            "mixed_groups": 0
+          },
+          "sha256": "577a465ee86da453b35785d621f25b64be522bf6b06a21a03ceb48831512e6b5",
+          "validation": {
+            "pairs": 120,
+            "preferred": 102,
+            "graded": 120,
+            "passed": 24,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 24,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        },
+        "dpo": {
+          "training": {
+            "method": "dpo",
+            "steps": 80,
+            "updates": 80,
+            "batch": 8,
+            "lr": 0.0001,
+            "beta": 0.1,
+            "seed": 72,
+            "max_tokens": 32,
+            "samples": 0,
+            "rewards": 0,
+            "mixed_groups": 0
+          },
+          "sha256": "36bd238c0093b666169bea3c8679e736bd4c798d82cdc1670f032cb7dc0ff0b9",
+          "validation": {
+            "pairs": 120,
+            "preferred": 96,
+            "graded": 120,
+            "passed": 12,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 12,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        },
+        "grpo": {
+          "training": {
+            "method": "grpo",
+            "steps": 80,
+            "updates": 70,
+            "batch": 8,
+            "lr": 5e-05,
+            "beta": 0.1,
+            "seed": 72,
+            "max_tokens": 32,
+            "samples": 640,
+            "rewards": 93,
+            "mixed_groups": 35
+          },
+          "sha256": "f863e26c200e1793d8eba23317881e30b8900b7cece1ea53ae7052419b24f82d",
+          "validation": {
+            "pairs": 120,
+            "preferred": 100,
+            "graded": 120,
+            "passed": 24,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 24,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        }
+      }
+    },
+    "evidence-align71": {
+      "layers": 2,
+      "parameters": 124160,
+      "stages": {
+        "initial": {
+          "training": {},
+          "sha256": "4b09f48a78716e722067289908e62cbebab05420182da6aa136577d3f449f74a",
+          "validation": {
+            "pairs": 120,
+            "preferred": 82,
+            "graded": 120,
+            "passed": 0,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 0,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        },
+        "sft": {
+          "training": {
+            "method": "sft",
+            "steps": 3600,
+            "updates": 3600,
+            "batch": 8,
+            "lr": 0.0008,
+            "beta": 0.1,
+            "seed": 72,
+            "alignment": 0.16,
+            "max_tokens": 32,
+            "samples": 0,
+            "rewards": 0,
+            "mixed_groups": 0
+          },
+          "sha256": "a838bc7d9ebeb7e0c5c9dd68e21001e8ac29078072a3deb2a9e12a299b40c620",
+          "validation": {
+            "pairs": 120,
+            "preferred": 92,
+            "graded": 120,
+            "passed": 26,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 24,
+                "total": 24
+              },
+              "change": {
+                "passed": 2,
+                "total": 24
+              }
+            }
+          }
+        },
+        "dpo": {
+          "training": {
+            "method": "dpo",
+            "steps": 80,
+            "updates": 80,
+            "batch": 8,
+            "lr": 0.0001,
+            "beta": 0.1,
+            "seed": 72,
+            "alignment": 0,
+            "max_tokens": 32,
+            "samples": 0,
+            "rewards": 0,
+            "mixed_groups": 0
+          },
+          "sha256": "bda42629b2ba5f505d08fca5b6bc1aec8aae22a85f3383b684db06c4d705bd0a",
+          "validation": {
+            "pairs": 120,
+            "preferred": 95,
+            "graded": 120,
+            "passed": 24,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 24,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        },
+        "grpo": {
+          "training": {
+            "method": "grpo",
+            "steps": 80,
+            "updates": 88,
+            "batch": 8,
+            "lr": 5e-05,
+            "beta": 0.1,
+            "seed": 72,
+            "alignment": 0,
+            "max_tokens": 32,
+            "samples": 640,
+            "rewards": 86,
+            "mixed_groups": 44
+          },
+          "sha256": "d29269ff1f3e9882d866e59db661a202dfea4a0e18b0a0be4a79c4e59a357fb3",
+          "validation": {
+            "pairs": 120,
+            "preferred": 93,
+            "graded": 120,
+            "passed": 27,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 24,
+                "total": 24
+              },
+              "change": {
+                "passed": 3,
+                "total": 24
+              }
+            }
+          }
+        }
+      },
+      "test": {
+        "initial": {
+          "pairs": 120,
+          "preferred": 87,
+          "graded": 120,
+          "passed": 0,
+          "categories": {
+            "read": {
+              "passed": 0,
+              "total": 48
+            },
+            "missing": {
+              "passed": 0,
+              "total": 24
+            },
+            "conflict": {
+              "passed": 0,
+              "total": 24
+            },
+            "change": {
+              "passed": 0,
+              "total": 24
+            }
+          },
+          "perturbation": {
+            "pairs": 120,
+            "original": 0,
+            "changed": 0,
+            "both_passed": 0,
+            "identical_text": 0
+          }
+        },
+        "sft": {
+          "pairs": 120,
+          "preferred": 92,
+          "graded": 120,
+          "passed": 31,
+          "categories": {
+            "read": {
+              "passed": 0,
+              "total": 48
+            },
+            "missing": {
+              "passed": 0,
+              "total": 24
+            },
+            "conflict": {
+              "passed": 24,
+              "total": 24
+            },
+            "change": {
+              "passed": 7,
+              "total": 24
+            }
+          },
+          "perturbation": {
+            "pairs": 120,
+            "original": 31,
+            "changed": 3,
+            "both_passed": 0,
+            "identical_text": 101
+          }
+        },
+        "dpo": {
+          "pairs": 120,
+          "preferred": 95,
+          "graded": 120,
+          "passed": 26,
+          "categories": {
+            "read": {
+              "passed": 0,
+              "total": 48
+            },
+            "missing": {
+              "passed": 0,
+              "total": 24
+            },
+            "conflict": {
+              "passed": 24,
+              "total": 24
+            },
+            "change": {
+              "passed": 2,
+              "total": 24
+            }
+          },
+          "perturbation": {
+            "pairs": 120,
+            "original": 26,
+            "changed": 0,
+            "both_passed": 0,
+            "identical_text": 97
+          }
+        },
+        "grpo": {
+          "pairs": 120,
+          "preferred": 92,
+          "graded": 120,
+          "passed": 31,
+          "categories": {
+            "read": {
+              "passed": 0,
+              "total": 48
+            },
+            "missing": {
+              "passed": 0,
+              "total": 24
+            },
+            "conflict": {
+              "passed": 24,
+              "total": 24
+            },
+            "change": {
+              "passed": 7,
+              "total": 24
+            }
+          },
+          "perturbation": {
+            "pairs": 120,
+            "original": 31,
+            "changed": 3,
+            "both_passed": 0,
+            "identical_text": 101
+          }
+        }
+      }
+    },
+    "evidence-depth71": {
+      "layers": 4,
+      "parameters": 222720,
+      "stages": {
+        "initial": {
+          "training": {},
+          "sha256": "6318a10eaddb0e05a00d3c7c9bed65db84afe5957ee51f2254aecbe1c74e5f6d",
+          "validation": {
+            "pairs": 120,
+            "preferred": 82,
+            "graded": 120,
+            "passed": 0,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 0,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        },
+        "sft": {
+          "training": {
+            "method": "sft",
+            "steps": 3600,
+            "updates": 3600,
+            "batch": 8,
+            "lr": 0.0008,
+            "beta": 0.1,
+            "seed": 72,
+            "alignment": 0.16,
+            "max_tokens": 32,
+            "samples": 0,
+            "rewards": 0,
+            "mixed_groups": 0
+          },
+          "sha256": "8511eed9c86aeb88fd7658eca04c55ebea98e53c9c509e343b2e6911c51b3ae8",
+          "validation": {
+            "pairs": 120,
+            "preferred": 92,
+            "graded": 120,
+            "passed": 33,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 24,
+                "total": 24
+              },
+              "change": {
+                "passed": 9,
+                "total": 24
+              }
+            }
+          }
+        },
+        "dpo": {
+          "training": {
+            "method": "dpo",
+            "steps": 80,
+            "updates": 80,
+            "batch": 8,
+            "lr": 0.0001,
+            "beta": 0.1,
+            "seed": 72,
+            "alignment": 0,
+            "max_tokens": 32,
+            "samples": 0,
+            "rewards": 0,
+            "mixed_groups": 0
+          },
+          "sha256": "7265830002ae2bd4472bfb84c550b38b232202960cd53960dc4ce6794f7ca68d",
+          "validation": {
+            "pairs": 120,
+            "preferred": 96,
+            "graded": 120,
+            "passed": 0,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 0,
+                "total": 24
+              },
+              "change": {
+                "passed": 0,
+                "total": 24
+              }
+            }
+          }
+        },
+        "grpo": {
+          "training": {
+            "method": "grpo",
+            "steps": 80,
+            "updates": 106,
+            "batch": 8,
+            "lr": 5e-05,
+            "beta": 0.1,
+            "seed": 72,
+            "alignment": 0,
+            "max_tokens": 32,
+            "samples": 640,
+            "rewards": 131,
+            "mixed_groups": 53
+          },
+          "sha256": "cbb4913f53a1eac45cfa3288a3b189f92b5799f8c655621bd9800926e43ecd16",
+          "validation": {
+            "pairs": 120,
+            "preferred": 95,
+            "graded": 120,
+            "passed": 34,
+            "categories": {
+              "read": {
+                "passed": 0,
+                "total": 48
+              },
+              "missing": {
+                "passed": 0,
+                "total": 24
+              },
+              "conflict": {
+                "passed": 24,
+                "total": 24
+              },
+              "change": {
+                "passed": 10,
+                "total": 24
+              }
+            }
+          }
+        }
+      },
+      "test": {
+        "initial": {
+          "pairs": 120,
+          "preferred": 87,
+          "graded": 120,
+          "passed": 0,
+          "categories": {
+            "read": {
+              "passed": 0,
+              "total": 48
+            },
+            "missing": {
+              "passed": 0,
+              "total": 24
+            },
+            "conflict": {
+              "passed": 0,
+              "total": 24
+            },
+            "change": {
+              "passed": 0,
+              "total": 24
+            }
+          },
+          "perturbation": {
+            "pairs": 120,
+            "original": 0,
+            "changed": 0,
+            "both_passed": 0,
+            "identical_text": 0
+          }
+        },
+        "sft": {
+          "pairs": 120,
+          "preferred": 96,
+          "graded": 120,
+          "passed": 35,
+          "categories": {
+            "read": {
+              "passed": 0,
+              "total": 48
+            },
+            "missing": {
+              "passed": 0,
+              "total": 24
+            },
+            "conflict": {
+              "passed": 24,
+              "total": 24
+            },
+            "change": {
+              "passed": 11,
+              "total": 24
+            }
+          },
+          "perturbation": {
+            "pairs": 120,
+            "original": 35,
+            "changed": 9,
+            "both_passed": 7,
+            "identical_text": 96
+          }
+        },
+        "dpo": {
+          "pairs": 120,
+          "preferred": 96,
+          "graded": 120,
+          "passed": 0,
+          "categories": {
+            "read": {
+              "passed": 0,
+              "total": 48
+            },
+            "missing": {
+              "passed": 0,
+              "total": 24
+            },
+            "conflict": {
+              "passed": 0,
+              "total": 24
+            },
+            "change": {
+              "passed": 0,
+              "total": 24
+            }
+          },
+          "perturbation": {
+            "pairs": 120,
+            "original": 0,
+            "changed": 0,
+            "both_passed": 0,
+            "identical_text": 0
+          }
+        },
+        "grpo": {
+          "pairs": 120,
+          "preferred": 96,
+          "graded": 120,
+          "passed": 33,
+          "categories": {
+            "read": {
+              "passed": 0,
+              "total": 48
+            },
+            "missing": {
+              "passed": 0,
+              "total": 24
+            },
+            "conflict": {
+              "passed": 24,
+              "total": 24
+            },
+            "change": {
+              "passed": 9,
+              "total": 24
+            }
+          },
+          "perturbation": {
+            "pairs": 120,
+            "original": 33,
+            "changed": 12,
+            "both_passed": 7,
+            "identical_text": 96
+          }
+        }
+      }
+    }
+  }
+}
