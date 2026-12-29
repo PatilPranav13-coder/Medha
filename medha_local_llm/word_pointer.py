@@ -122,6 +122,9 @@ class WordPointer(nn.Module):
     def select_pair(self, first: str, second: str) -> tuple[list[int], float] | None:
         return None
 
+    def select_history(self, messages: tuple[str, ...], history: tuple[tuple[int, ...], ...]) -> tuple[list[int], float] | None:
+        return None
+
     def plans(self, ids: list[int]):
         """Read trusted, alternating role markers only. Never source system or tool data."""
         vocab = self.vocab
@@ -130,6 +133,9 @@ class WordPointer(nn.Module):
         user, assistant = (vocab.special_token_ids[t] for t in ("<user>", "<assistant>"))
         expected, start = user, 0
         users: list[list[int]] = []
+        past: list[tuple[int, ...]] = []
+        answers_from = 0
+        track = type(self).select_history is not WordPointer.select_history
         for i, token in enumerate(ids[1:], 1):
             if token < vocab.pad_token_id:
                 continue
@@ -138,12 +144,20 @@ class WordPointer(nn.Module):
             if token != expected:
                 return
             if token == user:
+                if track and answers_from:
+                    past.append(tuple(ids[answers_from:i]))
                 start = i + 1
                 expected = assistant
                 continue
             users.append(ids[start:i])
             expected = user
-            if len(users) == 1 and type(self).select_field is not WordPointer.select_field:
+            if track:
+                answers_from = i + 1
+                turns = tuple(vocab.decode(u) for u in users[-3:])
+                selected = self.select_history(turns, tuple(past))
+                if selected is not None:
+                    yield i, selected
+            elif len(users) == 1 and type(self).select_field is not WordPointer.select_field:
                 selected = self.select_field(vocab.decode(users[0]))
                 if selected is not None:
                     yield i, selected

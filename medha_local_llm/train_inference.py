@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import torch
@@ -115,16 +116,26 @@ def fit_dialogue(module: ShortReplies, tok, steps: int = 480) -> dict:
 
 
 def tune(source: Path, out: Path) -> dict:
+    def fit_modules(head: InferencePointer, tok) -> dict:
+        return {"logic": fit_graph(head.logic), "dialogue": fit_dialogue(head.dialogue, tok)}
+
+    return continue_checkpoint(source, out, RecoveryPointer, InferencePointer, fit_modules)
+
+
+def continue_checkpoint(
+    source: Path, out: Path, parent_type: type[RecoveryPointer], extension: type[RecoveryPointer], fit_modules: Callable
+) -> dict:
+    """Fit only the extension and verify all parent tensors after training."""
     if out.exists() or source.resolve() == out.resolve():
         raise FileExistsError(out)
     before = digest(source)
     net, tok = load_checkpoint(source, "cpu")
-    if len(net.blocks) != 100 or type(net.word_pointer) is not RecoveryPointer:
-        raise ValueError("A 100-layer v4 recovery checkpoint is required.")
+    if len(net.blocks) != 100 or type(net.word_pointer) is not parent_type:
+        raise ValueError(f"A 100-layer {parent_type.__name__} checkpoint is required.")
     net.requires_grad_(False)
     original = {key: value.clone() for key, value in net.state_dict().items()}
     torch.manual_seed(42)
-    head = InferencePointer(tok)
+    head = extension(tok)
     # Only new modules enter the optimizers. Copy buffers as well as parameters.
     prior = net.word_pointer.state_dict()
     with torch.no_grad():
@@ -136,8 +147,7 @@ def tune(source: Path, out: Path) -> dict:
     result = {
         "parent_sha256": before,
         "seed": 42,
-        "logic": fit_graph(head.logic),
-        "dialogue": fit_dialogue(head.dialogue, tok),
+        **fit_modules(head, tok),
     }
     net.eval()
     result["parameters"] = sum(p.numel() for p in net.parameters())

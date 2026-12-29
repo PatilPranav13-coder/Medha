@@ -345,3 +345,9 @@ Keep the CPU research weights in an unpublished draft and leave production routi
 Freeze the parent Transformer and its existing readouts to protect multilingual behavior. Train a signed graph propagation layer and a short English reply model behind optional readout version 5. Parse only bounded premises and source dialogue from trusted user turns. Keep the research checkpoint in an unpublished draft. Production routing stays unchanged.
 
 Report full dialogues separately from final answers and social phrase matches. Include the failed broader reasoning probes in the [deduction and conversation report](NIVARU_INFERENCE.md).
+
+## Separate English readout gains from Transformer training
+
+Train the [English readout](NIVARU_ENGLISH.md) on authored examples and keep its weights as a separate checkpoint. Pass earlier assistant token sequences only to the opt-in history path for duplicate filtering. The previous role checks still apply. Retain the old checkpoint loaders and isolate all research weights from Git and production routing.
+
+[Fine-tune blocks 99 and 100](NIVARU_CORE.md) with cached activations, rehearsal and validation-based selection. Measure both greedy completions with the readout disabled and the integrated model's broader regressions. Keep both neural candidates experimental because the language-model objective alone failed to preserve earlier recall.
