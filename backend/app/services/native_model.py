@@ -224,9 +224,14 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
         if stop is not None and stop.is_set():
             raise InterruptedError("Native generation cancelled.")
 
-    with _lock:
+    def should_cancel() -> bool:
+        # The optimized CPU path uses functional operations, so a module
+        # hook alone cannot interrupt buffered generation between tokens.
         check_for_disconnect()
-        if cancelled and cancelled():
+        return bool(cancelled and cancelled())
+
+    with _lock:
+        if should_cancel():
             raise RuntimeError("Native request cancelled.")
         net, tokenizer, device = _load()
         import torch
@@ -250,8 +255,7 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
         if not ids:
             raise ValueError("The native tokenizer produced an empty prompt.")
         tokens = torch.tensor([ids], dtype=torch.long, device=device)
-        # Each decode step calls the module. A per-call hook lets a disconnected
-        # client stop at the next forward pass while preserving the model's KV cache.
+        # Reference decoding can also stop before a forward pass starts.
         hook = net.register_forward_pre_hook(check_for_disconnect) if stop is not None else nullcontext()
         cache_dtype = {
             "none": None,
@@ -282,8 +286,10 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
                 tokens, max_new_tokens=limit,
                 eos_token_id=tokenizer.eos_token_id, cache_dtype=cache_dtype,
                 prefix_key_values=prefix_cache, prefix_length=prefix_length,
-                cancelled=cancelled, on_token=publish if stream is not None else None, **sampling,
+                cancelled=should_cancel, on_token=publish if stream is not None else None, **sampling,
             )
+            # A final sample can finish without another trip through the loop.
+            check_for_disconnect()
             if stream is not None:
                 stream.feed(b"", final=True)
         generated = output[0, len(ids):].tolist()

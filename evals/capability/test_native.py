@@ -20,7 +20,7 @@ from evals.capability import __main__ as cli
 from evals.capability.bank import load_tasks
 from evals.capability.compare import compare
 from evals.capability.inference import CheckpointError, NativeCheckpoint
-from evals.capability.runner import make_brain, run_suite, validate_evidence, write_report
+from evals.capability.runner import benchmark_digest, make_brain, run_suite, validate_evidence, write_report
 from scripts import bench_serving
 
 DIGEST = "a" * 64
@@ -40,6 +40,19 @@ def _brain(digest: str = DIGEST) -> NativeCheckpoint:
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_native_digest_covers_cpu_and_pointer_implementations(self):
+        original = Path.read_text
+        baseline = benchmark_digest([TASK], {}, native=True)
+        remote = benchmark_digest([TASK], {}, native=False)
+        for source in ("cpu_decode.py", "field_pointer.py", "span_pointer.py", "word_pointer.py"):
+            def changed(path, *args, **kwargs):
+                text = original(path, *args, **kwargs)
+                return text + "\n# change" if path.name == source else text
+
+            with self.subTest(source=source), patch.object(Path, "read_text", changed):
+                self.assertNotEqual(benchmark_digest([TASK], {}, native=True), baseline)
+                self.assertEqual(benchmark_digest([TASK], {}, native=False), remote)
+
     def test_multi_turn_counts_actual_ids_and_discloses_lost_history(self):
         brain = _brain()
         task = dict(TASK, checker="multi_turn", turns=["first", "second", "third"])

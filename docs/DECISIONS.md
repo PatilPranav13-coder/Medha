@@ -450,3 +450,15 @@ When the tokenizer separates digits, a single token can refer to different measu
 ## What a checked scientific reply means
 
 Treat the requested quantity and output unit as independent constraints on a native proposal. Reuse a common unit grammar for measurements and requests, preserve case and scale, and decline unsupported compound units instead of accepting a shorter prefix. A successful check covers arithmetic and recognized units only. Keep the model responsible for the proposed operation. Record declined results and separate calculator replies independently in the [signed-in regression](NATIVE_QUANTITY_CHECKS.md#requested-dimensions-and-scales-in-signed-in-chat).
+
+## Nivaru local scripts, instruction following and CPU generation
+
+Train the final two decoder blocks and select the update fraction by token-weighted validation loss. Use current starter text by default. An explicit replay flag reconstructs the pre-rename assistant responses in memory for historical checkpoint reproduction. Keep the original training fixture and application settings on the main branch intact.
+
+Train separate selectors for single-turn fields and prior user spans. Require enough confidence to copy, retain abstention, and exclude system and tool content. The float32 CPU path reuses rotary factors and request-local copy plans. All 100 layers run. Compare speed and exact output against the original path and keep a fallback for other precisions, older PyTorch releases and prefix sharing.
+
+Keep the experimental weights in an unpublished GitHub draft. See [the training and evaluation report](NIVARU_LOCAL_RECALL.md) for selection, known failures and reproduction.
+
+Keep the positional CPU generation option from the main branch and accept streaming callbacks by keyword. Both paths publish sampled token IDs through the same generation loop. Prefix sharing still uses reference decoding.
+
+Native benchmark identities also include the CPU decoder and both learned pointer implementations. A change to how the checkpoint generates tokens requires a fresh measurement.
