@@ -25,6 +25,13 @@ def fixture():
 
 
 class DepthTests(unittest.TestCase):
+    def test_pointer_cannot_read_across_packed_documents(self) -> None:
+        model, vocab = fixture()
+        model.word_pointer = WordPointer(vocab)
+        ids = torch.tensor([[3, 1, 2, 4]])
+        with self.assertRaisesRegex(ValueError, "packed documents"):
+            model(ids, document_ids=torch.tensor([[0, 0, 1, 1]]))
+
     def test_exact_expansion_and_independent_blocks(self):
         source, _ = fixture()
         ids = torch.tensor([[3, 1, 2]])

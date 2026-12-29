@@ -86,12 +86,18 @@ def test_fresh_migration_round_trip(tmp_path):
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT version_num FROM alembic_version").fetchone()[0] == HEAD
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert {"conversation_summaries", "message_attachments"} <= tables
+        assert "ix_messages_conversation_order" in {r[1] for r in connection.execute("PRAGMA index_list(messages)")}
+        assert {"conversation_id", "enabled", "since", "pairs", "updated_at"} == columns(connection, "conversation_summaries")
+        assert {"message_id", "source_number", "chunk_id", "sha256"} == columns(connection, "message_attachments")
         assert {"project_plugins", "research_runs", "account_sessions", "audit_events", "saved_papers", "saved_searches"} <= tables
         assert {"producer", "library_key", "storage_key", "sha256", "source_url", "license_label", "retrieved_at"} <= columns(connection, "documents")
-        assert {"model_provider", "model_version", "latency_ms"} <= columns(connection, "messages")
+        assert {"model_provider", "model_version", "latency_ms", "summary_used", "memory_count"} <= columns(connection, "messages")
         assert "active_generation_id" in columns(connection, "conversations")
     migrate(database, "downgrade", "0001_initial")
     with sqlite3.connect(database) as connection:
+        assert "ix_messages_conversation_order" not in {r[1] for r in connection.execute("PRAGMA index_list(messages)")}
+        assert not columns(connection, "conversation_summaries") and not columns(connection, "message_attachments")
         assert "storage_key" not in columns(connection, "documents")
         assert "page_number" not in columns(connection, "document_chunks")
         assert "model_provider" not in columns(connection, "messages")

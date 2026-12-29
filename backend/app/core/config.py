@@ -31,6 +31,8 @@ class Settings:
     embedding_model: str = os.getenv("MEDHA_EMBEDDING_MODEL", "").strip()
     embedding_dimension: int = int(os.getenv("MEDHA_EMBEDDING_DIMENSION", "768"))
     max_upload_bytes: int = int(os.getenv("MEDHA_MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
+    pubmed_enabled: bool = os.getenv("MEDHA_PUBMED_ENABLED", "false").lower() == "true"
+    pubmed_email: str = os.getenv("MEDHA_PUBMED_EMAIL", "").strip()
     openalex_enabled: bool = os.getenv("MEDHA_OPENALEX_ENABLED", "false").lower() == "true"
     openalex_api_key: str = os.getenv("MEDHA_OPENALEX_API_KEY", "")
     semantic_scholar_api_key: str = os.getenv("MEDHA_SEMANTIC_SCHOLAR_API_KEY", "")
@@ -80,6 +82,10 @@ class Settings:
     generation_queue_seconds: float = float(os.getenv("MEDHA_GENERATION_QUEUE_SECONDS", "15"))
 
     def __post_init__(self) -> None:
+        if self.pubmed_enabled:
+            from app.services.pubmed import valid_email
+            if not valid_email(self.pubmed_email):
+                raise ValueError("Set MEDHA_PUBMED_EMAIL to the operator contact before enabling PubMed.")
         if self.native_format not in {"decoder", "unified"}:
             raise ValueError("MEDHA_NATIVE_FORMAT must be decoder or unified.")
         if self.ai_provider == "native" and self.native_format == "unified" and len(self.configured_models) > 1:

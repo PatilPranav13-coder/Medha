@@ -4,7 +4,7 @@ Use the tokenizer stored with the checkpoint. A model trained with version 1 mus
 
 ## Choosing a version for a new run
 
-New Python API calls, supervised chat, tokenizer evaluation and pretraining preparation default to **v3**. [Read the decision, per-language measurements and pilot results](NIVO_TOKENIZER_V3.md). A warm start uses the checkpoint vocabulary and rejects an explicitly conflicting version. Use `version=1` or `version=2` (CLI `--tokenizer-version`) to reproduce the original untagged formats. The pretraining stream writer uses signed 16-bit IDs, with a maximum of 32,768 entries.
+New Python API calls, supervised chat, tokenizer evaluation and pretraining preparation default to **v3**. [Read the decision, per-language measurements and pilot results](NIVO_TOKENIZER_V3.md). A warm start uses the checkpoint vocabulary and rejects an explicitly conflicting version. Use `version=1` or `version=2` (CLI `--tokenizer-version`) to reproduce the original untagged formats. Use a fresh output path. New 32-bit token streams support up to 131,072 IDs. The optional V1 stream format in `prepare()` limits the vocabulary to 32,768. See [native training](NATIVE_TRAINING.md) for compatibility and migration checks.
 
 | Stored state | Boundaries | Minimum vocabulary |
 | --- | --- | ---: |

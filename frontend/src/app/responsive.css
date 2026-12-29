@@ -63,9 +63,8 @@ body > main { overflow-wrap: anywhere; }
 .icon-button { width: 36px; height: 36px; }
 .small-icon-button, .sidebar-section-head button, .row-actions { width: 32px; height: 32px; }
 .context-head h2 { font-size: 17px; }
-.context-empty p, .memory-row p, .context-footnote, .memory-form input, .memory-form textarea { font-size: 13px; }
-.context-empty button, .memory-form button { min-height: 34px; padding-inline: 10px; font-size: 12px; }
-.memory-form { gap: 9px; }
+.context-empty p, .context-footnote { font-size: 13px; }
+.context-empty button { min-height: 34px; padding-inline: 10px; font-size: 12px; }
 .context-section-head > div, .context-footer { flex-wrap: wrap; }
 .context-panel, .sidebar { overflow-wrap: anywhere; }
 .context-panel { scrollbar-width: thin; }
@@ -195,7 +194,7 @@ body > main { overflow-wrap: anywhere; }
   .sidebar-search, .send-button, .sidebar .conversation-row > button:first-child { height: 44px; }
   .send-button { width: 44px; }
   .sidebar-footer { padding-top: 2px; }
-  .context-empty p, .memory-row p { font-size: 14px; }
+  .context-empty p { font-size: 14px; }
   .modal-card { padding: 15px; }
   .auth-screen { padding: 12px; }
   .auth-card { padding: 20px; }

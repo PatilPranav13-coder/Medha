@@ -20,7 +20,7 @@ def test_cancelled_native_stream_signals_the_worker(monkeypatch):
 
     started, stopped = Event(), Event()
 
-    def waiting_model(messages, stop, *, max_tokens=None):
+    def waiting_model(messages, stop, *, max_tokens=None, on_delta=None):
         started.set()
         assert stop.wait(timeout=5)
         stopped.set()
@@ -40,6 +40,178 @@ def test_cancelled_native_stream_signals_the_worker(monkeypatch):
         assert await asyncio.to_thread(stopped.wait, 3)
 
     asyncio.run(disconnect())
+
+
+def test_live_decoder_emits_before_completion_and_accounts_once(monkeypatch):
+    from threading import Event
+
+    release = Event()
+
+    def controlled_model(messages, stop, *, max_tokens, on_delta):
+        assert max_tokens == 3
+        on_delta("first")
+        assert release.wait(5), "The service buffered the first delta until completion."
+        on_delta(" second")
+        return "first second", 4, 3, "test-checkpoint"
+
+    monkeypatch.setattr(ai, "settings", replace(ai.settings, ai_provider="native"))
+    monkeypatch.setattr(ai, "require_model", lambda _: "native")
+    monkeypatch.setattr(native_model, "generate_native", controlled_model)
+
+    async def check():
+        usage = []
+        stream = ai.stream_chat([], "native", lambda *args: usage.append(args), max_tokens=3)
+        try:
+            assert await asyncio.wait_for(anext(stream), 3) == "first"
+            assert not usage
+        finally:
+            release.set()
+        assert [text async for text in stream] == [" second"]
+        assert usage == [(4, 3, "test-checkpoint")]
+
+    asyncio.run(check())
+
+
+def test_closing_after_first_delta_stops_decode_without_reporting_completion(monkeypatch):
+    from threading import Event
+
+    stopped = Event()
+
+    def controlled_model(messages, stop, *, max_tokens, on_delta):
+        on_delta("partial")
+        if stop.wait(timeout=5):
+            stopped.set()
+        return "partial", 2, 1, "fixture"
+
+    monkeypatch.setattr(ai, "settings", replace(ai.settings, ai_provider="native"))
+    monkeypatch.setattr(ai, "require_model", lambda _: "native")
+    monkeypatch.setattr(native_model, "generate_native", controlled_model)
+
+    async def check():
+        usage = []
+        stream = ai.stream_chat([], "native", lambda *args: usage.append(args))
+        assert await asyncio.wait_for(anext(stream), 3) == "partial"
+        await stream.aclose()
+        assert await asyncio.to_thread(stopped.wait, 3)
+        assert not usage
+
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("interrupt", [False, True])
+def test_closing_native_stream_waits_for_decode_cleanup(monkeypatch, interrupt: bool) -> None:
+    from threading import Event
+
+    finishing, release, finished = Event(), Event(), Event()
+
+    def model(messages, stop, *, max_tokens, on_delta):
+        on_delta("partial")
+        assert stop.wait(5)
+        finishing.set()
+        assert release.wait(5)
+        finished.set()
+        return "partial", 2, 1, "fixture"
+
+    monkeypatch.setattr(ai, "settings", replace(ai.settings, ai_provider="native"))
+    monkeypatch.setattr(ai, "require_model", lambda _: "native")
+    monkeypatch.setattr(native_model, "generate_native", model)
+
+    async def check() -> None:
+        usage = []
+        stream = ai.stream_chat([], "native", lambda *args: usage.append(args))
+        assert await asyncio.wait_for(anext(stream), 3) == "partial"
+        closing = asyncio.create_task(stream.aclose())
+        try:
+            assert await asyncio.to_thread(finishing.wait, 3)
+            # TurnStream releases the generation slot immediately after aclose.
+            # A decoder still using that slot must first finish its cleanup.
+            assert not closing.done()
+            if interrupt:
+                closing.cancel()
+                await asyncio.sleep(0)
+                assert not closing.done()
+        finally:
+            release.set()
+        if interrupt:
+            with pytest.raises(asyncio.CancelledError):
+                await asyncio.wait_for(closing, 3)
+        else:
+            await asyncio.wait_for(closing, 3)
+        assert finished.is_set() and not usage
+
+    asyncio.run(check())
+
+
+def test_native_research_draft_stays_private_until_verified(signed_in: TestClient, monkeypatch) -> None:
+    from app.api import conversations
+    from app.services.model_context import PromptBudget
+    from .test_grounded_chat import PASSAGE, offline, research
+
+    offline(monkeypatch)
+    config = replace(ai.settings, ai_provider="native", research_synthesis=True)
+    monkeypatch.setattr(ai, "settings", config)
+    monkeypatch.setattr(conversations, "settings", config)
+    monkeypatch.setattr(native_model, "native_status", lambda: {"configured": True})
+    monkeypatch.setattr(native_model, "native_prompt_budget", lambda: PromptBudget(8192, 512))
+    emitted = []
+
+    def model(messages, stop, *, max_tokens, on_delta):
+        assert PASSAGE in messages[-1]["content"]
+        for fragment in ("The capacitor retained ", "480 joules at the measured voltage. ", "[1]"):
+            on_delta(fragment)
+            emitted.append(fragment)
+        return "".join(emitted), 100, 12, "fixture"
+
+    monkeypatch.setattr(native_model, "generate_native", model)
+    project = signed_in.post("/api/projects", json={"name": "Circuit tests"}).raise_for_status().json()["id"]
+    signed_in.post(f"/api/projects/{project}/documents", files={"file": ("lab.txt", PASSAGE.encode())}).raise_for_status()
+    path = research(signed_in, project)
+    response = signed_in.post(path, json={
+        "content": "What energy did the capacitor retain?", "search_mode": "off",
+    }).raise_for_status()
+    assert len(emitted) == 3  # Exercise the actual native queue, even when the draft is rejected.
+    events = [json.loads(line[5:]) for line in response.text.splitlines() if line.startswith("data:")]
+    saved = signed_in.get(path).raise_for_status().json()[-1]
+    assert "480 joules" not in response.text
+    assert [e["delta"] for e in events if "delta" in e] == [PASSAGE + " [1]"]
+    assert events[-1]["done"] and events[-1]["sources"] == saved["sources"]
+    assert saved["content"] == PASSAGE + " [1]" and saved["model_provider"] == "extractive"
+    source, = saved["sources"]
+    span, = source["evidence_spans"]
+    assert source[span["field"]][span["start"]:span["end"]] == PASSAGE
+
+
+def test_streamed_text_matches_full_utf8_decode_even_at_split_boundaries():
+    for raw in (b"", b"   ", "  Δx = 2 μm\n  🧪  ".encode(), b"a\xff\x80 b\xf0\x9f"):
+        pieces = []
+        decoder = native_model._TextStream(pieces.append)
+        for value in raw:
+            decoder.feed(bytes([value]))
+        decoder.feed(b"", final=True)
+        assert "".join(pieces) == raw.decode("utf-8", errors="replace").strip()
+
+
+def test_checked_native_replies_and_interrupted_streams_have_distinct_outcomes(monkeypatch):
+    monkeypatch.setattr(ai, "settings", replace(ai.settings, ai_provider="native"))
+    monkeypatch.setattr(ai, "require_model", lambda _: "native")
+
+    def checked(messages, stop, *, max_tokens, on_delta):
+        return "checked", 9, 1, "unified"
+
+    def interrupted(messages, stop, *, max_tokens, on_delta):
+        on_delta("partial")
+        raise ValueError("decode interrupted")
+
+    async def check():
+        monkeypatch.setattr(native_model, "generate_native", checked)
+        assert [text async for text in ai.stream_chat([], "native")] == ["checked"]
+        monkeypatch.setattr(native_model, "generate_native", interrupted)
+        stream = ai.stream_chat([], "native")
+        assert await anext(stream) == "partial"
+        with pytest.raises(ai.AIProviderError, match="decode interrupted"):
+            await anext(stream)
+
+    asyncio.run(check())
 
 
 def test_native_decode_stops_before_the_next_step(monkeypatch):

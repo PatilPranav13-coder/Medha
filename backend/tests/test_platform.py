@@ -68,7 +68,7 @@ def test_model_output_has_latency_and_provider(signed_in, monkeypatch):
     assert message["model_version"] == "test-model"
 
 
-@pytest.mark.parametrize("tokenizer_version", [1, 2])
+@pytest.mark.parametrize("tokenizer_version", [1, 2, 3])
 def test_native_inference_and_corrupt_checkpoint(tmp_path, monkeypatch, client, tokenizer_version):
     pytest.importorskip("torch")
     from app import main
@@ -78,7 +78,7 @@ def test_native_inference_and_corrupt_checkpoint(tmp_path, monkeypatch, client, 
     from medha_local_llm.tokenizer import ByteBPETokenizer
 
     tokenizer = (ByteBPETokenizer(version=1) if tokenizer_version == 1 else
-                 ByteBPETokenizer.train("Hello Nivaru " * 5, vocab_size=284, version=2))
+                 ByteBPETokenizer.train("Hello Nivaru " * 5, vocab_size=284, version=tokenizer_version))
     model = MedhaTransformer(ModelConfig(vocab_size=tokenizer.vocab_size, block_size=32,
                                         n_embed=32, n_heads=4, n_layers=1, dropout=0.0))
     checkpoint = tmp_path / "tiny.pt"
@@ -107,10 +107,115 @@ def test_native_inference_and_corrupt_checkpoint(tmp_path, monkeypatch, client, 
     text, inputs, outputs, version = native_model.generate_native([{"role": "user", "content": "Hello"}])
     assert isinstance(text, str) and inputs > 0 and 1 <= outputs <= 4
     assert version == status["checkpoint_sha256"]
+    # Force one multibyte character across two actual sampling steps.
+    # No partial character, special token or duplicated final text may escape.
+    import torch
+    sampled_ids = iter([*tokenizer.encode("Δx"), tokenizer.eos_token_id])
+    with monkeypatch.context() as patch:
+        patch.setattr(torch, "multinomial", lambda *a, **kw: torch.tensor([[next(sampled_ids)]]))
+        deltas = []
+        streamed = native_model.generate_native(prepared, on_delta=deltas.append)
+        assert deltas == ["Δ", "x"]
+        assert streamed == ("Δx", exact, 4, version)
     checkpoint.write_bytes(b"corrupt checkpoint with private data")
     with pytest.raises(ValueError, match="corrupt or incompatible"):
         with TestClient(main.app):
             pass
+
+
+@pytest.mark.parametrize("disconnect_at", ["prefill", "last_token"])
+def test_cpu_decoder_stops_without_a_stream_callback(monkeypatch, disconnect_at):
+    """The fast path skips module hooks and a buffered answer has no token callback."""
+    from threading import Event
+
+    torch = pytest.importorskip("torch")
+    if not hasattr(torch.nn.functional, "rms_norm"):
+        pytest.skip("Fast CPU generation requires RMSNorm")
+    from app.services import native_model
+    from medha_local_llm.cpu_decode import CPUDecoder
+    from medha_local_llm.model import MedhaTransformer, ModelConfig
+    from medha_local_llm.tokenizer import ByteBPETokenizer
+
+    tok = ByteBPETokenizer(version=3)
+    net = MedhaTransformer(ModelConfig(vocab_size=tok.vocab_size, block_size=64, n_layers=100,
+                                       n_embed=16, n_heads=2, n_kv_heads=1)).eval()
+    monkeypatch.setattr(native_model, "_load", lambda: (net, tok, torch.device("cpu")))
+    monkeypatch.setattr(native_model, "_metadata", {"checkpoint_sha256": "a" * 64})
+    monkeypatch.setattr(native_model, "settings", replace(
+        native_model.settings, native_format="decoder", native_device="cpu", native_kv_cache_dtype="none",
+    ))
+    stop = Event()
+    decode = CPUDecoder.__call__
+    sample = torch.multinomial
+    calls = []
+
+    def prefill(*args, **kwargs):
+        logits = decode(*args, **kwargs)
+        calls.append("prefill")
+        if disconnect_at == "prefill":
+            stop.set()
+        return logits
+
+    def last_token(*args, **kwargs):
+        calls.append("last_token")
+        stop.set()
+        return sample(*args, **kwargs)
+
+    monkeypatch.setattr(CPUDecoder, "__call__", prefill)
+    monkeypatch.setattr(torch, "multinomial", last_token)
+    with pytest.raises(InterruptedError, match="cancelled"):
+        native_model.generate_native([{"role": "user", "content": "Hello"}], stop=stop, max_tokens=1)
+    assert calls == (["prefill"] if disconnect_at == "prefill" else ["prefill", "last_token"])
+
+
+def test_atomic_checkpoint_replacement_invalidates_the_cached_model(tmp_path, monkeypatch) -> None:
+    import os
+    from app.services import native_model
+
+    checkpoint, rotated = tmp_path / "model.pt", tmp_path / "next.pt"
+    checkpoint.write_bytes(b"old")
+    previous = checkpoint.stat()
+    rotated.write_bytes(b"new")
+    # Deployment copies can preserve size and modification timestamps.
+    os.utime(rotated, ns=(previous.st_atime_ns, previous.st_mtime_ns))
+    monkeypatch.setattr(native_model, "settings", replace(native_model.settings, native_checkpoint=str(checkpoint)))
+    monkeypatch.setattr(native_model, "_loaded", ())
+    monkeypatch.setattr(native_model, "_identity", native_model._file_identity(checkpoint))
+    monkeypatch.setattr(native_model, "_metadata", {"checkpoint_sha256": "old"})
+    assert native_model.native_status()["status"] == "loaded"
+    rotated.replace(checkpoint)
+    status = native_model.native_status()
+    assert status["status"] != "loaded" and "checkpoint_sha256" not in status
+
+
+def test_checkpoint_rotation_during_load_cannot_mislabel_weights(tmp_path, monkeypatch) -> None:
+    pytest.importorskip("torch")
+    from app.services import native_model
+    from medha_local_llm import model
+    from medha_local_llm.tokenizer import ByteBPETokenizer
+
+    tokenizer = ByteBPETokenizer()
+    net = model.MedhaTransformer(model.ModelConfig(
+        vocab_size=tokenizer.vocab_size, block_size=32, n_embed=32, n_heads=4, n_layers=1,
+    ))
+    checkpoint = tmp_path / "tiny.pt"
+    model.save_checkpoint(checkpoint, net, tokenizer)
+    config = replace(native_model.settings, native_format="decoder", native_checkpoint=str(checkpoint), native_device="cpu")
+    monkeypatch.setattr(native_model, "settings", config)
+    monkeypatch.setattr(native_model, "_loaded", None)
+    monkeypatch.setattr(native_model, "_identity", None)
+    monkeypatch.setattr(native_model, "_metadata", {})
+    load = model.load_checkpoint
+
+    def rotate(path, device):
+        loaded = load(path, device)
+        path.write_bytes(b"replacement checkpoint")
+        return loaded
+
+    monkeypatch.setattr(model, "load_checkpoint", rotate)
+    with pytest.raises(ValueError, match="corrupt or incompatible"):
+        native_model.verify_native()
+    assert native_model._loaded is None and native_model._identity is None and not native_model._metadata
 
 
 def test_embedding_batch_cannot_shift_passage_identity(monkeypatch):

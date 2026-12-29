@@ -4,6 +4,7 @@ import sys
 from app.db import SessionLocal
 from app.models import ChatPoolCandidate
 from app.services.chat_pool import pending
+from app.services.memory_capture import is_memory_instruction
 
 
 def review_queue(after: str, limit: int, read: str | None) -> dict:
@@ -15,7 +16,8 @@ def review_queue(after: str, limit: int, read: str | None) -> dict:
             if not sys.stdout.isatty():
                 raise PermissionError("Read a prompt in a private interactive terminal.")
             row = db.execute(query.where(ChatPoolCandidate.message_id == read)).one_or_none()
-            if row is None:
+            # A historical queue entry may predate private memory handling.
+            if row is None or is_memory_instruction(row.content):
                 raise ValueError("This candidate is no longer available.")
             return {"stage": "pending_review", "message_id": read, "consent_version": row.consent_version,
                     "prompt": row.content}

@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import tempfile
 import unicodedata
 from collections.abc import Mapping, Sequence
@@ -187,9 +188,28 @@ def _publish(
             path.hardlink_to(staged)
 
 
+def _load_parent(
+    path: Path, device: torch.device,
+) -> tuple[MedhaTransformer, ByteBPETokenizer, str]:
+    # Hash and deserialize the same open file. A rotation or in-place write
+    # must never attach the previous model's identity to a new training run.
+    with path.open("rb") as stream:
+        before = os.fstat(stream.fileno())
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        stream.seek(0)
+        model, tokenizer = load_checkpoint(stream, device)
+        after = os.fstat(stream.fileno())
+        if (not os.path.samestat(before, path.stat()) or before.st_size != after.st_size
+                or before.st_mtime_ns != after.st_mtime_ns or before.st_ctime_ns != after.st_ctime_ns):
+            raise ValueError("The parent checkpoint changed during loading. Retry with a stable file.")
+    return model, tokenizer, digest
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Train the experimental Nivaru research model.")
     parser.add_argument("--steps", type=int, default=25)
+    parser.add_argument("--batch-seed", type=int,
+                        help="Isolate row sampling from dropout for paired experiments.")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument("--vocab-size", type=int, default=512)
@@ -272,9 +292,7 @@ def main(argv: list[str] | None = None) -> None:
     source_digest = None
     vocabulary_digest = None
     if args.warm_start:
-        with args.warm_start.open("rb") as stream:
-            source_digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        model, tokenizer = load_checkpoint(args.warm_start, device)
+        model, tokenizer, source_digest = _load_parent(args.warm_start, device)
         if args.tokenizer_version is not None and tokenizer.version != args.tokenizer_version:
             parser.error("The tokenizer version must match the source checkpoint.")
         if args.numeric_copy_weight and tokenizer.version == 1:
@@ -325,6 +343,14 @@ def main(argv: list[str] | None = None) -> None:
     )
     lengths = (inputs != tokenizer.pad_token_id).sum(dim=1)
     counts = masks.sum(dim=1)
+    # Changing prompt length changes dropout's RNG consumption. A separate
+    # generator keeps paired runs on identical batches without changing old runs.
+    row_rng = None
+    if args.batch_seed is not None:
+        if not 0 <= args.batch_seed < 2**63:
+            parser.error("--batch-seed must be a nonnegative signed 64-bit integer.")
+        row_rng = torch.Generator(device="cpu").manual_seed(args.batch_seed)
+    batch_order = hashlib.sha256()
     supervised = 0
     print(f"Training {sum(parameter.numel() for parameter in model.parameters()):,} parameters on {device}.")
 
@@ -340,7 +366,9 @@ def main(argv: list[str] | None = None) -> None:
     model.train()
     measure(0)
     for step in range(1, args.steps + 1):
-        rows = torch.randint(len(inputs), (args.batch_size,))
+        rows = torch.randint(len(inputs), (args.batch_size,), generator=row_rng)
+        if row_rng is not None:
+            batch_order.update((json.dumps(rows.tolist(), separators=(",", ":")) + "\n").encode("ascii"))
         # Trim only right-padding. Every row ends in one supervised EOS.
         width = int(lengths[rows].max())
         supervised += int(counts[rows].sum())
@@ -379,6 +407,8 @@ def main(argv: list[str] | None = None) -> None:
         "supervised_only": args.supervised_only,
         "supervised_targets_seen": supervised, "device": str(device), "torch": str(torch.__version__),
     }
+    if row_rng is not None:
+        training.update(batch_seed=args.batch_seed, batch_order_sha256=batch_order.hexdigest())
     _publish(args.checkpoint, model, tokenizer, args.overwrite, training)
     print(f"Saved experimental Nivaru weights to {args.checkpoint}")
 

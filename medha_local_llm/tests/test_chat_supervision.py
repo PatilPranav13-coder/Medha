@@ -117,6 +117,30 @@ class ChatSupervisionTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 main([*args, "--overwrite", "--corpus", str(output)])
 
+    @patch("torch.cuda.is_available", return_value=False)
+    def test_batch_order_is_independent_of_prompt_length_and_dropout(self, _cuda) -> None:
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            corpus = root / "rows.jsonl"
+            parent = root / "parent.pt"
+            vocab = ByteBPETokenizer(version=3)
+            model = MedhaTransformer(ModelConfig(vocab.vocab_size, n_embed=16, n_heads=4, n_layers=1))
+            _publish(parent, model, vocab, overwrite=False)
+            runs = []
+            for index, (length, seed) in enumerate(((1, 42), (30, 42), (30, 43))):
+                rows = [{"messages": [{"role": "user", "content": "a" * length},
+                                      {"role": "assistant", "content": "b" * n}]} for n in range(1, 7)]
+                corpus.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+                output = root / f"child-{index}.pt"
+                main(["--steps", "4", "--batch-size", "3", "--batch-seed", str(seed),
+                      "--warm-start", str(parent), "--format", "jsonl", "--corpus", str(corpus),
+                      "--checkpoint", str(output)])
+                runs.append(torch.load(output, weights_only=True, map_location="cpu")["training"])
+            self.assertNotEqual(runs[0]["corpus_sha256"], runs[1]["corpus_sha256"])
+            self.assertEqual(runs[0]["batch_order_sha256"], runs[1]["batch_order_sha256"])
+            self.assertEqual(runs[0]["supervised_targets_seen"], runs[1]["supervised_targets_seen"])
+            self.assertNotEqual(runs[1]["batch_order_sha256"], runs[2]["batch_order_sha256"])
+
     def test_preexisting_file_wins_if_created_during_training(self) -> None:
         tokenizer = ByteBPETokenizer(version=2)
         model = MedhaTransformer(ModelConfig(tokenizer.vocab_size, n_embed=16, n_heads=4, n_layers=1))
@@ -139,12 +163,25 @@ class ChatSupervisionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(vocab.encode_training_chats([rows[0][:1]]))
 
-    def test_trainer_refuses_nonfinite_rates_and_output_symlinks(self):
+    def test_trainer_refuses_nonfinite_rates(self) -> None:
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main(["--steps", "1", "--learning-rate", "nan"])
+
+    def test_trainer_refuses_output_symlinks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()):
             path = Path(tmp) / "alias.pt"
-            path.symlink_to(Path(tmp) / "target.pt")
+            try:
+                path.symlink_to(Path(tmp) / "target.pt")
+            except OSError as exc:
+                if getattr(exc, "winerror", None) != 1314:
+                    raise
+                # On Windows without the symlink privilege, still exercise
+                # the guard. CI exercises the actual dangling filesystem link.
+                with patch.object(Path, "is_symlink", return_value=True), self.assertRaises(SystemExit):
+                    main(["--steps", "1", "--overwrite", "--checkpoint", str(path)])
+                self.assertFalse(path.exists())
+                return
             with self.assertRaises(SystemExit):
                 main(["--steps", "1", "--overwrite", "--checkpoint", str(path)])
-            with self.assertRaises(SystemExit):
-                main(["--steps", "1", "--learning-rate", "nan"])
+            self.assertTrue(path.is_symlink())
             self.assertFalse(path.exists())

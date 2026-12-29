@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import unittest
@@ -11,6 +12,7 @@ try:
     from medha_local_llm.model import load_checkpoint
     from medha_local_llm.prepare_1b import learn_bpe, prepare
     from medha_local_llm.pretrain_1b import load_dataset, parser, train
+    from medha_local_llm.token_stream import V1, V2
     from medha_local_llm.tokenizer import ByteBPETokenizer, _PRETOKEN
 except ModuleNotFoundError:  # Repo-root data commands are required, even for fixture setup.
     import sys
@@ -18,6 +20,7 @@ except ModuleNotFoundError:  # Repo-root data commands are required, even for fi
     from medha_local_llm.model import load_checkpoint
     from medha_local_llm.prepare_1b import learn_bpe, prepare
     from medha_local_llm.pretrain_1b import load_dataset, parser, train
+    from medha_local_llm.token_stream import V1, V2
     from medha_local_llm.tokenizer import ByteBPETokenizer, _PRETOKEN
 
 
@@ -59,6 +62,24 @@ class NativeTrainingTests(unittest.TestCase):
         prepare(self.source, legacy, 270, 4096, tokenizer_version=1)
         self.assertEqual(load_dataset(legacy, 8)[0].version, 1)
         self.assertEqual(report["splits"]["train"]["documents"], 1)
+
+    def test_accepts_record_with_matching_content_hash(self):
+        good = row("a", "train", "verified provenance text " * 20)
+        good["provenance"]["content_sha256"] = hashlib.sha256(
+            good["text"].strip().encode("utf-8")
+        ).hexdigest()
+        self.write(good, self.validation_row)
+        report = prepare(self.source, self.out, 279, 4096)
+        self.assertEqual(report["splits"]["train"]["documents"], 1)
+        self.assertTrue((self.out / "train.bin").is_file())
+
+    def test_rejects_record_content_hash_mismatch(self):
+        bad = row("a", "train", "a rights-cleared source record " * 20)
+        bad["provenance"]["content_sha256"] = "0" * 64
+        self.write(bad, self.validation_row)
+        with self.assertRaisesRegex(ValueError, "content SHA-256"):
+            prepare(self.source, self.out, 279, 4096)
+        self.assertFalse(self.out.exists())
 
     def test_rejects_unapproved_and_cross_split_duplicates(self):
         bad = row("b", "validation", "unreviewed", status="hold")
@@ -120,17 +141,24 @@ class NativeTrainingTests(unittest.TestCase):
         with patch.object(ByteBPETokenizer, "iter_encode", tracked_encode):
             prepare(self.source, self.out, 279, 4096)
 
-    def test_v2_streams_match_serialized_tokenizer_and_reject_wide_ids(self):
+    def test_v2_tokenizer_preserves_ids_for_both_stream_widths(self):
         self.write(self.train_row, self.validation_row, self.test_row)
         with self.assertRaisesRegex(ValueError, "int16"):
-            prepare(self.source, self.out, 32769, 4096, tokenizer_version=2)
-        with patch.object(ByteBPETokenizer, "encode", side_effect=AssertionError("List allocation")):
-            prepare(self.source, self.out, 279, 4096, tokenizer_version=2)
-        tokenizer, data, _ = load_dataset(self.out, 8)
-        self.assertEqual(tokenizer.version, 2)
-        for split, row in (("train", self.train_row), ("validation", self.validation_row)):
-            ids = [tokenizer.bos_token_id, *tokenizer.encode(row["text"]), tokenizer.eos_token_id]
-            self.assertEqual(data[split].tolist(), ids)
+            prepare(self.source, self.out, 32769, 4096, tokenizer_version=2, stream_format=V1)
+        self.assertFalse(self.out.exists())
+        for stream, dtype in ((V1, torch.int16), (V2, torch.int32)):
+            with self.subTest(stream=stream):
+                target = self.root / stream
+                with patch.object(ByteBPETokenizer, "encode", side_effect=AssertionError("List allocation")):
+                    manifest = prepare(self.source, target, 279, 4096, tokenizer_version=2, stream_format=stream)
+                tokenizer, data, _ = load_dataset(target, 8)
+                self.assertEqual(tokenizer.version, 2)
+                self.assertEqual(manifest["format"], stream)
+                for split, row in (("train", self.train_row), ("validation", self.validation_row)):
+                    ids = [tokenizer.bos_token_id, *tokenizer.encode(row["text"]), tokenizer.eos_token_id]
+                    self.assertEqual(data[split].dtype, dtype)
+                    self.assertEqual(data[split].tolist(), ids)
+                    self.assertEqual(manifest["splits"][split]["tokens"], len(ids))
 
     def test_preflight_rejects_unicode_normalized_holdout_duplicates(self):
         self.write(row("a", "train", "cafe\u0301 engineering " * 20), self.validation_row,

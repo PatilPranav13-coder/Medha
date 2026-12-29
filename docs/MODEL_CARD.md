@@ -1,33 +1,26 @@
 # Nivaru model card
 
-## Production brain
+## Native model family
 
-- **Provider family:** local OpenAI-compatible chat server, intended for Ollama.
-- **Model, licence, source URL, quantisation:** **PENDING OWNER RUN**. The owner will select the exact model and quantisation after running `python -m evals.capability --brain openai_compat --model <tag> --out reports/<model>/` and reviewing licence terms on the model's source page.
-- **Weights:** supplied and installed by the operator; the application does not download model weights.
-- **Intended use:** research and coding assistance for students and engineers, with rule-routed web search and numbered source links when available.
-- **Measured results:** **PENDING OWNER RUN**. Run the capability suite and serving benchmark on the selected production brain and target hardware; this repository run uses deterministic fixtures only.
-- **Known limits:** no production-model quality or ChatGPT Nov 2022 parity result has been measured. Live provider behavior has not been verified from this build environment. Search can fail, miss sources, or return incomplete pages; the extractive path may be less fluent. Local models may be slow or unavailable on undersized hardware.
+Nivaru uses a decoder-only Transformer and byte-level BPE developed in this repository. Pretraining starts from random weights. Each checkpoint keeps its own tokenizer, control IDs and configuration. Optional external adapters are separate from this native training and inference path.
 
-## Experimental from-scratch model
+## Evidence and limits
 
-- **Architecture:** compact decoder-only Transformer with byte-level BPE, RoPE, RMSNorm, SwiGLU and grouped-query attention.
-- **Weights and licence:** no launch checkpoint is supplied; no production licence applies to the architecture implementation itself beyond the repository's project terms.
-- **Intended use:** education and model-training experiments only.
-- **Known limits:** the previously described 2.7M-parameter toy trained on nine conversations is not suitable as the production assistant. It is not retrained or presented as a capable general-purpose model.
+| Track | Evidence | Limit |
+| --- | --- | --- |
+| [Supervised chat pilot](NIVO_CHAT_PILOT.md) | The 366,240-parameter v2 candidate matched 145 of 225 development answers, then 57 of 142 separate wording probes. | A single training seed and authored prompts. The candidate missed all six Python and all 34 Hindi transfer prompts. |
+| [Workspace prompt comparison](NIVO_CHAT_PILOT.md#training-on-the-workspace-prompt) | A separate Windows v2 pair improved from 0/12 to 7/12 signed-in replies and 11/142 to 69/142 separate wording matches. | Direct responses slipped from 7/12 to 6/12. The workspace-trained model matched 1/6 separate Python prompts and 0/34 Hindi prompts. |
+| [V3 coding and equations](NIVO_TRANSFER.md) | The earlier refined checkpoint matched 733/748 authored examples without the workspace prompt. | Reused templates and a 0/68 two-digit check limit interpretation. No signed-in score for this checkpoint. |
+| [Instruction and dialogue pilot](NIVO_INSTRUCTIONS.md) | The refined 1.09M model completed 25/66 conversations in the later check. | It missed 40/40 new list programs. These are separate experimental weights. |
+| [1B preset](MEDHA_1B_RESEARCH.md) | The preset defines 1,006,751,232 parameters. Tiny CPU fixtures exercise training and resume. | Full pretraining and downstream evaluation remain unverified. |
+| [1T design](MEDHA_1T_RESEARCH.md) | The metadata-only calculation reports 1,001,103,584,256 unique dense parameters. | No trained trillion-parameter checkpoint or full-scale training run is available. |
+| [Distributed training](MEDHA_DISTRIBUTED_TRAINING.md) | The test harness checks small-model loss, partitioning and resume. | CUDA and NCCL validation, sustained throughput and production capacity remain unmeasured. |
 
-On 8 December 2026, a local signed-in engineering chat used the 337,632-parameter experimental checkpoint with a 320-token context. It used 70 input tokens and generated 36 output tokens. It gave an incorrect answer for the voltage across a 12-ohm resistor carrying 2 amperes (correct answer 24 V). Its saved answer had the checkpoint's version hash. A subsequent oversized question returned HTTP 422 and preserved both messages. This is one observed task on the experimental model. Production-model capability evaluation remains pending.
+The first row comes from the original [v2 experiment](https://github.com/PatilPranav13-coder/Medha/blob/de1974657c3ecda3e31bc3a61fb2474cec6fe758/docs/NIVO_CHAT_PILOT.md). A successful integration test cannot establish that another checkpoint will reproduce those scores.
 
-## Native 1B research track
+## Training and release boundaries
 
-The [Nivaru 1B runbook](MEDHA_1B_RESEARCH.md) defines a 1,006,751,232-parameter
-random-initialization preset and a local pretraining pipeline. The parameter
-count and a tiny CPU training/resume fixture have been verified. The full 1B
-model has not been trained or validated, and this track does not select a
-production model.
-
-## Native 1T architecture design
-
-The [Nivaru 1T design](MEDHA_1T_RESEARCH.md) has 1,001,103,584,256 unique dense
-parameters verified on the metadata-only device. It has no trained weights,
-distributed runtime, or measured capability, and is not a production model.
+- Use owned, licensed or explicitly permitted data. Keep provenance and attribution with the corpus. Protect evaluation examples and their near duplicates from training and model selection.
+- Keep corpora, checkpoints and optimizer state outside Git. Save new experiments separately from the assistant configuration. Load versioned weights with their original tokenizer.
+- Treat output as experimental. Review calculations and citations independently. Never use a checkpoint for safety-critical engineering sign-off.
+- No native checkpoint is qualified for public production use. Qualification requires independent capability, reliability, safety and load measurements on the exact candidate and serving hardware.

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from datetime import date
 from pathlib import Path
 
 import torch
@@ -256,14 +257,18 @@ def same_program(actual: str, expected: str) -> bool:
 
 
 @torch.inference_mode()
-def evaluate(checkpoint: Path, *, generate: bool = True) -> dict:
+def evaluate(checkpoint: Path, *, generate: bool = True, workspace_date: date | None = None) -> dict:
     net, vocab = load_checkpoint(checkpoint, "cpu")
     net.eval()
     if vocab.version != 3:
         raise ValueError("This experiment requires the v3 pilot.")
     report = {"checkpoint_sha256": digest(checkpoint), "vocabulary_size": vocab.vocab_size,
               "parameters": sum(p.numel() for p in net.parameters()), "generated": generate, "sets": {}}
+    if workspace_date:
+        report["workspace_date"] = workspace_date.isoformat()
     for name, probes in probe_sets().items():
+        if workspace_date:
+            probes = {group: nivo_pilot.workspace_rows(rows, workspace_date) for group, rows in probes.items()}
         metrics = nivo_pilot.score(net, vocab, probes)
         metrics["sha256"] = hashlib.sha256(b"".join(serialize(rows) for rows in probes.values())).hexdigest()
         report["sets"][name] = metrics
@@ -289,7 +294,10 @@ def evaluate(checkpoint: Path, *, generate: bool = True) -> dict:
     return report
 
 
-def continue_pilot(source: Path, out: Path, steps: int, rate: float, *, refine: bool = False) -> dict:
+def continue_pilot(
+    source: Path, out: Path, steps: int, rate: float, *, refine: bool = False,
+    workspace_date: date | None = None, batch_seed: int | None = None,
+) -> dict:
     if steps < 1:
         raise ValueError("Expected a positive number of steps.")
     before = digest(source)
@@ -297,10 +305,13 @@ def continue_pilot(source: Path, out: Path, steps: int, rate: float, *, refine: 
     if parent_vocab.version != 3:
         raise ValueError("Continuation requires a v3 source checkpoint.")
     rows, _ = examples(refine=refine)
+    if workspace_date:
+        rows = nivo_pilot.workspace_rows(rows, workspace_date, training=True)
+    sampling = ["--batch-seed", str(batch_seed)] if batch_seed is not None else []
     out.mkdir(parents=True, exist_ok=False)
     data, result = out / "train.jsonl", out / "nivo-transfer.pt"
     data.write_bytes(serialize(rows))
-    train.main(["--warm-start", str(source), "--checkpoint", str(result), "--tokenizer-version", "3",
+    train.main([*sampling, "--warm-start", str(source), "--checkpoint", str(result), "--tokenizer-version", "3",
                 "--format", "jsonl", "--corpus", str(data), "--steps", str(steps), "--batch-size", "16",
                 "--learning-rate", str(rate), "--supervised-only"])
     _, child_vocab = load_checkpoint(result, "cpu")
@@ -308,7 +319,10 @@ def continue_pilot(source: Path, out: Path, steps: int, rate: float, *, refine: 
     if (digest(source) != before or provenance["warm_start_sha256"] != before
             or provenance["corpus_sha256"] != digest(data) or child_vocab.state() != parent_vocab.state()):
         raise ValueError("Source, corpus or token IDs changed during continuation.")
-    return {"training": provenance, "checkpoint_sha256": digest(result)}
+    report = {"training": provenance, "checkpoint_sha256": digest(result)}
+    if workspace_date:
+        report["workspace_date"] = workspace_date.isoformat()
+    return report
 
 
 def main() -> None:
@@ -320,15 +334,19 @@ def main() -> None:
     parser.add_argument("--refine", action="store_true", help="Add word problems and extra starter replay to training.")
     parser.add_argument("--steps", type=int, default=900)
     parser.add_argument("--learning-rate", type=float, default=0.00065)
+    parser.add_argument("--workspace-date", type=date.fromisoformat, metavar="YYYY-MM-DD",
+                        help="Use the same dated compact system prompt protocol as nivo_pilot.")
+    parser.add_argument("--batch-seed", type=int, help="Match example sampling across training runs.")
     args = parser.parse_args()
     torch.set_num_threads(1)
-    if args.evaluate and args.refine:
-        parser.error("--refine requires --out")
+    if args.evaluate and (args.refine or args.batch_seed is not None):
+        parser.error("--refine and --batch-seed require --out")
     if args.out:
-        report = continue_pilot(args.source, args.out, args.steps, args.learning_rate, refine=args.refine)
+        report = continue_pilot(args.source, args.out, args.steps, args.learning_rate, refine=args.refine,
+                                workspace_date=args.workspace_date, batch_seed=args.batch_seed)
         path = args.out / "training.json"
     else:
-        report, path = evaluate(args.source), args.evaluate
+        report, path = evaluate(args.source, workspace_date=args.workspace_date), args.evaluate
     with path.open("x", encoding="utf-8") as stream:
         json.dump(report, stream, indent=2)
         stream.write("\n")

@@ -13,6 +13,8 @@ from app.db import SessionLocal, get_db
 from app.models import AccountSession, Conversation, Message, User
 from app.schemas import ConversationView, MessageView
 from app.services.chat_pool import pending, withdraw
+from app.services.conversation_summary import summary_view
+from app.services.message_attachments import attachment_receipts
 
 router = APIRouter(prefix="/api/account", tags=["account"])
 
@@ -58,15 +60,19 @@ def set_contributions(body: ContributionChoice, user: User = Depends(get_current
 
 def chat_records(user_id: str) -> Iterator[str]:
     with SessionLocal() as db:
-        # One ordered statement gives conversation headers and messages the same
-        # database snapshot, even when other sessions edit chats during export.
+        # Headers and messages use one ordered cursor. Recheck summary and
+        # attachment permissions separately at the start of each conversation.
         rows = (select(Conversation, Message).outerjoin(Message).where(Conversation.user_id == user_id)
                 .order_by(Conversation.id, Message.created_at, Message.id).execution_options(yield_per=100))
         last_id = None
         for thread, message in db.execute(rows):
             if thread.id != last_id:
                 record = ConversationView.model_validate(thread).model_dump(mode="json")
-                yield json.dumps({"type": "conversation", **record}, ensure_ascii=False) + "\n"
+                context = summary_view(db, thread.id, user_id)
+                if context["summary"]:
+                    context["summary"]["updated_at"] = context["summary"]["updated_at"].isoformat()
+                context["attachments"] = attachment_receipts(db, thread, user_id)
+                yield json.dumps({"type": "conversation", **record, "context": context}, ensure_ascii=False) + "\n"
                 last_id = thread.id
             if message is not None:
                 record = MessageView.model_validate(message).model_dump(mode="json")

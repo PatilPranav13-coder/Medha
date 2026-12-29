@@ -1,0 +1,2 @@
+# Optional, isolated Rust comparison. No model files or Hub client are used.
+tokenizers==0.22.1

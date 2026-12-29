@@ -4,6 +4,7 @@ import io
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
@@ -124,5 +125,21 @@ class NivoContinuationTests(unittest.TestCase):
             self.assertEqual(vocab.state(), restored.state())
             self.assertTrue(report["training"]["supervised_only"])
             self.assertFalse(torch.equal(child.token_embedding.weight, net.token_embedding.weight))
+            # The compact prompt must be used on both paths, with a fresh evaluation date.
+            anchor = date(2026, 12, 27)
+            example = nivo_pilot.dialogue("sample", "reply")
+            out = Path(directory) / "workspace"
+            with patch.object(nivo_transfer, "examples", return_value=([example], {})):
+                paired = nivo_transfer.continue_pilot(
+                    source, out, 1, 0.0006, workspace_date=anchor, batch_seed=42,
+                )
+            self.assertEqual(paired["training"]["batch_seed"], 42)
+            self.assertEqual((out / "train.jsonl").read_bytes(), nivo_pilot.serialize(
+                nivo_pilot.workspace_rows([example], anchor, training=True)))
+            with patch.object(nivo_transfer, "probe_sets", return_value={"tiny": {"probe": [example]}}):
+                result = nivo_transfer.evaluate(out / "nivo-transfer.pt", workspace_date=anchor, generate=False)
+            expected = nivo_pilot.serialize(nivo_pilot.workspace_rows([example], anchor))
+            self.assertEqual(result["sets"]["tiny"]["sha256"], hashlib.sha256(expected).hexdigest())
+            self.assertEqual(result["workspace_date"], anchor.isoformat())
             with self.assertRaises(FileExistsError):
                 nivo_transfer.continue_pilot(source, output, 1, 0.0006)

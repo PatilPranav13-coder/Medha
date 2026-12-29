@@ -3,10 +3,11 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, apiBase, DocumentFile } from "@/lib/api";
+import { linkPassages, type PassageSnapshot } from "@/lib/passage-reader.mjs";
 import styles from "./papers.module.css";
 
 type Search = { id: string; query: string };
-type Passage = { document_id: string; page: number | null; chunk: number; passage: string };
+type Passage = PassageSnapshot & { reader_path?: string | null };
 type Comparison = {
   query: string;
   method: string;
@@ -76,9 +77,13 @@ export function ResearchTools({ projectId, activeSearch, onLoadSearch }: {
     setCompareError("");
     setComparison(null);
     try {
-      setComparison(await api<Comparison>(research + "/compare", {
+      const result = await api<Comparison>(research + "/compare", {
         method: "POST", body: JSON.stringify({ query: term.trim(), document_ids: chosen }),
-      }));
+      });
+      const documents = await Promise.all(result.documents.map(async doc => ({
+        ...doc, passages: await linkPassages(projectId, doc.passages, doc.document_id),
+      })));
+      setComparison({ ...result, documents });
     } catch (error) {
       setCompareError(readable(error));
     } finally {
@@ -148,8 +153,9 @@ export function ResearchTools({ projectId, activeSearch, onLoadSearch }: {
           <h3>{doc.filename}</h3>
           {!doc.passages.length && <p>No matching passage in this file.</p>}
           {doc.passages.map((p) => <div key={p.chunk}>
-            <Link href={`/papers/reader?project=${encodeURIComponent(projectId)}&document=${encodeURIComponent(p.document_id)}&page=${p.page || 1}`}>{position(p)} ↗</Link>
-            <blockquote className={styles.abstract}>{p.passage}</blockquote>
+            {p.reader_path ? <Link href={p.reader_path}>{position(p)} ↗</Link>
+              : <span>{position(p)} · Passage link unavailable</span>}
+            <blockquote className={styles.abstract} style={{ whiteSpace: "pre-wrap" }}>{p.passage}</blockquote>
           </div>)}
         </article>)}
         <button type="button" className={styles.export} onClick={() => download(comparison)}>Download evidence comparison</button>

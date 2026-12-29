@@ -1,6 +1,7 @@
 """Optional native checkpoint inference; no provider, download, or training side effects."""
 from __future__ import annotations
 
+import codecs
 import hashlib
 from collections.abc import Callable
 import importlib.util
@@ -51,7 +52,8 @@ def native_status() -> dict:
 
 def _file_identity(path: Path) -> tuple:
     stat = path.stat()
-    return str(path.resolve()), stat.st_size, stat.st_mtime_ns
+    # An atomic replacement may preserve the old size and modification time.
+    return str(path.resolve()), stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
 
 
 def _load() -> tuple:
@@ -94,18 +96,24 @@ def _load() -> tuple:
             raise ValueError("This checkpoint predates the native chat tokenizer.")
         with path.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        # The loader and the digest open this path separately. A rotation
+        # must never label an answer with the replacement model's hash.
+        if _file_identity(path) != identity:
+            raise ValueError("The checkpoint changed during loading.")
     except Exception as exc:
         # Pickle errors can include arbitrary checkpoint strings: expose no raw exception.
         raise ValueError("The native checkpoint is corrupt or incompatible with this model runtime.") from exc
-    _loaded = (net, tokenizer, device)
-    _identity = identity
-    _metadata = {
+    metadata = {
         "checkpoint_sha256": digest,
         "parameters": sum(p.numel() for p in net.parameters()) + extra.get("planner_parameters", 0),
         "context_tokens": window,
         "device": str(device),
         **extra,
     }
+    # Lock-free readiness checks may see the new identity as soon as it is set.
+    _loaded = (net, tokenizer, device)
+    _metadata = metadata
+    _identity = identity
     return _loaded
 
 
@@ -179,16 +187,43 @@ def native_prompt_budget() -> PromptBudget:
     return PromptBudget(window, output, tokenizer.count_tokens, per_message=1, template=2)
 
 
+class _TextStream:
+    """Emit stable text while preserving decode(...).strip() across byte boundaries."""
+
+    def __init__(self, emit: Callable[[str], None]) -> None:
+        self.emit = emit
+        self.utf8 = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        self.pending = ""
+        self.started = False
+
+    def feed(self, data: bytes, *, final: bool = False) -> None:
+        fragment = self.pending + self.utf8.decode(data, final=final)
+        if not self.started:
+            fragment = fragment.lstrip()
+        # A later token may make trailing spaces internal to a code block.
+        stable = fragment.rstrip()
+        self.pending = fragment[len(stable):]
+        if stable:
+            self.started = True
+            self.emit(stable)
+
+
 def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *, max_tokens: int | None = None,
                     cancelled: Callable[[], bool] | None = None,
-                    max_new_tokens: int | None = None) -> tuple[str, int, int, str]:
+                    max_new_tokens: int | None = None,
+                    on_delta: Callable[[str], None] | None = None) -> tuple[str, int, int, str]:
     def check_for_disconnect(*_: object) -> None:
         if stop is not None and stop.is_set():
             raise InterruptedError("Native generation cancelled.")
 
-    with _lock:
+    def should_cancel() -> bool:
+        # The optimized CPU path uses functional operations, so a module
+        # hook alone cannot interrupt buffered generation between tokens.
         check_for_disconnect()
-        if cancelled and cancelled():
+        return bool(cancelled and cancelled())
+
+    with _lock:
+        if should_cancel():
             raise RuntimeError("Native request cancelled.")
         net, tokenizer, device = _load()
         import torch
@@ -212,8 +247,7 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
         if not ids:
             raise ValueError("The native tokenizer produced an empty prompt.")
         tokens = torch.tensor([ids], dtype=torch.long, device=device)
-        # Each decode step calls the module. A per-call hook lets a disconnected
-        # client stop at the next forward pass while preserving the model's KV cache.
+        # Reference decoding can also stop before a forward pass starts.
         hook = net.register_forward_pre_hook(check_for_disconnect) if stop is not None else nullcontext()
         cache_dtype = {
             "none": None,
@@ -231,12 +265,25 @@ def generate_native(messages: list[dict[str, str]], stop: Event | None = None, *
                 )
             # Use the verified decoder settings for the science planner.
             sampling = {"top_k": 1} if unified is not None and unified.science_planner else {"temperature": 0.7, "top_p": 0.9}
+            # A unified expert can revise the entire draft during checked_answer.
+            # Keep that path private until validation finishes.
+            stream = _TextStream(on_delta) if on_delta is not None and unified is None else None
+
+            def publish(token: int) -> None:
+                check_for_disconnect()
+                if stream is not None:
+                    stream.feed(tokenizer.token_bytes(token, skip_special_tokens=True))
+
             output = net.generate(
                 tokens, max_new_tokens=limit,
                 eos_token_id=tokenizer.eos_token_id, cache_dtype=cache_dtype,
                 prefix_key_values=prefix_cache, prefix_length=prefix_length,
-                cancelled=cancelled, **sampling,
+                cancelled=should_cancel, on_token=publish if stream is not None else None, **sampling,
             )
+            # A final sample can finish without another trip through the loop.
+            check_for_disconnect()
+            if stream is not None:
+                stream.feed(b"", final=True)
         generated = output[0, len(ids):].tolist()
         answer = tokenizer.decode(generated, skip_special_tokens=True).strip()
         if unified is not None:

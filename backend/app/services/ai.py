@@ -165,17 +165,47 @@ async def stream_chat(
     if settings.ai_provider == "native":
         from app.services.native_model import generate_native
         stop = Event()
+        loop = asyncio.get_running_loop()
+        # Native decoding is capped at 512 tokens. Each contributes at most
+        # one text delta, followed by a possible UTF-8 flush and completion.
+        events: asyncio.Queue[str | None] = asyncio.Queue()
+
+        def publish(text: str) -> None:
+            if not stop.is_set():
+                loop.call_soon_threadsafe(events.put_nowait, text)
+
+        worker = asyncio.create_task(asyncio.to_thread(
+            generate_native, messages, stop, max_tokens=max_tokens, on_delta=publish,
+        ))
+        # asyncio queues run on the event loop only. Completion follows all
+        # deltas posted by this worker, including a final partial character.
+        worker.add_done_callback(lambda _: events.put_nowait(None))
+        emitted = False
         try:
-            answer, input_tokens, output_tokens, version = await asyncio.to_thread(generate_native, messages, stop, max_tokens=max_tokens)
+            while (delta := await events.get()) is not None:
+                emitted = True
+                yield delta
+            answer, input_tokens, output_tokens, version = await worker
         except ValueError as exc:
             raise AIProviderError(str(exc)) from exc
         finally:
-            # Cancelling the await alone cannot interrupt work on the inference thread.
+            # Cancelling to_thread only detaches its waiter. Keep the generation
+            # slot until the decoder releases its lock, even if a disconnect
+            # races the response deadline while cleanup is already in progress.
             stop.set()
+            drained = asyncio.gather(worker, return_exceptions=True)
+            interrupted = False
+            while not drained.done():
+                try:
+                    await asyncio.shield(drained)
+                except asyncio.CancelledError:
+                    interrupted = True
+            if interrupted:
+                raise asyncio.CancelledError
         if on_usage:
             on_usage(input_tokens, output_tokens, version)
-        # Native generation currently returns one completed chunk, not token streaming.
-        yield answer
+        if not emitted and answer:
+            yield answer
         return
     output_limit = min(max_tokens if max_tokens is not None else settings.max_output_tokens, settings.max_output_tokens)
     budget = PromptBudget(settings.chat_window, output_limit)

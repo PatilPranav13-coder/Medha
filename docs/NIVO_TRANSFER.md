@@ -72,6 +72,10 @@ The supervised projection computes attention over every prompt and answer token.
 | continued | 4,475 | 900 | 0.00065 | 169,958 |
 | refined | 6,141 | 450 | 0.0004 | 90,432 |
 
+## Check the signed-in prompt separately
+
+The table above used direct prompts. To measure the [compact workspace prompt](NIVO_CHAT_PILOT.md#training-on-the-workspace-prompt), pass `--workspace-date 2026-12-27` to both evaluation commands. For training comparisons, run two continuations from the same source into separate directories. Give both `--batch-seed 42` and only the workspace run `--workspace-date 2026-12-27`. Compare the recorded batch-order digest and supervised target count. The original checkpoint keeps its tokenizer. A small CPU test exercises this path. The refined v3 checkpoint still needs a measured workspace run.
+
 ## Reproduce with the original pilot
 
 Run from the repository root with the experimental CPU dependencies installed. Replace the parent path with your trusted v3 pilot. Use new output paths. The two checkpoints each bundle their own tokenizer. The performance report includes evaluation digests, counts and cross entropy without full prompts or completions.

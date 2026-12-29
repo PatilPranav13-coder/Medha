@@ -61,7 +61,9 @@ def aligned_loss(
     q = attn.q_proj(hidden[0])[..., :dim].unsqueeze(1)
     k = attn.k_proj(hidden[0])[..., :dim].unsqueeze(1)
     positions = torch.arange(inputs.size(1), device=inputs.device)
-    q, k = _apply_rope(q, k, positions, attn.rotary_base)
+    # Score the very same positions and rotation as the decoder. The
+    # shared cache also handles generation warmup and mixed precision.
+    q, k = _apply_rope(q, k, *attn.rotary_cache.get(q, 0))
     scores = (q @ k.transpose(-2, -1)).squeeze(1).float() / math.sqrt(dim)
     logits = scores.masked_fill(positions[None, :] > positions[:, None], -torch.inf)[selected]
     # Repeated observations have several valid alignments. Reward their total mass.

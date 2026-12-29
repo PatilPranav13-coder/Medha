@@ -160,6 +160,8 @@ Engineering chat and Lab use the same equations for one ideal ohmic resistor at 
 
 Safety runs first. With web search set to Off or Auto, the calculator handles self-contained resistor questions locally without using a model slot. Always preserves an explicit web request. File and prior-turn references use the existing conversation path. Ambiguous values, inconsistent labels, unsupported circuit configurations and out-of-range inputs in recognized calculation requests receive clarification. Signed values, zero, AC impedances and resistor networks need a different solver.
 
+The second chat parser accepts a requested base unit only when it matches the unknown. A resistor can see a stated voltage. For a resistive heater drawing current at a stated DC voltage, the answer describes resistance at that operating point only. Reversed unit roles, alternating current, extra qualifiers and other loads still need clarification. The Lab equations are unchanged. Recheck any pending resistor review against its recorded tool fingerprint before approving a run.
+
 Chat saves the calculator name and version with its answer. Lab keeps the input snapshot and a hash of the calculator and its registry for review and replay. The existing four Lab tools retain their previous source fingerprints so pending runs still verify.
 
 ## Six-skill coding curriculum
@@ -221,12 +223,45 @@ Keep the established factory API, project scopes, approval state machine, build 
 
 Use migration 0021 for paused-run recovery and recent worker capabilities. Build evidence belongs to the owner of the corresponding immutable source attempt. A successful Node download contains source, tests, build scripts and exact dependency locks. Do not expose generated files through a live host preview. Keep the small local coding experiment separate from the planner until it can generate broader projects reliably.
 
+## Native tokenization and supervision
+
+Use versioned tokenizer state independently of dataset width. Widen new training streams to signed little-endian int32 while keeping int16 input and the legacy checkpoint vocabulary readable. Preserve the original training objective only on an explicitly resumed legacy run. Record document isolation in every new pretraining checkpoint. The starter chat trainer isolates transcripts and learns assistant output with target-aligned masks. Existing 1B and 1T configurations retain their original vocabulary and context pending controlled data and GPU measurements. See [native training](NATIVE_TRAINING.md) for exact commands, an SI-symbol experiment and limitations.
+
+Use the same packed document boundaries across tensor, pipeline and data parallel training. Average summed losses over valid targets in each global update so a short document does not receive extra weight. Record the objective in the checkpoint. Reject incompatible distributed resumes and keep the older single-process resume behavior. See [distributed training](MEDHA_DISTRIBUTED_TRAINING.md) for the normalization and verification procedure.
+
+## Native response streaming
+
+Forward sampled token IDs to an incremental UTF-8 decoder for single-request chat. Preserve trimming, internal code indentation and the checkpoint hash in usage records. On cancellation, stop the producer even when the consumer closes between chunks. Hold back responses that require a full-answer check, including research citations and unified expert corrections. Generation still uses a single-model lock.
+
+## Scientific catalogue consent and evidence
+
+- Require an operator opt-in and a per-search choice for PubMed. In Papers it supplements the existing catalogues. In Research an explicit PubMed request selects that catalogue alone. The agent tool keeps its existing three GET destinations. No new service credentials, dependencies or database migrations are needed.
+- Use local title ranking for PubMed requests. Keep work on a named topic separate from executing that work. Keep date precision, warnings and provenance when merging records, and retain the actual source of an abstract. See [scientific discovery](SCIENTIFIC_SEARCH.md) for operating limits and verification.
+
 ## INT-01 request routing
 
 - Add explicit, signed-in task preview and confirmation. This keeps ordinary chat intact and prevents a pasted request from starting paid inference, a project build or Lab execution without confirmation. Public search is opt-in.
 - Classify locally first with English rules and fixed capability and risk floors. Optional structured review may only add exact prompt excerpts. Inference never edits the execution contract. Use the existing project retrieval boundaries and treat retrieved text as data.
 - Keep the existing chat model registry by default. Gateway routing is operator-controlled. Rank only authorized profiles with available budgets and authenticated benchmark evidence where present. Avoid invented scores. A changed selection requires a fresh preview.
 - Store one private task row because a plan can be blocked, refused or cancelled before any execution record exists. Keep messages, run evidence, cancellation, approvals and charges in their current systems. Show unavailable environments honestly. See [INT-01](INTELLIGENCE.md) for the demonstration and limitations.
+
+## INT-02 project continuity
+
+- Derive recent project outcomes from the existing owner-scoped rows. This preserves deletion and approval boundaries and avoids copying private transcripts into a second index. Receipts keep references and selection metadata. Referenced content can later change or disappear.
+- Resolve conflicting keyed memories before ranking. Project specificity takes precedence over global defaults and a newer value wins within a scope. Keep general notes and episodes independent. A correction invalidates old embeddings. Limit the claim to explicit keys and the bounded candidate set.
+- Use deterministic extractive windows for long values. Keep evidence numbering separate from personalization and past work. A task receipt distinguishes local preview from selection. Model usage and verified results come from the existing ledgers and outcome records.
+- App Developer can use reviewed project records in its initial planning request. It rechecks ownership, source integrity, expiry and available budget in the existing worker. Revisions continue through the existing repair workflow. No new dependencies, stores or execution permissions are required.
+- Treat an explicit memory command as a local account or project operation after safety checks. Ignore web, contribution and tool settings for the command. Private text stays out of Intelligence classification, prior-task recall and chat replay. The owner's transcript and the live memory have separate deletion controls.
+- Commit the memory in the same transaction as its acknowledgement and task receipt. A rejected receipt or changed project cancels that save. Regeneration cannot restore an older preference. Index only committed values when semantic memory is enabled and condition the update on the same record revision.
+
+## INT-02 conversation history and scientific search
+
+- Resolve the four overlapping chat and Intelligence paths together. Safety and private memory handling take precedence. An explicit PubMed request uses only its named catalogue. Check the full text and extracted topic for recognized private content before public searches, including agent paper lookups. Keep private observation questions on the project evidence path.
+- Use [versioned extractive summaries](CONVERSATION_CONTEXT.md) in the same chat to avoid a second model call. Store a bounded selection of message identifiers and resolve it against the owner's live transcript. Keep saved memories separate. A disabled selection stays off across reloads and re-enabling starts a new window.
+- Keep per-reply memory counts and summary usage independent of eligibility or discarded drafts. Project attachment receipts link only actual citations to verified passages. A changed citation cancels the save. An unavailable source cannot create a new reader link.
+- Migration `0023_conversation_context` is additive and can run on SQLite and PostgreSQL. Rehearse it on a disposable restore before production. No new dependencies or model weights are required.
+
+Keep the conversation controls and memory editor in the shared context panel on every screen size. On smaller devices, close the modal before focusing a citation in the transcript. Keep memory commands local, even when web sources were previously enabled. Only an explicit end event confirms a completed stream. After any terminal event or interruption, refresh the persisted transcript before enabling another send.
 
 ## Responsive web workspace
 
@@ -252,17 +287,47 @@ Use Nivo on the product, in assistant prompts and in new sample conversations. A
 
 ## Native tokenization
 
-Reuse the versioned tokenizer and stable merge order from the native training work. Retain v1 as the pretraining stream writer default for reproducibility. Save the version with the vocabulary and read it from the checkpoint at inference. Bound per-request caching by both entry and ID count. Count tokens directly for prompt admission and iterate IDs into the corpus writer. The main branch's signed 16-bit writer rejects sizes above 32,768 before preparing any data.
+Use v3 for fresh training and preserve the IDs and version stored in each checkpoint. Stream width is independent of tokenization. New corpora use 32-bit IDs, while legacy 16-bit input remains readable.
 
-## Supervised chat and tokenizer v2
+## Native draft integration
 
-Default new supervised chat runs to v2 while keeping v1 selectable. Reuse the native draft's strict input checks and atomic publication. Derive targets directly from role boundaries, keep one conversation per row, and mask prompts, tool output, roles and padding with the existing cross-entropy ignore index. Never retokenize a trained checkpoint with a different vocabulary. Use the same seed, training conversations and optimizer schedule for both pilot runs. Keep research weights outside Git and separate from the launch model.
+Combine the INT-02 evidence checks, the versioned trainer and the native training pipeline in a review checkout. Preserve role-based masks and the optional numeric copy loss. The alignment objective rotates the same positions with the decoder's shared cache. Bound the auxiliary matrix to 512 positions. Use an independent output file and fresh optimizer for a warm start. Hash and deserialize one open parent file and reject changes during loading. Keep experiments separate from the selected assistant.
+
+Drain the native decode worker on cancellation before handing the generation slot back. Check the model file identity around loading and hashing so a replaced checkpoint cannot silently inherit a cached model's identity. Continue buffering grounded drafts until validation finishes.
+
+## Saved memory controls
+
+Keep private note contents collapsed until opened. Filter the personal and current project records locally before counting or searching them. Keep the edit form outside the responsive context drawer so a change of screen layout preserves the draft and its original scope. Show that scope when adding, editing or confirming deletion.
+
+Use the effective sharing settings for the search indicator. A saved preference for web search must stay off while the user enters a memory command.
+
+## INT-02 reply order and App Developer previews
+
+Regeneration replaces the answer next to its original question. Keep the existing answer until the replacement, attachments and receipts can commit together. Preserve the order by timestamp and ID, use a new answer ID, and reconnect the saved summary pair. When tied timestamps leave no room for a replacement, return 409 and keep the transcript intact. A failed generation must leave the earlier answer available.
+
+The first App Developer plan may use a previewed project fact only while its label and text still match. Document references must also match the original filename, page and unique passage at the reviewed position. Store fingerprints in the existing private task record and omit them from public receipts. Discard optional evidence that changed, disappeared or came from an older unbound preview. The user can preview again to include current evidence.
+
+## INT-02 build evidence
+
+Show a completed build as verified only when its recorded checks and platform builds passed and its source archive still matches the recorded SHA-256 digest. Apply the same test before using code in project history. A missing or changed archive leaves the original run intact and makes the task receipt report missing build evidence. No rebuild runs automatically.
+
+## INT-02 research evidence
+
+A project could exceed 5,000 passages through ordinary uploads. Rank the full authorized collection in batches of 128, keeping only query-term counts and the leading results. Compute BM25 statistics over the whole collection so the rank is independent of batch boundaries. Hybrid search retains up to 64 candidates from each ranking. The extra scans trade latency for predictable application memory. Search time still grows with project size. No new index, embedding provider or background upload is required.
+
+Only request a query vector with semantic search enabled and a matching stored vector. Release the connection while waiting. If the eligible text changes, discard the semantic result and use current keyword matches. Run the scan off the event loop and finish using the session before returning it on cancellation. Recheck authorization and passage identity on lookup. Ambiguous, stale and missing positions cannot silently select a replacement.
+
+New research answers carry quote offsets and digests. Check a generated draft before saving or streaming it. Prefer complete source sentences when a proposed paraphrase cannot be verified. A short reading requires the same subject, quantity, value and unit in a single affirmative measurement. Reject a paper title that shares only one word with a topic of three or more significant terms. This can miss relevant paraphrases. Catalogue results identify publications and cannot substantiate claims about their findings.
+
+Recheck the saved answer, quote coordinates and source snapshot together for task and attachment receipts. Earlier number-only citations remain readable with their original checks. Digests detect changes and provide no authentication against a writer who can change both data and digests. Ordinary coding answers using a project file outside research or web search retain their original citation behavior.
+
+## Numeric supervision
 
 Use an optional training-only alignment loss for copying decimal tokens in authored numeric tasks. Compare it with an equal-length continuation of the same checkpoint without alignment. Evaluate by exact generation, include separate wording probes, and retain the earlier scores as development evidence. Do not promote the pilot to production.
 
 ## Unicode BPE and local training corpora
 
-Default the low-level API to v2. Version 2 already shipped with another splitting pattern, so tag new states with `splitter: unicode`. Preserve both v1 and untagged v2 states as written. Keep historical coding pilot recipes on v1. Update all readers before using newly fitted models.
+The initial v2 pilot used v2 as its default. Version 2 already shipped with another splitting pattern, so tag new states with `splitter: unicode`. Preserve both v1 and untagged v2 states as written. Keep historical coding pilot recipes on v1. Update all readers before using newly fitted models.
 
 Track live occurrences of adjacent pairs to avoid rescanning even the unaffected parts of a changed word. The index trades higher peak memory for faster fitting. Use explicit local files, integer frequency weights and separate held-out files. Record a digest of the ordered training inputs and weights independently of evaluation data. See the [tokenizer measurements](NIVO_TOKENIZER_EVAL.md).
 
@@ -289,6 +354,12 @@ Keep the equal-character training recipe separate from two higher Japanese and C
 Keep the existing pilot vocabulary and all previous training/test partitions. Hold out complete operations with constants and ordered equation values before writing variants. Check Python answers against a small arithmetic interpreter without executing generated programs. Separate exact code, equation substitution, unseen wording and handwritten scenarios in the [training report](NIVO_TRANSFER.md). Treat the scores as development diagnostics because they informed the second pass.
 
 Use the optional supervised projection in the small chat trainer. Keep all tokens in attention, then select only scored positions before final normalization and the vocabulary layer. Compare both gradients and loss with the original full projection. Ordinary inference, cache use and the checkpoint layout stay unchanged.
+
+## Workspace prompt in the native pilot
+
+The decoder saw a dated system instruction in signed-in chat that the original pilot never saw during training. Keep that application instruction and the original control recipe. Permit a matched comparison with the same questions and a rotated date in the training prefix. Reserve the evaluation date and keep the entire prefix out of the supervised targets. Check both generated replies and saved messages before drawing conclusions about the workspace.
+
+Give paired runs an independent, opt-in batch seed. Dropout previously changed which rows a run saw when prompt lengths changed. Preserve old experiments by default and store an ordered row-index digest for paired runs. Apply this protocol to the v3 transfer harness as well as the v2 pilot.
 
 ## Controlled pretraining and the numeric continuation
 
@@ -333,3 +404,5 @@ Train the final two decoder blocks and select the update fraction by token-weigh
 Train separate selectors for single-turn fields and prior user spans. Require enough confidence to copy, retain abstention, and exclude system and tool content. The float32 CPU path reuses rotary factors and request-local copy plans. All 100 layers run. Compare speed and exact output against the original path and keep a fallback for other precisions, older PyTorch releases and prefix sharing.
 
 Keep the experimental weights in an unpublished GitHub draft. See [the training and evaluation report](NIVARU_LOCAL_RECALL.md) for selection, known failures and reproduction.
+
+Keep the positional CPU generation option from the main branch and accept streaming callbacks by keyword. Both paths publish sampled token IDs through the same generation loop. Prefix sharing still uses reference decoding.

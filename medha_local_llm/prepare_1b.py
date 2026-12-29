@@ -5,17 +5,18 @@ import argparse
 import hashlib
 import json
 import sqlite3
-import sys
 import tempfile
 import unicodedata
-from array import array
 from collections import Counter
 from collections.abc import Iterator, Sequence
 from contextlib import closing
+from itertools import chain
 from pathlib import Path
 
+from medha_local_llm.token_stream import V1, V2, WIDTHS, encode_ids
 from medha_local_llm.tokenizer import (
-    BYTE_VOCAB_SIZE, TOKENIZER_VERSION, TOKENIZER_VERSIONS, learn_bpe, pretokenize, special_tokens,
+    BYTE_VOCAB_SIZE, MAX_VOCAB_SIZE, TOKENIZER_VERSION, TOKENIZER_VERSIONS,
+    learn_bpe, pretokenize, special_tokens,
 )
 
 SPLITS = ("train", "validation")
@@ -41,6 +42,11 @@ def records(path: Path) -> Iterator[tuple[str, str, str, str, str | None]]:
                 record_id, text = row["record_id"], row["text"]
                 source = provenance["source_dataset"]
                 cluster = provenance.get("duplicate_cluster_id")
+                expected_hash = provenance.get("content_sha256")
+                if expected_hash is not None:
+                    actual_hash = hashlib.sha256(normalize(text).strip().encode("utf-8")).hexdigest()
+                    if not isinstance(expected_hash, str) or expected_hash != actual_hash:
+                        raise ValueError("content SHA-256 does not match normalized record text")
                 if not all(isinstance(x, str) and x.strip() for x in
                            (record_id, text, source, provenance["underlying_license"])):
                     raise ValueError("missing record ID, content, provider or licence")
@@ -56,13 +62,17 @@ def records(path: Path) -> Iterator[tuple[str, str, str, str, str | None]]:
 
 
 def prepare(
-    source: Path | Sequence[Path], out: Path, vocab_size: int, sample_bytes: int,
-    *, tokenizer_version: int = TOKENIZER_VERSION,
+    source: Path | Sequence[Path], out: Path, vocab_size: int, sample_bytes: int, *,
+    tokenizer_version: int = TOKENIZER_VERSION, stream_format: str = V2,
 ) -> dict:
-    # This preparer writes signed int16 streams. Never truncate a wider ID.
+    """Choose the stream width independently of the tokenizer and its token IDs."""
+    if stream_format not in (V1, V2):
+        raise ValueError("Unknown token stream format.")
     minimum = BYTE_VOCAB_SIZE + len(special_tokens(tokenizer_version))
-    if type(vocab_size) is not int or not minimum <= vocab_size <= 32768:
-        raise ValueError(f"Signed int16 preparation requires {minimum} to 32768 tokens.")
+    limit = 32768 if stream_format == V1 else MAX_VOCAB_SIZE
+    if type(vocab_size) is not int or not minimum <= vocab_size <= limit:
+        width = WIDTHS[stream_format] * 8
+        raise ValueError(f"Signed int{width} preparation requires {minimum} to {limit} tokens.")
     sources = [source] if isinstance(source, Path) else source
     if not sources:
         raise ValueError("Provide at least one input shard.")
@@ -122,21 +132,20 @@ def prepare(
             streams = {"train": train, "validation": validation}
             for line in spool:
                 _, split, normal, dataset, _ = json.loads(line)
-                ids = array("h", [tokenizer.bos_token_id])
-                ids.extend(tokenizer.iter_encode(normal))
-                ids.append(tokenizer.eos_token_id)
-                if sys.byteorder != "little":
-                    ids.byteswap()
-                raw = ids.tobytes()
+                # Only the packer can frame a document. A literal control marker
+                # inside source code or prose must stay ordinary content.
+                ids = chain((tokenizer.bos_token_id,), tokenizer.iter_encode(normal), (tokenizer.eos_token_id,))
+                raw = encode_ids(ids, vocab_size, format_name=stream_format)
                 streams[split].write(raw)
                 hashes[split].update(raw)
                 document_counts[split] += 1
                 source_counts[split][dataset] += 1
-                token_counts[split] += len(ids)
+                # Count the serialized IDs without materializing a second copy of the document.
+                token_counts[split] += len(raw) // WIDTHS[stream_format]
         if any(not token_counts[split] for split in SPLITS):
             raise ValueError("Both train and validation must contain approved documents.")
         manifest = {
-            "format": "medha-token-stream-i16le-v1",
+            "format": stream_format,
             "vocab_size": vocab_size,
             "tokenizer_sha256": hashlib.sha256(tokenizer_bytes).hexdigest(),
             "splits": {split: {
@@ -160,8 +169,9 @@ def main() -> None:
     parser.add_argument("--vocab-size", type=int, default=32768)
     parser.add_argument("--sample-bytes", type=int, default=8 * 1024 * 1024)
     args = parser.parse_args()
-    report = prepare(args.input, args.out, args.vocab_size, args.sample_bytes, tokenizer_version=args.tokenizer_version)
-    print(json.dumps(report, indent=2))
+    manifest = prepare(args.input, args.out, args.vocab_size, args.sample_bytes,
+                       tokenizer_version=args.tokenizer_version)
+    print(json.dumps(manifest, indent=2))
 
 
 if __name__ == "__main__":

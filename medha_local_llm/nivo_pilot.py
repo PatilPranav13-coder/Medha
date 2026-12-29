@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 from collections import defaultdict
+from datetime import date, timedelta
 from pathlib import Path
 
 import torch
@@ -110,6 +111,23 @@ def transfer_fixtures() -> dict[str, list[Conversation]]:
     return dict(groups)
 
 
+def workspace_rows(
+    rows: list[Conversation], anchor: date, *, training: bool = False,
+) -> list[Conversation]:
+    """Mirror the compact workspace prompt without conditioning on the evaluation date."""
+    template = (train.ROOT.parent / "prompts/native-system.md").read_text(encoding="utf-8").strip()
+    if "{{CURRENT_DATE}}" not in template:
+        raise ValueError("Native prompt needs a date placeholder for this experiment.")
+    result = []
+    for index, row in enumerate(rows):
+        # Rotate earlier dates only in training. Keep every original question,
+        # reference answer, and split fixed across the two conditions.
+        day = anchor - timedelta(days=1 + index % 14) if training else anchor
+        prompt = template.replace("{{CURRENT_DATE}}", day.isoformat())
+        result.append([{"role": "system", "content": prompt}, *row])
+    return result
+
+
 def serialize(rows: list[Conversation]) -> bytes:
     return "".join(json.dumps({"messages": row}, ensure_ascii=False) + "\n" for row in rows).encode()
 
@@ -147,12 +165,14 @@ def score(
 
 
 @torch.inference_mode()
-def replay(checkpoint: Path, transfer: bool = False) -> dict:
+def replay(checkpoint: Path, transfer: bool = False, workspace_date: date | None = None) -> dict:
     """Generate from prompts alone, with the checkpoint's actual KV cache."""
     net, vocab = load_checkpoint(checkpoint, "cpu")
     tests = transfer_fixtures() if transfer else fixtures()[1]
     groups = {}
     for name, rows in tests.items():
+        if workspace_date:
+            rows = workspace_rows(rows, workspace_date)
         exact = 0
         for row in rows:
             prefix = vocab.encode_chat(row[:-1], add_assistant_prompt=True)
@@ -161,24 +181,31 @@ def replay(checkpoint: Path, transfer: bool = False) -> dict:
             expected = [*vocab.encode(row[-1]["content"]), vocab.eos_token_id]
             exact += int(tokens[0, len(prefix):].tolist() == expected)
         groups[name] = {"exact": exact, "total": len(rows)}
-    return {"tokenizer_version": vocab.version, "groups": groups, "transfer": transfer,
+    return {**({"workspace_date": workspace_date.isoformat()} if workspace_date else {}),
+            "tokenizer_version": vocab.version, "groups": groups, "transfer": transfer,
             "exact": sum(group["exact"] for group in groups.values()),
             "total": sum(group["total"] for group in groups.values())}
 
 
 def run(
     out: Path, version: int, steps: int, source: Path | None = None, weight: float = 0.0,
-    *, tokenizer_corpus: Path | None = None, vocab_size: int = 640,
+    *, workspace_date: date | None = None, batch_seed: int | None = None,
+    tokenizer_corpus: Path | None = None, vocab_size: int = 640,
 ) -> dict:
     if source and tokenizer_corpus:
         raise ValueError("A warm start must reuse the checkpoint vocabulary.")
     rows, tests = fixtures()
+    if workspace_date:
+        rows = workspace_rows(rows, workspace_date, training=True)
+        tests = {name: workspace_rows(group, workspace_date) for name, group in tests.items()}
     out.mkdir(parents=True, exist_ok=False)
     dataset = out / "train.jsonl"
     dataset.write_bytes(serialize(rows))
     checkpoint = out / f"nivo-v{version}.pt"
     warm = ["--warm-start", str(source)] if source else []
     files = ["--tokenizer-corpus", str(tokenizer_corpus)] if tokenizer_corpus else []
+    if batch_seed is not None:
+        files.extend(["--batch-seed", str(batch_seed)])
     train.main([*warm, *files, "--numeric-copy-weight", str(weight), "--corpus", str(dataset),
                 "--format", "jsonl", "--checkpoint", str(checkpoint),
                 "--tokenizer-version", str(version), "--vocab-size", str(vocab_size), "--block-size", "192",
@@ -202,6 +229,8 @@ def run(
         "evaluation_sha256": hashlib.sha256(b"".join(serialize(rows) for rows in tests.values())).hexdigest(),
         "initial": score(initial, vocab, tests), "reloaded": score(net, vocab, tests),
     }
+    if workspace_date:
+        report["workspace_date"] = workspace_date.isoformat()
     (out / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
 
@@ -216,7 +245,11 @@ if __name__ == "__main__":
     parser.add_argument("--tokenizer-corpus", type=Path)
     parser.add_argument("--vocab-size", type=int, default=640)
     parser.add_argument("--steps", type=int, default=1600)
+    parser.add_argument("--batch-seed", type=int, help="Use the same row sequence across different prompt lengths.")
     parser.add_argument("--warm-start", type=Path)
+    parser.add_argument("--workspace-date", type=date.fromisoformat, metavar="YYYY-MM-DD",
+                        help="Evaluate with the native system prompt on this date. "
+                             "Training rotates over the preceding 14 days.")
     parser.add_argument("--numeric-copy-weight", type=float, default=0.0)
     torch.set_num_threads(1)
     args = parser.parse_args()
@@ -225,8 +258,9 @@ if __name__ == "__main__":
     if not args.replay and args.tokenizer_version is None:
         args.tokenizer_version = (load_checkpoint(args.warm_start, "cpu")[1].version
                                   if args.warm_start else TOKENIZER_VERSION)
-    result = replay(args.replay, args.transfer) if args.replay else run(
+    result = replay(args.replay, args.transfer, args.workspace_date) if args.replay else run(
         args.out, args.tokenizer_version, args.steps, args.warm_start, args.numeric_copy_weight,
+        workspace_date=args.workspace_date, batch_seed=args.batch_seed,
         tokenizer_corpus=args.tokenizer_corpus, vocab_size=args.vocab_size,
     )
     print(json.dumps(result, indent=2))

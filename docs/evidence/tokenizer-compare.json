@@ -1,0 +1,196 @@
+{
+  "format": "medha-tokenizer-benchmark-v1",
+  "python": "3.11.17",
+  "platform": "Windows",
+  "architecture": "AMD64",
+  "training": "synthetic_identifier_stress",
+  "sample_limit_bytes": null,
+  "fit_seconds": 7.9423,
+  "repeats": 7,
+  "results": [
+    {
+      "vocab_size": 32768,
+      "tokenizer_sha256": "338131a8bd5cb0f782a8a76b7702ee1f86dca4ea1696d496f947708bab68e6f5",
+      "tokenizer_json_bytes": 318925,
+      "domains": {
+        "python": {
+          "utf8_bytes": 102,
+          "tokens": 58,
+          "bytes_per_token": 1.7586,
+          "round_trip": true,
+          "native_bytes_per_second": 904476,
+          "rust_bytes_per_second": 1660764,
+          "rust_ids_match": true
+        },
+        "typescript": {
+          "utf8_bytes": 66,
+          "tokens": 51,
+          "bytes_per_token": 1.2941,
+          "round_trip": true,
+          "native_bytes_per_second": 1123929,
+          "rust_bytes_per_second": 962054,
+          "rust_ids_match": true
+        },
+        "math": {
+          "utf8_bytes": 117,
+          "tokens": 97,
+          "bytes_per_token": 1.2062,
+          "round_trip": true,
+          "native_bytes_per_second": 881365,
+          "rust_bytes_per_second": 854638,
+          "rust_ids_match": true
+        },
+        "science": {
+          "utf8_bytes": 100,
+          "tokens": 55,
+          "bytes_per_token": 1.8182,
+          "round_trip": true,
+          "native_bytes_per_second": 1356806,
+          "rust_bytes_per_second": 1740114,
+          "rust_ids_match": true
+        },
+        "hindi": {
+          "utf8_bytes": 202,
+          "tokens": 89,
+          "bytes_per_token": 2.2697,
+          "round_trip": true,
+          "native_bytes_per_second": 1456066,
+          "rust_bytes_per_second": 2955377,
+          "rust_ids_match": true
+        },
+        "mixed": {
+          "utf8_bytes": 122,
+          "tokens": 90,
+          "bytes_per_token": 1.3556,
+          "round_trip": true,
+          "native_bytes_per_second": 989724,
+          "rust_bytes_per_second": 1545786,
+          "rust_ids_match": true
+        }
+      }
+    },
+    {
+      "vocab_size": 65536,
+      "tokenizer_sha256": "99371888b6bcaeba8dce6cc9059bdf364688d7f72f78204e8c3f389898747f3b",
+      "tokenizer_json_bytes": 642777,
+      "domains": {
+        "python": {
+          "utf8_bytes": 102,
+          "tokens": 58,
+          "bytes_per_token": 1.7586,
+          "round_trip": true,
+          "native_bytes_per_second": 1855136,
+          "rust_bytes_per_second": 1166848,
+          "rust_ids_match": true
+        },
+        "typescript": {
+          "utf8_bytes": 66,
+          "tokens": 51,
+          "bytes_per_token": 1.2941,
+          "round_trip": true,
+          "native_bytes_per_second": 1022361,
+          "rust_bytes_per_second": 655045,
+          "rust_ids_match": true
+        },
+        "math": {
+          "utf8_bytes": 117,
+          "tokens": 95,
+          "bytes_per_token": 1.2316,
+          "round_trip": true,
+          "native_bytes_per_second": 637156,
+          "rust_bytes_per_second": 750467,
+          "rust_ids_match": true
+        },
+        "science": {
+          "utf8_bytes": 100,
+          "tokens": 52,
+          "bytes_per_token": 1.9231,
+          "round_trip": true,
+          "native_bytes_per_second": 1616815,
+          "rust_bytes_per_second": 1192641,
+          "rust_ids_match": true
+        },
+        "hindi": {
+          "utf8_bytes": 202,
+          "tokens": 89,
+          "bytes_per_token": 2.2697,
+          "round_trip": true,
+          "native_bytes_per_second": 2812979,
+          "rust_bytes_per_second": 3690846,
+          "rust_ids_match": true
+        },
+        "mixed": {
+          "utf8_bytes": 122,
+          "tokens": 90,
+          "bytes_per_token": 1.3556,
+          "round_trip": true,
+          "native_bytes_per_second": 2321264,
+          "rust_bytes_per_second": 1301775,
+          "rust_ids_match": true
+        }
+      }
+    },
+    {
+      "vocab_size": 131072,
+      "tokenizer_sha256": "24d1d60e425c1fa6a7b996462c4b9b85f0b2c187c9fbac28b0bb385820c03f08",
+      "tokenizer_json_bytes": 1289971,
+      "domains": {
+        "python": {
+          "utf8_bytes": 102,
+          "tokens": 52,
+          "bytes_per_token": 1.9615,
+          "round_trip": true,
+          "native_bytes_per_second": 992146,
+          "rust_bytes_per_second": 758872,
+          "rust_ids_match": true
+        },
+        "typescript": {
+          "utf8_bytes": 66,
+          "tokens": 46,
+          "bytes_per_token": 1.4348,
+          "round_trip": true,
+          "native_bytes_per_second": 911480,
+          "rust_bytes_per_second": 1149761,
+          "rust_ids_match": true
+        },
+        "math": {
+          "utf8_bytes": 117,
+          "tokens": 94,
+          "bytes_per_token": 1.2447,
+          "round_trip": true,
+          "native_bytes_per_second": 1090662,
+          "rust_bytes_per_second": 927814,
+          "rust_ids_match": true
+        },
+        "science": {
+          "utf8_bytes": 100,
+          "tokens": 47,
+          "bytes_per_token": 2.1277,
+          "round_trip": true,
+          "native_bytes_per_second": 1058481,
+          "rust_bytes_per_second": 1689974,
+          "rust_ids_match": true
+        },
+        "hindi": {
+          "utf8_bytes": 202,
+          "tokens": 89,
+          "bytes_per_token": 2.2697,
+          "round_trip": true,
+          "native_bytes_per_second": 1748842,
+          "rust_bytes_per_second": 2039683,
+          "rust_ids_match": true
+        },
+        "mixed": {
+          "utf8_bytes": 122,
+          "tokens": 88,
+          "bytes_per_token": 1.3864,
+          "round_trip": true,
+          "native_bytes_per_second": 1200787,
+          "rust_bytes_per_second": 1410800,
+          "rust_ids_match": true
+        }
+      }
+    }
+  ],
+  "probe_sha256": "cc08053ce80adc9ca819ab171b4dd8f076040bae0e22a5050f82192c7cd3dc8a"
+}

@@ -1,4 +1,5 @@
 """Numeric alignment is supervised, causal, and absent from inference."""
+import hashlib
 import io
 import tempfile
 import unittest
@@ -15,6 +16,25 @@ from medha_local_llm.train import chat_batch, main
 
 
 class CopyTests(unittest.TestCase):
+    @patch("torch.cuda.is_available", return_value=False)
+    def test_parent_cannot_change_while_warming_up(self, _cuda) -> None:
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
+            source = Path(tmp) / "parent.pt"
+            child = Path(tmp) / "child.pt"
+            args = ["--steps", "1", "--batch-size", "1", "--n-layers", "1", "--n-heads", "4", "--n-embed", "16"]
+            main([*args, "--checkpoint", str(source)])
+
+            def change_after_loading(*args, **kwargs):
+                weights = load_checkpoint(*args, **kwargs)
+                with source.open("ab") as stream:
+                    stream.write(b"changed")
+                return weights
+
+            with patch("medha_local_llm.train.load_checkpoint", side_effect=change_after_loading):
+                with self.assertRaisesRegex(ValueError, "checkpoint changed"):
+                    main([*args, "--warm-start", str(source), "--checkpoint", str(child)])
+            self.assertFalse(child.exists())
+
     def test_only_preceding_user_numbers_contribute(self):
         vocab = ByteBPETokenizer(version=2)
         rows = [[{"role": role, "content": text} for role, text in (
@@ -40,7 +60,10 @@ class CopyTests(unittest.TestCase):
         x, y, mask = chat_batch(vocab, [row], 64)
         y.masked_fill_(~mask, -100)
         _, base = net(x, y)
-        loss = aligned_loss(net, x, y, vocab, decimals, 0.25)
+        with patch.object(net.rotary_cache, "get", wraps=net.rotary_cache.get) as get:
+            loss = aligned_loss(net, x, y, vocab, decimals, 0.25)
+        self.assertEqual(get.call_count, len(net.blocks) + 1)
+        self.assertEqual(get.call_args.args[1], 0)
         self.assertGreater(float(loss.detach()), float(base.detach()))
         loss.backward()
         self.assertTrue(torch.isfinite(net.blocks[0].attention.q_proj.weight.grad).all())
@@ -64,6 +87,8 @@ class CopyTests(unittest.TestCase):
             corpus.write_text("User: ५\nNivo: new ५\n", encoding="utf-8")
             main(warm + ["--numeric-copy-weight", "0.25"])
             self.assertEqual(source.read_bytes(), data)
+            metadata = torch.load(child, map_location="cpu", weights_only=True)["training"]
+            self.assertEqual(metadata["warm_start_sha256"], hashlib.sha256(data).hexdigest())
             before, original = load_checkpoint(source, "cpu")
             after, loaded = load_checkpoint(child, "cpu")
             self.assertEqual(original.state(), loaded.state())

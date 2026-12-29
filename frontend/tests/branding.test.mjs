@@ -26,3 +26,10 @@ test("the UI rebrand preserves the established theme storage key", () => {
   assert.match(read("../src/components/workspace.tsx"), /getItem\("medha-theme"\)/);
   assert.match(read("../src/components/workspace.tsx"), /setItem\("medha-theme", theme\)/);
 });
+
+test("INT-02 workspace instructions and streaming messages use the current name", () => {
+  for (const path of ["app/intelligence/receipt.tsx", "components/conversation-context.tsx",
+    "components/workspace.tsx", "lib/api.ts"]) {
+    assert.doesNotMatch(read("../src/" + path), /\bNivo\b/);
+  }
+});

@@ -2,17 +2,25 @@
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
-
 from app.api import conversations
 from app.workflows import registry as tools
 from app.workflows import resistor
+from fastapi.testclient import TestClient
+
 from .test_chat_safety import completed, forbid_external_processing
 from .test_workflows import approved_run, create, project
 
 
 @pytest.mark.parametrize(("prompt", "expected"), [
     ("12 ohms and 2 amperes. Find voltage.", "Voltage = 24 V."),
+    ("A 2 kΩ resistor sees 5 V. Find the current in A.", "Current = 0.0025 A."),
+    ("A heater draws 750 mA at 9 V. Determine R in Ω.", "Resistance = 12 Ω."),
+    ("A resistor draws 2 A at 9 V. Find resistance in ohms.", "Resistance = 4.5 Ω."),
+    ("What voltage in volts drives 3 mA through a resistance of 2 kΩ?", "Voltage = 6 V."),
+    ("What voltage drives 2 amps through a 3 ohm resistor?", "Voltage = 6 V."),
+    ("Calculate the power in watts given 500 mA and 8 V.", "Power = 4 W."),
+    ("Find current in amperes through 20 ohms at 2 V.", "Current = 0.1 A."),
+    ("Determine the voltage drop in V for a 9 Ω resistor carrying 4 A.", "Voltage = 36 V."),
     ("Compute power for a 4.7 kΩ resistor carrying 2 mA.", "Power = 0.0188 W."),
     ("What is the current through a 15 Ω resistor at 6 V?", "Current = 0.4 A."),
     ("9 volts and 3 ohms. Determine power.", "Power = 27 W."),
@@ -47,6 +55,16 @@ def test_reference_answers(prompt: str, expected: str) -> None:
     "1,25 V and 2 Ω. Find current.", "2 V and 4 Ω. Do not find current.",
     "R = 5 V and I = 2 A. Find power.", "A 3 Ω resistor dissipates 2 A. Find voltage.",
     "A 3 V resistor draws 2 A. Find resistance.",
+    "A 3 Ω resistor sees 2 W. Find the current in A.",
+    "A 3 Ω resistor sees 2 V. Find the current in V.",
+    "A 3 Ω resistor sees 2 V. Find the current in mA.",
+    "A motor draws 1 A at 6 V. Find resistance in ohms.",
+    "A heater draws 1 V at 6 A. Find resistance in ohms.",
+    "A heater draws 1 A at 6 V AC. Find resistance in ohms.",
+    "A heater draws 1 A at 6 V. Find resistance in ohms and power.",
+    "A 3 Ω resistor sees 2 V in parallel with 4 Ω. Find current in A.",
+    "What voltage in V drives 2 volts through 3 amps?",
+    "Find resistance in ohms given 12 V and 2 A at 50 Hz.",
 ])
 def test_ambiguous_measurements_need_clarification(prompt: str) -> None:
     assert resistor.chat_answer(prompt) == resistor.HELP
@@ -92,7 +110,8 @@ def test_signed_in_send_edit_resend_and_regenerate(signed_in: TestClient, monkey
 
 
 def test_policy_and_explicit_web_precede_calculation(signed_in: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    path = "/api/conversations/" + signed_in.post("/api/conversations", json={"mode": "engineering"}).json()["id"] + "/messages"
+    thread = signed_in.post("/api/conversations", json={"mode": "engineering"}).json()
+    path = f"/api/conversations/{thread['id']}/messages"
     def forbidden(_prompt: str) -> None:
         pytest.fail("Calculator ran on a policy or explicit search request.")
     monkeypatch.setattr(resistor, "chat_answer", forbidden)

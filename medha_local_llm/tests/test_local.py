@@ -55,6 +55,22 @@ class DecodeTests(unittest.TestCase):
                 self.assertEqual(result[0, ids.size(1) :].tolist(), reply)
         self.assertTrue(torch.equal(net.generate(ids, 2, cancelled=lambda: True), ids))
 
+    @torch.inference_mode()
+    def test_cpu_fast_and_reference_stream_the_same_tokens_until_cancelled(self):
+        net, tok = fixture(100)
+        ids = torch.tensor([tok.encode_chat(dialogue("Name is Iris", "Ok", "Now Emi", "Ok", "First name?"),
+                                            add_assistant_prompt=True)])
+        reply = tok.encode("Iris") + [tok.eos_token_id]
+        with patch.object(net.word_pointer, "select", return_value=(reply, 12.0)):
+            for fast in (True, False):
+                streamed = []
+                with patch("medha_local_llm.model.CPUDecoder", wraps=CPUDecoder) as cpu:
+                    output = net.generate(ids, 12, top_k=1, fast_cpu=fast, on_token=streamed.append,
+                                          cancelled=lambda: len(streamed) >= 2, eos_token_id=tok.eos_token_id)
+                self.assertEqual(cpu.call_count, int(fast))
+                self.assertEqual(streamed, reply[:2])
+                self.assertEqual(streamed, output[0, ids.size(1):].tolist())
+
     def test_reference_fallback_modes(self):
         net, _ = fixture(100)
         x = torch.tensor([[1, 3, 5]])
