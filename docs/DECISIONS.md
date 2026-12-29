@@ -339,3 +339,9 @@ Keep the experimental weights in an unpublished GitHub draft. See [the training 
 Freeze the multilingual selectors and fit a rank-one contrast in the final feed-forward layer to separate summing from counting. Use an optional fourth readout version for English preference corrections, short comparison chains and a learned digit transition. Keep the historical three versions readable. The comparison path uses a bounded grammar and explicit graph reachability. The arithmetic path aligns two integer inputs before applying a neural cell across digits. Neither path executes generated code.
 
 Keep the CPU research weights in an unpublished draft and leave production routing unchanged. Record the development regressions, additional transfer probes and limitations in [the recovery report](NIVARU_RECOVERY.md).
+
+## Bounded deduction and informal dialogue for the 100-layer checkpoint
+
+Freeze the parent Transformer and its existing readouts to protect multilingual behavior. Train a signed graph propagation layer and a short English reply model behind optional readout version 5. Parse only bounded premises and source dialogue from trusted user turns. Keep the research checkpoint in an unpublished draft. Production routing stays unchanged.
+
+Report full dialogues separately from final answers and social phrase matches. Include the failed broader reasoning probes in the [deduction and conversation report](NIVARU_INFERENCE.md).
