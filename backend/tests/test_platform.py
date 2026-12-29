@@ -123,6 +123,51 @@ def test_native_inference_and_corrupt_checkpoint(tmp_path, monkeypatch, client, 
             pass
 
 
+@pytest.mark.parametrize("disconnect_at", ["prefill", "last_token"])
+def test_cpu_decoder_stops_without_a_stream_callback(monkeypatch, disconnect_at):
+    """The fast path skips module hooks and a buffered answer has no token callback."""
+    from threading import Event
+
+    torch = pytest.importorskip("torch")
+    if not hasattr(torch.nn.functional, "rms_norm"):
+        pytest.skip("Fast CPU generation requires RMSNorm")
+    from app.services import native_model
+    from medha_local_llm.cpu_decode import CPUDecoder
+    from medha_local_llm.model import MedhaTransformer, ModelConfig
+    from medha_local_llm.tokenizer import ByteBPETokenizer
+
+    tok = ByteBPETokenizer(version=3)
+    net = MedhaTransformer(ModelConfig(vocab_size=tok.vocab_size, block_size=64, n_layers=100,
+                                       n_embed=16, n_heads=2, n_kv_heads=1)).eval()
+    monkeypatch.setattr(native_model, "_load", lambda: (net, tok, torch.device("cpu")))
+    monkeypatch.setattr(native_model, "_metadata", {"checkpoint_sha256": "a" * 64})
+    monkeypatch.setattr(native_model, "settings", replace(
+        native_model.settings, native_format="decoder", native_device="cpu", native_kv_cache_dtype="none",
+    ))
+    stop = Event()
+    decode = CPUDecoder.__call__
+    sample = torch.multinomial
+    calls = []
+
+    def prefill(*args, **kwargs):
+        logits = decode(*args, **kwargs)
+        calls.append("prefill")
+        if disconnect_at == "prefill":
+            stop.set()
+        return logits
+
+    def last_token(*args, **kwargs):
+        calls.append("last_token")
+        stop.set()
+        return sample(*args, **kwargs)
+
+    monkeypatch.setattr(CPUDecoder, "__call__", prefill)
+    monkeypatch.setattr(torch, "multinomial", last_token)
+    with pytest.raises(InterruptedError, match="cancelled"):
+        native_model.generate_native([{"role": "user", "content": "Hello"}], stop=stop, max_tokens=1)
+    assert calls == (["prefill"] if disconnect_at == "prefill" else ["prefill", "last_token"])
+
+
 def test_atomic_checkpoint_replacement_invalidates_the_cached_model(tmp_path, monkeypatch) -> None:
     import os
     from app.services import native_model

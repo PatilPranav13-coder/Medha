@@ -116,6 +116,9 @@ class WordPointer(nn.Module):
         p = min(confidence.item(), 1. - 1e-6)
         return [*ids, self.vocab.eos_token_id], math.log(p / (1. - p))
 
+    def select_field(self, text: str) -> tuple[list[int], float] | None:
+        return None
+
     def plans(self, ids: list[int]):
         """Read trusted, alternating role markers only. Never source system or tool data."""
         vocab = self.vocab
@@ -137,7 +140,11 @@ class WordPointer(nn.Module):
                 continue
             users.append(ids[start:i])
             expected = user
-            if len(users) >= 3:
+            if len(users) == 1 and type(self).select_field is not WordPointer.select_field:
+                selected = self.select_field(vocab.decode(users[0]))
+                if selected is not None:
+                    yield i, selected
+            elif len(users) >= 3:
                 # Restrict every prediction to its causal prefix, including when
                 # teacher-forced answers and later turns are already in the tensor.
                 selected = self.select(tuple(vocab.decode(turn) for turn in users[-3:]))
@@ -145,10 +152,12 @@ class WordPointer(nn.Module):
                     yield i, selected
 
     @torch.no_grad()
-    def mix(self, logits: Tensor, tokens: Tensor, offset: int) -> Tensor:
+    def mix(self, logits: Tensor, tokens: Tensor, offset: int, *,
+            prompt_plans: list[list[tuple[int, tuple[list[int], float]]]] | None = None) -> Tensor:
         """Combine a learned point mass and LM probabilities while the prefix agrees."""
         for b, ids in enumerate(tokens.tolist()):
-            for marker, (reply, log_odds) in self.plans(ids):
+            actions = self.plans(ids) if prompt_plans is None else prompt_plans[b]
+            for marker, (reply, log_odds) in actions:
                 for j, token in enumerate(reply):
                     pos = marker + j
                     if pos >= len(ids) or (j and ids[pos] != reply[j-1]):

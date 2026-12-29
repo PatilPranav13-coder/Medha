@@ -396,3 +396,13 @@ Train a separate, optional copy distribution on synthetic user turns. Limit the 
 ## Nivaru product name
 
 Rename the current user-facing product, assistant prompts, display labels and new sample conversations to Nivaru. Retain historical Nivo and Medha corpus prefixes, exact experimental fixtures, published results, model and checkpoint identifiers, repository URL, settings, storage keys and import paths. Version the renamed signup notices without modifying prior consent records. Do not rewrite historical or user-authored replies. The rename does not train or replace any model weights.
+
+## Nivaru local scripts, instruction following and CPU generation
+
+Train the final two decoder blocks and select the update fraction by token-weighted validation loss. Use current starter text by default. An explicit replay flag reconstructs the pre-rename assistant responses in memory for historical checkpoint reproduction. Keep the original training fixture and application settings on the main branch intact.
+
+Train separate selectors for single-turn fields and prior user spans. Require enough confidence to copy, retain abstention, and exclude system and tool content. The float32 CPU path reuses rotary factors and request-local copy plans. All 100 layers run. Compare speed and exact output against the original path and keep a fallback for other precisions, older PyTorch releases and prefix sharing.
+
+Keep the experimental weights in an unpublished GitHub draft. See [the training and evaluation report](NIVARU_LOCAL_RECALL.md) for selection, known failures and reproduction.
+
+Keep the positional CPU generation option from the main branch and accept streaming callbacks by keyword. Both paths publish sampled token IDs through the same generation loop. Prefix sharing still uses reference decoding.
