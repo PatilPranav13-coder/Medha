@@ -641,7 +641,10 @@ async def _start_turn(
             return question_id
 
         try:
-            question_id = await run_in_threadpool(write_claim)
+            # The cancellation handshake below must run while the SQL worker
+            # is still active. A shielded threadpool await can defer cancellation
+            # until the claim returns and leave a disconnected client waiting.
+            question_id = await asyncio.to_thread(write_claim)
             return _turn_events(conversation_id, user_id, question_id, content, model_name, context,
                                 generation_id, evidence_requested, deadline, local_reply, slot, backend, on_save)
         except BaseException:
