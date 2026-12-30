@@ -26,6 +26,7 @@ try:  # Support both package use and the documented local unittest discovery com
     from .inference_pointer import VERSION as INFERENCE_VERSION, InferencePointer
     from .conversation_pointer import VERSION as CONVERSATION_VERSION, ConversationPointer
     from .cpu_decode import CPUDecoder
+    from .retained_tail import RetainedTail, VERSION as TAIL_VERSION
 except ImportError:  # pragma: no cover - exercised only when run from this folder.
     from tokenizer import ByteBPETokenizer
     from word_pointer import VERSION as POINTER_VERSION, WordPointer
@@ -35,6 +36,7 @@ except ImportError:  # pragma: no cover - exercised only when run from this fold
     from inference_pointer import VERSION as INFERENCE_VERSION, InferencePointer
     from conversation_pointer import VERSION as CONVERSATION_VERSION, ConversationPointer
     from cpu_decode import CPUDecoder
+    from retained_tail import RetainedTail, VERSION as TAIL_VERSION
 
 CHECKPOINT_VERSION = 2
 KVCache: TypeAlias = tuple[tuple[Tensor, Tensor], ...]
@@ -228,6 +230,7 @@ class MedhaTransformer(nn.Module):
         super().__init__()
         self.config = config
         self.gradient_checkpointing = False
+        self.retained: RetainedTail | None = None
         self.word_pointer: WordPointer | None = None
         self.token_embedding = nn.Embedding(config.vocab_size, config.n_embed)
         self.blocks = nn.ModuleList(TransformerBlock(config) for _ in range(config.n_layers))
@@ -238,6 +241,15 @@ class MedhaTransformer(nn.Module):
         self.apply(self._init_weights)
         if config.tie_embeddings:
             self.lm_head.weight = self.token_embedding.weight
+
+    @property
+    def cache_layers(self) -> int:
+        return len(self.blocks) + (len(self.retained.blocks) if self.retained is not None else 0)
+
+    def cache_blocks(self):
+        yield from self.blocks
+        if self.retained is not None:
+            yield from self.retained.blocks
 
     @staticmethod
     def _init_weights(module: nn.Module) -> None:
@@ -256,6 +268,7 @@ class MedhaTransformer(nn.Module):
         *,
         supervised_only: bool = False,
         prior_tokens: Tensor | None = None,
+        prompt_length: int | None = None,
     ) -> tuple[Tensor, Tensor | None] | tuple[Tensor, Tensor | None, KVCache]:
         """With supervised_only, return [scored positions, vocab] logits in row order."""
         if supervised_only:
@@ -265,7 +278,7 @@ class MedhaTransformer(nn.Module):
                 raise ValueError("Supervised projection needs targets matching the input shape.")
         if tokens.ndim != 2 or tokens.shape[1] == 0:
             raise ValueError("tokens must have shape [batch, non-empty sequence].")
-        if past_key_values is not None and len(past_key_values) != len(self.blocks):
+        if past_key_values is not None and len(past_key_values) != self.cache_layers:
             raise ValueError("past_key_values must contain one key/value pair per layer.")
         past_len = cache_position if cache_position is not None else (
             0 if past_key_values is None else past_key_values[0][0].shape[-2]
@@ -275,7 +288,13 @@ class MedhaTransformer(nn.Module):
 
         hidden = self.token_embedding(tokens)
         presents: list[tuple[Tensor, Tensor]] = []
-        for index, block in enumerate(self.blocks):
+        # Both tails start from the same prefix and need independent KV slots.
+        for index, block in enumerate(self.cache_blocks()):
+            if self.retained is not None:
+                if index == len(self.blocks) - len(self.retained.blocks):
+                    shared = hidden
+                elif index == len(self.blocks):
+                    primary, hidden = hidden, shared
             past = None if past_key_values is None else past_key_values[index]
             if self.training and self.gradient_checkpointing and past is None and not use_cache:
                 hidden, present = checkpoint(block, hidden, use_reentrant=False)
@@ -283,6 +302,22 @@ class MedhaTransformer(nn.Module):
                 hidden, present = block(hidden, past, use_cache, cache_position)
             if present is not None:
                 presents.append(present)
+        if self.retained is not None:
+            request = tokens
+            if past_len:
+                if prior_tokens is None or prior_tokens.shape != (tokens.size(0), past_len):
+                    raise ValueError("Cached routing requires matching prior_tokens.")
+                request = torch.cat((prior_tokens, tokens), dim=1)
+            if prompt_length is None:
+                choice = self.retained.route(request, past_len)
+            else:
+                # Generated role IDs must never change the routing decision.
+                if not 0 < prompt_length <= request.size(1):
+                    raise ValueError("Invalid routing prompt length.")
+                mask = self.retained.route(request[:, :prompt_length])
+                generated = mask[:, -1:].expand(-1, request.size(1) - prompt_length, -1)
+                choice = torch.cat((mask, generated), 1)[:, past_len:]
+            hidden = torch.where(choice, primary, hidden)
         if supervised_only:
             # Prompt tokens still condition every transformer block. Only skip
             # the final independent vocabulary projection at ignored positions.
@@ -362,6 +397,7 @@ class MedhaTransformer(nn.Module):
             max_new_tokens = min(max_new_tokens, self.config.block_size - context.shape[1])
             if max_new_tokens == 0:
                 return tokens
+            prompt_length = context.size(1)
             # Keep the generic path for prefix sharing, other precisions and older PyTorch.
             decoder = None
             if (fast_cpu and len(self.blocks) == 100 and tokens.device.type == "cpu"
@@ -375,7 +411,7 @@ class MedhaTransformer(nn.Module):
                     raise ValueError("Prefix KV reuse requires the default-precision cache path.")
                 if prefix_length <= 0 or prefix_length >= context.shape[1]:
                     raise ValueError("prefix_length must be inside the prompt.")
-                if len(prefix_key_values) != len(self.blocks) or any(
+                if len(prefix_key_values) != self.cache_layers or any(
                     key.shape[-2] != prefix_length or value.shape[-2] != prefix_length
                     for key, value in prefix_key_values
                 ):
@@ -451,24 +487,26 @@ class MedhaTransformer(nn.Module):
                             compute_cache = tuple((key.to(dtype=compute_dtype), value.to(dtype=compute_dtype))
                                                    for key, value in cache)
                         history = None
-                        if self.word_pointer is not None:
+                        if self.word_pointer is not None or self.retained is not None:
                             start = tokens.size(1) - context.size(1)
                             history = output[:, start:-1]
                         if static_cache:
                             logits, _, cache = self(
                                 next_token, past_key_values=cache, use_cache=True,
                                 cache_position=cache_position, prior_tokens=history,
+                                prompt_length=prompt_length,
                             )
                             cache_position += 1
                         else:
                             logits, _, cache = self(next_token, past_key_values=compute_cache,
-                                                    use_cache=True, prior_tokens=history)
+                                                    use_cache=True, prior_tokens=history,
+                                                    prompt_length=prompt_length)
                         if cache_dtype is not None:
                             cache = tuple((key.to(dtype=cache_dtype), value.to(dtype=cache_dtype))
                                           for key, value in cache)
                     else:
                         context = output[:, -self.config.block_size:]
-                        logits, _ = self(context)
+                        logits, _ = self(context, prompt_length=prompt_length)
         finally:
             self.train(original_mode)
         return output
@@ -491,6 +529,10 @@ def save_checkpoint(
         "tokenizer": tokenizer.state(),
         "model": model.state_dict(),
     }
+    if model.retained is not None:
+        if model.retained.vocab.state() != tokenizer.state():
+            raise ValueError("Retained tokenizer mismatch.")
+        payload["retained_tail_version"] = TAIL_VERSION
     if model.word_pointer is not None:
         if model.word_pointer.vocab.state() != tokenizer.state():
             raise ValueError("Word pointer vocabulary mismatch.")
@@ -531,6 +573,11 @@ def load_checkpoint(path: Path, device: torch.device | str) -> tuple[MedhaTransf
     tokenizer = ByteBPETokenizer.from_state(state.get("tokenizer", {}))
     if tokenizer.vocab_size != config.vocab_size:
         raise ValueError("Tokenizer vocabulary does not match the model configuration.")
+    if "retained_tail_version" in state:
+        version = state["retained_tail_version"]
+        if type(version) is not int or version != TAIL_VERSION:
+            raise ValueError("Unsupported retained tail checkpoint.")
+        model.retained = RetainedTail(model.blocks, tokenizer).to(device)
     if "word_pointer_version" in state:
         version = state["word_pointer_version"]
         readouts = {

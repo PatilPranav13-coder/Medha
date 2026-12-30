@@ -351,3 +351,11 @@ Report full dialogues separately from final answers and social phrase matches. I
 Train the [English readout](NIVARU_ENGLISH.md) on authored examples and keep its weights as a separate checkpoint. Pass earlier assistant token sequences only to the opt-in history path for duplicate filtering. The previous role checks still apply. Retain the old checkpoint loaders and isolate all research weights from Git and production routing.
 
 [Fine-tune blocks 99 and 100](NIVARU_CORE.md) with cached activations, rehearsal and validation-based selection. Measure both greedy completions with the readout disabled and the integrated model's broader regressions. Keep both neural candidates experimental because the language-model objective alone failed to preserve earlier recall.
+
+## Keep a frozen path for skills lost in continued training
+
+The [six-block retention study](NIVARU_RETENTION.md) starts from the 650-step checkpoint. Match the first 94 blocks and all shared weights against the earlier English checkpoint before combining them. Rehearse earlier tasks and train a conservative user-turn classifier to select the updated or frozen final six blocks. Each path keeps separate KV state. Preserve the old checkpoint format for models without a reference path. Report both paths separately and leave the production model unchanged.
+
+## Keep cancellation responsive during a SQL claim
+
+With the current Starlette thread pool a cancellation can remain blocked until a slow claim returns. Use Python's cancellable executor await for this one operation. The existing event handshake lets the worker clear its own generation if the caller left during the write. Keep the conditional cleanup and capacity release checks.
