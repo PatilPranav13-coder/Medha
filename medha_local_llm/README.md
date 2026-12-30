@@ -72,3 +72,5 @@ The [deduction and conversation continuation](../docs/NIVARU_INFERENCE.md) adds 
 The [English readout](../docs/NIVARU_ENGLISH.md) adds a direction classifier and a recurrent short-reply model. The [Transformer training report](../docs/NIVARU_CORE.md) covers the separate two-block fine-tunes, including raw language-model tests, regression losses, checksums and reproduction commands.
 
 The [six-block continuation](../docs/NIVARU_RETENTION.md) compares rehearsal with a frozen reference path and a learned per-reply choice. It measures the bare Transformer separately from the integrated model.
+
+The [Nivo Phase 1 experiment](../docs/NIVARU_PHASE1.md) trains eight independent copies of decoder blocks for evidence and integer arithmetic. It includes a paired retention check and the separate 98,997,900-parameter pretraining preset. Both are opt-in research paths.

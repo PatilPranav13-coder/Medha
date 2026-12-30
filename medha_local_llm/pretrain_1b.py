@@ -14,6 +14,7 @@ import torch
 
 from medha_local_llm.model import CHECKPOINT_VERSION, MedhaTransformer, ModelConfig, save_checkpoint
 from medha_local_llm.research_1b import research_config
+from medha_local_llm.research_100m import config_100m
 from medha_local_llm.tokenizer import ByteBPETokenizer
 
 TRAINING_VERSION = 1
@@ -87,11 +88,15 @@ def train(args: argparse.Namespace) -> list[dict]:
         raise ValueError("The 1B trainer requires CUDA; use --preset tiny --device cpu for smoke tests.")
     if args.bf16 and (device.type != "cuda" or not torch.cuda.is_bf16_supported()):
         raise ValueError("--bf16 requires a CUDA device that supports bfloat16.")
-    config_limit = research_config().block_size if args.preset == "research-1b" else (512 if args.preset == "pilot" else 128)
+    presets = {"research-1b": research_config, "research-100m": config_100m}
+    fixed = presets[args.preset]() if args.preset in presets else None
+    config_limit = fixed.block_size if fixed else (512 if args.preset == "pilot" else 128)
     if args.sequence > config_limit:
         raise ValueError(f"Sequence length exceeds preset limit of {config_limit}.")
     tokenizer, datasets, corpus_id = load_dataset(args.data, args.sequence)
-    config = research_config() if args.preset == "research-1b" else ModelConfig(
+    if args.preset == "research-100m" and (tokenizer.version != 3 or tokenizer.vocab_size != 8192):
+        raise ValueError("The 100M preset requires an 8192-entry v3 tokenizer.")
+    config = fixed or ModelConfig(
         vocab_size=tokenizer.vocab_size, block_size=args.sequence,
         n_embed=96 if args.preset == "pilot" else 32, n_heads=4, n_kv_heads=2,
         n_layers=3 if args.preset == "pilot" else 2, dropout=0.0,
@@ -193,7 +198,7 @@ def parser() -> argparse.ArgumentParser:
     out.add_argument("--checkpoint", type=Path, required=True)
     out.add_argument("--resume", type=Path)
     out.add_argument("--export", type=Path, help="Optional model-only checkpoint for evaluation")
-    out.add_argument("--preset", choices=("research-1b", "pilot", "tiny"), default="research-1b")
+    out.add_argument("--preset", choices=("research-1b", "research-100m", "pilot", "tiny"), default="research-1b")
     out.add_argument("--device", default="cuda")
     out.add_argument("--bf16", action="store_true")
     out.add_argument("--no-activation-checkpointing", action="store_true")

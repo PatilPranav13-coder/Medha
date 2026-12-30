@@ -26,6 +26,7 @@ try:  # Support both package use and the documented local unittest discovery com
     from .inference_pointer import VERSION as INFERENCE_VERSION, InferencePointer
     from .conversation_pointer import VERSION as CONVERSATION_VERSION, ConversationPointer
     from .cpu_decode import CPUDecoder
+    from .phase1 import PhasePointer, VERSION as PHASE_VERSION
     from .retained_tail import RetainedTail, VERSION as TAIL_VERSION
 except ImportError:  # pragma: no cover - exercised only when run from this folder.
     from tokenizer import ByteBPETokenizer
@@ -36,6 +37,7 @@ except ImportError:  # pragma: no cover - exercised only when run from this fold
     from inference_pointer import VERSION as INFERENCE_VERSION, InferencePointer
     from conversation_pointer import VERSION as CONVERSATION_VERSION, ConversationPointer
     from cpu_decode import CPUDecoder
+    from phase1 import PhasePointer, VERSION as PHASE_VERSION
     from retained_tail import RetainedTail, VERSION as TAIL_VERSION
 
 CHECKPOINT_VERSION = 2
@@ -536,7 +538,9 @@ def save_checkpoint(
     if model.word_pointer is not None:
         if model.word_pointer.vocab.state() != tokenizer.state():
             raise ValueError("Word pointer vocabulary mismatch.")
-        if isinstance(model.word_pointer, ConversationPointer):
+        if isinstance(model.word_pointer, PhasePointer):
+            payload["word_pointer_version"] = PHASE_VERSION
+        elif isinstance(model.word_pointer, ConversationPointer):
             payload["word_pointer_version"] = CONVERSATION_VERSION
         elif isinstance(model.word_pointer, InferencePointer):
             payload["word_pointer_version"] = INFERENCE_VERSION
@@ -587,6 +591,7 @@ def load_checkpoint(path: Path, device: torch.device | str) -> tuple[MedhaTransf
             RECOVERY_VERSION: RecoveryPointer,
             INFERENCE_VERSION: InferencePointer,
             CONVERSATION_VERSION: ConversationPointer,
+            PHASE_VERSION: lambda vocab: PhasePointer(vocab, model.blocks),
         }
         if type(version) is not int or version not in readouts or tokenizer.version != 3:
             raise ValueError("Unsupported word pointer checkpoint.")

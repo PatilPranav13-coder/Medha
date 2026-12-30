@@ -359,3 +359,7 @@ The [six-block retention study](NIVARU_RETENTION.md) starts from the 650-step ch
 ## Keep cancellation responsive during a SQL claim
 
 With the current Starlette thread pool a cancellation can remain blocked until a slow claim returns. Use Python's cancellable executor await for this one operation. The existing event handshake lets the worker clear its own generation if the caller left during the write. Keep the conditional cleanup and capacity release checks.
+
+## Preserve the 100-layer checkpoint while training new reasoning skills
+
+The [Phase 1 experiment](NIVARU_PHASE1.md) isolates updates to eight copied blocks and a small reader. Parent tensor equality protects the old weights. Generated-answer comparisons check whether the new route takes over prior skills. Keep the 100M preset separate because its wider hidden states cannot load the smaller weights directly. Reuse the verified tokenizer and run a short restart and export check before considering larger data or compute.
