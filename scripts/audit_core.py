@@ -19,6 +19,7 @@ from scripts.audit_reasoning import tasks
 def audit(path: Path) -> dict:
     net, tok = load_checkpoint(path, "cpu")
     net.word_pointer = None
+    net.retained = None  # Use the same bare trunk for both loss and generation.
     net.eval()
     result = {"sha256": digest(path), "pointer": False, "groups": {}}
     groups = examples("test")

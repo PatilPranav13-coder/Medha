@@ -23,16 +23,17 @@ class CPUDecoder:
         self.position = 0
         self.capacity = capacity
         self.plans = None
+        self.choice = None
         positions = torch.arange(capacity, device="cpu", dtype=torch.float32)
         freq = 1.0 / (cfg.rotary_base ** (torch.arange(0, self.dim, 2, device="cpu").float() / self.dim))
         angles = torch.outer(positions, freq)
         angles = torch.cat((angles, angles), dim=-1)
         self.cos, self.sin = angles.cos(), angles.sin()
         self.states = torch.empty(
-            (len(model.blocks), 2, batch, self.groups, capacity, self.dim), dtype=torch.float32, device="cpu"
+            (model.cache_layers, 2, batch, self.groups, capacity, self.dim), dtype=torch.float32, device="cpu"
         )
         self.layers = []
-        for block in model.blocks:
+        for block in model.cache_blocks():
             attn, ff = block.attention, block.feed_forward
             self.layers.append(
                 (
@@ -60,6 +61,11 @@ class CPUDecoder:
         cos, sin = self.cos[start:end], self.sin[start:end]
         eps = net.config.rms_norm_eps
         for index, (an, q, k, v, out, fn, gate, up, down) in enumerate(self.layers):
+            if net.retained is not None:
+                if index == len(net.blocks) - len(net.retained.blocks):
+                    shared = x
+                elif index == len(net.blocks):
+                    primary, x = x, shared
             h = F.rms_norm(x, (width,), an, eps)
             query = rotate(F.linear(h, q).view(q_shape).transpose(1, 2), cos, sin)
             keys, values = self.states[index].unbind()
@@ -75,6 +81,10 @@ class CPUDecoder:
             x = x + F.linear(attn.transpose(1, 2).reshape(batch, length, width), out)
             h = F.rms_norm(x, (width,), fn, eps)
             x = x + F.linear(F.silu(F.linear(h, gate)) * F.linear(h, up), down)
+        if net.retained is not None:
+            if self.choice is None:
+                self.choice = net.retained.route(history, end - 1)
+            x = torch.where(self.choice, primary[:, -1:], x[:, -1:])
         self.position = end
         logits = net.lm_head(net.norm(x[:, -1:]))
         if net.word_pointer is not None:

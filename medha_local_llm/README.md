@@ -70,3 +70,5 @@ The [100-layer recovery experiment](../docs/NIVARU_RECOVERY.md) continues the lo
 The [deduction and conversation continuation](../docs/NIVARU_INFERENCE.md) adds an optional fifth readout for simple English premises and short informal exchanges. The report includes training commands, complete dialogue scores and examples of reasoning that remains out of reach.
 
 The [English readout](../docs/NIVARU_ENGLISH.md) adds a direction classifier and a recurrent short-reply model. The [Transformer training report](../docs/NIVARU_CORE.md) covers the separate two-block fine-tunes, including raw language-model tests, regression losses, checksums and reproduction commands.
+
+The [six-block continuation](../docs/NIVARU_RETENTION.md) compares rehearsal with a frozen reference path and a learned per-reply choice. It measures the bare Transformer separately from the integrated model.

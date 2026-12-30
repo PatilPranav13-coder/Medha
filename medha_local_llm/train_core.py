@@ -141,7 +141,7 @@ def tune(source: Path, out: Path, steps: int = 350, rate: float = 0.0006) -> dic
         raise FileExistsError(out)
     base = digest(source)
     net, tok = load_checkpoint(source, "cpu")
-    if len(net.blocks) != 100 or type(net.word_pointer) is not ConversationPointer:
+    if net.retained is not None or len(net.blocks) != 100 or type(net.word_pointer) is not ConversationPointer:
         raise ValueError("Use the 100-layer v6 checkpoint.")
     before = {k: v.clone() for k, v in net.state_dict().items()}
     data, dev, test = [rows(examples(s)) for s in ("train", "validation", "test")]
