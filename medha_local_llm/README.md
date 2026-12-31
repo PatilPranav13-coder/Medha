@@ -74,3 +74,5 @@ The [English readout](../docs/NIVARU_ENGLISH.md) adds a direction classifier and
 The [six-block continuation](../docs/NIVARU_RETENTION.md) compares rehearsal with a frozen reference path and a learned per-reply choice. It measures the bare Transformer separately from the integrated model.
 
 The [Nivo Phase 1 experiment](../docs/NIVARU_PHASE1.md) trains eight independent copies of decoder blocks for evidence and integer arithmetic. It includes a paired retention check and the separate 98,997,900-parameter pretraining preset. Both are opt-in research paths.
+
+The [Nivo local studio guide](../docs/NIVO_STUDIO.md) covers the optional trained coding and conversation modules, landscape illustrations, browser downloads and reproducible checks. Use both checkpoint paths to enable the new skills.

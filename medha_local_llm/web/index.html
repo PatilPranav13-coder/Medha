@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#090b16">
-  <title>Nivaru AI</title>
+  <title>Nivo AI</title>
   <style>
     :root{color-scheme:dark;--bg:#090b16;--panel:#111526;--panel-2:#171c31;--line:#28304b;--text:#f4f6ff;--muted:#9faac7;--accent:#7c6cff;--accent-2:#a597ff;--user:#6656dc}
     *{box-sizing:border-box} body{margin:0;min-height:100vh;background:radial-gradient(circle at 72% -18%,#252050 0,transparent 32rem),var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -17,31 +17,136 @@
     .messages{display:none;flex-direction:column;gap:22px}.messages.visible{display:flex}.message{display:flex;gap:12px;max-width:780px}.message.user{align-self:flex-end;flex-direction:row-reverse}.avatar{flex:0 0 29px;height:29px;border-radius:9px;display:grid;place-items:center;background:#252b45;font-size:14px}.user .avatar{background:var(--user)}.bubble{padding:11px 14px;border-radius:4px 14px 14px 14px;background:#171d31;white-space:pre-wrap;line-height:1.6}.user .bubble{background:var(--user);border-radius:14px 4px 14px 14px}.meta{font-size:11px;color:#7783a3;margin-top:5px}.user .meta{text-align:right}.thinking{color:#aab5d0;font-style:italic}
     .composer-wrap{width:min(880px,100%);margin:0 auto;padding:0 clamp(18px,5vw,54px) 23px;position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 24%)}.composer{border:1px solid #36405f;background:#151a2c;box-shadow:0 12px 38px #00000038;border-radius:16px;padding:7px;display:flex;align-items:end;gap:8px}.composer:focus-within{border-color:#6d60d1;box-shadow:0 0 0 3px #7162e219,0 12px 38px #00000038}.composer input{min-width:0;flex:1;border:0;outline:0;background:transparent;color:var(--text);padding:10px 9px}.composer input::placeholder{color:#7f8aa8}.send{width:38px;height:38px;border:0;border-radius:11px;background:var(--accent);display:grid;place-items:center;cursor:pointer;font-size:18px;transition:.18s}.send:disabled{opacity:.45;cursor:wait}.send:not(:disabled):hover{background:#9386ff}.hint{text-align:center;margin:9px 0 0;color:#6d7897;font-size:11px}
     @media(max-width:720px){.app{grid-template-columns:1fr} aside{display:none}.menu{display:block}.topbar{height:57px;padding:0 18px}.chat{padding-top:22px}.welcome{padding-bottom:3vh}.suggestions{grid-template-columns:1fr}.status{font-size:11px}.status span:last-child{display:none}}
+    [hidden]{display:none!important}.bubble{min-width:0;overflow-wrap:anywhere}.message{width:fit-content;max-width:100%}.bubble.source{font:14px/1.6 ui-monospace,monospace;text-align:left}.bubble a{display:block;width:fit-content;color:#bfcbff;border-bottom:1px solid #8499e3;margin-top:12px;text-decoration:none;font:600 14px/1.6 system-ui}.bubble img{display:block;width:min(100%,580px);height:auto;border-radius:10px;margin-top:12px}.chat{min-width:0}.message{scroll-margin-bottom:116px}
   </style>
 </head>
 <body>
   <div class="app">
     <aside>
-      <div class="brand"><span class="logo">✦</span> Nivaru AI</div>
+      <div class="brand"><span class="logo">✦</span> Nivo AI</div>
       <button class="new-chat" id="new-chat">＋ New chat</button>
-      <div><div class="history-label">Recent</div><div class="history"><button class="conversation active">A new conversation</button><button class="conversation">Learn about transformers</button></div></div>
+      <p class="history-label">This session keeps up to four recent turns in context. New chat clears the thread.</p>
       <div class="account"><span class="pulse"></span><span>Local model ready</span></div>
     </aside>
     <main>
-      <header class="topbar"><button class="menu" aria-label="Open menu">☰</button><h1>Nivaru <span>· Local AI</span></h1><div class="status"><i class="status-dot"></i><span>Private · no external APIs</span></div></header>
+      <header class="topbar"><button class="menu" id="mobile-new" aria-label="New chat">＋</button><h1>Nivo <span>· Local AI</span></h1><div class="status"><i class="status-dot"></i><span>Private · no external APIs</span></div></header>
       <section class="chat" id="chat">
-        <div class="welcome" id="welcome"><div class="mark">✦</div><h2>How can I help today?</h2><p>Nivaru is a local language model with independently trained parameters.</p><div class="suggestions"><button class="suggestion">Explain transformers<small>Learn how language models work</small></button><button class="suggestion">Help me learn Python<small>Start with a practical roadmap</small></button><button class="suggestion">Give me a coding tip<small>Improve one step at a time</small></button><button class="suggestion">What can Nivaru do?<small>Explore its current capabilities</small></button></div></div>
-        <div class="messages" id="messages"></div>
+        <div class="welcome" id="welcome"><div class="mark">✦</div><h2>How can I help today?</h2><p id="intro">Nivo is a local language model with independently trained parameters.</p><div class="suggestions" id="studio" hidden>
+            <button class="suggestion" data-prompt="Write a Python function to check whether a word is a palindrome.">Write Python<small>Check for a palindrome</small></button>
+            <button class="suggestion" data-prompt="I have a job interview tomorrow.">Practice an interview<small>Ask for a follow-up tip</small></button>
+            <button class="suggestion" data-prompt="Draw the ocean at night.">Illustrate a coastline<small>Download a moonlit landscape</small></button>
+            <button class="suggestion" data-prompt="Make a PDF guide about binary search.">Make a study guide<small>Get a PDF about binary search</small></button>
+          </div>
+          <div class="suggestions" id="standard"><button class="suggestion">Explain transformers<small>Learn how language models work</small></button><button class="suggestion">Help me learn Python<small>Start with a practical roadmap</small></button><button class="suggestion">Give me a coding tip<small>Improve one step at a time</small></button><button class="suggestion">What can Nivo do?<small>Explore its current capabilities</small></button></div></div>
+        <div class="messages" aria-live="polite" id="messages"></div>
       </section>
-      <div class="composer-wrap"><form class="composer" id="form"><input id="message" aria-label="Message Nivaru" placeholder="Message Nivaru…" autocomplete="off"><button class="send" id="send" aria-label="Send message">↑</button></form><p class="hint">Nivaru can make mistakes. Check important information.</p></div>
+      <div class="composer-wrap"><form class="composer" id="form"><input id="message" maxlength="2000" aria-label="Message Nivo" placeholder="Message Nivo…" autocomplete="off"><button class="send" id="send" aria-label="Send message">↑</button></form><p class="hint">Nivo can make mistakes. Check important information.</p></div>
     </main>
   </div>
   <script>
-    const chat=document.querySelector('#chat'), form=document.querySelector('#form'), input=document.querySelector('#message'), messages=document.querySelector('#messages'), welcome=document.querySelector('#welcome'), send=document.querySelector('#send');
-    function message(text,who,thinking=false){welcome.hidden=true;messages.classList.add('visible');const wrap=document.createElement('article');wrap.className=`message ${who}`;wrap.innerHTML=`<div class="avatar">${who==='user'?'You':'✦'}</div><div><div class="bubble ${thinking?'thinking':''}"></div><div class="meta">${who==='user'?'You':'Nivaru'}</div></div>`;wrap.querySelector('.bubble').textContent=text;messages.append(wrap);chat.scrollTop=chat.scrollHeight;return wrap.querySelector('.bubble')}
-    async function ask(text){if(!text)return;message(text,'user');input.value='';send.disabled=true;const pending=message('Nivaru is thinking…','bot',true);try{const response=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});const body=await response.json();pending.classList.remove('thinking');pending.textContent=body.reply||body.detail||'I could not generate a response.'}catch{pending.classList.remove('thinking');pending.textContent='I cannot reach the local Nivaru server. Please try again in a moment.'}finally{send.disabled=false;input.focus()}}
-    form.addEventListener('submit',event=>{event.preventDefault();ask(input.value.trim())});document.querySelectorAll('.suggestion').forEach(button=>button.addEventListener('click',()=>ask(button.childNodes[0].textContent.trim())));document.querySelector('#new-chat').addEventListener('click',()=>{messages.innerHTML='';messages.classList.remove('visible');welcome.hidden=false;input.focus()});
+    const byId = id => document.getElementById(id);
+    const form = byId('form'), input = byId('message'), messages = byId('messages');
+    const turns = [], urls = [];
+    let active = null;
+
+    function message(text, who, waiting=false) {
+      byId('welcome').hidden = true;
+      messages.classList.add('visible');
+      const row = document.createElement('article');
+      row.className = 'message ' + who;
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar';
+      avatar.textContent = who === 'user' ? 'You' : '✦';
+      const bubble = document.createElement('div');
+      bubble.className = waiting ? 'bubble thinking' : 'bubble';
+      bubble.textContent = text;
+      row.append(avatar, bubble);
+      messages.append(row);
+      row.scrollIntoView({ block: 'nearest' });
+      return bubble;
+    }
+
+    function attach(bubble, file) {
+      const data = Uint8Array.from(atob(file.data), c => c.charCodeAt(0));
+      const image = file.mime === 'image/png';
+      // Only an inert PNG can render inline. All other formats are downloads.
+      const blob = new Blob([data], {type: image ? 'image/png' : 'application/octet-stream'});
+      const url = URL.createObjectURL(blob);
+      urls.push(url);
+      if (image) {
+        const preview = document.createElement('img');
+        preview.alt = bubble.textContent;
+        preview.src = url;
+        preview.width = 800;
+        preview.height = 500;
+        bubble.append(preview);
+      }
+      if (/\.(py|js)$/.test(file.filename)) bubble.classList.add('source');
+      const link = document.createElement('a');
+      link.download = file.filename;
+      link.href = url;
+      link.textContent = 'Download ' + file.filename;
+      bubble.append(link);
+    }
+
+    async function ask(text) {
+      if (!text || active) return;
+      const controller = new AbortController();
+      active = controller;
+      message(text,'user');
+      input.value = '';
+      byId('send').disabled = true;
+      const pending = message('Nivo is thinking…','bot',true);
+      try {
+        const response = await fetch('/chat', {
+          method: 'POST', signal: controller.signal, headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({message: text, history: turns})
+        });
+        const body = await response.json();
+        if (controller !== active) return;
+        if (!response.ok || typeof body.reply !== 'string') {
+          pending.textContent = typeof body.detail === 'string' ? body.detail : 'Please check your message and try again.';
+          return;
+        }
+        pending.textContent = body.reply;
+        if (body.file) attach(pending,body.file);
+        turns.push({question:text,answer:body.reply});
+        if (turns.length > 4) turns.shift();
+        pending.scrollIntoView({ block: 'nearest' });
+      } catch {
+        pending.textContent = 'Could not read the local response. Please try again.';
+      } finally {
+        if (active === controller) {
+          pending.classList.remove('thinking');
+          active = null;
+          byId('send').disabled = false;
+          input.focus();
+        }
+      }
+    }
+    function reset() {
+      active?.abort();
+      active = null;
+      turns.length = 0;
+      for (const url of urls.splice(0)) URL.revokeObjectURL(url);
+      messages.replaceChildren();
+      messages.classList.remove('visible');
+      byId('welcome').hidden = false;
+      byId('send').disabled = false;
+      input.value = '';
+      input.focus();
+    }
+    form.addEventListener('submit', e => { e.preventDefault(); ask(input.value.trim()); });
+    document.querySelectorAll('.suggestion').forEach(b => b.addEventListener('click', () => ask(b.dataset.prompt || b.firstChild.textContent.trim())));
+    byId('new-chat').addEventListener('click',reset);
+    byId('mobile-new').addEventListener('click',reset);
+    fetch('/capabilities').then(r => r.json()).then(info => {
+      if (info.studio) {
+        byId('standard').hidden = true;
+        byId('studio').hidden = false;
+        byId('intro').textContent = 'Ask for code, illustrate a landscape or turn a short lesson into a file.';
+      }
+    }).catch(() => {});
   </script>
 </body>
 </html>
-

@@ -363,3 +363,7 @@ With the current Starlette thread pool a cancellation can remain blocked until a
 ## Preserve the 100-layer checkpoint while training new reasoning skills
 
 The [Phase 1 experiment](NIVARU_PHASE1.md) isolates updates to eight copied blocks and a small reader. Parent tensor equality protects the old weights. Generated-answer comparisons check whether the new route takes over prior skills. Keep the 100M preset separate because its wider hidden states cannot load the smaller weights directly. Reuse the verified tokenizer and run a short restart and export check before considering larger data or compute.
+
+## Isolate local coding, dialogue and landscape training
+
+Bind the [Nivo studio](NIVO_STUDIO.md) weights to the measured Phase 1 digest. Train independent copies of two blocks and small decoders on project-authored examples so the earlier checkpoint can be used unchanged. Require explicit configuration for this experimental route. Keep generated files in memory and client history local to the tab. Use the standard library for file exports and keep untrusted generated programs out of execution.
