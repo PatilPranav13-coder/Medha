@@ -9,28 +9,22 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from evals.capability.gate import below_bar, thresholds, validated_scores
+
 
 def _task_scores(report: dict[str, Any], label: str) -> dict[str, tuple[str, bool]]:
-    model = report.get("model")
     gate = report.get("release_gate")
-    if (report.get("provider") != "openai_compat" or not isinstance(model, str) or not model.strip()
-            or not isinstance(gate, dict) or type(gate.get("passed")) is not bool):
+    if not isinstance(gate, dict) or type(gate.get("passed")) is not bool:
         raise ValueError(f"{label} must be a release-gate report from a served model")
-    scores: dict[str, tuple[str, bool]] = {}
-    rows = report.get("results")
-    if not isinstance(rows, list) or not rows or len(rows) != report.get("task_count"):
-        raise ValueError(f"{label} has incomplete task results")
-    for row in rows:
-        if not isinstance(row, dict):
-            raise ValueError(f"{label} has an invalid task result")
-        task_id, category = row.get("id"), row.get("category")
-        if (not isinstance(task_id, str) or not task_id or task_id in scores
-                or not isinstance(category, str) or not category or type(row.get("passed")) is not bool):
-            raise ValueError(f"{label} has an invalid or duplicate task result")
-        note = row.get("checker_note")
-        if not isinstance(note, str) or "worker unavailable:" in note or row.get("error_type", "") is not None:
-            raise ValueError(f"{label} has an unscorable task")
-        scores[task_id] = (category, row["passed"])
+    try:
+        scores = validated_scores(report)
+    except ValueError as exc:
+        raise ValueError(f"{label} has invalid evidence: {exc}") from exc
+    bar = thresholds()
+    if report.get("thresholds") != bar:
+        raise ValueError(f"{label} does not use the current release thresholds")
+    if gate["passed"] and below_bar(report, bar):
+        raise ValueError(f"{label} claims a pass below the release thresholds")
     return scores
 
 
@@ -44,16 +38,12 @@ def compare(candidate: dict[str, Any], baseline: dict[str, Any]) -> dict[str, An
         raise ValueError("Reports use different tasks, request settings, or scoring rules")
     candidate_scores = _task_scores(candidate, "Candidate")
     baseline_scores = _task_scores(baseline, "Baseline")
-    if candidate["model"] == baseline["model"]:
+    if candidate["model"].strip() == baseline["model"].strip():
         raise ValueError("Candidate and baseline must have distinct model names")
-    if candidate_scores.keys() != baseline_scores.keys():
-        raise ValueError("Reports contain different task IDs")
 
     categories: dict[str, dict[str, int]] = {}
     for task_id, (category, candidate_passed) in candidate_scores.items():
-        other_category, baseline_passed = baseline_scores[task_id]
-        if category != other_category:
-            raise ValueError(f"Reports disagree on the category for {task_id}")
+        _, baseline_passed = baseline_scores[task_id]
         counts = categories.setdefault(category, {"wins": 0, "losses": 0, "ties": 0})
         if candidate_passed == baseline_passed:
             counts["ties"] += 1
